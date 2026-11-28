@@ -101,7 +101,7 @@ static func marker(parent: Node3D, pos: Vector3) -> Node3D:
 
 ## Units face +Z. Returns the parts the unit script animates.
 static func _prim_unit(root: Node3D, kind: String, tc: Color) -> Dictionary:
-	var team_m := mat(tc, 0.35, 0.5)
+	var team_m := mat(tc, 0.35, 0.5, 0.25)
 	var dark_m := mat(DARK, 0.4, 0.6)
 	var steel_m := mat(STEEL, 0.6, 0.4)
 	var body := Node3D.new()
@@ -155,7 +155,7 @@ static func _prim_unit(root: Node3D, kind: String, tc: Color) -> Dictionary:
 
 ## Buildings are centered on their footprint, front (exit side) facing +Z.
 static func _prim_building(root: Node3D, kind: String, tc: Color) -> Dictionary:
-	var team_m := mat(tc, 0.3, 0.55)
+	var team_m := mat(tc, 0.3, 0.55, 0.25)
 	var conc := mat(CONCRETE, 0.05, 0.9)
 	var dark_m := mat(DARK, 0.3, 0.7)
 	var steel_m := mat(STEEL, 0.6, 0.4)
