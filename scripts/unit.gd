@@ -34,6 +34,7 @@ var last_pos := Vector3.ZERO
 var moving := false
 var anim_t := 0.0
 var smoke_t := 0.0
+var dust_t := 0.0
 
 # harvester state
 var cargo := 0.0
@@ -450,6 +451,12 @@ func _effects(delta: float) -> void:
 	if cargo_vis != null:
 		cargo_vis.visible = cargo > 1.0
 		cargo_vis.scale = Vector3(1.0, clampf(cargo / CAP, 0.1, 1.0), 1.0)
+	if moving and armor != "infantry" and visible:
+		# Job visual: light dust puff under moving vehicles, rate-limited (no per-frame nodes).
+		dust_t -= delta
+		if dust_t <= 0.0:
+			dust_t = 0.35
+			G.fx.puff(Vector3(position.x, 0.3, position.z), 0.35, Color(0.52, 0.46, 0.36, 0.3), 0.8)
 	if hp < max_hp * 0.35 and armor != "infantry" and visible:
 		smoke_t -= delta
 		if smoke_t <= 0.0:
