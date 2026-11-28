@@ -59,6 +59,21 @@ func _draw() -> void:
 				draw_line(sa, sb, Color(0.6, 0.85, 1.0, 0.7), 1.5)
 				draw_circle(sb, 4.0, Color(0.6, 0.85, 1.0, 0.9))
 			prev = p
+	# Change #13 (sight ring): a selected sensor draws its sight range on the ground,
+	# so the player can see what it covers and when deploying (V) widens it.
+	for e in main.selected:
+		if not is_instance_valid(e) or e.get("kind") != "sensor":
+			continue
+		var r: float = e.sight_now()
+		var ring := PackedVector2Array()
+		for i in range(49):
+			var a := TAU * float(i) / 48.0
+			var gp: Vector3 = e.position + Vector3(cos(a), 0.0, sin(a)) * r
+			if cam.is_position_behind(gp):
+				continue
+			ring.append(cam.unproject_position(gp))
+		if ring.size() > 2:
+			draw_polyline(ring, Color(0.6, 0.85, 1.0, 0.5), 1.5)
 	if main.dragging:
 		var r := Rect2(main.drag_start, get_local_mouse_position() - main.drag_start).abs()
 		draw_rect(r, Color(0.3, 1.0, 0.4, 0.12))
