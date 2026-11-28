@@ -873,6 +873,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "survival":
 		_survival_test()
 		return
+	if test_mode == "cover":
+		_cover_test()
+		return
 	if test_mode == "play":
 		for step in [[2, "barracks"], [12, "power"], [25, "factory"], [110, "turret"], [200, "power"], [260, "refinery"]]:
 			var key := "%s@%d" % [step[1], step[0]]
@@ -957,6 +960,45 @@ func _survival_test() -> void:
 	var hold_ok: bool = not _sur["seen2"] and t2.order != "move"
 	var ok: bool = retreat_ok and hold_ok
 	print("SURVIVAL %s retreat=%s hold_stays=%s | t: order=%s hp=%.1f hurt_t=%.2f retreating=%s pos=(%.1f,%.1f) goal=(%.1f,%.1f) | t2: order=%s pos=(%.1f,%.1f)" % ["PASS" if ok else "FAIL", retreat_ok, hold_ok, t.order, t.hp, t.hurt_t, t.retreating, t.position.x, t.position.z, t.goal.x, t.goal.z, t2.order, t2.position.x, t2.position.z])
+	get_tree().quit()
+
+
+var _cov := {}
+
+## SHARDFALL_TEST=cover: a rocket trooper is shot from 14 m by an enemy (the enemy has no gun, so it only
+## marks the rocket as hit). A player tank stands 3 m to the side. PASS if the rocket moves behind the tank
+## (the tank sits on the line from the enemy to the rocket) within 4 s.
+func _cover_test() -> void:
+	if _cov.is_empty():
+		for u in G.units:
+			if u.team == G.PLAYER:
+				u.cmd_stop()
+		var base = G.nearest_building(G.PLAYER, "", Vector3(18.0, 0.0, 153.0))
+		var bp: Vector3 = base.position if base != null else Vector3(18.0, 0.0, 153.0)
+		var rk = spawn_unit("rocket", G.PLAYER, bp + Vector3(30.0, 0.0, 0.0))
+		var tk = spawn_unit("tank", G.PLAYER, bp + Vector3(30.0, 0.0, 3.0))
+		var e = spawn_unit("tank", G.ENEMY, bp + Vector3(44.0, 0.0, 0.0))
+		e.weapon = ""
+		e.cmd_stop()
+		rk.take_damage(0.001, "", e)
+		_cov = {"rk": rk, "tk": tk, "e": e, "t0": test_t}
+		print("COVER start rocket=(%.1f,%.1f) tank=(%.1f,%.1f) enemy=(%.1f,%.1f)" % [rk.position.x, rk.position.z, tk.position.x, tk.position.z, e.position.x, e.position.z])
+		return
+	var rk = _cov["rk"]
+	var tk = _cov["tk"]
+	var e = _cov["e"]
+	if not is_instance_valid(rk) or not rk.alive or not is_instance_valid(tk) or not tk.alive or not is_instance_valid(e) or not e.alive:
+		print("COVER FAIL unit died")
+		get_tree().quit()
+		return
+	if test_t - _cov["t0"] < 4.0:
+		return
+	var seg: Vector2 = rk._seg_dist(e.position, rk.position, tk.position)
+	var shielded: bool = seg.x < tk.radius + 0.5 and seg.y > 0.02 and seg.y < 0.98 \
+		and tk.position.distance_to(e.position) < rk.position.distance_to(e.position)
+	var moved: bool = rk.cover_moves > 0
+	var ok: bool = moved and shielded
+	print("COVER %s moved=%s shielded=%s | rocket=(%.1f,%.1f) order=%s moves=%d | tank=(%.1f,%.1f) line_dist=%.2f" % ["PASS" if ok else "FAIL", moved, shielded, rk.position.x, rk.position.z, rk.order, rk.cover_moves, tk.position.x, tk.position.z, seg.x])
 	get_tree().quit()
 
 

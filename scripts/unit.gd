@@ -6,6 +6,8 @@ const WreckScript = preload("res://scripts/wreck.gd")
 const CAP := 500.0
 const RETREAT_HP := 0.35   # below this share of max HP a hurt unit pulls back (change #10); 0 = never
 const REPAIR_RATE := 0.03  # share of max HP per second recovered by an idle unit next to its home base
+const COVER_RANGE := 12.0  # change #11: a hurt unit steps behind a friendly unit at most this far away
+const COVER_COOLDOWN := 2.0  # seconds between cover moves (stops jitter)
 
 var speed := 5.0
 var weapon := ""
@@ -55,6 +57,10 @@ var hwatch_pi := 0
 var hold_ground := false     # G key: never retreat
 var retreating := false      # true while a retreat leg is active (a player order clears it)
 var hurt_t := 0.0            # seconds since the last hit (counts down in _think)
+var threat = null            # last unit that hit us (change #11 cover)
+var cover_t := 0.0           # cooldown after a cover move (counts down in _think)
+var cover_moves := 0         # how many cover moves this unit made (tests / debug)
+var cover_resume = null      # amove goal to resume after a cover move (null = none)
 
 
 func init(k: String, t: int) -> void:
@@ -114,6 +120,7 @@ func _physics_process(delta: float) -> void:
 
 func cmd_move(p: Vector3, append := false) -> void:
 	retreating = false
+	cover_resume = null
 	if append and order in ["move", "amove"]:
 		waypoints.append({"p": p, "a": false})
 		return
@@ -123,6 +130,7 @@ func cmd_move(p: Vector3, append := false) -> void:
 
 func cmd_attack(t) -> void:
 	retreating = false
+	cover_resume = null
 	waypoints.clear()
 	if weapon == "":
 		cmd_move(t.position)
@@ -135,6 +143,7 @@ func cmd_attack(t) -> void:
 
 func cmd_amove(p: Vector3, append := false) -> void:
 	retreating = false
+	cover_resume = null
 	if weapon == "":
 		cmd_move(p, append)
 		return
@@ -158,6 +167,11 @@ func _begin(p: Vector3, amove: bool) -> void:
 ## Called when the current leg is reached: start the next queued waypoint, or go idle.
 func _next_waypoint() -> void:
 	if waypoints.is_empty():
+		if cover_resume != null:
+			var r = cover_resume
+			cover_resume = null
+			_begin(r, true)
+			return
 		order = "idle"
 		guard = position
 		htimer = 1.0
@@ -168,6 +182,7 @@ func _next_waypoint() -> void:
 
 func cmd_stop() -> void:
 	retreating = false
+	cover_resume = null
 	waypoints.clear()
 	order = "idle"
 	target = null
@@ -179,6 +194,7 @@ func cmd_stop() -> void:
 
 func cmd_return(r) -> void:
 	retreating = false
+	cover_resume = null
 	waypoints.clear()
 	if kind != "harvester":
 		cmd_move(r.position)
@@ -191,6 +207,7 @@ func cmd_return(r) -> void:
 
 func start_harvest(c) -> void:
 	retreating = false
+	cover_resume = null
 	waypoints.clear()
 	if kind != "harvester":
 		if c != null:
@@ -225,6 +242,10 @@ func _think() -> void:
 	if _should_retreat():
 		_retreat()
 		return
+	cover_t -= 0.25
+	if cover_t <= 0.0 and hurt_t > 0.0 and weapon != "" and alive and not retreating \
+			and (order == "idle" or order == "amove"):
+		_take_cover()
 	if weapon != "" and order == "idle" and hp < max_hp and hurt_t <= 0.0:
 		var hb = _home_base()
 		if hb != null and position.distance_to(hb.position) <= 9.0:
@@ -316,6 +337,7 @@ func _fire_at(delta: float) -> void:
 
 func _on_damaged(attacker) -> void:
 	hurt_t = 3.0
+	threat = attacker
 	if weapon != "" and target == null and (order == "idle" or order == "amove") and attacker.alive:
 		target = attacker
 
@@ -346,6 +368,56 @@ func _retreat() -> void:
 	target = null
 	retreating = true
 	_begin(base.position + away.normalized() * 6.0, false)
+
+
+## Change #11 cover. A hurt unit with nothing between it and its attacker steps to the far side of the
+## nearest friendly unit that can shield it. Heavier units (bigger radius) are preferred as shields.
+## Ranged units therefore end up behind tanks. Cheap: runs at most every 0.25 s, only while hurt.
+func _take_cover() -> void:
+	if threat == null or not is_instance_valid(threat) or not threat.alive:
+		return
+	var from: Vector3 = threat.position
+	for s in G.units:
+		if s != self and s != threat and is_instance_valid(s) and s.alive and s.team == team and _shields_line(from, s):
+			return  # already covered
+	for b in G.buildings:
+		if is_instance_valid(b) and b.alive and b.team == team and _shields_line(from, b, 3.0):
+			return
+	var best = null
+	for s in G.units:
+		if s == self or s == threat or not is_instance_valid(s) or not s.alive or s.team != team:
+			continue
+		if s.position.distance_to(position) > COVER_RANGE or s.position.distance_to(from) >= position.distance_to(from):
+			continue
+		if best == null or s.radius > best.radius + 0.01:
+			best = s
+	if best == null:
+		return
+	var away: Vector3 = best.position - from
+	away.y = 0.0
+	if away.length() < 0.1:
+		return
+	var cp: Vector3 = best.position + away.normalized() * (best.radius + radius + 0.8)
+	cover_moves += 1
+	cover_t = COVER_COOLDOWN
+	if order == "amove":
+		cover_resume = goal
+	_begin(cp, false)
+
+
+## True if the shield s (a unit, or a building with its own radius) sits on the line from `from` to this unit.
+func _shields_line(from: Vector3, s, min_r := 0.0) -> bool:
+	var r: Vector2 = _seg_dist(from, position, s.position)
+	return r.x < maxf(s.radius, min_r) + 0.5 and r.y > 0.02 and r.y < 0.98
+
+
+## Returns Vector2(distance in the ground plane from p to segment a-b, position of the closest point 0..1).
+func _seg_dist(a: Vector3, b: Vector3, p: Vector3) -> Vector2:
+	var ab := Vector2(b.x - a.x, b.z - a.z)
+	var ap := Vector2(p.x - a.x, p.z - a.z)
+	var l2 := ab.length_squared()
+	var t := 0.0 if l2 < 0.0001 else clampf(ap.dot(ab) / l2, 0.0, 1.0)
+	return Vector2(ap.distance_to(ab * t), t)
 
 
 func _on_die() -> void:
