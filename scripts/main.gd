@@ -904,6 +904,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "squadattack":
 		_squadattack_test()
 		return
+	if test_mode == "squadretreat":
+		_squadretreat_test()
+		return
 	if test_mode == "quartermaster":
 		_qm_test()
 		return
@@ -1475,6 +1478,39 @@ func _squadattack_test() -> void:
 	var d0: float = _sa["d0"]
 	print("SQUADATTACK %s dist_start=%.1f dist_end=%.1f alive=%d" % ["PASS" if d1 < d0 - 8.0 else "FAIL", d0, d1, list.size()])
 	get_tree().quit()
+
+
+## Squad retreat test (S6): a holding squad keeps holding while one hurt member (below RETREAT_HP,
+## under attack) pulls back to repair. PASS if that member is retreating and the squad still holds.
+var _sr := {}
+
+func _squadretreat_test() -> void:
+	var hold_p := Vector3(10.0, 0.0, 10.0)
+	if _sr.is_empty():
+		var us: Array = []
+		for i in 3:
+			us.append(spawn_unit("trooper", G.PLAYER, Vector3(10.0 + i, 0.0, 10.0)))
+		var sq = us[0].squad
+		for u in us:
+			sq.add(u)
+		sq.hold(hold_p)
+		_sr = {"us": us, "sq": sq, "t0": test_t, "ph": 0}
+		return
+	var us2: Array = _sr["us"]
+	var sq2 = _sr["sq"]
+	var u0 = us2[0]
+	if _sr["ph"] == 0 and test_t - _sr["t0"] > 4.0:
+		# Wound the first member and put a foe next to it, then let the think loop react.
+		u0.hp = u0.max_hp * 0.2
+		u0.hurt_t = 2.0
+		spawn_unit("trooper", G.ENEMY, Vector3(14.0, 0.0, 10.0))
+		_sr["t1"] = test_t
+		_sr["ph"] = 1
+		return
+	if _sr["ph"] == 1 and test_t - _sr["t1"] > 3.0:
+		var ok: bool = is_instance_valid(u0) and u0.alive and u0.retreating and sq2.holding
+		print("SQUADRETREAT %s retreating=%s squad_holding=%s hp=%.0f/%.0f" % ["PASS" if ok else "FAIL", str(u0.retreating), str(sq2.holding), u0.hp, u0.max_hp])
+		get_tree().quit()
 
 
 ## Autopilot test (compressed clock): autopilot at 5 s, takeover at 20 s, hand back at 50 s.
