@@ -71,6 +71,7 @@ func _ready() -> void:
 	G.hud = hud
 	ai = AiScript.new()
 	add_child(ai)
+	G.staff[G.PLAYER] = preload("res://scripts/staff.gd").new(G.PLAYER)
 	cam.position = Vector3(PLAYER_BASE.x + 14.0, 0.0, PLAYER_BASE.y - 12.0)
 	_update_fog()
 	test_mode = OS.get_environment("SHARDFALL_TEST")
@@ -554,6 +555,12 @@ func _key(ev) -> void:
 			u.hold_ground = not u.hold_ground
 		if not sel.is_empty():
 			G.hud.message("Hold ground %s" % ("on" if sel[0].hold_ground else "off"), Color(0.8, 0.9, 1.0))
+	elif k == KEY_J:
+		_hold_selected_squads()
+	elif k == KEY_Y:
+		G.staff[G.PLAYER].approve()
+	elif k == KEY_N:
+		G.staff[G.PLAYER].reject()
 	elif k == KEY_SPACE:
 		_toggle_pause()
 	elif k == KEY_TAB:
@@ -855,6 +862,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "hierarchy":
 		_hierarchy_test()
 		return
+	if test_mode == "staff":
+		_staff_test()
+		return
 	if test_mode == "play":
 		for step in [[2, "barracks"], [12, "power"], [25, "factory"], [110, "turret"], [200, "power"], [260, "refinery"]]:
 			var key := "%s@%d" % [step[1], step[0]]
@@ -945,6 +955,7 @@ func _survival_test() -> void:
 var _cov := {}
 var _cmd := {}
 var _sq := {}
+var _st := {}
 
 ## SHARDFALL_TEST=cover: a rocket trooper is shot from 14 m by an enemy (the enemy has no gun, so it only
 ## marks the rocket as hit). A player tank stands 3 m to the side. PASS if the rocket moves behind the tank
@@ -1047,6 +1058,66 @@ func _hierarchy_test() -> void:
 	var released: bool = us[0].squad == null and not sq.members.has(us[0]) and sq.members.size() == 3
 	var ok: bool = _sq["held"] and released and sq.holding
 	print("HIERARCHY %s held=%s released=%s members=%d" % ["PASS" if ok else "FAIL", _sq["held"], released, sq.members.size()])
+	get_tree().quit()
+
+
+## J key: Hold each selected squad where its members stand now (Job change #35 session B).
+## Goes through squad.hold, which goes through G.issue like every other order.
+func _hold_selected_squads() -> void:
+	var done := {}
+	for u in _sel_units():
+		var sq = u.squad
+		if sq == null or done.has(sq):
+			continue
+		done[sq] = true
+		var list: Array = sq.living()
+		if list.is_empty():
+			continue
+		var c := Vector3.ZERO
+		for m in list:
+			c += m.position
+		sq.hold(c / float(list.size()))
+		G.hud.message("%s holding position." % sq.name, Color(0.6, 1.0, 0.7))
+	if done.is_empty():
+		G.hud.message("Hold needs selected squad units.", Color(0.8, 0.8, 0.8))
+
+
+## SHARDFALL_TEST=staff: a player squad with an enemy trooper 8 m away. Operations (ADVISE) must propose a
+## Hold and must NOT take it by itself; after approve() the squad holds.
+func _staff_test() -> void:
+	if _st.is_empty():
+		G.squads[G.PLAYER] = []
+		for u in G.units:
+			if u.team == G.PLAYER:
+				u.squad = null
+				u.cmd_stop()
+		var us: Array = []
+		for i in 3:
+			us.append(spawn_unit("trooper", G.PLAYER, Vector3(18.0, 0.0, 150.0 + i * 2.0)))
+		spawn_unit("trooper", G.ENEMY, Vector3(26.0, 0.0, 150.0))
+		_st = {"sq": us[0].squad, "t0": test_t, "phase": 0, "ok": false}
+		return
+	var sq = _st["sq"]
+	var staff = G.staff[G.PLAYER]
+	if sq == null or staff == null:
+		print("STAFF FAIL no squad or staff")
+		get_tree().quit()
+		return
+	if _st["phase"] == 0:
+		if test_t - _st["t0"] < 3.0:
+			return
+		var proposed: bool = not staff.pending.is_empty() and not sq.holding
+		print("STAFF propose %s pending=%s holding=%s" % ["PASS" if proposed else "FAIL", not staff.pending.is_empty(), sq.holding])
+		_st["ok"] = proposed
+		_st["phase"] = 1
+		_st["t1"] = test_t
+		staff.approve()
+		return
+	if test_t - _st["t1"] < 0.5:
+		return
+	var held: bool = sq.holding and staff.pending.is_empty()
+	var ok: bool = _st["ok"] and held
+	print("STAFF %s approve_hold=%s" % ["PASS" if ok else "FAIL", held])
 	get_tree().quit()
 
 

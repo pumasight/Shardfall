@@ -54,6 +54,8 @@ var buildings: Array = []
 ## Squads per team (Job change #35). Each entry is a squad.gd object.
 const SquadScript = preload("res://scripts/squad.gd")
 var squads: Array = [[], []]
+## Staff per team (Job change #35 session B): Operations proposals. Created in main.gd _ready.
+var staff: Array = [null, null]
 var crystals: Array = []
 var crystal_cells := {}
 var money: Array = [0, 0]
@@ -356,6 +358,8 @@ func tick(delta: float) -> void:
 	for team in 2:
 		for sq in squads[team]:
 			sq.think(delta)
+		if staff[team] != null:
+			staff[team].think(delta)
 	# Small steady income for the player so losing a harvester is never a dead end.
 	_trickle += delta * 2.0
 	if _trickle >= 1.0:
