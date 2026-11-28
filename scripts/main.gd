@@ -399,6 +399,7 @@ func _update_fog() -> void:
 	for b in G.buildings:
 		if b.team == G.PLAYER:
 			eyes.append([b.position, float(b.stats["sight"]) + b.radius])
+	G.stamp_explored(eyes)
 	for u in G.units:
 		if u.team == G.ENEMY:
 			u.visible = _spotted(eyes, u.position, u.radius)
@@ -939,6 +940,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "survival":
 		_survival_test()
 		return
+	if test_mode == "scout":
+		_scout_test()
+		return
 	if test_mode == "cover":
 		_cover_test()
 		return
@@ -1065,6 +1069,39 @@ func _survival_test() -> void:
 	var hold_ok: bool = not _sur["seen2"] and t2.order != "move"
 	var ok: bool = retreat_ok and hold_ok
 	print("SURVIVAL %s retreat=%s hold_stays=%s | t: order=%s hp=%.1f hurt_t=%.2f retreating=%s pos=(%.1f,%.1f) goal=(%.1f,%.1f) | t2: order=%s pos=(%.1f,%.1f)" % ["PASS" if ok else "FAIL", retreat_ok, hold_ok, t.order, t.hp, t.hurt_t, t.retreating, t.position.x, t.position.z, t.goal.x, t.goal.z, t2.order, t2.position.x, t2.position.z])
+	get_tree().quit()
+
+
+var _scn := {}
+
+## SHARDFALL_TEST=scout: one scout, no orders, 240 s of game time. It must stay alive and the share of coarse
+## map cells ever seen (by anyone) must grow past 40%. Also checks enemy units ignore it beyond G.SCOUT_STEALTH.
+func _scout_test() -> void:
+	if _scn.is_empty():
+		var base = G.nearest_building(G.PLAYER, "", Vector3(18.0, 0.0, 153.0))
+		var bp: Vector3 = base.position if base != null else Vector3(18.0, 0.0, 153.0)
+		var s = spawn_unit("scout", G.PLAYER, bp + Vector3(12.0, 0.0, -6.0))
+		var e = spawn_unit("trooper", G.ENEMY, s.position + Vector3(12.0, 0.0, 0.0))
+		var hidden: bool = G.find_enemy(G.ENEMY, e.position, 30.0, false) != s
+		e.free()
+		G.units.erase(e)
+		_scn = {"s": s, "t0": G.time, "hidden": hidden}
+		print("SCOUT start hidden_at_12m=%s" % hidden)
+		return
+	var s = _scn["s"]
+	if not is_instance_valid(s) or not s.alive:
+		print("SCOUT FAIL scout died")
+		get_tree().quit()
+		return
+	if G.time - _scn["t0"] < 240.0:
+		return
+	var n := 0
+	for v in G.explored:
+		if v >= 0.0:
+			n += 1
+	var frac: float = float(n) / float(G.XC * G.XC)
+	var ok: bool = frac > 0.4 and _scn["hidden"]
+	print("SCOUT %s explored=%.0f%% fled=%d hp=%.0f/%.0f hidden=%s" % ["PASS" if ok else "FAIL", frac * 100.0, s.scout_fled, s.hp, s.max_hp, _scn["hidden"]])
 	get_tree().quit()
 
 

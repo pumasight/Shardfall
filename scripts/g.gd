@@ -30,6 +30,8 @@ const UNITS := {
 		"dmg": 6.0, "rof": 0.22, "weapon": "bullet", "armor": "vehicle", "radius": 1.1, "from": "factory"},
 	"tank": {"name": "Battle Tank", "cost": 600, "time": 9.0, "hp": 380, "speed": 6.5, "range": 15.0, "sight": 17.0,
 		"dmg": 36.0, "rof": 1.7, "weapon": "shell", "armor": "vehicle", "radius": 1.5, "from": "factory"},
+	"scout": {"name": "Scout", "cost": 60, "time": 3.0, "hp": 35, "speed": 11.0, "range": 0.0, "sight": 11.0,
+		"dmg": 0.0, "rof": 1.0, "weapon": "", "armor": "infantry", "radius": 0.5, "from": "barracks"},
 	"harvester": {"name": "Harvester", "cost": 900, "time": 10.0, "hp": 600, "speed": 5.0, "range": 0.0, "sight": 10.0,
 		"dmg": 0.0, "rof": 1.0, "weapon": "", "armor": "vehicle", "radius": 1.7, "from": "factory"},
 }
@@ -45,7 +47,7 @@ const BUILDINGS := {
 }
 
 const BUILD_ORDER := ["power", "refinery", "barracks", "factory", "turret"]
-const UNIT_ORDER := ["trooper", "rocket", "buggy", "tank", "harvester"]
+const UNIT_ORDER := ["trooper", "rocket", "scout", "buggy", "tank", "harvester"]
 
 ## Damage multiplier by weapon, then by armor: rifles shred infantry, rockets crack armor.
 const DAMAGE := {
@@ -53,6 +55,33 @@ const DAMAGE := {
 	"shell": {"infantry": 0.45, "vehicle": 1.0, "building": 0.8},
 	"rocket": {"infantry": 0.3, "vehicle": 1.25, "building": 1.0},
 }
+
+## Scouts are small and quiet: enemy units only notice them inside this distance (change #20).
+const SCOUT_STEALTH := 7.0
+## Coarse "last seen" grid for the player's side (XC x XC cells, time of last sight, -1 = never). The scout reads it.
+const XC := 12
+const XCELL := MAP / XC
+var explored := PackedFloat32Array()
+
+func reset_explored() -> void:
+	explored = PackedFloat32Array()
+	explored.resize(XC * XC)
+	explored.fill(-1.0)
+
+
+## Marks coarse cells near any of the given [pos, sight] eyes as seen now.
+func stamp_explored(eyes: Array) -> void:
+	if explored.size() != XC * XC:
+		reset_explored()
+	for e in eyes:
+		var p: Vector3 = e[0]
+		var r: float = e[1]
+		for cz in range(maxi(0, int((p.z - r) / XCELL)), mini(XC, int((p.z + r) / XCELL) + 1)):
+			for cx in range(maxi(0, int((p.x - r) / XCELL)), mini(XC, int((p.x + r) / XCELL) + 1)):
+				var c := Vector3((cx + 0.5) * XCELL, 0.0, (cz + 0.5) * XCELL)
+				if c.distance_to(p) <= r + XCELL * 0.3:
+					explored[cz * XC + cx] = time
+
 
 var units: Array = []
 var buildings: Array = []
@@ -99,6 +128,7 @@ func reset() -> void:
 	progress = [{"barracks": 0.0, "factory": 0.0}, {"barracks": 0.0, "factory": 0.0}]
 	game_over = false
 	time = 0.0
+	reset_explored()
 	_alert_t = -100.0
 	astar = AStarGrid2D.new()
 	astar.region = Rect2i(0, 0, N, N)
@@ -264,6 +294,8 @@ func find_enemy(team: int, p: Vector3, r: float, need_seen: bool):
 		if need_seen and not u.visible:
 			continue
 		var d: float = u.edge_dist(p)
+		if u.kind == "scout" and d > SCOUT_STEALTH:
+			continue
 		if d <= r and d < bd:
 			bd = d
 			best = u

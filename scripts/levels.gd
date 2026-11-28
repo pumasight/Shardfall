@@ -102,6 +102,25 @@ const LEVELS := {
 		],
 		"par_minutes": 12,
 	},
+	6: {
+		"id": 6,
+		"name": "Eyes Out",
+		"lesson": "A Scout explores on its own, runs from danger and reports what it finds. Orders still win.",
+		"unlocks": ["power", "refinery", "barracks", "factory", "harvester", "trooper", "rocket", "tank", "scout"],
+		"money": [1500, 600],
+		"start": {
+			"buildings": [["hq", 0, [14, 74]], ["power", 0, [20, 75]], ["refinery", 0, [13, 68]], ["barracks", 0, [24, 66]], ["hq", 1, [78, 18]]],
+			"units": [["harvester", 0, [46, 146]], ["trooper", 0, [46, 139]], ["trooper", 0, [48, 139]], ["scout", 0, [50, 141]], ["trooper", 1, [150, 64]], ["rocket", 1, [148, 66]]],
+		},
+		"win": {"type": "destroy_enemy_buildings"},
+		"lose": {"type": "no_buildings_left"},
+		"hints": [
+			"The Scout walks to the parts of the map you have not seen lately. Leave it alone and watch the message log.",
+			"A Scout cannot fight. It runs from enemies and goes home to heal when hurt, so it is hard to catch.",
+			"Right-click with the Scout selected to send it somewhere yourself; it goes back to exploring a few seconds later.",
+		],
+		"par_minutes": 12,
+	},
 }
 
 

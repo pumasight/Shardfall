@@ -118,6 +118,10 @@ static func _prim_unit(root: Node3D, kind: String, tc: Color) -> Dictionary:
 			else:
 				out["muzzle"] = marker(body, Vector3(0.2, 1.05, 0.7))
 			body.scale = Vector3.ONE * 1.25
+		"scout":
+			capsule(body, 0.18, 0.9, Vector3(0, 0.55, 0), team_m)
+			ball(body, 0.16, Vector3(0, 1.1, 0), dark_m, 10)
+			body.scale = Vector3.ONE * 1.1
 		"buggy":
 			box(body, Vector3(1.5, 0.45, 2.5), Vector3(0, 0.7, 0), team_m)
 			box(body, Vector3(1.3, 0.5, 1.0), Vector3(0, 1.15, -0.3), dark_m)
@@ -315,6 +319,8 @@ static func build_unit(root: Node3D, kind: String, tc: Color) -> Dictionary:
 			else:
 				box(body, Vector3(0.1, 0.12, 0.8), Vector3(0.3, 0.85, 0.35), dark_m)
 				out["muzzle"] = marker(body, Vector3(0.3, 0.85, 0.8))
+		"scout":
+			ok = model(body, "chars/character-soldier.glb", 1.3, Vector3.ZERO, 0.0, tc, true)
 		"buggy":
 			ok = model(body, "cars/race-future.glb", 2.7, Vector3.ZERO, 0.0, tc)
 			var gun := marker(body, Vector3(0, 1.0, -0.3))

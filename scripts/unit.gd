@@ -62,6 +62,11 @@ var hurt_t := 0.0            # seconds since the last hit (counts down in _think
 var threat = null            # last unit that hit us (change #11 cover)
 var cover_t := 0.0           # cooldown after a cover move (counts down in _think)
 var cover_moves := 0         # how many cover moves this unit made (tests / debug)
+var scout_wait := 0.0        # seconds the scout leaves itself alone after a player order (change #20)
+var scout_threats := []      # recent danger spots: {"p": Vector3, "t": game time}
+var scout_told := {}         # enemy building ids already reported
+var scout_msg_t := 0.0
+var scout_fled := 0          # flee legs made (tests / debug)
 var cover_resume = null      # amove goal to resume after a cover move (null = none)
 
 
@@ -121,6 +126,7 @@ func _physics_process(delta: float) -> void:
 # ---------------------------------------------------------------- orders
 
 func cmd_move(p: Vector3, append := false) -> void:
+	scout_wait = 8.0
 	retreating = false
 	cover_resume = null
 	if append and order in ["move", "amove"]:
@@ -144,6 +150,7 @@ func cmd_attack(t) -> void:
 
 
 func cmd_amove(p: Vector3, append := false) -> void:
+	scout_wait = 8.0
 	retreating = false
 	cover_resume = null
 	if weapon == "":
@@ -183,6 +190,7 @@ func _next_waypoint() -> void:
 
 
 func cmd_stop() -> void:
+	scout_wait = 8.0
 	retreating = false
 	cover_resume = null
 	waypoints.clear()
@@ -272,6 +280,9 @@ func _think() -> void:
 	hurt_t -= 0.25
 	if retreating and order != "move":
 		retreating = false
+	if kind == "scout":
+		_scout_think()
+		return
 	if _should_retreat():
 		_retreat()
 		return
@@ -290,6 +301,105 @@ func _think() -> void:
 			guard = position
 	if weapon != "" and target == null and (order == "idle" or order == "amove"):
 		target = G.find_enemy(team, position, sight_now(), team == G.PLAYER)
+
+
+## Change #20 auto-scout. Never fights. Hurt: goes home and heals. Enemy near: runs away (out of sight,
+## remembers the spot and avoids it for a while). Otherwise: walks to the longest-unseen part of the map.
+## Any player order pauses this for a few seconds (orders win).
+func _scout_think() -> void:
+	scout_wait -= 0.25
+	scout_msg_t -= 0.25
+	hurt_t -= 0.25
+	if retreating and order != "move":
+		retreating = false
+	var hb = _home_base()
+	if hp < max_hp * 0.8:
+		if hb != null and position.distance_to(hb.position) > 9.0:
+			if not retreating:
+				_retreat()
+		elif order == "idle" and hurt_t <= 0.0:
+			hp = minf(max_hp, hp + max_hp * REPAIR_RATE * 0.25 * 3.0)
+		return
+	_scout_report()
+	if scout_wait > 0.0:
+		return
+	var foe = G.find_enemy(team, position, SCOUT_FEAR, false)
+	if foe != null:
+		scout_threats.append({"p": foe.position, "t": G.time})
+		if scout_threats.size() > 8:
+			scout_threats.pop_front()
+		var away: Vector3 = position - foe.position
+		away.y = 0.0
+		if away.length() < 0.1:
+			away = Vector3(1.0, 0.0, 0.0)
+		var goal: Vector3 = position + away.normalized() * 30.0
+		goal.x = clampf(goal.x, 4.0, G.MAP - 4.0)
+		goal.z = clampf(goal.z, 4.0, G.MAP - 4.0)
+		scout_fled += 1
+		_begin(goal, false)
+		return
+	if order == "idle":
+		_begin(_scout_pick(), false)
+
+
+const SCOUT_FEAR := 20.0
+const SCOUT_MEMORY := 40.0
+
+## Picks the coarse map cell that was seen longest ago (never = oldest), minus a distance cost, skipping danger spots.
+func _scout_pick() -> Vector3:
+	var best := position
+	var best_s := -INF
+	for cz in G.XC:
+		for cx in G.XC:
+			var c := Vector3((cx + 0.5) * G.XCELL, 0.0, (cz + 0.5) * G.XCELL)
+			if not _walkable(c):
+				continue
+			var bad := false
+			for th in scout_threats:
+				if G.time - float(th["t"]) < SCOUT_MEMORY and c.distance_to(th["p"]) < SCOUT_FEAR + 12.0:
+					bad = true
+			if bad:
+				continue
+			var seen_t: float = G.explored[cz * G.XC + cx] if G.explored.size() == G.XC * G.XC else -1.0
+			var age: float = 600.0 if seen_t < 0.0 else G.time - seen_t
+			var s: float = minf(age, 600.0) - c.distance_to(position) * 0.4 + randf() * 8.0
+			if s > best_s:
+				best_s = s
+				best = c
+	return best
+
+
+## Short messages for the player's scouts: enemy buildings (once each) and enemy groups (rate limited).
+func _scout_report() -> void:
+	if team != G.PLAYER or G.hud == null:
+		return
+	for b in G.buildings:
+		if b.team != team and b.alive and not scout_told.has(b.get_instance_id()) \
+				and b.edge_dist(position) <= sight_now():
+			scout_told[b.get_instance_id()] = true
+			G.hud.message("Scout: enemy %s spotted in the %s" % [b.stats["name"], _compass(b.position)], Color(0.6, 0.9, 1.0))
+			G.hud.ping_minimap(b.position)
+			return
+	if scout_msg_t > 0.0:
+		return
+	var n := 0
+	var at := Vector3.ZERO
+	for u in G.units_near(position, sight_now()):
+		if u.team != team and u.alive and u.weapon != "":
+			n += 1
+			at = u.position
+	if n >= 2:
+		scout_msg_t = 25.0
+		G.hud.message("Scout: %d enemy units in the %s" % [n, _compass(at)], Color(0.6, 0.9, 1.0))
+		G.hud.ping_minimap(at)
+
+
+func _compass(p: Vector3) -> String:
+	var ns := "north" if p.z < G.MAP * 0.38 else ("south" if p.z > G.MAP * 0.62 else "")
+	var ew := "west" if p.x < G.MAP * 0.38 else ("east" if p.x > G.MAP * 0.62 else "")
+	if ns == "" and ew == "":
+		return "centre"
+	return ns + ("-" if ns != "" and ew != "" else "") + ew
 
 
 func _do_idle(delta: float) -> void:
