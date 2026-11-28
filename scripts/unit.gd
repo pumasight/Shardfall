@@ -68,6 +68,7 @@ var scout_wait := 0.0        # seconds the scout leaves itself alone after a pla
 var scout_threats := []      # recent danger spots: {"p": Vector3, "t": game time}
 var scout_told := {}         # enemy building ids already reported
 var scout_msg_t := 0.0
+var flying := false          # change #40: air units ignore terrain, units and buildings on the ground
 var scout_fled := 0          # flee legs made (tests / debug)
 var cover_resume = null      # amove goal to resume after a cover move (null = none)
 
@@ -87,6 +88,7 @@ func init(k: String, t: int) -> void:
 	rof = stats["rof"]
 	radius = stats["radius"]
 	armor = stats["armor"]
+	flying = stats.get("air", false)
 	height = 1.9 if armor == "infantry" else 2.2
 	turn_rate = 10.0 if armor == "infantry" else 4.0
 	var parts = Models.build_unit(self, k, G.TEAM_COLORS[t])
@@ -297,7 +299,7 @@ func _think() -> void:
 	hurt_t -= 0.25
 	if retreating and order != "move":
 		retreating = false
-	if kind == "scout":
+	if kind == "scout" or kind == "airscout":
 		_scout_think()
 		return
 	if _should_retreat():
@@ -352,6 +354,8 @@ func _scout_think() -> void:
 	if scout_wait > 0.0:
 		return
 	var foe = G.find_enemy(team, position, SCOUT_FEAR, false)
+	if foe != null and flying and foe.get("weapon") in [null, ""]:
+		foe = null   # the air scout only fears armed units (unarmed ones and buildings are ignored)
 	if foe != null:
 		scout_threats.append({"p": foe.position, "t": G.time})
 		if scout_threats.size() > 8:
@@ -614,6 +618,14 @@ func _on_die() -> void:
 # ---------------------------------------------------------------- movement
 
 func _set_path(p: Vector3) -> void:
+	if flying:
+		path = PackedVector3Array([Vector3(clampf(p.x, 0.5, G.MAP - 0.5), 0.0, clampf(p.z, 0.5, G.MAP - 0.5))])
+		back_t = 0.0
+		blocked_t = 0.0
+		path_i = 0
+		stuck_t = 0.0
+		last_pos = position
+		return
 	path = G.find_path(position, p, minf(radius, 1.2))
 	back_t = 0.0
 	blocked_t = 0.0
@@ -707,6 +719,8 @@ func _forward() -> Vector3:
 
 ## The center and (for bigger units) points around the hull must be on open ground.
 func _walkable(p: Vector3) -> bool:
+	if flying:
+		return p.x > 0.5 and p.z > 0.5 and p.x < G.MAP - 0.5 and p.z < G.MAP - 0.5
 	if p.x < 0.5 or p.z < 0.5 or p.x > G.MAP - 0.5 or p.z > G.MAP - 0.5:
 		return false
 	if not G.is_open(G.cell_of(p)):
@@ -753,9 +767,11 @@ func _try_move(v: Vector3, slide: bool = true) -> bool:
 
 
 func _separate(delta: float) -> void:
+	if flying:
+		return
 	var push := Vector3.ZERO
 	for o in G.units_near(position, radius + 2.0):
-		if o == self:
+		if o == self or o.flying:
 			continue
 		var off: Vector3 = position - o.position
 		off.y = 0.0
@@ -777,7 +793,7 @@ func _effects(delta: float) -> void:
 	anim_t += delta
 	_update_chevron()
 	if armor == "infantry":
-		body.position.y = absf(sin(anim_t * 9.0)) * 0.12 if moving else 0.0
+		body.position.y = (5.0 + sin(anim_t * 3.0) * 0.4) if flying else (absf(sin(anim_t * 9.0)) * 0.12 if moving else 0.0)
 	if turret != null and target == null:
 		turret.rotation.y = lerp_angle(turret.rotation.y, 0.0, minf(1.0, 3.0 * delta))
 	if cargo_vis != null:

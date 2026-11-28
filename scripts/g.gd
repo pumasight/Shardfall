@@ -32,6 +32,10 @@ const UNITS := {
 		"dmg": 36.0, "rof": 1.7, "weapon": "shell", "armor": "vehicle", "radius": 1.5, "from": "factory"},
 	"scout": {"name": "Scout", "cost": 60, "time": 3.0, "hp": 35, "speed": 11.0, "range": 0.0, "sight": 11.0,
 		"dmg": 0.0, "rof": 1.0, "weapon": "", "armor": "infantry", "radius": 0.5, "from": "barracks"},
+	# Change #40 aerial scout: flies over everything, no weapon, big sight, dies fast, avoids armed enemies.
+	"airscout": {"name": "Air Scout", "cost": 40, "time": 3.0, "hp": 18, "speed": 16.0, "range": 0.0, "sight": 28.0,
+		"dmg": 0.0, "rof": 1.0, "weapon": "", "armor": "infantry", "radius": 0.5, "from": "factory", "air": true,
+		"hint": "sees far, can't fight, dies fast"},
 	# Change #13 sensor: no weapon, far sight. Its sight reveals enemies to every friendly unit (shared vision).
 	"sensor": {"name": "Sensor Drone", "cost": 150, "time": 5.0, "hp": 45, "speed": 9.0, "range": 0.0, "sight": 34.0,
 		"dmg": 0.0, "rof": 1.0, "weapon": "", "armor": "infantry", "radius": 0.9, "from": "factory",
@@ -63,7 +67,7 @@ const POPUP_RISE_TIME := 0.5
 const POPUP_HIDE_AFTER := 5.0
 
 const BUILD_ORDER := ["power", "refinery", "barracks", "factory", "turret", "popup"]
-const UNIT_ORDER := ["trooper", "rocket", "scout", "sensor", "buggy", "tank", "mortar", "harvester"]
+const UNIT_ORDER := ["trooper", "rocket", "scout", "airscout", "sensor", "buggy", "tank", "mortar", "harvester"]
 
 ## Damage multiplier by weapon, then by armor: rifles shred infantry, rockets crack armor.
 const DAMAGE := {

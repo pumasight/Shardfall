@@ -951,6 +951,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "survival":
 		_survival_test()
 		return
+	if test_mode == "airscout":
+		_airscout_test()
+		return
 	if test_mode == "scout":
 		_scout_test()
 		return
@@ -1195,6 +1198,52 @@ func _ranged_test() -> void:
 	var ok: bool = hit and (not _scn["near_in"]) and _scn["far_in"]
 	print("RANGED %s hit=%s near_blocked=%s far_in_reach=%s" % ["PASS" if ok else "FAIL", hit, not _scn["near_in"], _scn["far_in"]])
 	get_tree().quit()
+
+## SHARDFALL_TEST=airscout (change #40): an Air Scout and a ground Scout explore for 120 s from the same spot.
+## The flyer must cover more ground (distinct coarse cells its position visited), stay alive, flee from an
+## armed enemy trooper and ignore an unarmed harvester.
+func _airscout_test() -> void:
+	if _scn.is_empty():
+		var base = G.nearest_building(G.PLAYER, "", Vector3(18.0, 0.0, 153.0))
+		var bp: Vector3 = base.position if base != null else Vector3(18.0, 0.0, 153.0)
+		var a = spawn_unit("airscout", G.PLAYER, bp + Vector3(12.0, 0.0, -6.0))
+		var s = spawn_unit("scout", G.PLAYER, bp + Vector3(12.0, 0.0, -9.0))
+		_scn = {"a": a, "s": s, "t0": G.time, "va": {}, "vs": {}}
+		return
+	var a = _scn["a"]
+	var s = _scn["s"]
+	if not is_instance_valid(a) or not a.alive:
+		print("AIRSCOUT FAIL flyer died")
+		get_tree().quit()
+		return
+	var ca := Vector2i(int(a.position.x / G.XCELL), int(a.position.z / G.XCELL))
+	_scn["va"][ca] = true
+	if is_instance_valid(s) and s.alive:
+		_scn["vs"][Vector2i(int(s.position.x / G.XCELL), int(s.position.z / G.XCELL))] = true
+	if G.time - _scn["t0"] < 120.0:
+		return
+	a.scout_wait = 0.0
+	var f0: int = a.scout_fled
+	var e = spawn_unit("trooper", G.ENEMY, a.position + Vector3(12.0, 0.0, 0.0))
+	G.rebuild_hash()
+	a._scout_think()
+	var fled_armed: bool = a.scout_fled == f0 + 1
+	e.free()
+	G.units.erase(e)
+	a.scout_wait = 0.0
+	f0 = a.scout_fled
+	var h = spawn_unit("harvester", G.ENEMY, a.position + Vector3(12.0, 0.0, 0.0))
+	G.rebuild_hash()
+	a._scout_think()
+	var ignored_unarmed: bool = a.scout_fled == f0
+	h.free()
+	G.units.erase(h)
+	var na: int = _scn["va"].size()
+	var ns: int = _scn["vs"].size()
+	var ok: bool = na > ns and fled_armed and ignored_unarmed and a.flying
+	print("AIRSCOUT %s cells_air=%d cells_ground=%d fled_armed=%s ignored_unarmed=%s hp=%.0f" % ["PASS" if ok else "FAIL", na, ns, fled_armed, ignored_unarmed, a.hp])
+	get_tree().quit()
+
 
 ## SHARDFALL_TEST=scout: one scout, no orders, 240 s of game time. It must stay alive and the share of coarse
 ## map cells ever seen (by anyone) must grow past 40%. Also checks enemy units ignore it beyond G.SCOUT_STEALTH.

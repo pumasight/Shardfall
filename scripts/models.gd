@@ -122,6 +122,10 @@ static func _prim_unit(root: Node3D, kind: String, tc: Color) -> Dictionary:
 			capsule(body, 0.18, 0.9, Vector3(0, 0.55, 0), team_m)
 			ball(body, 0.16, Vector3(0, 1.1, 0), dark_m, 10)
 			body.scale = Vector3.ONE * 1.1
+		"airscout":
+			box(body, Vector3(0.5, 0.15, 0.9), Vector3(0, 0.5, 0), team_m)
+			box(body, Vector3(1.8, 0.05, 0.25), Vector3(0, 0.6, 0), dark_m)
+			ball(body, 0.18, Vector3(0, 0.62, 0.3), dark_m, 8)
 		"sensor":
 			box(body, Vector3(0.7, 0.2, 0.7), Vector3(0, 0.4, 0), team_m)
 			ball(body, 0.3, Vector3(0, 0.8, 0), dark_m, 10)
