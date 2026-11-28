@@ -64,6 +64,25 @@ const LEVELS := {
 		],
 		"par_minutes": 10,
 	},
+	4: {
+		"id": 4,
+		"name": "Right Tool",
+		"lesson": "Rockets reach further and hit harder per shot. Troopers are cheap bodies. Pick the unit for the job.",
+		"unlocks": ["power", "refinery", "barracks", "factory", "harvester", "trooper", "rocket", "tank"],
+		"money": [1500, 600],
+		"start": {
+			"buildings": [["hq", 0, [14, 74]], ["power", 0, [20, 75]], ["refinery", 0, [13, 68]], ["barracks", 0, [24, 66]], ["hq", 1, [78, 18]]],
+			"units": [["harvester", 0, [46, 146]], ["trooper", 0, [46, 139]], ["rocket", 0, [48, 139]], ["trooper", 1, [150, 64]], ["rocket", 1, [148, 66]]],
+		},
+		"win": {"type": "destroy_enemy_buildings"},
+		"lose": {"type": "no_buildings_left"},
+		"hints": [
+			"Rocket Troopers reach 15 m, Troopers 11 m. Use the longer reach to hit from behind cover.",
+			"Shift + right-click on the ground queues waypoints. Selected units visit the points in order.",
+			"Battle Tanks are slow but tough. Rockets and tanks both hurt them; troopers mostly die.",
+		],
+		"par_minutes": 10,
+	},
 }
 
 
