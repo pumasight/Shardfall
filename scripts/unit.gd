@@ -35,6 +35,7 @@ var moving := false
 var anim_t := 0.0
 var smoke_t := 0.0
 var dust_t := 0.0
+var waypoints: Array = []   # queued legs after the current move/attack-move: {"p": Vector3, "a": bool}
 
 # harvester state
 var cargo := 0.0
@@ -101,16 +102,16 @@ func _physics_process(delta: float) -> void:
 
 # ---------------------------------------------------------------- orders
 
-func cmd_move(p: Vector3) -> void:
-	order = "move"
-	target = null
-	chasing = false
-	hstate = ""
-	goal = p
-	_set_path(p)
+func cmd_move(p: Vector3, append := false) -> void:
+	if append and order in ["move", "amove"]:
+		waypoints.append({"p": p, "a": false})
+		return
+	waypoints.clear()
+	_begin(p, false)
 
 
 func cmd_attack(t) -> void:
+	waypoints.clear()
 	if weapon == "":
 		cmd_move(t.position)
 		return
@@ -120,18 +121,40 @@ func cmd_attack(t) -> void:
 	repath_t = 0.0
 
 
-func cmd_amove(p: Vector3) -> void:
+func cmd_amove(p: Vector3, append := false) -> void:
 	if weapon == "":
-		cmd_move(p)
+		cmd_move(p, append)
 		return
-	order = "amove"
+	if append and order in ["move", "amove"]:
+		waypoints.append({"p": p, "a": true})
+		return
+	waypoints.clear()
+	_begin(p, true)
+
+
+## Starts a move (or attack-move) to p without touching the waypoint queue.
+func _begin(p: Vector3, amove: bool) -> void:
+	order = "amove" if amove else "move"
 	target = null
 	chasing = false
+	hstate = ""
 	goal = p
 	_set_path(p)
 
 
+## Called when the current leg is reached: start the next queued waypoint, or go idle.
+func _next_waypoint() -> void:
+	if waypoints.is_empty():
+		order = "idle"
+		guard = position
+		htimer = 1.0
+		return
+	var w: Dictionary = waypoints.pop_front()
+	_begin(w["p"], w["a"])
+
+
 func cmd_stop() -> void:
+	waypoints.clear()
 	order = "idle"
 	target = null
 	path = PackedVector3Array()
@@ -141,6 +164,7 @@ func cmd_stop() -> void:
 
 
 func cmd_return(r) -> void:
+	waypoints.clear()
 	if kind != "harvester":
 		cmd_move(r.position)
 		return
@@ -151,6 +175,7 @@ func cmd_return(r) -> void:
 
 
 func start_harvest(c) -> void:
+	waypoints.clear()
 	if kind != "harvester":
 		if c != null:
 			cmd_move(c.position)
@@ -206,9 +231,7 @@ func _do_idle(delta: float) -> void:
 
 func _do_move(delta: float) -> void:
 	if _follow(delta):
-		order = "idle"
-		guard = position
-		htimer = 1.0
+		_next_waypoint()
 
 
 func _do_attack(delta: float) -> void:
@@ -236,8 +259,7 @@ func _do_amove(delta: float) -> void:
 		chasing = false
 		_set_path(goal)
 	if _follow(delta):
-		order = "idle"
-		guard = position
+		_next_waypoint()
 
 
 func _chase(delta: float) -> void:

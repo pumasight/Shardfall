@@ -501,9 +501,10 @@ func _unhandled_input(ev) -> void:
 					_try_place()
 					return
 				if mode == "amove":
-					group_order(_sel_units(), ground_at(ev.position), true)
+					group_order(_sel_units(), ground_at(ev.position), true, ev.shift_pressed)
 					G.fx.marker(ground_at(ev.position), Color(1.0, 0.4, 0.3))
-					mode = ""
+					if not ev.shift_pressed:
+						mode = ""
 					return
 				mouse_down = true
 				dragging = false
@@ -664,7 +665,7 @@ func _right_click(sp: Vector2) -> void:
 		else:
 			movers.append(u)
 	if not movers.is_empty():
-		group_order(movers, gp, false)
+		group_order(movers, gp, false, Input.is_key_pressed(KEY_SHIFT))
 	G.fx.marker(gp, Color(0.4, 1.0, 0.5))
 
 
@@ -675,7 +676,7 @@ func order_move_to(p: Vector3) -> void:
 
 
 ## Spread a group into a loose block so they don't all fight over one spot.
-func group_order(units: Array, p: Vector3, amove: bool) -> void:
+func group_order(units: Array, p: Vector3, amove: bool, append := false) -> void:
 	var n := units.size()
 	if n == 0:
 		return
@@ -696,9 +697,9 @@ func group_order(units: Array, p: Vector3, amove: bool) -> void:
 		if n > 1:
 			dest = p + right * (col - (cols - 1) * 0.5) * 3.2 - fwd * row * 3.2
 		if amove:
-			units[i].cmd_amove(dest)
+			units[i].cmd_amove(dest, append)
 		else:
-			units[i].cmd_move(dest)
+			units[i].cmd_move(dest, append)
 
 
 func selection_text() -> String:
@@ -852,6 +853,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "salvage":
 		_salvage_test()
 		return
+	if test_mode == "waypoints":
+		_waypoint_test()
+		return
 	if test_mode == "play":
 		for step in [[2, "barracks"], [12, "power"], [25, "factory"], [110, "turret"], [200, "power"], [260, "refinery"]]:
 			var key := "%s@%d" % [step[1], step[0]]
@@ -880,6 +884,45 @@ var _steer := {}
 
 ## Drives a tank and a harvester around the player's HQ and power plant, and measures
 ## sideways sliding (movement direction vs. the way the vehicle points).
+var _wp := {}
+
+## SHARDFALL_TEST=waypoints: queue three legs (move, shift-move, shift-attack-move) and check the unit
+## starts them in order (its goal changes to each point in turn) and ends idle at the last one.
+func _waypoint_test() -> void:
+	if _wp.is_empty():
+		for u in G.units:
+			if u.team == G.PLAYER:
+				u.cmd_stop()
+		var t = spawn_unit("tank", G.PLAYER, Vector3(18.0, 0.0, 153.0))
+		var pts := [Vector3(30.0, 0.0, 153.0), Vector3(52.0, 0.0, 153.0), Vector3(52.0, 0.0, 140.0)]
+		t.cmd_move(pts[0])
+		t.cmd_move(pts[1], true)
+		t.cmd_amove(pts[2], true)
+		_wp = {"u": t, "pts": pts, "seen": [], "t0": test_t}
+		print("WAYPOINTS queued=%d order=%s" % [t.waypoints.size() + 1, t.order])
+		return
+	var u = _wp["u"]
+	if not is_instance_valid(u) or not u.alive:
+		print("WAYPOINTS FAIL unit died at t=%d seen=%d" % [int(test_t), _wp["seen"].size()])
+		get_tree().quit()
+		return
+	var seen: Array = _wp["seen"]
+	if seen.is_empty() or u.goal.distance_to(seen[seen.size() - 1]) > 0.01:
+		seen.append(u.goal)
+	var pts: Array = _wp["pts"]
+	if u.order == "idle" and u.waypoints.is_empty():
+		var in_order := seen.size() == pts.size()
+		for i in range(mini(seen.size(), pts.size())):
+			in_order = in_order and seen[i].distance_to(pts[i]) < 0.01
+		var at_end: bool = u.position.distance_to(pts[pts.size() - 1]) < 4.0
+		var ok: bool = in_order and at_end
+		print("WAYPOINTS %s legs_in_order=%s ended_at_last=%s pos=(%.1f,%.1f) t=%.1f" % ["PASS" if ok else "FAIL", in_order, at_end, u.position.x, u.position.z, test_t])
+		get_tree().quit()
+	elif test_t - _wp["t0"] > 90.0:
+		print("WAYPOINTS FAIL timeout seen=%d order=%s queue=%d pos=(%.1f,%.1f)" % [seen.size(), u.order, u.waypoints.size(), u.position.x, u.position.z])
+		get_tree().quit()
+
+
 func _steer_test() -> void:
 	if _steer.is_empty():
 		_steer = {"units": [], "prev": [], "slip": [], "backs": [], "done": []}

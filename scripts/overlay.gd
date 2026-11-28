@@ -44,6 +44,21 @@ func _draw() -> void:
 				var sb := cam.unproject_position(b)
 				draw_line(sa, sb, Color(0.4, 1.0, 0.5, 0.8), 2.0)
 				draw_circle(sb, 5.0, Color(0.4, 1.0, 0.5, 0.9))
+	for e in main.selected:
+		var wps = e.get("waypoints") if is_instance_valid(e) else null
+		if not (wps is Array) or wps.is_empty():
+			continue
+		var prev: Vector3 = e.position
+		var pts: Array = [e.goal] if e.order == "move" or e.order == "amove" else []
+		for w in wps:
+			pts.append(w["p"])
+		for p in pts:
+			if not cam.is_position_behind(prev) and not cam.is_position_behind(p):
+				var sa := cam.unproject_position(prev)
+				var sb := cam.unproject_position(p)
+				draw_line(sa, sb, Color(0.6, 0.85, 1.0, 0.7), 1.5)
+				draw_circle(sb, 4.0, Color(0.6, 0.85, 1.0, 0.9))
+			prev = p
 	if main.dragging:
 		var r := Rect2(main.drag_start, get_local_mouse_position() - main.drag_start).abs()
 		draw_rect(r, Color(0.3, 1.0, 0.4, 0.12))
