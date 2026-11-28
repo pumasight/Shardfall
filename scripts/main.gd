@@ -39,6 +39,7 @@ var last_seen := {}  # unit id -> {unit, pos, t, node, mat}
 var end_t := 1.0
 var rng := RandomNumberGenerator.new()
 var level := {}  # campaign level data; empty = skirmish map
+var hint_next := 0  # index of the next campaign hint to show
 
 # self-test / screenshot support (environment variables, used by the developer)
 var test_mode := ""
@@ -363,6 +364,7 @@ func _physics_process(delta: float) -> void:
 	G.rebuild_hash()
 	if not G.game_over and not G.paused:
 		G.tick(delta * G.sim_speed)
+		_level_hints()
 		fog_t -= delta
 		if fog_t <= 0.0:
 			fog_t = 0.2
@@ -445,6 +447,14 @@ func _spotted(eyes: Array, p: Vector3, extra: float) -> bool:
 		if p.distance_squared_to(e[0]) <= r * r:
 			return true
 	return false
+
+
+## Campaign hints: one pop-up at 0 s, 60 s and 120 s of game time. Uses sim time, so pause holds them.
+func _level_hints() -> void:
+	var hints: Array = level.get("hints", [])
+	if hint_next < hints.size() and G.time >= hint_next * 60.0:
+		hud.show_hint(hints[hint_next])
+		hint_next += 1
 
 
 func _check_end() -> void:

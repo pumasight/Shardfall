@@ -32,6 +32,9 @@ var msgs: VBoxContainer
 var minimap
 var help_panel: PanelContainer
 var help_t := 25.0
+var hint_panel: PanelContainer   # campaign hint pop-up, created on first use
+var hint_lbl: Label
+var hint_t := 0.0
 var chip: Label   # control-mode chip: STRATEGIC / AUTOPILOT / DIRECT: <squad>
 var end_panel: PanelContainer
 var end_lbl: Label
@@ -180,6 +183,10 @@ func _process(delta: float) -> void:
 		l.modulate.a = clampf(t, 0.0, 1.0)
 		if t <= 0.0:
 			l.queue_free()
+	if hint_panel != null and hint_panel.visible:
+		hint_t -= delta
+		if hint_t <= 0.0:
+			hint_panel.visible = false
 	if help_t > 0.0:
 		help_t -= delta
 		if help_t <= 0.0:
@@ -206,6 +213,32 @@ func message(text: String, col: Color = Color.WHITE) -> void:
 		G.sfx.play("blip", null, -12.0)
 	if msgs.get_child_count() > 6:
 		msgs.get_child(0).queue_free()
+
+
+## Campaign hint pop-up (top centre). Click it to dismiss; it also fades after 20 s.
+func show_hint(text: String) -> void:
+	if hint_panel == null:
+		hint_panel = PanelContainer.new()
+		hint_panel.anchor_left = 0.5
+		hint_panel.anchor_right = 0.5
+		hint_panel.offset_left = -300
+		hint_panel.offset_right = 300
+		hint_panel.offset_top = 70
+		hint_panel.add_theme_stylebox_override("panel", _style(Color(0.08, 0.1, 0.14, 0.92)))
+		hint_lbl = _label("", 18, Color(1.0, 0.95, 0.7))
+		hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+		hint_lbl.custom_minimum_size = Vector2(560, 0)
+		hint_panel.add_child(hint_lbl)
+		hint_panel.gui_input.connect(_on_hint_input)
+		add_child(hint_panel)
+	hint_lbl.text = "Hint: " + text
+	hint_panel.visible = true
+	hint_t = 20.0
+
+
+func _on_hint_input(ev: InputEvent) -> void:
+	if ev is InputEventMouseButton and ev.pressed:
+		hint_panel.visible = false
 
 
 func toggle_help() -> void:
