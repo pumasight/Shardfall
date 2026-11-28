@@ -175,7 +175,12 @@ func _attack() -> void:
 	wave_n += 1
 	wave_t = maxf(55.0, 100.0 - wave_n * 6.0)
 	# From wave 2 on, a few units hunt the player's nearest harvester first, then join the main push.
-	var hv = G.nearest_unit_of(G.PLAYER, "harvester", home) if wave_n >= 2 else null
+	# Sensors are hunted before harvesters: they expose the whole army (#13 cat and mouse).
+	var hv = null
+	if wave_n >= 2:
+		hv = G.nearest_unit_of(G.PLAYER, "sensor", home)
+		if hv == null:
+			hv = G.nearest_unit_of(G.PLAYER, "harvester", home)
 	var hunters := 2 + (1 if wave_n >= 4 else 0)
 	for i in group.size():
 		var u = group[i]
