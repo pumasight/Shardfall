@@ -542,6 +542,9 @@ func _do_harvest(delta: float) -> void:
 					_go_return()
 				else:
 					_next_crystal()
+				# Re-pathing alone picks the same route into the same jam (the loop seen in change10_play.log).
+				# Back out for a moment first; _follow re-paths from the new spot when back_t runs out.
+				back_t = 1.5
 				return
 	match hstate:
 		"to_field":
