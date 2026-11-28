@@ -7,6 +7,7 @@ const CrystalScript = preload("res://scripts/crystal.gd")
 const FxScript = preload("res://scripts/fx.gd")
 const CamScript = preload("res://scripts/rts_camera.gd")
 const HudScript = preload("res://scripts/hud.gd")
+const VignetteScript = preload("res://scripts/vignette.gd")
 const AiScript = preload("res://scripts/ai.gd")
 const SfxScript = preload("res://scripts/sfx.gd")
 const Models = preload("res://scripts/models.gd")
@@ -63,6 +64,7 @@ func _ready() -> void:
 	G.cam = cam
 	_make_map()
 	_make_bases()
+	add_child(VignetteScript.new())
 	hud = HudScript.new()
 	hud.main = self
 	add_child(hud)
