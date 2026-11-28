@@ -145,6 +145,14 @@ static func _prim_unit(root: Node3D, kind: String, tc: Color) -> Dictionary:
 			cyl(tur, 0.11, 2.2, Vector3(0, 0.35, 1.8), steel_m, Vector3(PI / 2, 0, 0))
 			out["turret"] = tur
 			out["muzzle"] = marker(tur, Vector3(0, 0.35, 2.9))
+		"mortar":
+			box(body, Vector3(0.6, 0.7, 3.0), Vector3(1.1, 0.4, 0), dark_m)
+			box(body, Vector3(0.6, 0.7, 3.0), Vector3(-1.1, 0.4, 0), dark_m)
+			box(body, Vector3(1.9, 0.5, 2.6), Vector3(0, 0.85, 0), team_m)
+			var mt := marker(body, Vector3(0, 1.2, -0.2))
+			cyl(mt, 0.28, 2.0, Vector3(0, 0.7, 0.7), steel_m, Vector3(-1.0, 0, 0))
+			out["turret"] = mt
+			out["muzzle"] = marker(mt, Vector3(0, 1.45, 1.45))
 		"harvester":
 			var hm := mat(Color(0.8, 0.62, 0.18), 0.3, 0.6)
 			box(body, Vector3(0.6, 0.9, 3.8), Vector3(1.2, 0.45, 0), dark_m)

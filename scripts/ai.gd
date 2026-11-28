@@ -77,6 +77,20 @@ func _produce() -> void:
 		G.queue_unit(T, "sensor")
 
 
+	# Change #15: a few mortars late in the game; they only fire at what the AI's own units can see.
+	if t > 420.0 and randf() < 0.03 and G.queues[T]["factory"].count("mortar") == 0 \
+			and _count_kind("mortar") < 1 + wave_n / 3 and _count_kind("mortar") < 3 and G.can_train(T, "mortar"):
+		G.queue_unit(T, "mortar")
+
+
+func _count_kind(k: String) -> int:
+	var n := 0
+	for u in G.units:
+		if u.team == T and u.alive and u.kind == k:
+			n += 1
+	return n
+
+
 func _sensors_alive() -> int:
 	var n := 0
 	for u in G.units:

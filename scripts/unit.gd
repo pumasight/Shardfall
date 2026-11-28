@@ -24,6 +24,7 @@ var muzzle: Node3D
 var cargo_vis: Node3D
 
 var order := "idle"          # idle, move, attack, amove, harvest
+var min_reach := 0.0         # change #15: artillery cannot fire at targets closer than this
 var deployed := false        # change #13: sensor deployed (sees farther, cannot move)
 var target = null
 var goal := Vector3.ZERO
@@ -80,6 +81,7 @@ func init(k: String, t: int) -> void:
 	speed = stats["speed"]
 	weapon = stats["weapon"]
 	reach = stats["range"]
+	min_reach = stats.get("minrange", 0.0)
 	sight = stats["sight"]
 	dmg = stats["dmg"]
 	rof = stats["rof"]
@@ -254,7 +256,8 @@ func reach_to(t) -> float:
 
 
 func in_reach(t) -> bool:
-	return t.edge_dist(position) <= reach_to(t)
+	var d: float = t.edge_dist(position)
+	return d <= reach_to(t) and d >= min_reach
 
 
 ## Sight, extended on raised ground (any level above 0).
@@ -318,7 +321,14 @@ func _think() -> void:
 		var reach := sight_now()
 		if team == G.PLAYER:
 			reach = maxf(reach, G.SHARED_REACH)
-		target = G.find_enemy(team, position, reach, team == G.PLAYER)
+		if min_reach > 0.0:
+			# Artillery picks anything its team can see out to full range (player: fog; AI: a friendly unit's eyes).
+			reach = G.UNITS[kind]["range"]
+			target = G.find_enemy(team, position, reach, team == G.PLAYER)
+			if target != null and team != G.PLAYER and not G.team_sees(team, target.position):
+				target = null
+		else:
+			target = G.find_enemy(team, position, reach, team == G.PLAYER)
 
 
 ## Change #20 auto-scout. Never fights. Hurt: goes home and heals. Enemy near: runs away (out of sight,
@@ -471,6 +481,18 @@ func _do_amove(delta: float) -> void:
 
 func _chase(delta: float) -> void:
 	chasing = true
+	if min_reach > 0.0 and target.edge_dist(position) < min_reach:
+		# Too close for artillery: back away until the target is inside the firing band again.
+		var away: Vector3 = position - target.position
+		away.y = 0.0
+		if away.length() < 0.1:
+			away = Vector3(1.0, 0.0, 0.0)
+		repath_t -= delta
+		if repath_t <= 0.0:
+			repath_t = 0.7
+			_set_path(position + away.normalized() * (min_reach + 4.0))
+		_follow(delta)
+		return
 	repath_t -= delta
 	if repath_t <= 0.0 or path_i >= path.size():
 		repath_t = 0.7

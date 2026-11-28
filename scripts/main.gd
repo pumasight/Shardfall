@@ -952,6 +952,8 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "sensor":
 		_sensor_test()
 		return
+	if test_mode == "ranged":
+		_ranged_test()
 	if test_mode == "cover":
 		_cover_test()
 		return
@@ -1108,6 +1110,32 @@ func _sensor_test() -> void:
 	if not hit and G.time - _scn["t0"] < 60.0:
 		return
 	print("SENSOR %s gap=%.1f hit=%s deployed_still=%s deploy_ok=%s" % ["PASS" if ok else "FAIL", _scn["gap"], hit, still, _scn["deploy_ok"]])
+	get_tree().quit()
+
+## Change #15 SHARDFALL_TEST=ranged: a mortar cannot see a trooper 38 m away on its own (sight 12) and a trooper 6 m
+## away is inside its minimum range (in_reach false). A deployed sensor spots the far trooper, so the mortar must hit it.
+func _ranged_test() -> void:
+	if _scn.is_empty():
+		var base = G.nearest_building(G.PLAYER, "", Vector3(18.0, 0.0, 153.0))
+		var bp: Vector3 = base.position if base != null else Vector3(18.0, 0.0, 153.0)
+		var m = spawn_unit("mortar", G.PLAYER, bp + Vector3(12.0, 0.0, -6.0))
+		var near = spawn_unit("trooper", G.ENEMY, m.position + Vector3(0.0, 0.0, 8.0))
+		var near_in: bool = m.in_reach(near)
+		near.free()
+		G.units.erase(near)
+		var far = spawn_unit("trooper", G.ENEMY, m.position + Vector3(38.0, 0.0, 0.0))
+		var far_in: bool = m.in_reach(far)
+		var s = spawn_unit("sensor", G.PLAYER, m.position + Vector3(20.0, 0.0, 6.0))
+		s.set_deployed(true)
+		_scn = {"m": m, "far": far, "t0": G.time, "hp0": far.hp, "near_in": near_in, "far_in": far_in}
+		print("RANGED start min_range_blocks=%s far_in_reach=%s" % [not near_in, far_in])
+		return
+	var far = _scn["far"]
+	var hit: bool = (not is_instance_valid(far)) or (not far.alive) or far.hp < _scn["hp0"]
+	if not hit and G.time - _scn["t0"] < 90.0:
+		return
+	var ok: bool = hit and (not _scn["near_in"]) and _scn["far_in"]
+	print("RANGED %s hit=%s near_blocked=%s far_in_reach=%s" % ["PASS" if ok else "FAIL", hit, not _scn["near_in"], _scn["far_in"]])
 	get_tree().quit()
 
 ## SHARDFALL_TEST=scout: one scout, no orders, 240 s of game time. It must stay alive and the share of coarse

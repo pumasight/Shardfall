@@ -94,6 +94,12 @@ func fire(weapon: String, from: Vector3, target, dmg: float, shooter) -> void:
 			G.sfx.play("cannon", from, -2.0)
 			puff(from, 0.6, Color(0.6, 0.6, 0.6, 0.5), 0.7)
 			_projectile(from, target, aim, 75.0, dmg, weapon, shooter, team, false)
+		"mortar":
+			_flash(from, 0.8)
+			G.sfx.play("cannon", from, -4.0)
+			puff(from, 0.7, Color(0.6, 0.6, 0.6, 0.5), 0.8)
+			var land: Vector3 = target.position + Vector3(randf_range(-1.5, 1.5), 0.0, randf_range(-1.5, 1.5))
+			_projectile(from, target, land, 0.0, dmg, weapon, shooter, team, false)
 		"rocket":
 			_flash(from, 0.5)
 			G.sfx.play("rocket", from, -4.0)
@@ -111,6 +117,9 @@ func _projectile(from: Vector3, target, aim: Vector3, spd: float, dmg: float, we
 	p.shooter = shooter
 	p.team = team
 	p.homing = homing
+	if weapon == "mortar":
+		p.arc_from = from
+		p.dur = clampf(from.distance_to(aim) / 22.0, 1.0, 3.0)
 	var mi := MeshInstance3D.new()
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if homing:

@@ -36,6 +36,11 @@ const UNITS := {
 	"sensor": {"name": "Sensor Drone", "cost": 150, "time": 5.0, "hp": 45, "speed": 9.0, "range": 0.0, "sight": 34.0,
 		"dmg": 0.0, "rof": 1.0, "weapon": "", "armor": "infantry", "radius": 0.9, "from": "factory",
 		"hint": "sees far, can't fight"},
+	# Change #15 ranged: artillery. Very long range, arcing shell with splash, cannot fire inside minrange,
+	# slow reload, fragile, short own sight (it needs a spotter such as the Sensor Drone's shared vision).
+	"mortar": {"name": "Mortar Crawler", "cost": 700, "time": 10.0, "hp": 90, "speed": 4.0, "range": 46.0, "minrange": 12.0,
+		"sight": 12.0, "dmg": 55.0, "rof": 5.0, "weapon": "mortar", "armor": "vehicle", "radius": 1.3, "from": "factory",
+		"hint": "outranges everything, needs a spotter, blind up close. Beaten by fast raiders and anything that reaches it"},
 	"harvester": {"name": "Harvester", "cost": 900, "time": 10.0, "hp": 600, "speed": 5.0, "range": 0.0, "sight": 10.0,
 		"dmg": 0.0, "rof": 1.0, "weapon": "", "armor": "vehicle", "radius": 1.7, "from": "factory"},
 }
@@ -51,15 +56,19 @@ const BUILDINGS := {
 }
 
 const BUILD_ORDER := ["power", "refinery", "barracks", "factory", "turret"]
-const UNIT_ORDER := ["trooper", "rocket", "scout", "sensor", "buggy", "tank", "harvester"]
+const UNIT_ORDER := ["trooper", "rocket", "scout", "sensor", "buggy", "tank", "mortar", "harvester"]
 
 ## Damage multiplier by weapon, then by armor: rifles shred infantry, rockets crack armor.
 const DAMAGE := {
 	"bullet": {"infantry": 1.0, "vehicle": 0.3, "building": 0.2},
 	"shell": {"infantry": 0.45, "vehicle": 1.0, "building": 0.8},
+	"mortar": {"infantry": 1.0, "vehicle": 0.7, "building": 0.9},
 	"rocket": {"infantry": 0.3, "vehicle": 1.25, "building": 1.0},
 }
 
+## Change #15: mortar shell splash radius (full damage at the centre, 40% at the edge) and arc height.
+const MORTAR_SPLASH := 5.0
+const MORTAR_ARC := 9.0
 ## Scouts are small and quiet: enemy units only notice them inside this distance (change #20).
 const SCOUT_STEALTH := 7.0
 ## Change #13: a player unit with a weapon also picks targets that any friendly eye can see, up to this range.
@@ -319,6 +328,14 @@ func find_enemy(team: int, p: Vector3, r: float, need_seen: bool):
 			bd = d
 			best = b
 	return best
+
+
+## True when a unit of `team` is close enough to see point p with its own eyes (used by AI artillery, same as the player's fog).
+func team_sees(team: int, p: Vector3) -> bool:
+	for u in units_near(p, 40.0):
+		if u.team == team and u.alive and p.distance_to(u.position) <= u.sight_now():
+			return true
+	return false
 
 
 func nearest_building(team: int, kind: String, p: Vector3):
