@@ -25,6 +25,7 @@ var credits_lbl: Label
 var power_lbl: Label
 var sel_lbl: Label
 var msgs: VBoxContainer
+var minimap
 var help_panel: PanelContainer
 var help_t := 25.0
 var end_panel: PanelContainer
@@ -81,6 +82,7 @@ func _ready() -> void:
 	var mm = MinimapScript.new()
 	mm.main = main
 	vb.add_child(mm)
+	minimap = mm
 
 	var selp := PanelContainer.new()
 	selp.anchor_top = 1.0
@@ -169,6 +171,11 @@ func _process(delta: float) -> void:
 		help_t -= delta
 		if help_t <= 0.0:
 			help_panel.visible = false
+
+
+func ping_minimap(pos: Vector3) -> void:
+	if minimap != null:
+		minimap.ping(pos)
 
 
 func message(text: String, col: Color = Color.WHITE) -> void:

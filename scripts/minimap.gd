@@ -3,6 +3,13 @@ extends Control
 
 var main
 var _t := 0.0
+var ping_pos := Vector3.ZERO
+var ping_t := 0.0
+
+
+func ping(pos: Vector3) -> void:
+	ping_pos = pos
+	ping_t = 4.0
 
 
 func _ready() -> void:
@@ -11,6 +18,9 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if ping_t > 0.0:
+		ping_t -= delta
+		queue_redraw()
 	_t -= delta
 	if _t <= 0.0:
 		_t = 0.1
@@ -37,6 +47,10 @@ func _draw() -> void:
 	var cp := Vector2(main.cam.position.x, main.cam.position.z) * k
 	var half: float = main.cam.dist * 0.7 * k
 	draw_rect(Rect2(cp - Vector2(half, half * 0.6), Vector2(half * 2.0, half * 1.2)), Color(1, 1, 1, 0.8), false, 1.0)
+	if ping_t > 0.0:
+		var pp := Vector2(ping_pos.x, ping_pos.z) * k
+		var pulse := fmod(4.0 - ping_t, 1.0)
+		draw_arc(pp, 4.0 + pulse * 14.0, 0.0, TAU, 24, Color(1.0, 0.45, 0.35, ping_t / 4.0), 2.0)
 	draw_rect(Rect2(Vector2.ZERO, Vector2(size.x, size.x)), Color(0.5, 0.5, 0.5), false, 1.0)
 
 

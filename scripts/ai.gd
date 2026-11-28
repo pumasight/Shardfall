@@ -150,7 +150,17 @@ func _attack() -> void:
 		else:
 			u.cmd_amove(dest + Vector3(randf_range(-5.0, 5.0), 0.0, randf_range(-5.0, 5.0)))
 	if G.hud != null:
-		G.hud.message("Enemy attack wave %d incoming!" % wave_n, Color(1.0, 0.45, 0.35))
+		G.hud.message("Enemy attack wave %d incoming from the %s!" % [wave_n, _compass(home - dest)], Color(1.0, 0.45, 0.35))
+		G.hud.ping_minimap(home)
+
+
+## Plain-English 8-point direction of a vector on the ground (x = east, z = south).
+func _compass(v: Vector3) -> String:
+	var names := ["east", "south-east", "south", "south-west", "west", "north-west", "north", "north-east"]
+	var i := int(roundf(atan2(v.z, v.x) / (PI / 4.0))) % 8
+	if i < 0:
+		i += 8
+	return names[i]
 
 
 func on_attacked(victim, attacker) -> void:
