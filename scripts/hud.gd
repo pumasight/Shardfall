@@ -74,6 +74,7 @@ func _ready() -> void:
 		var b := _button()
 		b.pressed.connect(_train.bind(k))
 		b.gui_input.connect(_unit_btn_input.bind(k))
+		b.tooltip_text = _counter_hint(k)
 		g2.add_child(b)
 		unit_btns[k] = b
 	var spacer := Control.new()
@@ -159,7 +160,7 @@ func _process(delta: float) -> void:
 				extra += "  %d%%" % int(G.progress[0][s["from"]] * 100.0)
 		b.text = "%s\n$%d%s" % [s["name"], s["cost"], extra]
 		b.modulate = Color.WHITE if ok and m >= int(s["cost"]) else Color(0.6, 0.6, 0.6)
-		b.tooltip_text = "" if ok else "Requires %s" % G.BUILDINGS[s["from"]]["name"]
+		b.tooltip_text = _counter_hint(k) + ("" if ok else "\nRequires %s" % G.BUILDINGS[s["from"]]["name"])
 	sel_lbl.text = main.selection_text()
 	for l in msgs.get_children():
 		var t: float = l.get_meta("t") - delta
@@ -250,3 +251,28 @@ func _mono() -> SystemFont:
 	var f := SystemFont.new()
 	f.font_names = PackedStringArray(["DejaVu Sans Mono", "Liberation Mono", "monospace"])
 	return f
+
+## Plain-words counter hint for a unit button, built from G.DAMAGE (no numbers in the text).
+func _counter_hint(k: String) -> String:
+	var s: Dictionary = G.UNITS[k]
+	var w: String = s.get("weapon", "")
+	if w == "" or not G.DAMAGE.has(w):
+		return "%s: does not attack" % s["name"]
+	var good: Array = []
+	var weak: Array = []
+	for a in G.DAMAGE[w]:
+		var m: float = G.DAMAGE[w][a]
+		if m >= 1.0:
+			good.append(a)
+		elif m < 0.5:
+			weak.append(a)
+	var lines := ["%s (%s weapon)" % [s["name"], w]]
+	lines.append("Strong vs: %s" % (_join(good) if good.size() > 0 else "none in particular"))
+	lines.append("Weak vs: %s" % (_join(weak) if weak.size() > 0 else "nothing special"))
+	return _join(lines, "\n")
+
+func _join(a: Array, sep: String = ", ") -> String:
+	var out := ""
+	for i in a.size():
+		out += ("" if i == 0 else sep) + str(a[i])
+	return out
