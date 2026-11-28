@@ -65,6 +65,7 @@ var crystals: Array = []
 var crystal_cells := {}
 var money: Array = [0, 0]
 var lost: Array = [0, 0]
+var earned: Array = [0, 0]  # credits brought in by harvesters (level win checks)
 var queues: Array = []
 var progress: Array = []
 var astar: AStarGrid2D
@@ -93,6 +94,7 @@ func reset() -> void:
 	_hash.clear()
 	money = [2500, 1500]
 	lost = [0, 0]
+	earned = [0, 0]
 	queues = [{"barracks": [], "factory": []}, {"barracks": [], "factory": []}]
 	progress = [{"barracks": 0.0, "factory": 0.0}, {"barracks": 0.0, "factory": 0.0}]
 	game_over = false

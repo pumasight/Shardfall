@@ -448,6 +448,13 @@ func _spotted(eyes: Array, p: Vector3, extra: float) -> bool:
 
 
 func _check_end() -> void:
+	# Campaign levels use their own win/lose rules (scripts/levels.gd); skirmish uses the rule below.
+	if not level.is_empty():
+		if _level_cond(level.win):
+			_end(true)
+		elif _level_cond(level.lose):
+			_end(false)
+		return
 	if G.count_buildings(G.ENEMY, "", false) == 0:
 		_end(true)
 	elif G.count_buildings(G.PLAYER, "", false) == 0:
@@ -455,6 +462,21 @@ func _check_end() -> void:
 			if u.team == G.PLAYER and u.weapon != "":
 				return
 		_end(false)
+
+
+## Evaluates one win/lose condition from the level data. Unknown types never fire.
+func _level_cond(c: Dictionary) -> bool:
+	match c.get("type", ""):
+		"credits_earned":
+			return G.earned[G.PLAYER] >= int(c.get("amount", 0))
+		"destroy_enemy_buildings":
+			return G.count_buildings(G.ENEMY, "", false) == 0
+		"no_buildings_left":
+			return G.count_buildings(G.PLAYER, "", false) == 0
+		"no_harvester_and_no_money":
+			var harvesters := G.units.filter(func(u): return u.team == G.PLAYER and u.kind == "harvester")
+			return harvesters.is_empty() and G.money[G.PLAYER] < 100
+	return false
 
 
 func _end(win: bool) -> void:
@@ -931,6 +953,9 @@ func _test_tick(delta: float) -> void:
 		return
 	if test_mode == "levels":
 		_levels_test()
+		return
+	if test_mode == "levelwin":
+		_levelwin_test()
 		return
 	if test_mode == "quartermaster":
 		_qm_test()
@@ -1545,6 +1570,39 @@ func _make_level_bases() -> void:
 		spawn_building(b[0], b[1], Vector2i(b[2][0], b[2][1]), true)
 	for u in level.start.units:
 		spawn_unit(u[0], u[1], Vector3(u[2][0], 0.0, u[2][1]))
+
+
+## SHARDFALL_LEVEL=1 or 2 with SHARDFALL_TEST=levelwin: L1 is won by earning 1500 credits (harvester income),
+## L2 is won when the enemy has no buildings left. Each condition must stay false before it is met.
+func _levelwin_test() -> void:
+	var problems: Array = []
+	var won := func(): return G.game_over
+	if level.is_empty():
+		problems.append("no level loaded (set SHARDFALL_LEVEL=1 or 2)")
+	elif level.id == 1:
+		if won.call():
+			problems.append("won at start")
+		G.earned[G.PLAYER] = 1499
+		_check_end()
+		if won.call():
+			problems.append("won at 1499 credits")
+		G.earned[G.PLAYER] = 1500
+		_check_end()
+		if not won.call():
+			problems.append("not won at 1500 credits")
+	elif level.id == 2:
+		_check_end()
+		if won.call():
+			problems.append("won with enemy buildings alive")
+		for b in G.buildings:
+			if b.team == G.ENEMY:
+				b.alive = false  # test shortcut: the building counts as destroyed
+		_check_end()
+		if not won.call():
+			problems.append("not won with no enemy buildings")
+	var ok := problems.is_empty()
+	print("LEVELWIN %s level=%s problems=%s" % ["PASS" if ok else "FAIL", str(level.get("id", "none")), str(problems)])
+	get_tree().quit()
 
 
 ## SHARDFALL_LEVEL=<id> SHARDFALL_TEST=levels: every level in the data is well formed, and the chosen level
