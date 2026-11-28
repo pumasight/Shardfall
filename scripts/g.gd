@@ -51,6 +51,9 @@ const DAMAGE := {
 
 var units: Array = []
 var buildings: Array = []
+## Squads per team (Job change #35). Each entry is a squad.gd object.
+const SquadScript = preload("res://scripts/squad.gd")
+var squads: Array = [[], []]
 var crystals: Array = []
 var crystal_cells := {}
 var money: Array = [0, 0]
@@ -350,6 +353,9 @@ func cancel_unit(team: int, kind: String) -> bool:
 
 func tick(delta: float) -> void:
 	time += delta
+	for team in 2:
+		for sq in squads[team]:
+			sq.think(delta)
 	# Small steady income for the player so losing a harvester is never a dead end.
 	_trickle += delta * 2.0
 	if _trickle >= 1.0:
@@ -397,6 +403,11 @@ func issue(team: int, cmd: Dictionary) -> void:
 	if list.is_empty():
 		return
 	var append: bool = cmd.get("append", false)
+	# A direct order (not from a squad's own hold logic) takes the unit out of its squad (Job change #35).
+	if not cmd.get("from_squad", false):
+		for u in list:
+			if u.squad != null:
+				u.squad.remove(u)
 	match cmd.get("type", ""):
 		"move", "amove":
 			_spread_order(list, cmd.pos, cmd.type == "amove", append)
@@ -414,6 +425,26 @@ func issue(team: int, cmd: Dictionary) -> void:
 				u.start_harvest(cmd.target)
 		_:
 			push_warning("G.issue: unknown order type '%s'" % str(cmd.get("type", "")))
+
+
+## Put a combat unit into a squad of its team: the last squad with room, else a new one (Job change #35).
+## Harvesters and other unarmed units never join.
+func join_squad(u) -> void:
+	if u.weapon == "" or u.kind == "harvester":
+		return
+	var list: Array = squads[u.team]
+	var sq = null
+	for s in list:
+		if s.members.size() < SquadScript.MAX_MEMBERS:
+			sq = s
+	if sq == null:
+		var n: int = list.size()
+		var nm: String = SquadScript.NAMES[n % SquadScript.NAMES.size()]
+		if n >= SquadScript.NAMES.size():
+			nm += " %d" % (n / SquadScript.NAMES.size() + 1)
+		sq = SquadScript.new(u.team, nm)
+		list.append(sq)
+	sq.add(u)
 
 
 ## Spread a group into a loose block so they don't all fight over one spot (moved here from main.gd).

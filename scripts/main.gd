@@ -322,6 +322,8 @@ func spawn_unit(kind: String, team: int, at: Vector3, rally = null):
 		u.start_harvest(null)
 	elif rally != null:
 		G.issue(team, {"type": "move", "units": [u], "pos": rally + Vector3(randf_range(-2.5, 2.5), 0.0, randf_range(-2.5, 2.5))})
+	# Join after the rally order: a direct order would take the unit out of its squad (Job change #35).
+	G.join_squad(u)
 	return u
 
 
@@ -847,6 +849,12 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "cover":
 		_cover_test()
 		return
+	if test_mode == "command":
+		_command_test()
+		return
+	if test_mode == "hierarchy":
+		_hierarchy_test()
+		return
 	if test_mode == "play":
 		for step in [[2, "barracks"], [12, "power"], [25, "factory"], [110, "turret"], [200, "power"], [260, "refinery"]]:
 			var key := "%s@%d" % [step[1], step[0]]
@@ -935,6 +943,8 @@ func _survival_test() -> void:
 
 
 var _cov := {}
+var _cmd := {}
+var _sq := {}
 
 ## SHARDFALL_TEST=cover: a rocket trooper is shot from 14 m by an enemy (the enemy has no gun, so it only
 ## marks the rocket as hit). A player tank stands 3 m to the side. PASS if the rocket moves behind the tank
@@ -970,6 +980,73 @@ func _cover_test() -> void:
 	var moved: bool = rk.cover_moves > 0
 	var ok: bool = moved and shielded
 	print("COVER %s moved=%s shielded=%s | rocket=(%.1f,%.1f) order=%s moves=%d | tank=(%.1f,%.1f) line_dist=%.2f" % ["PASS" if ok else "FAIL", moved, shielded, rk.position.x, rk.position.z, rk.order, rk.cover_moves, tk.position.x, tk.position.z, seg.x])
+	get_tree().quit()
+
+
+## SHARDFALL_TEST=command: a player order given to an enemy unit is ignored (team guard in G.issue).
+func _command_test() -> void:
+	if _cmd.is_empty():
+		var e = spawn_unit("trooper", G.ENEMY, Vector3(40.0, 0.0, 153.0))
+		e.cmd_stop()
+		_cmd = {"e": e, "before": e.goal, "t0": test_t}
+		G.issue(G.PLAYER, {"type": "move", "units": [e], "pos": Vector3(60.0, 0.0, 153.0)})
+		return
+	if test_t - _cmd["t0"] < 1.0:
+		return
+	var e = _cmd["e"]
+	var ok: bool = is_instance_valid(e) and e.order == "idle" and e.goal.distance_to(_cmd["before"]) < 0.01
+	print("COMMAND %s enemy_order=%s goal=(%.1f,%.1f)" % ["PASS" if ok else "FAIL", e.order, e.goal.x, e.goal.z])
+	get_tree().quit()
+
+
+## SHARDFALL_TEST=hierarchy: 4 troopers join one squad, Hold a point, stay near it for 20 s;
+## a direct move order takes one of them out of the squad and the other three keep holding.
+func _hierarchy_test() -> void:
+	if _sq.is_empty():
+		# Start with no player squads, so the 4 test troopers form one fresh squad.
+		G.squads[G.PLAYER] = []
+		for u in G.units:
+			if u.team == G.PLAYER:
+				u.squad = null
+				u.cmd_stop()
+		var pt := Vector3(40.0, 0.0, 153.0)
+		var us: Array = []
+		for i in 4:
+			us.append(spawn_unit("trooper", G.PLAYER, Vector3(18.0, 0.0, 150.0 + i * 2.0)))
+		var sq = us[0].squad
+		var same: bool = sq != null and us.all(func(m): return m.squad == sq)
+		if sq != null:
+			sq.hold(pt)
+		_sq = {"us": us, "sq": sq, "pt": pt, "t0": test_t, "phase": 0, "same": same}
+		print("HIERARCHY start squad=%s members=%d leader=%s same_squad=%s" % [sq.name if sq != null else "none", sq.members.size() if sq != null else 0, str(sq.leader.position) if sq != null and sq.leader != null else "none", same])
+		return
+	var us: Array = _sq["us"]
+	var sq = _sq["sq"]
+	if sq == null:
+		print("HIERARCHY FAIL no squad")
+		get_tree().quit()
+		return
+	var pt: Vector3 = _sq["pt"]
+	if _sq["phase"] == 0:
+		if test_t - _sq["t0"] < 20.0:
+			return
+		var living: Array = sq.living()
+		var inside := true
+		for m in living:
+			if Vector3(m.position.x, 0.0, m.position.z).distance_to(Vector3(pt.x, 0.0, pt.z)) > sq.HOLD_RADIUS + 3.0:
+				inside = false
+		var held: bool = inside and living.size() == 4
+		print("HIERARCHY hold %s alive=%d inside=%s" % ["PASS" if held else "FAIL", living.size(), inside])
+		_sq["held"] = held
+		_sq["phase"] = 1
+		_sq["t1"] = test_t
+		G.issue(G.PLAYER, {"type": "move", "units": [us[0]], "pos": pt + Vector3(0.0, 0.0, 20.0)})
+		return
+	if test_t - _sq["t1"] < 1.0:
+		return
+	var released: bool = us[0].squad == null and not sq.members.has(us[0]) and sq.members.size() == 3
+	var ok: bool = _sq["held"] and released and sq.holding
+	print("HIERARCHY %s held=%s released=%s members=%d" % ["PASS" if ok else "FAIL", _sq["held"], released, sq.members.size()])
 	get_tree().quit()
 
 
