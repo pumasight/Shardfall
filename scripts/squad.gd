@@ -16,6 +16,12 @@ var leader = null            # first living member for now; the highest rank onc
 var holding := false
 var hold_pos := Vector3.ZERO
 var _t := 0.0
+# Defend (Job change #35 part 4): hold next to a friendly building and react when it is hit.
+const DEFEND_RANGE := 25.0    # an enemy this close to the building counts as attacking it
+var defend_b = null           # the building this squad guards, or null
+var _defend_hp := 0.0
+var _defend_t := 0.0
+var _fighting := false
 
 
 func _init(t: int, n: String) -> void:
@@ -49,7 +55,13 @@ func living() -> Array:
 	return out
 
 
+## Player/AI Hold order: an explicit order, so it ends any defend duty.
 func hold(p: Vector3) -> void:
+	defend_b = null
+	_go_hold(p)
+
+
+func _go_hold(p: Vector3) -> void:
 	holding = true
 	hold_pos = p
 	_t = THINK_EVERY
@@ -59,16 +71,52 @@ func hold(p: Vector3) -> void:
 
 
 ## Attack: attack-move the whole squad to a point and drop any hold (Job change #35 part 3).
+## An explicit order, so it ends any defend duty.
 func attack(p: Vector3) -> void:
+	defend_b = null
+	_go_attack(p)
+
+
+func _go_attack(p: Vector3) -> void:
 	holding = false
 	var list := living()
 	if not list.is_empty():
 		G.issue(team, {"type": "amove", "units": list, "pos": p, "from_squad": true})
 
 
+## Defend a friendly building: hold beside it; if it takes damage, attack-move onto the nearby enemy;
+## when the fight is over, go back to holding beside it.
+func defend(b) -> void:
+	defend_b = b
+	_defend_hp = b.hp
+	_fighting = false
+	_go_hold(b.position)
+
+
+func _defend_think(delta: float) -> void:
+	if defend_b == null:
+		return
+	if not is_instance_valid(defend_b) or not defend_b.alive:
+		defend_b = null
+		return
+	_defend_t += delta
+	if _defend_t < THINK_EVERY:
+		return
+	_defend_t = 0.0
+	var foe = G.find_enemy(team, defend_b.position, DEFEND_RANGE, false)
+	if defend_b.hp < _defend_hp - 0.01 and foe != null:
+		_fighting = true
+		_go_attack(foe.position)
+	elif _fighting and foe == null:
+		_fighting = false
+		_go_hold(defend_b.position)
+	_defend_hp = defend_b.hp
+
+
 func think(delta: float) -> void:
 	members = living()
 	_pick_leader()
+	_defend_think(delta)
 	if not holding or members.is_empty():
 		return
 	_t += delta

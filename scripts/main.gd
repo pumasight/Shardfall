@@ -508,6 +508,10 @@ func _unhandled_input(ev) -> void:
 					if not ev.shift_pressed:
 						mode = ""
 					return
+				if mode == "squad_defend":
+					_defend_selected_squads(ground_at(ev.position))
+					mode = ""
+					return
 				if mode == "amove":
 					G.issue(G.PLAYER, {"type": "amove", "units": _sel_units(), "pos": ground_at(ev.position), "append": ev.shift_pressed})
 					G.fx.marker(ground_at(ev.position), Color(1.0, 0.4, 0.3))
@@ -565,6 +569,11 @@ func _key(ev) -> void:
 			_cancel_mode()
 			mode = "squad_attack"
 			G.hud.message("Squad attack: click a point (Shift = several).", Color(1.0, 0.8, 0.5))
+	elif k == KEY_D:
+		if not _sel_units().is_empty():
+			_cancel_mode()
+			mode = "squad_defend"
+			G.hud.message("Defend: click one of your buildings.", Color(0.6, 0.9, 1.0))
 	elif k == KEY_J:
 		_hold_selected_squads()
 	elif k == KEY_Y:
@@ -875,6 +884,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "staff":
 		_staff_test()
 		return
+	if test_mode == "defend":
+		_defend_test()
+		return
 	if test_mode == "play":
 		for step in [[2, "barracks"], [12, "power"], [25, "factory"], [110, "turret"], [200, "power"], [260, "refinery"]]:
 			var key := "%s@%d" % [step[1], step[0]]
@@ -1084,6 +1096,30 @@ func _attack_selected_squads(p: Vector3) -> void:
 	if done.is_empty():
 		# Units with no squad just get an ordinary attack-move.
 		G.issue(G.PLAYER, {"type": "amove", "units": _sel_units(), "pos": p})
+
+
+## D key: pick one of our buildings; each selected squad defends it (Job change #35 part 4).
+func _defend_selected_squads(p: Vector3) -> void:
+	var best = null
+	var bd := 6.0
+	for b in G.buildings:
+		if b.team != G.PLAYER or not b.alive:
+			continue
+		var d: float = b.position.distance_to(p)
+		if d < bd:
+			bd = d
+			best = b
+	if best == null:
+		G.hud.message("Defend: no building there.", Color(0.8, 0.8, 0.8))
+		return
+	var done := {}
+	for u in _sel_units():
+		var sq = u.squad
+		if sq == null or done.has(sq):
+			continue
+		done[sq] = true
+		sq.defend(best)
+		G.hud.message("%s defending the building." % sq.name, Color(0.6, 0.9, 1.0))
 
 
 ## J key: Hold each selected squad where its members stand now (Job change #35 session B).
@@ -1309,4 +1345,57 @@ func _take_shot() -> void:
 	get_viewport().get_texture().get_image().save_png(shot_path)
 	print("SHOT ", shot_path)
 	if test_mode == "":
+		get_tree().quit()
+
+
+## SHARDFALL_TEST=defend: a squad defending a building holds beside it; when an enemy hits the
+## building the squad fights, and it goes back to holding afterwards.
+var _df := {}
+
+func _defend_test() -> void:
+	if _df.is_empty():
+		var target = null
+		for b in G.buildings:
+			if b.team == G.PLAYER and b.alive:
+				target = b
+				break
+		if target == null:
+			print("DEFEND FAIL no player building")
+			get_tree().quit()
+			return
+		var us: Array = []
+		for i in 3:
+			us.append(spawn_unit("trooper", G.PLAYER, target.position + Vector3(3.0 + i, 0.0, 3.0)))
+		var sq = us[0].squad
+		if sq == null:
+			print("DEFEND FAIL no squad")
+			get_tree().quit()
+			return
+		sq.defend(target)
+		_df = {"b": target, "sq": sq, "t0": test_t, "phase": 0, "fought": false}
+		return
+	var sq = _df["sq"]
+	var b = _df["b"]
+	if _df["phase"] == 0:
+		if test_t - _df["t0"] < 3.0:
+			return
+		var held: bool = sq.holding and sq.defend_b == b
+		print("DEFEND hold %s holding=%s defend=%s" % ["PASS" if held else "FAIL", sq.holding, sq.defend_b == b])
+		_df["held"] = held
+		# Enemy trooper just outside the building's defend range, then hit the building.
+		var foe = spawn_unit("trooper", G.ENEMY, b.position + Vector3(16.0, 0.0, 0.0))
+		_df["foe"] = foe
+		b.take_damage(20.0, "rifle", foe)
+		_df["phase"] = 1
+		_df["t1"] = test_t
+		return
+	if _df["phase"] == 1:
+		if sq.holding == false and sq.defend_b == b:
+			_df["fought"] = true
+		if test_t - _df["t1"] < 15.0:
+			return
+		var foe = _df["foe"]
+		var killed: bool = not is_instance_valid(foe) or not foe.alive
+		var ok: bool = _df["held"] and (_df["fought"] or killed)
+		print("DEFEND react %s fought=%s foe_dead=%s rehold=%s" % ["PASS" if ok else "FAIL", _df["fought"], killed, sq.holding])
 		get_tree().quit()
