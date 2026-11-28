@@ -13,6 +13,8 @@ const TEAM_COLORS := [Color(0.22, 0.5, 1.0), Color(0.95, 0.24, 0.16)]
 const SALVAGE := 0.4
 ## War Factory repair: health per second (share of max) and credits per point of health.
 const REPAIR_RATE := 0.06
+# High ground: direct fire from a lower level does this much damage (tunable).
+const HIGH_GROUND_DAMAGE := 0.75
 const REPAIR_COST := 0.5
 const REPAIR_RANGE := 11.0
 
@@ -75,6 +77,8 @@ var time := 0.0
 var _hash := {}
 var _alert_t := -100.0
 var _trickle := 0.0
+# Terrain level per cell (0 = flat). Units on a higher level than their attacker take less direct fire.
+var terrain_level := {}
 
 
 func reset() -> void:
@@ -82,6 +86,7 @@ func reset() -> void:
 	buildings.clear()
 	crystals.clear()
 	crystal_cells.clear()
+	terrain_level.clear()
 	_hash.clear()
 	money = [2500, 1500]
 	lost = [0, 0]
@@ -111,6 +116,19 @@ func cell_center(c: Vector2i) -> Vector3:
 
 func is_open(c: Vector2i) -> bool:
 	return astar.is_in_boundsv(c) and not astar.is_point_solid(c)
+
+
+# Raise (or lower) a rectangle of cells to a terrain level. Flat map = nothing set = level 0.
+func set_level(c0: Vector2i, size: Vector2i, level: int) -> void:
+	for x in range(c0.x, c0.x + size.x):
+		for y in range(c0.y, c0.y + size.y):
+			var c := Vector2i(x, y)
+			if astar.is_in_boundsv(c):
+				terrain_level[c] = level
+
+
+func level_at(p: Vector3) -> int:
+	return int(terrain_level.get(cell_of(p), 0))
 
 
 func set_solid(c0: Vector2i, size: Vector2i, solid: bool) -> void:

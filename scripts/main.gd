@@ -910,6 +910,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "squadcover":
 		_squadcover_test()
 		return
+	if test_mode == "highground":
+		_highground_test()
+		return
 	if test_mode == "quartermaster":
 		_qm_test()
 		return
@@ -1515,6 +1518,27 @@ func _squadretreat_test() -> void:
 		var ok: bool = is_instance_valid(u0) and u0.alive and u0.retreating and sq2.holding
 		print("SQUADRETREAT %s retreating=%s squad_holding=%s hp=%.0f/%.0f" % ["PASS" if ok else "FAIL", str(u0.retreating), str(sq2.holding), u0.hp, u0.max_hp])
 		get_tree().quit()
+
+
+## SHARDFALL_TEST=highground: the same trooper hit by the same shot from a flat cell and from a raised hill cell
+## (level 2). The hill trooper must lose exactly HIGH_GROUND_DAMAGE (0.75) of the flat trooper's damage.
+func _highground_test() -> void:
+	G.set_level(Vector2i(40, 40), Vector2i(6, 6), 2)  # hill: x 80..92 m, z 80..92 m
+	var hill = spawn_unit("trooper", G.PLAYER, Vector3(85.0, 0.0, 85.0))
+	var flat = spawn_unit("trooper", G.PLAYER, Vector3(20.0, 0.0, 20.0))
+	# Real enemy troopers as the shooters (the damage code reads .alive on attackers). Quit in the same frame.
+	var atk = spawn_unit("trooper", G.ENEMY, Vector3(78.0, 0.0, 85.0))  # just below the hill
+	var shooter2 = spawn_unit("trooper", G.ENEMY, Vector3(28.0, 0.0, 20.0))  # same distance to the flat trooper
+	var h0: float = hill.hp
+	var f0: float = flat.hp
+	hill.take_damage(20.0, "bullet", atk)
+	flat.take_damage(20.0, "bullet", shooter2)
+	var hill_loss: float = h0 - hill.hp
+	var flat_loss: float = f0 - flat.hp
+	var ratio: float = hill_loss / flat_loss if flat_loss > 0.0 else -1.0
+	var ok: bool = G.level_at(hill.position) == 2 and G.level_at(atk.position) == 0 and absf(ratio - G.HIGH_GROUND_DAMAGE) < 0.01
+	print("HIGHGROUND %s hill_loss=%.2f flat_loss=%.2f ratio=%.3f expected=%.2f" % ["PASS" if ok else "FAIL", hill_loss, flat_loss, ratio, G.HIGH_GROUND_DAMAGE])
+	get_tree().quit()
 
 
 ## SHARDFALL_TEST=squadcover: a squad holds at (10,10) with a tank and a rocket trooper. An enemy trooper

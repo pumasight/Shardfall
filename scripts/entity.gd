@@ -58,6 +58,9 @@ func take_damage(amount: float, weapon: String, attacker) -> void:
 	var mult := 1.0
 	if G.DAMAGE.has(weapon):
 		mult = G.DAMAGE[weapon].get(armor, 1.0)
+	# High ground: shots coming up from a lower level hurt less.
+	if is_instance_valid(attacker) and attacker is Node3D and G.level_at(position) > G.level_at(attacker.position):
+		mult *= G.HIGH_GROUND_DAMAGE
 	hp -= amount * mult
 	if is_instance_valid(attacker):
 		_on_damaged(attacker)
