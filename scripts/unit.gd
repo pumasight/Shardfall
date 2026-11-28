@@ -4,6 +4,8 @@ extends "res://scripts/entity.gd"
 const Models = preload("res://scripts/models.gd")
 const WreckScript = preload("res://scripts/wreck.gd")
 const CAP := 500.0
+const RETREAT_HP := 0.35   # below this share of max HP a hurt unit pulls back (change #10); 0 = never
+const REPAIR_RATE := 0.03  # share of max HP per second recovered by an idle unit next to its home base
 
 var speed := 5.0
 var weapon := ""
@@ -48,6 +50,11 @@ var hwatch_state := ""
 var hwatch_d := 1e9
 var hwatch_t := 0.0
 var hwatch_pi := 0
+
+# Survival (change #10): a hurt unit with no attack order pulls back to base.
+var hold_ground := false     # G key: never retreat
+var retreating := false      # true while a retreat leg is active (a player order clears it)
+var hurt_t := 0.0            # seconds since the last hit (counts down in _think)
 
 
 func init(k: String, t: int) -> void:
@@ -106,6 +113,7 @@ func _physics_process(delta: float) -> void:
 # ---------------------------------------------------------------- orders
 
 func cmd_move(p: Vector3, append := false) -> void:
+	retreating = false
 	if append and order in ["move", "amove"]:
 		waypoints.append({"p": p, "a": false})
 		return
@@ -114,6 +122,7 @@ func cmd_move(p: Vector3, append := false) -> void:
 
 
 func cmd_attack(t) -> void:
+	retreating = false
 	waypoints.clear()
 	if weapon == "":
 		cmd_move(t.position)
@@ -125,6 +134,7 @@ func cmd_attack(t) -> void:
 
 
 func cmd_amove(p: Vector3, append := false) -> void:
+	retreating = false
 	if weapon == "":
 		cmd_move(p, append)
 		return
@@ -157,6 +167,7 @@ func _next_waypoint() -> void:
 
 
 func cmd_stop() -> void:
+	retreating = false
 	waypoints.clear()
 	order = "idle"
 	target = null
@@ -167,6 +178,7 @@ func cmd_stop() -> void:
 
 
 func cmd_return(r) -> void:
+	retreating = false
 	waypoints.clear()
 	if kind != "harvester":
 		cmd_move(r.position)
@@ -178,6 +190,7 @@ func cmd_return(r) -> void:
 
 
 func start_harvest(c) -> void:
+	retreating = false
 	waypoints.clear()
 	if kind != "harvester":
 		if c != null:
@@ -206,6 +219,16 @@ func _can_see(t) -> bool:
 
 
 func _think() -> void:
+	hurt_t -= 0.25
+	if retreating and order != "move":
+		retreating = false
+	if _should_retreat():
+		_retreat()
+		return
+	if weapon != "" and order == "idle" and hp < max_hp and hurt_t <= 0.0:
+		var hb = _home_base()
+		if hb != null and position.distance_to(hb.position) <= 9.0:
+			hp = minf(max_hp, hp + max_hp * REPAIR_RATE * 0.25)
 	if target != null and (not is_instance_valid(target) or not target.alive or not _can_see(target)):
 		target = null
 		if order == "attack":
@@ -292,8 +315,37 @@ func _fire_at(delta: float) -> void:
 
 
 func _on_damaged(attacker) -> void:
+	hurt_t = 3.0
 	if weapon != "" and target == null and (order == "idle" or order == "amove") and attacker.alive:
 		target = attacker
+
+
+## Hurt, not told what to do, and not on hold ground: go back to repair (see _retreat).
+func _should_retreat() -> bool:
+	return alive and weapon != "" and not hold_ground and not retreating and hurt_t > 0.0 \
+		and hp < max_hp * RETREAT_HP and (order == "idle" or order == "amove")
+
+
+## Nearest own War Factory, else Command Center, else null. Retreat and repair both use it.
+func _home_base():
+	var b = G.nearest_building(team, "factory", position)
+	if b == null:
+		b = G.nearest_building(team, "hq", position)
+	return b
+
+
+## Walks to the nearest own War Factory (else Command Center, else any building) and stops just outside it.
+func _retreat() -> void:
+	var base = _home_base()
+	if base == null:
+		return
+	var away: Vector3 = position - base.position
+	away.y = 0.0
+	if away.length() < 0.1:
+		return
+	target = null
+	retreating = true
+	_begin(base.position + away.normalized() * 6.0, false)
 
 
 func _on_die() -> void:

@@ -14,7 +14,7 @@ F, then left-click ....... attack-move (fight anything on the way)
 X ........................ stop
 Ctrl+1-9 / 1-9 ........... set / select a group
 WASD, arrows, edges ...... scroll     Q / E  rotate     Wheel  zoom
-Middle-drag .............. pan        H  base     Space  selection
+Middle-drag .............. pan        H  base     Tab  selection  G  hold ground
 Barracks / Factory selected + right-click ground = rally point
 Units: right-click a button to cancel one
 

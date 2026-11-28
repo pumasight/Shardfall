@@ -547,6 +547,12 @@ func _key(ev) -> void:
 		var hq = G.nearest_building(G.PLAYER, "hq", cam.position)
 		if hq != null:
 			cam.position = hq.position
+	elif k == KEY_G:
+		var sel := _sel_units()
+		for u in sel:
+			u.hold_ground = not u.hold_ground
+		if not sel.is_empty():
+			G.hud.message("Hold ground %s" % ("on" if sel[0].hold_ground else "off"), Color(0.8, 0.9, 1.0))
 	elif k == KEY_SPACE:
 		_toggle_pause()
 	elif k == KEY_TAB:
@@ -864,6 +870,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "pause":
 		_pause_test()
 		return
+	if test_mode == "survival":
+		_survival_test()
+		return
 	if test_mode == "play":
 		for step in [[2, "barracks"], [12, "power"], [25, "factory"], [110, "turret"], [200, "power"], [260, "refinery"]]:
 			var key := "%s@%d" % [step[1], step[0]]
@@ -894,6 +903,7 @@ var _steer := {}
 ## sideways sliding (movement direction vs. the way the vehicle points).
 var _wp := {}
 var _ps := {}
+var _sur := {}
 var pause_label: Label = null
 
 ## Space: freeze the simulation (units, AI, production, timers, projectiles). Camera, HUD and orders keep working.
@@ -909,6 +919,45 @@ func _toggle_pause() -> void:
 		G.hud.add_child(pause_label)
 	pause_label.visible = G.paused
 	G.hud.message("Paused: orders wait until you resume." if G.paused else "Resumed.", Color(1.0, 0.85, 0.3))
+
+
+## SHARDFALL_TEST=survival: a hurt trooper (under 35% HP, just hit, no order) walks back toward its base;
+## a trooper on hold ground (G) stays where it is.
+func _survival_test() -> void:
+	if _sur.is_empty():
+		for u in G.units:
+			if u.team == G.PLAYER:
+				u.cmd_stop()
+		var base = G.nearest_building(G.PLAYER, "", Vector3(18.0, 0.0, 153.0))
+		var bp: Vector3 = base.position if base != null else Vector3(18.0, 0.0, 153.0)
+		var t = spawn_unit("trooper", G.PLAYER, bp + Vector3(22.0, 0.0, 0.0))
+		var t2 = spawn_unit("trooper", G.PLAYER, bp + Vector3(22.0, 0.0, 3.0))
+		var e = spawn_unit("tank", G.ENEMY, bp + Vector3(90.0, 0.0, 0.0))
+		t2.hold_ground = true
+		for u in [t, t2]:
+			u.hp = u.max_hp * 0.2
+			u.take_damage(0.001, "", e)
+		_sur = {"t": t, "t2": t2, "base": base, "t0": test_t, "p2": t2.position,
+			"d0": t.position.distance_to(base.position) if base != null else 0.0, "seen": false, "seen2": false}
+		print("SURVIVAL hurt hp=%.1f base=%s" % [t.hp, base != null])
+		return
+	var t = _sur["t"]
+	var t2 = _sur["t2"]
+	if not is_instance_valid(t) or not t.alive or not is_instance_valid(t2) or not t2.alive:
+		print("SURVIVAL FAIL unit died")
+		get_tree().quit()
+		return
+	_sur["seen"] = _sur["seen"] or t.retreating
+	_sur["seen2"] = _sur["seen2"] or t2.retreating
+	if test_t - _sur["t0"] < 1.5:
+		return
+	var base = _sur["base"]
+	var closer: bool = base != null and t.position.distance_to(base.position) < _sur["d0"] - 2.0
+	var retreat_ok: bool = _sur["seen"] and closer
+	var hold_ok: bool = not _sur["seen2"] and t2.order != "move"
+	var ok: bool = retreat_ok and hold_ok
+	print("SURVIVAL %s retreat=%s hold_stays=%s | t: order=%s hp=%.1f hurt_t=%.2f retreating=%s pos=(%.1f,%.1f) goal=(%.1f,%.1f) | t2: order=%s pos=(%.1f,%.1f)" % ["PASS" if ok else "FAIL", retreat_ok, hold_ok, t.order, t.hp, t.hurt_t, t.retreating, t.position.x, t.position.z, t.goal.x, t.goal.z, t2.order, t2.position.x, t2.position.z])
+	get_tree().quit()
 
 
 ## SHARDFALL_TEST=pause: pause, order a tank to move, check it does not move for 3 s, resume, check it moves.
