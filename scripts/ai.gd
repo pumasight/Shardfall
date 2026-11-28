@@ -121,7 +121,7 @@ func _attack() -> void:
 		if u.order == "idle" and u.position.distance_to(home) > 55.0:
 			var tgt = _player_target(u.position)
 			if tgt != null:
-				u.cmd_amove(tgt)
+				G.issue(T, {"type": "amove", "units": [u], "pos": tgt})
 	# An early raid on the player's harvester.
 	if t > 70.0 and not harass_done:
 		var bugs := army.filter(func(u): return u.kind == "buggy" and u.order == "idle")
@@ -131,7 +131,7 @@ func _attack() -> void:
 			var dest = h.position if h != null else _player_target(home)
 			if dest != null:
 				for u in bugs.slice(0, 2):
-					u.cmd_amove(dest)
+					G.issue(T, {"type": "amove", "units": [u], "pos": dest})
 	wave_t -= 1.0
 	if wave_t > 0.0:
 		return
@@ -167,9 +167,9 @@ func _attack() -> void:
 	for i in group.size():
 		var u = group[i]
 		if hv != null and i < hunters:
-			u.cmd_amove(hv.position)
+			G.issue(T, {"type": "amove", "units": [u], "pos": hv.position})
 		else:
-			u.cmd_amove(dest + Vector3(randf_range(-5.0, 5.0), 0.0, randf_range(-5.0, 5.0)))
+			G.issue(T, {"type": "amove", "units": [u], "pos": dest + Vector3(randf_range(-5.0, 5.0), 0.0, randf_range(-5.0, 5.0))})
 	if G.hud != null:
 		G.hud.message("Enemy attack wave %d incoming from the %s!" % [wave_n, _compass(home - dest)], Color(1.0, 0.45, 0.35))
 		G.hud.ping_minimap(home)
@@ -193,4 +193,4 @@ func on_attacked(victim, attacker) -> void:
 	var p: Vector3 = attacker.position
 	for u in _army():
 		if u.order == "idle" and u.position.distance_to(p) < 45.0:
-			u.cmd_amove(p)
+			G.issue(T, {"type": "amove", "units": [u], "pos": p})

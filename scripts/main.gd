@@ -321,7 +321,7 @@ func spawn_unit(kind: String, team: int, at: Vector3, rally = null):
 	if kind == "harvester":
 		u.start_harvest(null)
 	elif rally != null:
-		u.cmd_move(rally + Vector3(randf_range(-2.5, 2.5), 0.0, randf_range(-2.5, 2.5)))
+		G.issue(team, {"type": "move", "units": [u], "pos": rally + Vector3(randf_range(-2.5, 2.5), 0.0, randf_range(-2.5, 2.5))})
 	return u
 
 
@@ -501,7 +501,7 @@ func _unhandled_input(ev) -> void:
 					_try_place()
 					return
 				if mode == "amove":
-					group_order(_sel_units(), ground_at(ev.position), true, ev.shift_pressed)
+					G.issue(G.PLAYER, {"type": "amove", "units": _sel_units(), "pos": ground_at(ev.position), "append": ev.shift_pressed})
 					G.fx.marker(ground_at(ev.position), Color(1.0, 0.4, 0.3))
 					if not ev.shift_pressed:
 						mode = ""
@@ -541,8 +541,7 @@ func _key(ev) -> void:
 			_cancel_mode()
 			mode = "amove"
 	elif k == KEY_X:
-		for u in _sel_units():
-			u.cmd_stop()
+		G.issue(G.PLAYER, {"type": "stop", "units": _sel_units()})
 	elif k == KEY_H:
 		var hq = G.nearest_building(G.PLAYER, "hq", cam.position)
 		if hq != null:
@@ -659,58 +658,30 @@ func _right_click(sp: Vector2) -> void:
 		return
 	var e = pick(sp)
 	if e != null and e.team != G.PLAYER:
-		for u in units:
-			u.cmd_attack(e)
+		G.issue(G.PLAYER, {"type": "attack", "units": units, "target": e})
 		G.fx.marker(e.position, Color(1.0, 0.3, 0.25))
 		return
 	var cr = _crystal_at(gp)
 	var movers: Array = []
 	for u in units:
 		if u.kind == "harvester" and e != null and e.is_building and e.kind == "refinery":
-			u.cmd_return(e)
+			G.issue(G.PLAYER, {"type": "return", "units": [u], "target": e})
 		elif u.armor == "vehicle" and e != null and e.is_building and e.kind == "factory" and e.team == G.PLAYER:
 			# Drive over to the War Factory to get patched up.
-			u.cmd_move(e.exit_point() + Vector3(randf_range(-4.0, 4.0), 0.0, randf_range(0.0, 3.0)))
+			G.issue(G.PLAYER, {"type": "move", "units": [u], "pos": e.exit_point() + Vector3(randf_range(-4.0, 4.0), 0.0, randf_range(0.0, 3.0))})
 		elif u.kind == "harvester" and cr != null:
-			u.start_harvest(cr)
+			G.issue(G.PLAYER, {"type": "harvest", "units": [u], "target": cr})
 		else:
 			movers.append(u)
 	if not movers.is_empty():
-		group_order(movers, gp, false, Input.is_key_pressed(KEY_SHIFT))
+		G.issue(G.PLAYER, {"type": "move", "units": movers, "pos": gp, "append": Input.is_key_pressed(KEY_SHIFT)})
 	G.fx.marker(gp, Color(0.4, 1.0, 0.5))
 
 
 func order_move_to(p: Vector3) -> void:
 	var units := _sel_units()
 	if not units.is_empty():
-		group_order(units, p, false)
-
-
-## Spread a group into a loose block so they don't all fight over one spot.
-func group_order(units: Array, p: Vector3, amove: bool, append := false) -> void:
-	var n := units.size()
-	if n == 0:
-		return
-	var cen := Vector3.ZERO
-	for u in units:
-		cen += u.position
-	cen /= n
-	var fwd := p - cen
-	fwd.y = 0.0
-	fwd = fwd.normalized() if fwd.length() > 0.1 else Vector3(0, 0, -1)
-	var right := Vector3(fwd.z, 0.0, -fwd.x)
-	units.sort_custom(func(a, b): return a.position.dot(right) < b.position.dot(right))
-	var cols := ceili(sqrt(float(n)))
-	for i in n:
-		var row := i / cols
-		var col := i % cols
-		var dest := p
-		if n > 1:
-			dest = p + right * (col - (cols - 1) * 0.5) * 3.2 - fwd * row * 3.2
-		if amove:
-			units[i].cmd_amove(dest, append)
-		else:
-			units[i].cmd_move(dest, append)
+		G.issue(G.PLAYER, {"type": "move", "units": units, "pos": p})
 
 
 func selection_text() -> String:
@@ -892,7 +863,7 @@ func _test_tick(delta: float) -> void:
 			var army: Array = G.units.filter(func(u): return u.team == G.PLAYER and u.weapon != "" and u.order == "idle")
 			var tgt = G.nearest_building(G.ENEMY, "", Vector3(0, 0, G.MAP))
 			if tgt != null and army.size() >= 6:
-				group_order(army, tgt.position, true)
+				G.issue(G.PLAYER, {"type": "amove", "units": army, "pos": tgt.position})
 	if sec >= test_limit or G.game_over:
 		_report()
 		print("RESULT game_over=%s time=%d lost=%s" % [G.game_over, int(G.time), G.lost])

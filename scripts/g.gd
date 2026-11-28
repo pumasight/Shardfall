@@ -382,3 +382,60 @@ func notify_attacked(victim, attacker) -> void:
 			hud.message("Our base is under attack!" if victim.is_building else "Harvester under attack!", Color(1.0, 0.5, 0.3))
 	elif world != null and world.ai != null:
 		world.ai.on_attacked(victim, attacker)
+
+
+## Single order path (Job change #30). Player input, the AI and tests all give orders here, so
+## pause queueing, replays and a second human later have one place to hook into.
+## cmd keys: type = "move" | "amove" | "attack" | "stop" | "return" | "harvest"; units = Array;
+## pos = Vector3 (move/amove); target = node (attack/return/harvest); append = bool (waypoints).
+## Units that are dead or belong to another team are skipped, so an order can only use its own team.
+func issue(team: int, cmd: Dictionary) -> void:
+	var list: Array = []
+	for u in cmd.get("units", []):
+		if is_instance_valid(u) and u.alive and u.team == team:
+			list.append(u)
+	if list.is_empty():
+		return
+	var append: bool = cmd.get("append", false)
+	match cmd.get("type", ""):
+		"move", "amove":
+			_spread_order(list, cmd.pos, cmd.type == "amove", append)
+		"attack":
+			for u in list:
+				u.cmd_attack(cmd.target)
+		"stop":
+			for u in list:
+				u.cmd_stop()
+		"return":
+			for u in list:
+				u.cmd_return(cmd.target)
+		"harvest":
+			for u in list:
+				u.start_harvest(cmd.target)
+		_:
+			push_warning("G.issue: unknown order type '%s'" % str(cmd.get("type", "")))
+
+
+## Spread a group into a loose block so they don't all fight over one spot (moved here from main.gd).
+func _spread_order(units: Array, p: Vector3, amove: bool, append: bool) -> void:
+	var n := units.size()
+	var cen := Vector3.ZERO
+	for u in units:
+		cen += u.position
+	cen /= n
+	var fwd := p - cen
+	fwd.y = 0.0
+	fwd = fwd.normalized() if fwd.length() > 0.1 else Vector3(0, 0, -1)
+	var right := Vector3(fwd.z, 0.0, -fwd.x)
+	units.sort_custom(func(a, b): return a.position.dot(right) < b.position.dot(right))
+	var cols := ceili(sqrt(float(n)))
+	for i in n:
+		var row := i / cols
+		var col := i % cols
+		var dest := p
+		if n > 1:
+			dest = p + right * (col - (cols - 1) * 0.5) * 3.2 - fwd * row * 3.2
+		if amove:
+			units[i].cmd_amove(dest, append)
+		else:
+			units[i].cmd_move(dest, append)
