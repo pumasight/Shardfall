@@ -1,0 +1,382 @@
+extends Node
+## Global game state, rules data and helpers (autoloaded as G).
+
+const CELL := 2.0
+const N := 96
+const MAP := CELL * N
+const HASH := 8.0
+const PLAYER := 0
+const ENEMY := 1
+const TEAM_COLORS := [Color(0.22, 0.5, 1.0), Color(0.95, 0.24, 0.16)]
+
+## Share of a vehicle's price left in its wreck for harvesters to salvage.
+const SALVAGE := 0.4
+## War Factory repair: health per second (share of max) and credits per point of health.
+const REPAIR_RATE := 0.06
+const REPAIR_COST := 0.5
+const REPAIR_RANGE := 11.0
+
+const UNITS := {
+	"trooper": {"name": "Trooper", "cost": 100, "time": 4.0, "hp": 70, "speed": 4.5, "range": 11.0, "sight": 15.0,
+		"dmg": 8.0, "rof": 0.7, "weapon": "bullet", "armor": "infantry", "radius": 0.5, "from": "barracks"},
+	"rocket": {"name": "Rocket Trooper", "cost": 250, "time": 6.0, "hp": 55, "speed": 4.0, "range": 15.0, "sight": 17.0,
+		"dmg": 34.0, "rof": 2.2, "weapon": "rocket", "armor": "infantry", "radius": 0.5, "from": "barracks"},
+	"buggy": {"name": "Raider Buggy", "cost": 300, "time": 6.0, "hp": 150, "speed": 12.0, "range": 11.0, "sight": 18.0,
+		"dmg": 6.0, "rof": 0.22, "weapon": "bullet", "armor": "vehicle", "radius": 1.1, "from": "factory"},
+	"tank": {"name": "Battle Tank", "cost": 600, "time": 9.0, "hp": 380, "speed": 6.5, "range": 15.0, "sight": 17.0,
+		"dmg": 36.0, "rof": 1.7, "weapon": "shell", "armor": "vehicle", "radius": 1.5, "from": "factory"},
+	"harvester": {"name": "Harvester", "cost": 900, "time": 10.0, "hp": 600, "speed": 5.0, "range": 0.0, "sight": 10.0,
+		"dmg": 0.0, "rof": 1.0, "weapon": "", "armor": "vehicle", "radius": 1.7, "from": "factory"},
+}
+
+const BUILDINGS := {
+	"hq": {"name": "Command Center", "cost": 0, "time": 1.0, "hp": 2000, "size": Vector2i(4, 4), "power": 20, "req": "", "sight": 18.0},
+	"power": {"name": "Power Plant", "cost": 300, "time": 6.0, "hp": 700, "size": Vector2i(3, 3), "power": 100, "req": "", "sight": 10.0},
+	"refinery": {"name": "Refinery", "cost": 1400, "time": 12.0, "hp": 1000, "size": Vector2i(4, 3), "power": -40, "req": "power", "sight": 10.0},
+	"barracks": {"name": "Barracks", "cost": 300, "time": 7.0, "hp": 700, "size": Vector2i(3, 3), "power": -20, "req": "power", "sight": 10.0},
+	"factory": {"name": "War Factory", "cost": 1000, "time": 12.0, "hp": 1100, "size": Vector2i(4, 4), "power": -30, "req": "refinery", "sight": 10.0},
+	"turret": {"name": "Gun Turret", "cost": 500, "time": 8.0, "hp": 650, "size": Vector2i(2, 2), "power": -20, "req": "barracks", "sight": 20.0,
+		"range": 18.0, "dmg": 30.0, "rof": 1.3, "weapon": "shell"},
+}
+
+const BUILD_ORDER := ["power", "refinery", "barracks", "factory", "turret"]
+const UNIT_ORDER := ["trooper", "rocket", "buggy", "tank", "harvester"]
+
+## Damage multiplier by weapon, then by armor: rifles shred infantry, rockets crack armor.
+const DAMAGE := {
+	"bullet": {"infantry": 1.0, "vehicle": 0.3, "building": 0.2},
+	"shell": {"infantry": 0.45, "vehicle": 1.0, "building": 0.8},
+	"rocket": {"infantry": 0.3, "vehicle": 1.25, "building": 1.0},
+}
+
+var units: Array = []
+var buildings: Array = []
+var crystals: Array = []
+var crystal_cells := {}
+var money: Array = [0, 0]
+var lost: Array = [0, 0]
+var queues: Array = []
+var progress: Array = []
+var astar: AStarGrid2D
+var world
+var fx
+var sfx
+var hud
+var cam
+var game_over := false
+var time := 0.0
+var _hash := {}
+var _alert_t := -100.0
+var _trickle := 0.0
+
+
+func reset() -> void:
+	units.clear()
+	buildings.clear()
+	crystals.clear()
+	crystal_cells.clear()
+	_hash.clear()
+	money = [2500, 1500]
+	lost = [0, 0]
+	queues = [{"barracks": [], "factory": []}, {"barracks": [], "factory": []}]
+	progress = [{"barracks": 0.0, "factory": 0.0}, {"barracks": 0.0, "factory": 0.0}]
+	game_over = false
+	time = 0.0
+	_alert_t = -100.0
+	astar = AStarGrid2D.new()
+	astar.region = Rect2i(0, 0, N, N)
+	astar.cell_size = Vector2(CELL, CELL)
+	astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	astar.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+	astar.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+	astar.update()
+
+
+# ---------------------------------------------------------------- grid
+
+func cell_of(p: Vector3) -> Vector2i:
+	return Vector2i(clampi(floori(p.x / CELL), 0, N - 1), clampi(floori(p.z / CELL), 0, N - 1))
+
+
+func cell_center(c: Vector2i) -> Vector3:
+	return Vector3((c.x + 0.5) * CELL, 0.0, (c.y + 0.5) * CELL)
+
+
+func is_open(c: Vector2i) -> bool:
+	return astar.is_in_boundsv(c) and not astar.is_point_solid(c)
+
+
+func set_solid(c0: Vector2i, size: Vector2i, solid: bool) -> void:
+	for x in range(c0.x, c0.x + size.x):
+		for y in range(c0.y, c0.y + size.y):
+			var c := Vector2i(x, y)
+			if astar.is_in_boundsv(c):
+				astar.set_point_solid(c, solid)
+	# Cells hugging an obstacle cost more, so routes keep a gap from walls when they can.
+	for x in range(c0.x - 1, c0.x + size.x + 1):
+		for y in range(c0.y - 1, c0.y + size.y + 1):
+			var c := Vector2i(x, y)
+			if astar.is_in_boundsv(c):
+				astar.set_point_weight_scale(c, 1.0 + 1.5 * float(_solid_neighbors(c) > 0))
+
+
+func _solid_neighbors(c: Vector2i) -> int:
+	var n := 0
+	for dx in [-1, 0, 1]:
+		for dy in [-1, 0, 1]:
+			var o := c + Vector2i(dx, dy)
+			if (dx != 0 or dy != 0) and astar.is_in_boundsv(o) and astar.is_point_solid(o):
+				n += 1
+	return n
+
+
+func area_free(c0: Vector2i, size: Vector2i) -> bool:
+	for x in range(c0.x, c0.x + size.x):
+		for y in range(c0.y, c0.y + size.y):
+			var c := Vector2i(x, y)
+			if not is_open(c) or crystal_cells.has(c):
+				return false
+	return true
+
+
+func nearest_open(c: Vector2i, max_r: int = 14) -> Vector2i:
+	if is_open(c):
+		return c
+	for r in range(1, max_r + 1):
+		for d in range(-r, r + 1):
+			for e in [-r, r]:
+				var a := Vector2i(c.x + d, c.y + e)
+				if is_open(a):
+					return a
+				var b := Vector2i(c.x + e, c.y + d)
+				if is_open(b):
+					return b
+	return c
+
+
+## True if a straight strip from a to b, r wide on each side, touches no solid cell.
+func clear_line(a: Vector3, b: Vector3, r: float = 0.0) -> bool:
+	var d := a.distance_to(b)
+	var steps := int(d / 0.8) + 1
+	var side := Vector3.ZERO
+	if r > 0.0 and d > 0.01:
+		side = Vector3(b.z - a.z, 0.0, a.x - b.x) / d * r
+	for i in range(1, steps + 1):
+		var p := a.lerp(b, float(i) / steps)
+		if not is_open(cell_of(p)):
+			return false
+		if r > 0.0 and (not is_open(cell_of(p + side)) or not is_open(cell_of(p - side))):
+			return false
+	return true
+
+
+## Grid A* path, then trimmed so units walk in straight lines where they can.
+func find_path(from: Vector3, to: Vector3, r: float = 0.0) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var a := nearest_open(cell_of(from))
+	var b := nearest_open(cell_of(to))
+	var ids = astar.get_id_path(a, b, true)
+	if ids.is_empty():
+		return out
+	var pts := PackedVector3Array()
+	for c in ids:
+		pts.append(cell_center(c))
+	if is_open(cell_of(to)) and ids[ids.size() - 1] == b:
+		pts[pts.size() - 1] = Vector3(to.x, 0.0, to.z)
+	var cur := Vector3(from.x, 0.0, from.z)
+	var k := 0
+	while k < pts.size():
+		var best := k
+		var j := mini(k + 14, pts.size() - 1)
+		while j > k:
+			if clear_line(cur, pts[j], r):
+				best = j
+				break
+			j -= 1
+		out.append(pts[best])
+		cur = pts[best]
+		k = best + 1
+	return out
+
+
+# ---------------------------------------------------------------- spatial lookup
+
+func rebuild_hash() -> void:
+	_hash.clear()
+	for u in units:
+		var k := Vector2i(floori(u.position.x / HASH), floori(u.position.z / HASH))
+		if _hash.has(k):
+			_hash[k].append(u)
+		else:
+			_hash[k] = [u]
+
+
+func units_near(p: Vector3, r: float) -> Array:
+	var res: Array = []
+	var r2 := r * r
+	for x in range(floori((p.x - r) / HASH), floori((p.x + r) / HASH) + 1):
+		for y in range(floori((p.z - r) / HASH), floori((p.z + r) / HASH) + 1):
+			var k := Vector2i(x, y)
+			if _hash.has(k):
+				for u in _hash[k]:
+					if is_instance_valid(u) and p.distance_squared_to(u.position) <= r2:
+						res.append(u)
+	return res
+
+
+## Closest enemy within r. Units first, then buildings. Player units only see what is visible.
+func find_enemy(team: int, p: Vector3, r: float, need_seen: bool):
+	var best = null
+	var bd := INF
+	for u in units_near(p, r + 2.0):
+		if u.team == team or not u.alive:
+			continue
+		if need_seen and not u.visible:
+			continue
+		var d: float = u.edge_dist(p)
+		if d <= r and d < bd:
+			bd = d
+			best = u
+	if best != null:
+		return best
+	for b in buildings:
+		if b.team == team or not b.alive:
+			continue
+		if need_seen and not b.seen:
+			continue
+		var d: float = b.edge_dist(p)
+		if d <= r and d < bd:
+			bd = d
+			best = b
+	return best
+
+
+func nearest_building(team: int, kind: String, p: Vector3):
+	var best = null
+	var bd := INF
+	for b in buildings:
+		if b.team == team and b.alive and not b.constructing and (kind == "" or b.kind == kind):
+			var d := p.distance_squared_to(b.position)
+			if d < bd:
+				bd = d
+				best = b
+	return best
+
+
+func nearest_unit_of(team: int, kind: String, p: Vector3):
+	var best = null
+	var bd := INF
+	for u in units:
+		if u.team == team and u.alive and (kind == "" or u.kind == kind):
+			var d := p.distance_squared_to(u.position)
+			if d < bd:
+				bd = d
+				best = u
+	return best
+
+
+# ---------------------------------------------------------------- economy and production
+
+func count_buildings(team: int, kind: String, completed_only: bool = true) -> int:
+	var n := 0
+	for b in buildings:
+		if b.team == team and b.alive and (kind == "" or b.kind == kind) and (not completed_only or not b.constructing):
+			n += 1
+	return n
+
+
+func producers(team: int, kind: String) -> Array:
+	var out: Array = []
+	for b in buildings:
+		if b.team == team and b.alive and b.kind == kind and not b.constructing:
+			out.append(b)
+	return out
+
+
+func power_made(team: int) -> int:
+	var p := 0
+	for b in buildings:
+		if b.team == team and b.alive and not b.constructing and b.stats["power"] > 0:
+			p += b.stats["power"]
+	return p
+
+
+func power_used(team: int) -> int:
+	var p := 0
+	for b in buildings:
+		if b.team == team and b.alive and b.stats["power"] < 0:
+			p -= b.stats["power"]
+	return p
+
+
+func has_power(team: int) -> bool:
+	return power_made(team) >= power_used(team)
+
+
+func can_build(team: int, kind: String) -> bool:
+	if count_buildings(team, "hq") == 0:
+		return false
+	var req: String = BUILDINGS[kind]["req"]
+	return req == "" or count_buildings(team, req) > 0
+
+
+func can_train(team: int, kind: String) -> bool:
+	return count_buildings(team, UNITS[kind]["from"]) > 0
+
+
+func queue_unit(team: int, kind: String) -> bool:
+	var cost: int = UNITS[kind]["cost"]
+	if not can_train(team, kind) or money[team] < cost:
+		return false
+	money[team] -= cost
+	queues[team][UNITS[kind]["from"]].append(kind)
+	return true
+
+
+func cancel_unit(team: int, kind: String) -> bool:
+	var from: String = UNITS[kind]["from"]
+	var q: Array = queues[team][from]
+	var i := q.rfind(kind)
+	if i < 0:
+		return false
+	q.remove_at(i)
+	money[team] += int(UNITS[kind]["cost"])
+	if i == 0:
+		progress[team][from] = 0.0
+	return true
+
+
+func tick(delta: float) -> void:
+	time += delta
+	# Small steady income for the player so losing a harvester is never a dead end.
+	_trickle += delta * 2.0
+	if _trickle >= 1.0:
+		money[PLAYER] += int(_trickle)
+		_trickle -= int(_trickle)
+	for team in 2:
+		var spd := 1.0 if has_power(team) else 0.5
+		for kind in ["barracks", "factory"]:
+			var q: Array = queues[team][kind]
+			if q.is_empty():
+				continue
+			var prods := producers(team, kind)
+			if prods.is_empty():
+				continue
+			var s: Dictionary = UNITS[q[0]]
+			progress[team][kind] += delta * spd * (1.0 + 0.5 * (prods.size() - 1)) / float(s["time"])
+			if progress[team][kind] >= 1.0:
+				progress[team][kind] = 0.0
+				var ukind: String = q.pop_front()
+				var b = prods[0]
+				world.spawn_unit(ukind, team, b.exit_point(), b.rally)
+				if team == PLAYER and hud != null:
+					hud.message("%s ready" % s["name"], Color(0.6, 1.0, 0.6))
+
+
+func notify_attacked(victim, attacker) -> void:
+	if victim.team == PLAYER:
+		if (victim.is_building or victim.kind == "harvester") and time - _alert_t > 15.0 and hud != null:
+			_alert_t = time
+			hud.message("Our base is under attack!" if victim.is_building else "Harvester under attack!", Color(1.0, 0.5, 0.3))
+	elif world != null and world.ai != null:
+		world.ai.on_attacked(victim, attacker)

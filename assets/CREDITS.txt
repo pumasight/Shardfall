@@ -1,0 +1,8 @@
+3D models by Kenney (www.kenney.nl), licensed CC0 1.0 (public domain).
+Downloaded from OpenGameArt.org:
+  Nature Kit 2.1          -> assets/nature
+  Tower Defense Kit 2.1   -> assets/td
+  Mini Characters 2.0     -> assets/chars
+  Car Kit 3.1             -> assets/cars
+  Space Kit 1.0           -> assets/space
+Credit is not required by the license, but it's nice.

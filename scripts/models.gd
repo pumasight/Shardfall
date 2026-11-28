@@ -1,0 +1,379 @@
+extends RefCounted
+## 3D models: Kenney CC0 art from assets/ (see assets/CREDITS.txt), with simple-shape
+## fallbacks if a model file is missing.
+
+const DARK := Color(0.16, 0.17, 0.18)
+const STEEL := Color(0.45, 0.47, 0.5)
+const CONCRETE := Color(0.6, 0.58, 0.54)
+const SHARD := Color(0.3, 1.0, 0.85)
+
+static var _mats := {}
+static var _meshes := {}
+static var _res := {}
+static var _tints := {}
+
+
+static func mat(c: Color, metal: float = 0.2, rough: float = 0.7, emit: float = 0.0) -> StandardMaterial3D:
+	var key := "%s|%s|%s|%s" % [c.to_html(), metal, rough, emit]
+	if _mats.has(key):
+		return _mats[key]
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.metallic = metal
+	m.roughness = rough
+	if emit > 0.0:
+		m.emission_enabled = true
+		m.emission = c
+		m.emission_energy_multiplier = emit
+	_mats[key] = m
+	return m
+
+
+static func _add(parent: Node3D, mesh: Mesh, pos: Vector3, m: Material, rot: Vector3) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = m
+	mi.position = pos
+	mi.rotation = rot
+	parent.add_child(mi)
+	return mi
+
+
+static func box(parent: Node3D, size: Vector3, pos: Vector3, m: Material, rot: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+	var key := "box%s" % size
+	if not _meshes.has(key):
+		var b := BoxMesh.new()
+		b.size = size
+		_meshes[key] = b
+	return _add(parent, _meshes[key], pos, m, rot)
+
+
+static func cyl(parent: Node3D, r: float, h: float, pos: Vector3, m: Material, rot: Vector3 = Vector3.ZERO, r_top: float = -1.0) -> MeshInstance3D:
+	var top := r if r_top < 0.0 else r_top
+	var key := "cyl%s|%s|%s" % [r, top, h]
+	if not _meshes.has(key):
+		var c := CylinderMesh.new()
+		c.bottom_radius = r
+		c.top_radius = top
+		c.height = h
+		c.radial_segments = 16
+		_meshes[key] = c
+	return _add(parent, _meshes[key], pos, m, rot)
+
+
+static func ball(parent: Node3D, r: float, pos: Vector3, m: Material, segs: int = 16) -> MeshInstance3D:
+	var key := "ball%s|%s" % [r, segs]
+	if not _meshes.has(key):
+		var s := SphereMesh.new()
+		s.radius = r
+		s.height = r * 2.0
+		s.radial_segments = segs
+		s.rings = maxi(3, segs / 2)
+		_meshes[key] = s
+	return _add(parent, _meshes[key], pos, m, Vector3.ZERO)
+
+
+static func capsule(parent: Node3D, r: float, h: float, pos: Vector3, m: Material) -> MeshInstance3D:
+	var key := "cap%s|%s" % [r, h]
+	if not _meshes.has(key):
+		var c := CapsuleMesh.new()
+		c.radius = r
+		c.height = h
+		_meshes[key] = c
+	return _add(parent, _meshes[key], pos, m, Vector3.ZERO)
+
+
+static func prism(parent: Node3D, size: Vector3, pos: Vector3, m: Material) -> MeshInstance3D:
+	var key := "prism%s" % size
+	if not _meshes.has(key):
+		var p := PrismMesh.new()
+		p.size = size
+		_meshes[key] = p
+	return _add(parent, _meshes[key], pos, m, Vector3.ZERO)
+
+
+static func marker(parent: Node3D, pos: Vector3) -> Node3D:
+	var n := Node3D.new()
+	n.position = pos
+	parent.add_child(n)
+	return n
+
+
+## Units face +Z. Returns the parts the unit script animates.
+static func _prim_unit(root: Node3D, kind: String, tc: Color) -> Dictionary:
+	var team_m := mat(tc, 0.35, 0.5)
+	var dark_m := mat(DARK, 0.4, 0.6)
+	var steel_m := mat(STEEL, 0.6, 0.4)
+	var body := Node3D.new()
+	root.add_child(body)
+	var out := {"body": body}
+	match kind:
+		"trooper", "rocket":
+			capsule(body, 0.24, 1.2, Vector3(0, 0.75, 0), team_m)
+			ball(body, 0.2, Vector3(0, 1.5, 0), dark_m, 10)
+			box(body, Vector3(0.09, 0.09, 0.7), Vector3(0.2, 1.05, 0.3), dark_m)
+			if kind == "rocket":
+				cyl(body, 0.11, 1.0, Vector3(0.22, 1.45, 0.05), mat(Color(0.35, 0.4, 0.25)), Vector3(PI / 2, 0, 0))
+				out["muzzle"] = marker(body, Vector3(0.22, 1.45, 0.6))
+			else:
+				out["muzzle"] = marker(body, Vector3(0.2, 1.05, 0.7))
+			body.scale = Vector3.ONE * 1.25
+		"buggy":
+			box(body, Vector3(1.5, 0.45, 2.5), Vector3(0, 0.7, 0), team_m)
+			box(body, Vector3(1.3, 0.5, 1.0), Vector3(0, 1.15, -0.3), dark_m)
+			for sx in [-1.0, 1.0]:
+				for sz in [-1.0, 1.0]:
+					cyl(body, 0.4, 0.32, Vector3(0.85 * sx, 0.4, 0.85 * sz), dark_m, Vector3(0, 0, PI / 2))
+			var gun := marker(body, Vector3(0, 1.45, 0.2))
+			box(gun, Vector3(0.35, 0.3, 0.4), Vector3.ZERO, steel_m)
+			box(gun, Vector3(0.1, 0.1, 0.9), Vector3(0, 0, 0.55), dark_m)
+			out["turret"] = gun
+			out["muzzle"] = marker(gun, Vector3(0, 0, 1.0))
+		"tank":
+			box(body, Vector3(2.0, 0.7, 3.0), Vector3(0, 0.75, 0), team_m)
+			box(body, Vector3(0.55, 0.8, 3.3), Vector3(1.15, 0.45, 0), dark_m)
+			box(body, Vector3(0.55, 0.8, 3.3), Vector3(-1.15, 0.45, 0), dark_m)
+			var tur := marker(body, Vector3(0, 1.1, -0.2))
+			box(tur, Vector3(1.4, 0.6, 1.6), Vector3(0, 0.3, 0), mat(tc.darkened(0.25), 0.35, 0.5))
+			cyl(tur, 0.11, 2.2, Vector3(0, 0.35, 1.8), steel_m, Vector3(PI / 2, 0, 0))
+			out["turret"] = tur
+			out["muzzle"] = marker(tur, Vector3(0, 0.35, 2.9))
+		"harvester":
+			var hm := mat(Color(0.8, 0.62, 0.18), 0.3, 0.6)
+			box(body, Vector3(0.6, 0.9, 3.8), Vector3(1.2, 0.45, 0), dark_m)
+			box(body, Vector3(0.6, 0.9, 3.8), Vector3(-1.2, 0.45, 0), dark_m)
+			box(body, Vector3(2.2, 1.1, 3.6), Vector3(0, 1.15, 0), hm)
+			box(body, Vector3(2.25, 0.25, 3.65), Vector3(0, 1.35, 0), team_m)
+			box(body, Vector3(1.1, 0.9, 1.0), Vector3(0.5, 2.1, 1.2), team_m)
+			box(body, Vector3(0.9, 0.3, 0.05), Vector3(0.5, 2.2, 1.71), mat(Color(0.5, 0.8, 1.0), 0.1, 0.1, 1.5))
+			box(body, Vector3(2.4, 0.5, 0.8), Vector3(0, 0.5, 2.1), steel_m, Vector3(0.4, 0, 0))
+			var cargo := marker(body, Vector3(-0.2, 1.7, -0.7))
+			box(cargo, Vector3(1.4, 0.8, 1.6), Vector3(0, 0.4, 0), mat(SHARD, 0.1, 0.2, 2.5))
+			out["cargo"] = cargo
+	return out
+
+
+## Buildings are centered on their footprint, front (exit side) facing +Z.
+static func _prim_building(root: Node3D, kind: String, tc: Color) -> Dictionary:
+	var team_m := mat(tc, 0.3, 0.55)
+	var conc := mat(CONCRETE, 0.05, 0.9)
+	var dark_m := mat(DARK, 0.3, 0.7)
+	var steel_m := mat(STEEL, 0.6, 0.4)
+	var lights := mat(Color(1.0, 0.92, 0.7), 0.0, 0.5, 2.0)
+	var out := {}
+	match kind:
+		"hq":
+			box(root, Vector3(7.6, 1.6, 7.6), Vector3(0, 0.8, 0), conc)
+			box(root, Vector3(5.6, 3.0, 5.6), Vector3(0, 3.1, 0), team_m)
+			box(root, Vector3(5.7, 0.35, 5.7), Vector3(0, 2.3, 0), lights)
+			box(root, Vector3(2.4, 1.2, 0.3), Vector3(0, 1.0, 3.85), dark_m)
+			cyl(root, 0.5, 3.0, Vector3(2.0, 6.0, 2.0), steel_m)
+			var dish := marker(root, Vector3(2.0, 7.6, 2.0))
+			cyl(dish, 1.6, 0.25, Vector3(0, 0, 0.2), steel_m, Vector3(-0.9, 0, 0))
+			out["spin"] = dish
+		"power":
+			box(root, Vector3(5.6, 1.2, 5.6), Vector3(0, 0.6, 0), conc)
+			for sx in [-1.0, 1.0]:
+				cyl(root, 1.1, 4.4, Vector3(1.3 * sx, 3.4, -0.6), conc, Vector3.ZERO, 0.8)
+				cyl(root, 0.85, 0.3, Vector3(1.3 * sx, 5.7, -0.6), mat(Color(0.4, 0.9, 1.0), 0.0, 0.3, 3.0))
+			box(root, Vector3(2.5, 1.6, 1.8), Vector3(0, 2.0, 1.6), team_m)
+		"refinery":
+			box(root, Vector3(5.0, 3.0, 4.2), Vector3(-1.2, 1.5, -0.6), team_m)
+			box(root, Vector3(5.2, 0.4, 4.4), Vector3(-1.2, 3.1, -0.6), conc)
+			cyl(root, 1.3, 5.0, Vector3(2.4, 2.5, -1.0), steel_m)
+			ball(root, 1.3, Vector3(2.4, 5.0, -1.0), steel_m)
+			box(root, Vector3(3.4, 0.2, 2.2), Vector3(1.6, 0.1, 2.0), mat(Color(0.85, 0.7, 0.15), 0.1, 0.8))
+			box(root, Vector3(0.2, 1.0, 2.5), Vector3(-3.75, 1.8, -0.6), mat(SHARD, 0.1, 0.2, 2.0))
+		"barracks":
+			box(root, Vector3(5.4, 2.2, 4.6), Vector3(0, 1.1, 0), conc)
+			prism(root, Vector3(5.6, 1.4, 4.8), Vector3(0, 2.9, 0), team_m)
+			box(root, Vector3(1.6, 1.6, 0.2), Vector3(0, 0.8, 2.35), dark_m)
+			cyl(root, 0.06, 4.0, Vector3(2.4, 2.0, 2.0), steel_m)
+			box(root, Vector3(0.05, 0.6, 1.0), Vector3(2.4, 3.7, 1.5), mat(tc, 0.0, 0.6, 0.6))
+		"factory":
+			box(root, Vector3(7.4, 4.2, 6.4), Vector3(0, 2.1, -0.6), team_m)
+			box(root, Vector3(7.6, 0.5, 6.6), Vector3(0, 4.45, -0.6), conc)
+			box(root, Vector3(4.4, 3.2, 0.3), Vector3(0, 1.6, 2.65), dark_m)
+			box(root, Vector3(4.8, 0.3, 0.32), Vector3(0, 3.35, 2.66), mat(Color(0.95, 0.75, 0.1), 0.1, 0.6))
+			cyl(root, 0.5, 2.0, Vector3(-2.6, 5.5, -2.2), steel_m)
+		"turret":
+			cyl(root, 1.7, 1.0, Vector3(0, 0.5, 0), conc, Vector3.ZERO, 1.4)
+			var head := marker(root, Vector3(0, 1.0, 0))
+			box(head, Vector3(1.5, 0.9, 1.7), Vector3(0, 0.45, 0), team_m)
+			cyl(head, 0.14, 2.6, Vector3(0, 0.55, 1.9), steel_m, Vector3(PI / 2, 0, 0))
+			out["head"] = head
+			out["muzzle"] = marker(head, Vector3(0, 0.55, 3.2))
+	return out
+
+
+# ---------------------------------------------------------------- real art
+
+static func _aabb(n: Node, xf: Transform3D) -> AABB:
+	var t := xf
+	if n is Node3D:
+		t = xf * n.transform
+	var out := AABB()
+	var have := false
+	if n is MeshInstance3D and n.mesh != null:
+		out = t * n.mesh.get_aabb()
+		have = true
+	for c in n.get_children():
+		var b := _aabb(c, t)
+		if b.size != Vector3.ZERO:
+			out = b if not have else out.merge(b)
+			have = true
+	return out
+
+
+static func _inst(r) -> Node3D:
+	if r is PackedScene:
+		return r.instantiate()
+	var mi := MeshInstance3D.new()
+	mi.mesh = r
+	return mi
+
+
+static func _load(path: String) -> Dictionary:
+	if _res.has(path):
+		return _res[path]
+	var out := {}
+	if ResourceLoader.exists(path):
+		var r = load(path)
+		if r is PackedScene or r is Mesh:
+			var n := _inst(r)
+			out = {"res": r, "aabb": _aabb(n, Transform3D.IDENTITY)}
+			n.free()
+	_res[path] = out
+	return out
+
+
+## Places a model file on the ground at pos, centered, scaled so its footprint (or height)
+## equals fit. tc != null tints it in team colors. Returns null if the file is missing.
+static func model(parent: Node3D, path: String, fit: float, pos: Vector3, rot_y: float = 0.0, tc = null, by_height: bool = false) -> Node3D:
+	var info := _load("res://assets/" + path)
+	if info.is_empty():
+		return null
+	var bb: AABB = info["aabb"]
+	var dim := bb.size.y if by_height else maxf(bb.size.x, bb.size.z)
+	var s := fit / maxf(dim, 0.001)
+	var holder := Node3D.new()
+	holder.position = pos
+	holder.rotation.y = rot_y
+	parent.add_child(holder)
+	var n := _inst(info["res"])
+	n.scale = Vector3.ONE * s
+	var c := bb.get_center()
+	n.position = Vector3(-c.x, -bb.position.y, -c.z) * s
+	holder.add_child(n)
+	if tc != null:
+		_tint(n, tc)
+	return holder
+
+
+static func _tint(n: Node, tc: Color) -> void:
+	if n is MeshInstance3D and n.mesh != null:
+		for i in n.mesh.get_surface_count():
+			var m = n.get_active_material(i)
+			if m is StandardMaterial3D:
+				var nm = _tinted(m, tc)
+				if nm != null:
+					n.set_surface_override_material(i, nm)
+	for c in n.get_children():
+		_tint(c, tc)
+
+
+## Space-kit "metal" parts become the team color; textured models get a team wash.
+static func _tinted(m: StandardMaterial3D, tc: Color):
+	var key := "%d|%s" % [m.get_instance_id(), tc.to_html()]
+	if _tints.has(key):
+		return _tints[key]
+	var nm = null
+	if m.resource_name == "metal":
+		nm = m.duplicate()
+		nm.albedo_color = tc
+	elif m.albedo_texture != null:
+		nm = m.duplicate()
+		nm.albedo_color = m.albedo_color * tc.lerp(Color.WHITE, 0.4)
+	_tints[key] = nm
+	return nm
+
+
+static func build_unit(root: Node3D, kind: String, tc: Color) -> Dictionary:
+	var body := Node3D.new()
+	root.add_child(body)
+	var dark_m := mat(DARK, 0.4, 0.6)
+	var steel_m := mat(STEEL, 0.6, 0.4)
+	var out := {"body": body}
+	var ok = null
+	match kind:
+		"trooper", "rocket":
+			var who := "chars/character-soldier.glb" if kind == "trooper" else "chars/character-raider.glb"
+			ok = model(body, who, 1.75, Vector3.ZERO, 0.0, tc, true)
+			if kind == "rocket":
+				cyl(body, 0.12, 1.1, Vector3(0.3, 1.35, 0.05), mat(Color(0.35, 0.4, 0.25)), Vector3(PI / 2, 0, 0))
+				out["muzzle"] = marker(body, Vector3(0.3, 1.35, 0.65))
+			else:
+				box(body, Vector3(0.1, 0.12, 0.8), Vector3(0.3, 0.85, 0.35), dark_m)
+				out["muzzle"] = marker(body, Vector3(0.3, 0.85, 0.8))
+		"buggy":
+			ok = model(body, "cars/race-future.glb", 2.7, Vector3.ZERO, 0.0, tc)
+			var gun := marker(body, Vector3(0, 1.0, -0.3))
+			box(gun, Vector3(0.35, 0.3, 0.4), Vector3.ZERO, steel_m)
+			box(gun, Vector3(0.1, 0.1, 0.9), Vector3(0, 0, 0.55), dark_m)
+			out["turret"] = gun
+			out["muzzle"] = marker(gun, Vector3(0, 0, 1.0))
+		"tank":
+			ok = model(body, "td/enemy-ufo-b.glb", 3.2, Vector3(0, 0.15, 0), 0.0, tc)
+			var tur := marker(body, Vector3(0, 1.75, 0))
+			model(tur, "td/weapon-cannon.glb", 1.9, Vector3.ZERO, 0.0, tc)
+			out["turret"] = tur
+			out["muzzle"] = marker(tur, Vector3(0, 0.8, 1.4))
+		"harvester":
+			ok = model(body, "cars/tractor-shovel.glb", 3.9, Vector3.ZERO, 0.0, tc)
+			var cargo := marker(body, Vector3(0, 1.55, -1.45))
+			box(cargo, Vector3(1.3, 0.6, 0.9), Vector3(0, 0.3, 0), mat(SHARD, 0.1, 0.2, 2.5))
+			out["cargo"] = cargo
+	if ok == null:
+		body.queue_free()
+		return _prim_unit(root, kind, tc)
+	return out
+
+
+static func build_building(root: Node3D, kind: String, tc: Color) -> Dictionary:
+	var steel_m := mat(STEEL, 0.6, 0.4)
+	var out := {}
+	var ok = null
+	match kind:
+		"hq":
+			ok = model(root, "space/metalTileLarge.obj", 7.8, Vector3.ZERO)
+			model(root, "space/stationLarge.obj", 5.4, Vector3(-0.9, 0.3, -0.6), 0.0, tc)
+			var dish := marker(root, Vector3(2.3, 0.3, 2.3))
+			model(dish, "space/satelliteDish.obj", 3.0, Vector3.ZERO, 0.0, tc)
+			out["spin"] = dish
+		"power":
+			ok = model(root, "space/metalTileLarge.obj", 5.8, Vector3.ZERO)
+			for sx in [-1.0, 1.0]:
+				model(root, "space/barrel.obj", 3.6, Vector3(1.3 * sx, 0.25, -0.6), 0.0, tc, true)
+				cyl(root, 0.75, 0.3, Vector3(1.3 * sx, 4.0, -0.6), mat(Color(0.4, 0.9, 1.0), 0.0, 0.3, 3.0))
+			model(root, "space/console.obj", 2.4, Vector3(0, 0.25, 1.7), PI, tc)
+		"refinery":
+			ok = model(root, "space/buildingCorridor.obj", 4.8, Vector3(-1.4, 0, -0.6), PI / 2, tc)
+			cyl(root, 1.3, 5.0, Vector3(2.4, 2.5, -1.0), steel_m)
+			ball(root, 1.3, Vector3(2.4, 5.0, -1.0), steel_m)
+			box(root, Vector3(3.4, 0.2, 2.2), Vector3(1.6, 0.1, 2.0), mat(Color(0.85, 0.7, 0.15), 0.1, 0.8))
+			model(root, "space/rocksTallOre.obj", 1.8, Vector3(-3.4, 0, 1.8))
+		"barracks":
+			ok = model(root, "space/buildingCorner.obj", 5.4, Vector3.ZERO, 0.0, tc)
+		"factory":
+			ok = model(root, "space/buildingOpen.obj", 7.4, Vector3(0, 0, -0.4), 0.0, tc)
+		"turret":
+			ok = model(root, "td/tower-round-bottom-a.glb", 3.4, Vector3.ZERO)
+			var head := marker(root, Vector3(0, 2.0, 0))
+			model(head, "td/weapon-cannon.glb", 2.2, Vector3.ZERO, 0.0, tc)
+			out["head"] = head
+			out["muzzle"] = marker(head, Vector3(0, 0.9, 1.6))
+	if ok == null:
+		for c in root.get_children():
+			c.queue_free()
+		return _prim_building(root, kind, tc)
+	return out

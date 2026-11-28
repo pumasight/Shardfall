@@ -1,0 +1,99 @@
+extends Node
+## Sound effects synthesized in code at startup (no audio files needed).
+## Volume falls off with distance from the camera.
+
+const RATE := 22050
+const VOICES := 20
+
+var _streams := {}
+var _players: Array = []
+var _next := 0
+var _recent := {}
+
+
+func _ready() -> void:
+	_streams["gun"] = _make(0.11, 45.0, 0.55, 0.0, 0.0, 0.5)
+	_streams["cannon"] = _make(0.55, 8.0, 0.13, 95.0, 40.0, 0.8)
+	_streams["rocket"] = _make(0.5, 5.0, 0.3, 0.0, 0.0, 0.45, true)
+	_streams["thud"] = _make(0.45, 9.0, 0.08, 70.0, 35.0, 0.6)
+	_streams["boom"] = _make(1.3, 3.5, 0.05, 65.0, 25.0, 1.0)
+	_streams["blip"] = _tone([880.0, 1320.0], 0.06, 0.25)
+	for i in VOICES:
+		var p := AudioStreamPlayer.new()
+		add_child(p)
+		_players.append(p)
+
+
+## Noise burst with an exponential decay, low-passed (lp: 0..1, lower = deeper),
+## plus an optional sine "body" sweeping from f0 to f1 Hz.
+func _make(dur: float, decay: float, lp: float, f0: float, f1: float, gain: float, swell: bool = false) -> AudioStreamWAV:
+	var n := int(dur * RATE)
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	var y := 0.0
+	var phase := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		var env := exp(-t * decay)
+		if swell:
+			env = sin(PI * t / dur) * 0.9
+		y += lp * (randf_range(-1.0, 1.0) - y)
+		var s := y * 2.2
+		if f0 > 0.0:
+			var f := lerpf(f0, f1, t / dur)
+			phase += TAU * f / RATE
+			s += sin(phase) * 0.9
+		var v := clampf(s * env * gain, -1.0, 1.0)
+		data.encode_s16(i * 2, int(v * 32000.0))
+	return _wav(data)
+
+
+func _tone(freqs: Array, each: float, gain: float) -> AudioStreamWAV:
+	var per := int(each * RATE)
+	var data := PackedByteArray()
+	data.resize(per * freqs.size() * 2)
+	var i := 0
+	for f in freqs:
+		for j in per:
+			var t := float(j) / RATE
+			var env := minf(1.0, t * 200.0) * exp(-t * 18.0)
+			data.encode_s16(i * 2, int(sin(TAU * f * t) * env * gain * 32000.0))
+			i += 1
+	return _wav(data)
+
+
+func _wav(data: PackedByteArray) -> AudioStreamWAV:
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = RATE
+	w.stereo = false
+	w.data = data
+	return w
+
+
+func play(name: String, pos = null, vol_db: float = 0.0) -> void:
+	if not _streams.has(name):
+		return
+	var db := vol_db
+	if pos != null and G.cam != null:
+		var d: float = Vector2(pos.x - G.cam.position.x, pos.z - G.cam.position.z).length()
+		d = maxf(0.0, d - G.cam.dist * 0.4)
+		if d > 110.0:
+			return
+		db -= d * 0.28
+	# Don't stack too many copies of the same sound in one moment.
+	var now := Time.get_ticks_msec()
+	var last: Array = _recent.get(name, [0, 0])
+	if now - last[0] < 60:
+		if last[1] >= 3:
+			return
+		last[1] += 1
+	else:
+		last = [now, 1]
+	_recent[name] = last
+	var p: AudioStreamPlayer = _players[_next]
+	_next = (_next + 1) % VOICES
+	p.stream = _streams[name]
+	p.volume_db = db
+	p.pitch_scale = randf_range(0.88, 1.12)
+	p.play()

@@ -1,0 +1,552 @@
+extends "res://scripts/entity.gd"
+## A moving unit: infantry, vehicles and harvesters.
+
+const Models = preload("res://scripts/models.gd")
+const WreckScript = preload("res://scripts/wreck.gd")
+const CAP := 500.0
+
+var speed := 5.0
+var weapon := ""
+var reach := 10.0
+var sight := 15.0
+var dmg := 10.0
+var rof := 1.0
+var cooldown := 0.0
+var turn_rate := 7.0
+var body: Node3D
+var turret: Node3D
+var muzzle: Node3D
+var cargo_vis: Node3D
+
+var order := "idle"          # idle, move, attack, amove, harvest
+var target = null
+var goal := Vector3.ZERO
+var guard := Vector3.ZERO
+var chasing := false
+var path := PackedVector3Array()
+var path_i := 0
+var repath_t := 0.0
+var think_t := 0.0
+var stuck_t := 0.0
+var blocked_t := 0.0
+var back_t := 0.0
+var last_pos := Vector3.ZERO
+var moving := false
+var anim_t := 0.0
+var smoke_t := 0.0
+
+# harvester state
+var cargo := 0.0
+var hstate := ""
+var crystal = null
+var refinery = null
+var htimer := 0.0
+
+
+func init(k: String, t: int) -> void:
+	kind = k
+	team = t
+	stats = G.UNITS[k]
+	max_hp = stats["hp"]
+	hp = max_hp
+	speed = stats["speed"]
+	weapon = stats["weapon"]
+	reach = stats["range"]
+	sight = stats["sight"]
+	dmg = stats["dmg"]
+	rof = stats["rof"]
+	radius = stats["radius"]
+	armor = stats["armor"]
+	height = 1.9 if armor == "infantry" else 2.2
+	turn_rate = 10.0 if armor == "infantry" else 4.0
+	var parts = Models.build_unit(self, k, G.TEAM_COLORS[t])
+	body = parts["body"]
+	turret = parts.get("turret")
+	muzzle = parts.get("muzzle")
+	cargo_vis = parts.get("cargo")
+	setup_ring()
+	think_t = randf() * 0.25
+	guard = position
+	last_pos = position
+
+
+func _physics_process(delta: float) -> void:
+	if not alive or G.game_over:
+		return
+	cooldown -= delta
+	think_t -= delta
+	if think_t <= 0.0:
+		think_t = 0.25
+		_think()
+	match order:
+		"move":
+			_do_move(delta)
+		"attack":
+			_do_attack(delta)
+		"amove":
+			_do_amove(delta)
+		"harvest":
+			_do_harvest(delta)
+		_:
+			_do_idle(delta)
+	_separate(delta)
+	_effects(delta)
+
+
+# ---------------------------------------------------------------- orders
+
+func cmd_move(p: Vector3) -> void:
+	order = "move"
+	target = null
+	chasing = false
+	hstate = ""
+	goal = p
+	_set_path(p)
+
+
+func cmd_attack(t) -> void:
+	if weapon == "":
+		cmd_move(t.position)
+		return
+	order = "attack"
+	target = t
+	chasing = false
+	repath_t = 0.0
+
+
+func cmd_amove(p: Vector3) -> void:
+	if weapon == "":
+		cmd_move(p)
+		return
+	order = "amove"
+	target = null
+	chasing = false
+	goal = p
+	_set_path(p)
+
+
+func cmd_stop() -> void:
+	order = "idle"
+	target = null
+	path = PackedVector3Array()
+	path_i = 0
+	guard = position
+	htimer = 3.0
+
+
+func cmd_return(r) -> void:
+	if kind != "harvester":
+		cmd_move(r.position)
+		return
+	order = "harvest"
+	refinery = r
+	hstate = "to_ref"
+	_set_path(r.dock_point())
+
+
+func start_harvest(c) -> void:
+	if kind != "harvester":
+		if c != null:
+			cmd_move(c.position)
+		return
+	order = "harvest"
+	target = null
+	crystal = c if c != null else _find_crystal(position, 1e9)
+	if crystal == null:
+		if cargo > 0.0:
+			_go_return()
+		else:
+			order = "idle"
+			htimer = 4.0
+		return
+	hstate = "to_field"
+	_set_path(crystal.position)
+
+
+# ---------------------------------------------------------------- behaviour
+
+func _can_see(t) -> bool:
+	if team != G.PLAYER:
+		return true
+	return t.seen if t.is_building else t.visible
+
+
+func _think() -> void:
+	if target != null and (not is_instance_valid(target) or not target.alive or not _can_see(target)):
+		target = null
+		if order == "attack":
+			order = "idle"
+			guard = position
+	if weapon != "" and target == null and (order == "idle" or order == "amove"):
+		target = G.find_enemy(team, position, sight, team == G.PLAYER)
+
+
+func _do_idle(delta: float) -> void:
+	if kind == "harvester":
+		htimer -= delta
+		if htimer <= 0.0:
+			start_harvest(null)
+		return
+	if target == null:
+		return
+	if target.edge_dist(position) <= reach:
+		_fire_at(delta)
+	elif position.distance_to(guard) < 16.0:
+		_chase(delta)
+	else:
+		target = null
+		cmd_move(guard)
+
+
+func _do_move(delta: float) -> void:
+	if _follow(delta):
+		order = "idle"
+		guard = position
+		htimer = 1.0
+
+
+func _do_attack(delta: float) -> void:
+	if target == null:
+		order = "idle"
+		guard = position
+		return
+	if target.edge_dist(position) <= reach:
+		_fire_at(delta)
+	else:
+		_chase(delta)
+
+
+func _do_amove(delta: float) -> void:
+	if target != null:
+		var d: float = target.edge_dist(position)
+		if d <= reach:
+			_fire_at(delta)
+			return
+		if d <= sight + 6.0:
+			_chase(delta)
+			return
+		target = null
+	if chasing:
+		chasing = false
+		_set_path(goal)
+	if _follow(delta):
+		order = "idle"
+		guard = position
+
+
+func _chase(delta: float) -> void:
+	chasing = true
+	repath_t -= delta
+	if repath_t <= 0.0 or path_i >= path.size():
+		repath_t = 0.7
+		_set_path(target.position)
+	_follow(delta)
+
+
+func _fire_at(delta: float) -> void:
+	path = PackedVector3Array()
+	path_i = 0
+	var to: Vector3 = target.position - position
+	var want := atan2(to.x, to.z)
+	var aimed := false
+	if turret != null:
+		turret.rotation.y = lerp_angle(turret.rotation.y, want - rotation.y, minf(1.0, 7.0 * delta))
+		aimed = absf(wrapf(want - rotation.y - turret.rotation.y, -PI, PI)) < 0.2
+	else:
+		rotation.y = lerp_angle(rotation.y, want, minf(1.0, turn_rate * delta))
+		aimed = absf(wrapf(want - rotation.y, -PI, PI)) < 0.3
+	if aimed and cooldown <= 0.0:
+		cooldown = rof * randf_range(0.9, 1.1)
+		G.fx.fire(weapon, muzzle.global_position, target, dmg, self)
+
+
+func _on_damaged(attacker) -> void:
+	if weapon != "" and target == null and (order == "idle" or order == "amove") and attacker.alive:
+		target = attacker
+
+
+func _on_die() -> void:
+	G.units.erase(self)
+	if visible:
+		G.fx.explosion(center(), 0.5 if armor == "infantry" else 1.3, armor != "infantry")
+	if armor == "vehicle":
+		# Leaves a hull worth part of its price (plus any spilled cargo) for salvage.
+		WreckScript.make(body, float(stats["cost"]) * G.SALVAGE + cargo * 0.5, position)
+
+
+# ---------------------------------------------------------------- movement
+
+func _set_path(p: Vector3) -> void:
+	path = G.find_path(position, p, minf(radius, 1.2))
+	back_t = 0.0
+	blocked_t = 0.0
+	path_i = 0
+	stuck_t = 0.0
+	last_pos = position
+
+
+func _follow(delta: float) -> bool:
+	if path_i >= path.size():
+		return true
+	var wp := path[path_i]
+	var to := wp - position
+	to.y = 0.0
+	var d := to.length()
+	var is_last := path_i == path.size() - 1
+	if d < (0.4 if is_last else 1.3):
+		path_i += 1
+		return path_i >= path.size()
+	var dir := to / d
+	var want := atan2(dir.x, dir.z)
+	var step := speed * delta
+	if armor == "infantry" or d < 2.5:
+		# People (and any unit doing its final small adjustment) walk straight at the point.
+		rotation.y = lerp_angle(rotation.y, want, minf(1.0, turn_rate * delta))
+		_try_move(dir * minf(step, d))
+	elif back_t > 0.0:
+		# Blocked: reverse a little while swinging the nose toward the way out.
+		back_t -= delta
+		rotation.y = lerp_angle(rotation.y, want, minf(1.0, turn_rate * 0.6 * delta))
+		_try_move(-_forward() * step * 0.5)
+		if back_t <= 0.0:
+			_set_path(path[path.size() - 1])
+		return false
+	else:
+		# Vehicles drive where they point: turn first, then go.
+		rotation.y = lerp_angle(rotation.y, want, minf(1.0, turn_rate * delta))
+		var f := cos(wrapf(want - rotation.y, -PI, PI)) * _room_ahead()
+		if f > 0.35:
+			if _try_move(_forward() * minf(step * f, d), false):
+				blocked_t = 0.0
+			else:
+				blocked_t += delta
+				if blocked_t > 0.3:
+					blocked_t = 0.0
+					back_t = 0.7
+		else:
+			moving = true   # turning in place
+	stuck_t += delta
+	if stuck_t > 1.0:
+		if position.distance_to(last_pos) < 0.5:
+			var fin := path[path.size() - 1]
+			if position.distance_to(fin) < 3.0 + radius * 4.0:
+				path_i = path.size()
+				return true
+			_set_path(fin)
+		stuck_t = 0.0
+		last_pos = position
+	return false
+
+
+## 1.0 when the road ahead is clear, down to 0.0 when another vehicle is right in front
+## (we wait behind it rather than shoving through).
+func _room_ahead() -> float:
+	var fw := _forward()
+	var room := 1.0
+	for o in G.units_near(position, radius + 4.0):
+		if o == self or o.armor == "infantry":
+			continue
+		var off: Vector3 = o.position - position
+		off.y = 0.0
+		var ahead := off.dot(fw)
+		if ahead <= 0.0 or absf(off.cross(fw).y) > radius + o.radius:
+			continue
+		var gap: float = ahead - radius - o.radius
+		room = minf(room, clampf(gap / 2.0, 0.0, 1.0))
+		if gap < 1.0 and o.team == team and o.order == "idle":
+			# A parked friend is in the way: ask it to pull over to one side.
+			var side := Vector3(fw.z, 0.0, -fw.x)
+			if off.dot(side) < 0.0:
+				side = -side
+			o.cmd_move(o.position + side * (radius + o.radius + 1.5) + fw * 1.0)
+	if room < 0.4:
+		blocked_t += get_physics_process_delta_time() * 0.25
+	return room
+
+
+func _forward() -> Vector3:
+	return Vector3(sin(rotation.y), 0.0, cos(rotation.y))
+
+
+## The center and (for bigger units) points around the hull must be on open ground.
+func _walkable(p: Vector3) -> bool:
+	if p.x < 0.5 or p.z < 0.5 or p.x > G.MAP - 0.5 or p.z > G.MAP - 0.5:
+		return false
+	if not G.is_open(G.cell_of(p)):
+		return false
+	var r := radius * 0.5
+	if r < 0.4:
+		return true
+	for o in [Vector3(r, 0, 0), Vector3(-r, 0, 0), Vector3(0, 0, r), Vector3(0, 0, -r)]:
+		if not G.is_open(G.cell_of(p + o)):
+			return false
+	return true
+
+
+## Moves by v if possible. With slide, a blocked move slides along the wall; without it,
+## only a near-parallel graze slides, so vehicles stop and back up instead of scraping.
+func _try_move(v: Vector3, slide: bool = true) -> bool:
+	var stuck_inside: bool = not G.is_open(G.cell_of(position))
+	# Already brushing a wall (e.g. parked tight at a dock): any step onto open ground is allowed so it can get free.
+	var wedged: bool = not stuck_inside and not _walkable(position) and G.is_open(G.cell_of(position + v))
+	var mv := Vector3.ZERO
+	if stuck_inside or wedged or _walkable(position + v):
+		mv = v
+	else:
+		var vx := Vector3(v.x, 0.0, 0.0)
+		var vz := Vector3(0.0, 0.0, v.z)
+		var lim := 0.0 if slide else v.length() * 0.75
+		if absf(v.x) >= absf(v.z):
+			if absf(v.x) > lim and _walkable(position + vx):
+				mv = vx
+			elif absf(v.z) > lim and _walkable(position + vz):
+				mv = vz
+		else:
+			if absf(v.z) > lim and _walkable(position + vz):
+				mv = vz
+			elif absf(v.x) > lim and _walkable(position + vx):
+				mv = vx
+		if mv == Vector3.ZERO:
+			return false
+	position += mv
+	position.x = clampf(position.x, 0.5, G.MAP - 0.5)
+	position.z = clampf(position.z, 0.5, G.MAP - 0.5)
+	moving = true
+	return true
+
+
+func _separate(delta: float) -> void:
+	var push := Vector3.ZERO
+	for o in G.units_near(position, radius + 2.0):
+		if o == self:
+			continue
+		var off: Vector3 = position - o.position
+		off.y = 0.0
+		var min_d: float = radius + o.radius
+		var dd := off.length_squared()
+		if dd >= min_d * min_d:
+			continue
+		var dist := sqrt(dd)
+		if dist < 0.01:
+			off = Vector3(randf() - 0.5, 0.0, randf() - 0.5)
+			dist = maxf(off.length(), 0.01)
+		push += off / dist * (min_d - dist)
+	if push != Vector3.ZERO:
+		var lim := maxf(2.0, speed) if armor == "infantry" else 1.2
+		_try_move(push.limit_length(lim * delta))
+
+
+func _effects(delta: float) -> void:
+	anim_t += delta
+	if armor == "infantry":
+		body.position.y = absf(sin(anim_t * 9.0)) * 0.12 if moving else 0.0
+	if turret != null and target == null:
+		turret.rotation.y = lerp_angle(turret.rotation.y, 0.0, minf(1.0, 3.0 * delta))
+	if cargo_vis != null:
+		cargo_vis.visible = cargo > 1.0
+		cargo_vis.scale = Vector3(1.0, clampf(cargo / CAP, 0.1, 1.0), 1.0)
+	if hp < max_hp * 0.35 and armor != "infantry" and visible:
+		smoke_t -= delta
+		if smoke_t <= 0.0:
+			smoke_t = 0.25
+			G.fx.puff(position + Vector3(0, 1.8, 0), 0.4, Color(0.15, 0.15, 0.15, 0.6), 1.2)
+	moving = false
+
+
+# ---------------------------------------------------------------- harvesting
+
+func _find_crystal(p: Vector3, maxd: float):
+	var best = null
+	var bd := maxd * maxd
+	for c in G.crystals:
+		if c.amount < 30.0:
+			continue
+		var d := p.distance_squared_to(c.position)
+		if c.is_wreck:
+			if d > 40.0 * 40.0:
+				continue
+			d *= 0.6
+		if d < bd:
+			bd = d
+			best = c
+	return best
+
+
+func _crystal_ok() -> bool:
+	return crystal != null and is_instance_valid(crystal) and crystal.amount >= 5.0
+
+
+func _next_crystal() -> void:
+	var c = _find_crystal(position, 24.0)
+	if c == null:
+		if cargo > 50.0:
+			_go_return()
+			return
+		c = _find_crystal(position, 1e9)
+	if c == null:
+		if cargo > 0.0:
+			_go_return()
+		else:
+			order = "idle"
+			htimer = 4.0
+		return
+	crystal = c
+	hstate = "to_field"
+	_set_path(c.position)
+
+
+func _go_return() -> void:
+	refinery = G.nearest_building(team, "refinery", position)
+	if refinery == null:
+		order = "idle"
+		htimer = 4.0
+		return
+	order = "harvest"
+	hstate = "to_ref"
+	_set_path(refinery.dock_point())
+
+
+func _do_harvest(delta: float) -> void:
+	match hstate:
+		"to_field":
+			if not _crystal_ok():
+				_next_crystal()
+				return
+			if position.distance_to(crystal.position) < 2.4 or _follow(delta):
+				hstate = "mining"
+				htimer = 0.5
+		"mining":
+			if not _crystal_ok():
+				_next_crystal()
+				return
+			var to: Vector3 = crystal.position - position
+			rotation.y = lerp_angle(rotation.y, atan2(to.x, to.z), minf(1.0, 3.0 * delta))
+			htimer -= delta
+			if htimer <= 0.0:
+				htimer = 0.3
+				var take: float = minf(20.0, crystal.amount)
+				crystal.take(take)
+				cargo += take
+				if visible:
+					G.fx.sparkle(crystal.position)
+				if cargo >= CAP:
+					_go_return()
+		"to_ref":
+			if refinery == null or not is_instance_valid(refinery) or not refinery.alive:
+				_go_return()
+				return
+			if position.distance_to(refinery.dock_point()) < 2.0 or _follow(delta):
+				hstate = "unload"
+				htimer = 0.5
+		"unload":
+			htimer -= delta
+			if htimer <= 0.0:
+				htimer = 0.15
+				var amt := minf(40.0, cargo)
+				cargo -= amt
+				G.money[team] += int(amt)
+				if cargo <= 0.5:
+					cargo = 0.0
+					start_harvest(null)
+		_:
+			start_harvest(null)

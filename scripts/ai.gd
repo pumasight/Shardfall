@@ -1,0 +1,158 @@
+extends Node
+## Enemy commander: mines, trains a mixed army, rebuilds its base, raids, and attacks in growing waves.
+
+const T := 1
+
+var t := 0.0
+var think := 2.0
+var income := 0.0
+var wave_t := 120.0
+var wave_n := 0
+var harass_done := false
+var layout: Array = []
+var defend_cd := 0.0
+
+
+func _ready() -> void:
+	for b in G.buildings:
+		if b.team == T and b.kind != "hq":
+			layout.append([b.kind, b.cell0])
+
+
+func _physics_process(delta: float) -> void:
+	if G.game_over:
+		return
+	t += delta
+	income += delta * 5.0
+	if income >= 1.0:
+		G.money[T] += int(income)
+		income -= int(income)
+	defend_cd -= delta
+	think -= delta
+	if think > 0.0:
+		return
+	think = 1.0
+	if G.count_buildings(T, "hq", false) > 0:
+		_rebuild()
+	_produce()
+	_attack()
+
+
+func _army() -> Array:
+	var out: Array = []
+	for u in G.units:
+		if u.team == T and u.kind != "harvester":
+			out.append(u)
+	return out
+
+
+func _produce() -> void:
+	var harvs := 0
+	for u in G.units:
+		if u.team == T and u.kind == "harvester":
+			harvs += 1
+	harvs += G.queues[T]["factory"].count("harvester")
+	if harvs < (2 if t > 300.0 else 1) and G.can_train(T, "harvester"):
+		if G.money[T] >= 900:
+			G.queue_unit(T, "harvester")
+		return
+	var army: int = _army().size() + G.queues[T]["barracks"].size() + G.queues[T]["factory"].size()
+	if army >= mini(10 + wave_n * 4, 45):
+		return
+	if G.queues[T]["barracks"].size() < 2 and G.can_train(T, "trooper"):
+		G.queue_unit(T, "rocket" if randf() < 0.35 else "trooper")
+	if G.queues[T]["factory"].size() < 2 and G.can_train(T, "tank"):
+		G.queue_unit(T, "tank" if randf() < 0.55 else "buggy")
+
+
+func _rebuild() -> void:
+	for entry in layout:
+		var kind: String = entry[0]
+		var c0: Vector2i = entry[1]
+		var exists := false
+		for b in G.buildings:
+			if b.team == T and b.kind == kind and b.cell0 == c0:
+				exists = true
+				break
+		if exists:
+			continue
+		var cost: int = G.BUILDINGS[kind]["cost"]
+		if G.money[T] < cost or not G.can_build(T, kind):
+			continue
+		if not G.area_free(c0, G.BUILDINGS[kind]["size"]):
+			continue
+		G.money[T] -= cost
+		G.world.spawn_building(kind, T, c0, false)
+		return
+
+
+func _player_target(from: Vector3):
+	var best = null
+	var bd := INF
+	for b in G.buildings:
+		if b.team == G.PLAYER:
+			var d := from.distance_squared_to(b.position)
+			if d < bd:
+				bd = d
+				best = b.position
+	if best == null:
+		for u in G.units:
+			if u.team == G.PLAYER:
+				var d := from.distance_squared_to(u.position)
+				if d < bd:
+					bd = d
+					best = u.position
+	return best
+
+
+func _attack() -> void:
+	var hq = G.nearest_building(T, "", Vector3(G.MAP, 0.0, 0.0))
+	var home: Vector3 = hq.position if hq != null else Vector3(G.MAP * 0.8, 0.0, G.MAP * 0.2)
+	var army := _army()
+	# Units that pushed into the player's side keep going to the next target.
+	for u in army:
+		if u.order == "idle" and u.position.distance_to(home) > 55.0:
+			var tgt = _player_target(u.position)
+			if tgt != null:
+				u.cmd_amove(tgt)
+	# An early raid on the player's harvester.
+	if t > 70.0 and not harass_done:
+		var bugs := army.filter(func(u): return u.kind == "buggy" and u.order == "idle")
+		if bugs.size() >= 2:
+			harass_done = true
+			var h = G.nearest_unit_of(G.PLAYER, "harvester", home)
+			var dest = h.position if h != null else _player_target(home)
+			if dest != null:
+				for u in bugs.slice(0, 2):
+					u.cmd_amove(dest)
+	wave_t -= 1.0
+	if wave_t > 0.0:
+		return
+	var idle := army.filter(func(u): return u.order == "idle" and u.position.distance_to(home) <= 55.0)
+	idle.sort_custom(func(a, b): return a.position.distance_to(home) < b.position.distance_to(home))
+	var keep := 2 if idle.size() > 5 else 0
+	var group := idle.slice(keep)
+	if group.size() < mini(3 + wave_n * 2, 6):
+		wave_t = 10.0
+		return
+	var dest = _player_target(home)
+	if dest == null:
+		return
+	wave_n += 1
+	wave_t = maxf(55.0, 100.0 - wave_n * 6.0)
+	for u in group:
+		u.cmd_amove(dest + Vector3(randf_range(-5.0, 5.0), 0.0, randf_range(-5.0, 5.0)))
+	if G.hud != null:
+		G.hud.message("Enemy attack wave %d incoming!" % wave_n, Color(1.0, 0.45, 0.35))
+
+
+func on_attacked(victim, attacker) -> void:
+	if defend_cd > 0.0 or not is_instance_valid(attacker):
+		return
+	if not victim.is_building and victim.kind != "harvester":
+		return
+	defend_cd = 4.0
+	var p: Vector3 = attacker.position
+	for u in _army():
+		if u.order == "idle" and u.position.distance_to(p) < 45.0:
+			u.cmd_amove(p)

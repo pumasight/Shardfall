@@ -1,0 +1,83 @@
+extends Node3D
+## Shared bits for units and buildings: team, health, damage, selection ring.
+
+var team := 0
+var kind := ""
+var stats: Dictionary = {}
+var hp := 100.0
+var max_hp := 100.0
+var radius := 1.0
+var height := 2.0
+var alive := true
+var is_building := false
+var constructing := false
+var armor := "vehicle"
+var selected := false
+var seen := false
+var ring: MeshInstance3D
+
+static var _ring_mat: StandardMaterial3D
+
+
+func setup_ring() -> void:
+	if _ring_mat == null:
+		_ring_mat = StandardMaterial3D.new()
+		_ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_ring_mat.albedo_color = Color(0.4, 1.0, 0.45)
+	var t := TorusMesh.new()
+	t.inner_radius = radius + 0.15
+	t.outer_radius = radius + 0.35
+	t.rings = 40
+	t.ring_segments = 6
+	ring = MeshInstance3D.new()
+	ring.mesh = t
+	ring.material_override = _ring_mat
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ring.position.y = 0.08
+	ring.visible = false
+	add_child(ring)
+
+
+func set_selected(v: bool) -> void:
+	selected = v
+	if ring != null:
+		ring.visible = v
+
+
+func center() -> Vector3:
+	return position + Vector3(0.0, height * 0.5, 0.0)
+
+
+func edge_dist(p: Vector3) -> float:
+	return maxf(0.0, Vector2(p.x - position.x, p.z - position.z).length() - radius)
+
+
+func take_damage(amount: float, weapon: String, attacker) -> void:
+	if not alive:
+		return
+	var mult := 1.0
+	if G.DAMAGE.has(weapon):
+		mult = G.DAMAGE[weapon].get(armor, 1.0)
+	hp -= amount * mult
+	if is_instance_valid(attacker):
+		_on_damaged(attacker)
+		G.notify_attacked(self, attacker)
+	if hp <= 0.0:
+		die()
+
+
+func die() -> void:
+	if not alive:
+		return
+	alive = false
+	G.lost[team] += 1
+	_on_die()
+	queue_free()
+
+
+func _on_damaged(_attacker) -> void:
+	pass
+
+
+func _on_die() -> void:
+	pass

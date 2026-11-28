@@ -1,0 +1,930 @@
+extends Node3D
+## Builds the level, handles the player's mouse and keyboard, fog of war, and win/lose.
+
+const UnitScript = preload("res://scripts/unit.gd")
+const BuildingScript = preload("res://scripts/building.gd")
+const CrystalScript = preload("res://scripts/crystal.gd")
+const FxScript = preload("res://scripts/fx.gd")
+const CamScript = preload("res://scripts/rts_camera.gd")
+const HudScript = preload("res://scripts/hud.gd")
+const AiScript = preload("res://scripts/ai.gd")
+const SfxScript = preload("res://scripts/sfx.gd")
+const Models = preload("res://scripts/models.gd")
+
+const PLAYER_BASE := Vector2(34, 152)
+const ENEMY_BASE := Vector2(160, 40)
+
+var cam
+var hud
+var ai
+var selected: Array = []
+var groups := {}
+var obstacle_cells: Array = []
+var mode := ""
+var place_kind := ""
+var place_c0 := Vector2i.ZERO
+var place_ok := false
+var ghost: MeshInstance3D
+var ghost_mat: StandardMaterial3D
+var drag_start := Vector2.ZERO
+var dragging := false
+var mouse_down := false
+var press_double := false
+var fog_t := 0.0
+var end_t := 1.0
+var rng := RandomNumberGenerator.new()
+
+# self-test / screenshot support (environment variables, used by the developer)
+var test_mode := ""
+var test_t := 0.0
+var test_last := -1
+var test_limit := 900
+var test_done := {}
+var shot_path := ""
+var shot_at := 0.0
+var shot_taken := false
+
+
+func _ready() -> void:
+	G.reset()
+	G.world = self
+	rng.seed = 7
+	_make_environment()
+	_make_ground()
+	G.sfx = SfxScript.new()
+	add_child(G.sfx)
+	G.fx = FxScript.new()
+	add_child(G.fx)
+	cam = CamScript.new()
+	add_child(cam)
+	G.cam = cam
+	_make_map()
+	_make_bases()
+	hud = HudScript.new()
+	hud.main = self
+	add_child(hud)
+	G.hud = hud
+	ai = AiScript.new()
+	add_child(ai)
+	cam.position = Vector3(PLAYER_BASE.x + 14.0, 0.0, PLAYER_BASE.y - 12.0)
+	_update_fog()
+	test_mode = OS.get_environment("SHARDFALL_TEST")
+	if OS.get_environment("SHARDFALL_TEST_LIMIT") != "":
+		test_limit = int(OS.get_environment("SHARDFALL_TEST_LIMIT"))
+	shot_path = OS.get_environment("SHARDFALL_SHOT")
+	shot_at = float(OS.get_environment("SHARDFALL_SHOT_AT")) if OS.get_environment("SHARDFALL_SHOT_AT") != "" else 3.0
+	hud.message("Build up, harvest crystals, and destroy the enemy base!", Color(0.6, 1.0, 0.9))
+
+
+# ---------------------------------------------------------------- world building
+
+func _make_environment() -> void:
+	var env := Environment.new()
+	env.background_mode = Environment.BG_SKY
+	var sky := Sky.new()
+	var psm := ProceduralSkyMaterial.new()
+	psm.sky_top_color = Color(0.3, 0.45, 0.68)
+	psm.sky_horizon_color = Color(0.72, 0.7, 0.64)
+	psm.ground_horizon_color = Color(0.5, 0.48, 0.42)
+	psm.ground_bottom_color = Color(0.2, 0.2, 0.18)
+	sky.sky_material = psm
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_energy = 0.7
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.glow_enabled = true
+	env.glow_intensity = 0.9
+	env.glow_bloom = 0.08
+	env.ssao_enabled = true
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-52.0, -35.0, 0.0)
+	sun.light_color = Color(1.0, 0.96, 0.88)
+	sun.light_energy = 1.3
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 170.0
+	add_child(sun)
+
+
+func _make_ground() -> void:
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(G.MAP + 80.0, G.MAP + 80.0)
+	var mi := MeshInstance3D.new()
+	mi.mesh = pm
+	mi.position = Vector3(G.MAP * 0.5, 0.0, G.MAP * 0.5)
+	var m := StandardMaterial3D.new()
+	var fn := FastNoiseLite.new()
+	fn.frequency = 0.015
+	var grad := Gradient.new()
+	grad.set_color(0, Color(0.27, 0.31, 0.18))
+	grad.set_color(1, Color(0.47, 0.42, 0.29))
+	var nt := NoiseTexture2D.new()
+	nt.noise = fn
+	nt.seamless = true
+	nt.width = 512
+	nt.height = 512
+	nt.color_ramp = grad
+	m.albedo_texture = nt
+	var nn := NoiseTexture2D.new()
+	var fn2 := FastNoiseLite.new()
+	fn2.frequency = 0.05
+	nn.noise = fn2
+	nn.seamless = true
+	nn.as_normal_map = true
+	nn.bump_strength = 3.0
+	m.normal_enabled = true
+	m.normal_texture = nn
+	m.uv1_scale = Vector3(5.0, 5.0, 1.0)
+	m.roughness = 0.95
+	mi.material_override = m
+	add_child(mi)
+	# Darker strip outside the playable area.
+	var edge := StandardMaterial3D.new()
+	edge.albedo_color = Color(0.0, 0.0, 0.0, 0.45)
+	edge.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	edge.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var w := 40.0
+	for r in [Rect2(-w, -w, G.MAP + 2 * w, w), Rect2(-w, G.MAP, G.MAP + 2 * w, w), Rect2(-w, 0, w, G.MAP), Rect2(G.MAP, 0, w, G.MAP)]:
+		var bm := BoxMesh.new()
+		bm.size = Vector3(r.size.x, 0.02, r.size.y)
+		var b := MeshInstance3D.new()
+		b.mesh = bm
+		b.material_override = edge
+		b.position = Vector3(r.position.x + r.size.x * 0.5, 0.02, r.position.y + r.size.y * 0.5)
+		add_child(b)
+
+
+func _make_map() -> void:
+	var fields: Array = [Vector2(64, 146), Vector2(40, 100), Vector2(112, 166)]
+	var all_fields: Array = [Vector2(96, 96)]
+	for f in fields:
+		all_fields.append(f)
+		all_fields.append(Vector2(G.MAP, G.MAP) - f)
+	# Rocks and woods, placed in mirrored pairs so both sides are fair.
+	var placed := 0
+	var tries := 0
+	while placed < 15 and tries < 600:
+		tries += 1
+		var p := Vector2(rng.randf_range(10.0, G.MAP - 10.0), rng.randf_range(10.0, G.MAP - 10.0))
+		if p.distance_to(PLAYER_BASE) < 36.0 or p.distance_to(ENEMY_BASE) < 36.0:
+			continue
+		if p.distance_to(Vector2(G.MAP, G.MAP) * 0.5) < 14.0:
+			continue
+		var near_field := false
+		for f in all_fields:
+			if p.distance_to(f) < 15.0:
+				near_field = true
+		if near_field:
+			continue
+		var is_rock := rng.randf() < 0.55
+		var shape := _cluster_shape(rng.randi_range(4, 10))
+		_cluster(G.cell_of(Vector3(p.x, 0, p.y)), shape, is_rock, false)
+		_cluster(G.cell_of(Vector3(G.MAP - p.x, 0, G.MAP - p.y)), shape, is_rock, true)
+		placed += 1
+	for f in all_fields:
+		_field(f, 18 if f == Vector2(96, 96) else 12)
+
+
+func _cluster_shape(n: int) -> Array:
+	var cells: Array = [Vector2i.ZERO]
+	while cells.size() < n:
+		var c: Vector2i = cells[rng.randi() % cells.size()]
+		var d: Vector2i = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)][rng.randi() % 4]
+		if not cells.has(c + d):
+			cells.append(c + d)
+	return cells
+
+
+const TREES := ["tree_default", "tree_oak", "tree_detailed", "tree_fat", "tree_pineRoundA", "tree_pineRoundC", "tree_pineTallA", "tree_pineDefaultA", "tree_default_dark", "tree_oak_dark"]
+const ROCKS := ["rock_largeA", "rock_largeB", "rock_largeC", "rock_largeD", "rock_largeE", "rock_largeF"]
+
+
+func _cluster(origin: Vector2i, shape: Array, is_rock: bool, mirrored: bool) -> void:
+	var rock_m := Models.mat(Color(0.42, 0.4, 0.37), 0.05, 0.95)
+	var rock_m2 := Models.mat(Color(0.33, 0.32, 0.3), 0.05, 0.95)
+	var trunk_m := Models.mat(Color(0.32, 0.22, 0.14), 0.0, 0.9)
+	var leaf_m := Models.mat(Color(0.15, 0.3, 0.14), 0.0, 0.85)
+	var leaf_m2 := Models.mat(Color(0.2, 0.36, 0.16), 0.0, 0.85)
+	for off in shape:
+		var c: Vector2i = origin + (-off if mirrored else off)
+		if not G.is_open(c) or c.x < 1 or c.y < 1 or c.x >= G.N - 1 or c.y >= G.N - 1:
+			continue
+		G.set_solid(c, Vector2i.ONE, true)
+		obstacle_cells.append(c)
+		var base := G.cell_center(c)
+		var holder := Node3D.new()
+		holder.position = base
+		add_child(holder)
+		if is_rock:
+			for i in rng.randi_range(1, 2):
+				var rp := Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4))
+				var rn: String = ROCKS[rng.randi() % ROCKS.size()]
+				if Models.model(holder, "nature/%s.glb" % rn, rng.randf_range(2.0, 2.9), rp, rng.randf() * TAU) == null:
+					var r := Models.ball(holder, 1.0, rp + Vector3(0, 0.3, 0), rock_m if rng.randf() < 0.6 else rock_m2, 6)
+					r.scale = Vector3(rng.randf_range(0.9, 1.5), rng.randf_range(0.6, 1.6), rng.randf_range(0.9, 1.5))
+		else:
+			for i in rng.randi_range(1, 2):
+				var tp := Vector3(rng.randf_range(-0.5, 0.5), 0, rng.randf_range(-0.5, 0.5))
+				var tn: String = TREES[rng.randi() % TREES.size()]
+				if Models.model(holder, "nature/%s.glb" % tn, rng.randf_range(3.2, 5.0), tp, rng.randf() * TAU, null, true) != null:
+					continue
+				var hgt := rng.randf_range(0.8, 1.3)
+				var tree := Node3D.new()
+				tree.position = tp
+				tree.scale = Vector3.ONE * hgt
+				holder.add_child(tree)
+				Models.cyl(tree, 0.18, 1.4, Vector3(0, 0.7, 0), trunk_m)
+				Models.cyl(tree, 1.2, 2.6, Vector3(0, 2.4, 0), leaf_m if rng.randf() < 0.5 else leaf_m2, Vector3.ZERO, 0.0)
+				Models.cyl(tree, 0.85, 1.9, Vector3(0, 3.5, 0), leaf_m, Vector3.ZERO, 0.0)
+
+
+func _field(center: Vector2, n: int) -> void:
+	var patch := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 10.0
+	cm.bottom_radius = 10.0
+	cm.height = 0.02
+	patch.mesh = cm
+	var pmat := StandardMaterial3D.new()
+	pmat.albedo_color = Color(0.15, 0.32, 0.3, 0.45)
+	pmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	patch.material_override = pmat
+	patch.position = Vector3(center.x, 0.015, center.y)
+	add_child(patch)
+	var made := 0
+	var tries := 0
+	while made < n and tries < 200:
+		tries += 1
+		var a := rng.randf() * TAU
+		var r := sqrt(rng.randf()) * 8.0
+		var p := Vector3(center.x + cos(a) * r, 0.0, center.y + sin(a) * r)
+		var c := G.cell_of(p)
+		if not G.is_open(c) or G.crystal_cells.has(c):
+			continue
+		var cr = CrystalScript.new()
+		cr.position = G.cell_center(c) + Vector3(rng.randf_range(-0.4, 0.4), 0.0, rng.randf_range(-0.4, 0.4))
+		cr.setup(rng)
+		add_child(cr)
+		G.crystals.append(cr)
+		G.crystal_cells[c] = true
+		made += 1
+
+
+func _make_bases() -> void:
+	var p := G.PLAYER
+	var e := G.ENEMY
+	spawn_building("hq", p, Vector2i(14, 74), true)
+	spawn_building("power", p, Vector2i(20, 75), true)
+	var pref = spawn_building("refinery", p, Vector2i(13, 68), true)
+	spawn_unit("harvester", p, pref.dock_point())
+	for i in 2:
+		spawn_unit("tank", p, Vector3(50.0 + i * 4.0, 0.0, 146.0))
+	for i in 4:
+		spawn_unit("trooper", p, Vector3(46.0 + i * 2.0, 0.0, 139.0))
+	spawn_unit("buggy", p, Vector3(56.0, 0.0, 139.0))
+
+	spawn_building("hq", e, Vector2i(78, 18), true)
+	spawn_building("power", e, Vector2i(73, 18), true)
+	spawn_building("power", e, Vector2i(88, 18), true)
+	var eref = spawn_building("refinery", e, Vector2i(79, 25), true)
+	spawn_building("barracks", e, Vector2i(72, 22), true)
+	spawn_building("factory", e, Vector2i(84, 22), true)
+	spawn_building("turret", e, Vector2i(74, 30), true)
+	spawn_building("turret", e, Vector2i(84, 30), true)
+	spawn_unit("harvester", e, eref.dock_point())
+	spawn_unit("tank", e, Vector3(156.0, 0.0, 66.0))
+	for i in 3:
+		spawn_unit("trooper", e, Vector3(150.0 + i * 2.0, 0.0, 64.0))
+
+
+func spawn_unit(kind: String, team: int, at: Vector3, rally = null):
+	var u = UnitScript.new()
+	var c: Vector2i = G.nearest_open(G.cell_of(at))
+	u.position = G.cell_center(c) + Vector3(randf_range(-0.4, 0.4), 0.0, randf_range(-0.4, 0.4))
+	u.init(kind, team)
+	add_child(u)
+	G.units.append(u)
+	if team == G.ENEMY:
+		u.visible = false
+	if kind == "harvester":
+		u.start_harvest(null)
+	elif rally != null:
+		u.cmd_move(rally + Vector3(randf_range(-2.5, 2.5), 0.0, randf_range(-2.5, 2.5)))
+	return u
+
+
+func spawn_building(kind: String, team: int, c0: Vector2i, instant: bool):
+	var b = BuildingScript.new()
+	b.init(kind, team, c0, instant)
+	add_child(b)
+	G.buildings.append(b)
+	if team == G.ENEMY:
+		b.visible = b.seen
+	for u in G.units:
+		if not G.is_open(G.cell_of(u.position)):
+			u.position = G.cell_center(G.nearest_open(G.cell_of(u.position)))
+	return b
+
+
+# ---------------------------------------------------------------- per-frame
+
+func _physics_process(delta: float) -> void:
+	G.rebuild_hash()
+	if not G.game_over:
+		G.tick(delta)
+		fog_t -= delta
+		if fog_t <= 0.0:
+			fog_t = 0.2
+			_update_fog()
+		end_t -= delta
+		if end_t <= 0.0:
+			end_t = 1.0
+			_check_end()
+	selected = selected.filter(func(e): return is_instance_valid(e) and e.alive)
+	_test_tick(delta)
+
+
+func _process(_delta: float) -> void:
+	if mode == "place" and ghost != null:
+		var s: Vector2i = G.BUILDINGS[place_kind]["size"]
+		var gp := ground_at(get_viewport().get_mouse_position())
+		place_c0 = Vector2i(roundi(gp.x / G.CELL - s.x * 0.5), roundi(gp.z / G.CELL - s.y * 0.5))
+		ghost.position = Vector3((place_c0.x + s.x * 0.5) * G.CELL, 0.75, (place_c0.y + s.y * 0.5) * G.CELL)
+		place_ok = _valid_place(place_kind, place_c0)
+		ghost_mat.albedo_color = Color(0.3, 1.0, 0.4, 0.4) if place_ok else Color(1.0, 0.3, 0.3, 0.4)
+
+
+func _update_fog() -> void:
+	var eyes: Array = []
+	for u in G.units:
+		if u.team == G.PLAYER:
+			eyes.append([u.position, u.sight])
+	for b in G.buildings:
+		if b.team == G.PLAYER:
+			eyes.append([b.position, float(b.stats["sight"]) + b.radius])
+	for u in G.units:
+		if u.team == G.ENEMY:
+			u.visible = _spotted(eyes, u.position, u.radius)
+	for b in G.buildings:
+		if b.team == G.ENEMY and not b.seen and _spotted(eyes, b.position, b.radius):
+			b.seen = true
+			b.visible = true
+
+
+func _spotted(eyes: Array, p: Vector3, extra: float) -> bool:
+	for e in eyes:
+		var r: float = e[1] + extra
+		if p.distance_squared_to(e[0]) <= r * r:
+			return true
+	return false
+
+
+func _check_end() -> void:
+	if G.count_buildings(G.ENEMY, "", false) == 0:
+		_end(true)
+	elif G.count_buildings(G.PLAYER, "", false) == 0:
+		for u in G.units:
+			if u.team == G.PLAYER and u.weapon != "":
+				return
+		_end(false)
+
+
+func _end(win: bool) -> void:
+	G.game_over = true
+	_cancel_mode()
+	var t := int(G.time)
+	hud.show_end(win, "Time %d:%02d     Your losses: %d     Enemy losses: %d" % [t / 60, t % 60, G.lost[0], G.lost[1]])
+
+
+# ---------------------------------------------------------------- input
+
+func ground_at(sp: Vector2) -> Vector3:
+	var c: Camera3D = cam.cam
+	var o := c.project_ray_origin(sp)
+	var d := c.project_ray_normal(sp)
+	if absf(d.y) < 0.0001:
+		return o
+	return o + d * (-o.y / d.y)
+
+
+func pick(sp: Vector2):
+	var c: Camera3D = cam.cam
+	var o := c.project_ray_origin(sp)
+	var d := c.project_ray_normal(sp)
+	var best = null
+	var bt := INF
+	for u in G.units:
+		if not u.visible:
+			continue
+		var oc: Vector3 = u.center() - o
+		var t := oc.dot(d)
+		if t < 0.0:
+			continue
+		var rr: float = maxf(u.radius + 0.4, u.height * 0.55)
+		if oc.length_squared() - t * t <= rr * rr and t < bt:
+			bt = t
+			best = u
+	if best != null:
+		return best
+	for b in G.buildings:
+		if not b.visible:
+			continue
+		var hx: float = b.size.x * G.CELL * 0.5
+		var hz: float = b.size.y * G.CELL * 0.5
+		var box := AABB(b.position - Vector3(hx, 0.0, hz), Vector3(hx * 2.0, b.height + 1.0, hz * 2.0))
+		if box.intersects_ray(o, d) != null:
+			return b
+	return null
+
+
+func _unhandled_input(ev) -> void:
+	if G.game_over:
+		if ev is InputEventKey and ev.pressed and ev.keycode == KEY_R:
+			get_tree().reload_current_scene()
+		return
+	if ev is InputEventMouseButton:
+		if ev.button_index == MOUSE_BUTTON_WHEEL_UP and ev.pressed:
+			cam.zoom(-1.0)
+		elif ev.button_index == MOUSE_BUTTON_WHEEL_DOWN and ev.pressed:
+			cam.zoom(1.0)
+		elif ev.button_index == MOUSE_BUTTON_LEFT:
+			if ev.pressed:
+				if mode == "place":
+					_try_place()
+					return
+				if mode == "amove":
+					group_order(_sel_units(), ground_at(ev.position), true)
+					G.fx.marker(ground_at(ev.position), Color(1.0, 0.4, 0.3))
+					mode = ""
+					return
+				mouse_down = true
+				dragging = false
+				press_double = ev.double_click
+				drag_start = ev.position
+			elif mouse_down:
+				mouse_down = false
+				if dragging:
+					_box_select(Rect2(drag_start, ev.position - drag_start).abs(), ev.shift_pressed)
+				else:
+					_click_select(ev.position, ev.shift_pressed, press_double)
+				dragging = false
+		elif ev.button_index == MOUSE_BUTTON_RIGHT and ev.pressed:
+			if mode != "":
+				_cancel_mode()
+			else:
+				_right_click(ev.position)
+	elif ev is InputEventMouseMotion:
+		if mouse_down and ev.position.distance_to(drag_start) > 8.0:
+			dragging = true
+	elif ev is InputEventKey and ev.pressed and not ev.echo:
+		_key(ev)
+
+
+func _key(ev) -> void:
+	var k: int = ev.keycode
+	if k == KEY_ESCAPE:
+		if mode != "":
+			_cancel_mode()
+		else:
+			_clear_sel()
+	elif k == KEY_F:
+		if not _sel_units().is_empty():
+			_cancel_mode()
+			mode = "amove"
+	elif k == KEY_X:
+		for u in _sel_units():
+			u.cmd_stop()
+	elif k == KEY_H:
+		var hq = G.nearest_building(G.PLAYER, "hq", cam.position)
+		if hq != null:
+			cam.position = hq.position
+	elif k == KEY_SPACE:
+		if not selected.is_empty():
+			cam.position = selected[0].position
+	elif k == KEY_F1:
+		hud.toggle_help()
+	elif k >= KEY_1 and k <= KEY_9:
+		var n := k - KEY_1 + 1
+		if ev.ctrl_pressed:
+			groups[n] = _sel_units()
+			hud.message("Group %d set" % n)
+		elif groups.has(n):
+			_clear_sel()
+			for u in groups[n]:
+				if is_instance_valid(u) and u.alive:
+					_add_sel(u)
+
+
+# ---------------------------------------------------------------- selection and orders
+
+func _clear_sel() -> void:
+	for e in selected:
+		if is_instance_valid(e):
+			e.set_selected(false)
+	selected.clear()
+
+
+func _add_sel(e) -> void:
+	if selected.has(e):
+		return
+	selected.append(e)
+	e.set_selected(true)
+
+
+func _sel_units() -> Array:
+	return selected.filter(func(e): return is_instance_valid(e) and e.alive and not e.is_building)
+
+
+func _sel_building():
+	for e in selected:
+		if is_instance_valid(e) and e.is_building:
+			return e
+	return null
+
+
+func _click_select(sp: Vector2, add: bool, dbl: bool) -> void:
+	var e = pick(sp)
+	if e == null or e.team != G.PLAYER:
+		if not add:
+			_clear_sel()
+		return
+	if dbl and not e.is_building:
+		_clear_sel()
+		var vr := get_viewport().get_visible_rect()
+		for u in G.units:
+			if u.team == G.PLAYER and u.kind == e.kind and not cam.cam.is_position_behind(u.position):
+				if vr.has_point(cam.cam.unproject_position(u.position)):
+					_add_sel(u)
+		return
+	if e.is_building or not add or _sel_building() != null:
+		_clear_sel()
+	elif selected.has(e):
+		e.set_selected(false)
+		selected.erase(e)
+		return
+	_add_sel(e)
+
+
+func _box_select(r: Rect2, add: bool) -> void:
+	if not add or _sel_building() != null:
+		_clear_sel()
+	for u in G.units:
+		if u.team != G.PLAYER or cam.cam.is_position_behind(u.position):
+			continue
+		if r.has_point(cam.cam.unproject_position(u.position + Vector3(0, 0.8, 0))):
+			_add_sel(u)
+
+
+func _crystal_at(p: Vector3):
+	var best = null
+	var bd := 12.0
+	for c in G.crystals:
+		if c.amount < 5.0:
+			continue
+		var d := p.distance_squared_to(c.position)
+		if d < bd:
+			bd = d
+			best = c
+	return best
+
+
+func _right_click(sp: Vector2) -> void:
+	var units := _sel_units()
+	var gp := ground_at(sp)
+	if units.is_empty():
+		var b = _sel_building()
+		if b != null and (b.kind == "barracks" or b.kind == "factory"):
+			b.rally = gp
+			G.fx.marker(gp, Color(0.4, 1.0, 0.5))
+		return
+	var e = pick(sp)
+	if e != null and e.team != G.PLAYER:
+		for u in units:
+			u.cmd_attack(e)
+		G.fx.marker(e.position, Color(1.0, 0.3, 0.25))
+		return
+	var cr = _crystal_at(gp)
+	var movers: Array = []
+	for u in units:
+		if u.kind == "harvester" and e != null and e.is_building and e.kind == "refinery":
+			u.cmd_return(e)
+		elif u.armor == "vehicle" and e != null and e.is_building and e.kind == "factory" and e.team == G.PLAYER:
+			# Drive over to the War Factory to get patched up.
+			u.cmd_move(e.exit_point() + Vector3(randf_range(-4.0, 4.0), 0.0, randf_range(0.0, 3.0)))
+		elif u.kind == "harvester" and cr != null:
+			u.start_harvest(cr)
+		else:
+			movers.append(u)
+	if not movers.is_empty():
+		group_order(movers, gp, false)
+	G.fx.marker(gp, Color(0.4, 1.0, 0.5))
+
+
+func order_move_to(p: Vector3) -> void:
+	var units := _sel_units()
+	if not units.is_empty():
+		group_order(units, p, false)
+
+
+## Spread a group into a loose block so they don't all fight over one spot.
+func group_order(units: Array, p: Vector3, amove: bool) -> void:
+	var n := units.size()
+	if n == 0:
+		return
+	var cen := Vector3.ZERO
+	for u in units:
+		cen += u.position
+	cen /= n
+	var fwd := p - cen
+	fwd.y = 0.0
+	fwd = fwd.normalized() if fwd.length() > 0.1 else Vector3(0, 0, -1)
+	var right := Vector3(fwd.z, 0.0, -fwd.x)
+	units.sort_custom(func(a, b): return a.position.dot(right) < b.position.dot(right))
+	var cols := ceili(sqrt(float(n)))
+	for i in n:
+		var row := i / cols
+		var col := i % cols
+		var dest := p
+		if n > 1:
+			dest = p + right * (col - (cols - 1) * 0.5) * 3.2 - fwd * row * 3.2
+		if amove:
+			units[i].cmd_amove(dest)
+		else:
+			units[i].cmd_move(dest)
+
+
+func selection_text() -> String:
+	selected = selected.filter(func(e): return is_instance_valid(e) and e.alive)
+	if selected.is_empty():
+		return "Drag to select units.  Right-click to move or attack.  F1 = help"
+	if selected.size() == 1:
+		var e = selected[0]
+		var s := "%s   HP %d / %d" % [e.stats["name"], int(e.hp), int(e.max_hp)]
+		if e.is_building:
+			if e.constructing:
+				s += "   (building %d%%)" % int(e.built * 100.0)
+			elif e.kind == "barracks" or e.kind == "factory":
+				s += "   Right-click the ground to set a rally point"
+		elif e.kind == "harvester":
+			s += "   Cargo %d / 500" % int(e.cargo)
+		if not e.is_building and e.armor == "vehicle" and e.hp < e.max_hp * 0.7:
+			s += "   Damaged: right-click your War Factory to repair"
+		return s
+	var counts := {}
+	for e in selected:
+		var nm: String = e.stats["name"]
+		counts[nm] = counts.get(nm, 0) + 1
+	var parts := PackedStringArray()
+	for k in counts:
+		parts.append("%d %s" % [counts[k], k])
+	return ",  ".join(parts)
+
+
+# ---------------------------------------------------------------- building placement
+
+func start_place(kind: String) -> void:
+	if G.game_over:
+		return
+	if not G.can_build(G.PLAYER, kind):
+		var req: String = G.BUILDINGS[kind]["req"]
+		hud.message("Requires %s" % (G.BUILDINGS[req]["name"] if req != "" else "Command Center"), Color(1.0, 0.6, 0.4))
+		return
+	if G.money[0] < int(G.BUILDINGS[kind]["cost"]):
+		hud.message("Not enough credits", Color(1.0, 0.6, 0.4))
+		return
+	_cancel_mode()
+	mode = "place"
+	place_kind = kind
+	var s: Vector2i = G.BUILDINGS[kind]["size"]
+	var bm := BoxMesh.new()
+	bm.size = Vector3(s.x * G.CELL, 1.5, s.y * G.CELL)
+	ghost_mat = StandardMaterial3D.new()
+	ghost_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ghost_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ghost = MeshInstance3D.new()
+	ghost.mesh = bm
+	ghost.material_override = ghost_mat
+	ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(ghost)
+
+
+func _cancel_mode() -> void:
+	mode = ""
+	if ghost != null:
+		ghost.queue_free()
+		ghost = null
+
+
+func _rect_gap(a0: Vector2i, a_s: Vector2i, b0: Vector2i, b_s: Vector2i) -> int:
+	var dx := maxi(0, maxi(b0.x - (a0.x + a_s.x), a0.x - (b0.x + b_s.x)))
+	var dy := maxi(0, maxi(b0.y - (a0.y + a_s.y), a0.y - (b0.y + b_s.y)))
+	return maxi(dx, dy)
+
+
+func _valid_place(kind: String, c0: Vector2i) -> bool:
+	var s: Vector2i = G.BUILDINGS[kind]["size"]
+	if c0.x < 1 or c0.y < 1 or c0.x + s.x >= G.N or c0.y + s.y >= G.N:
+		return false
+	if not G.area_free(c0, s):
+		return false
+	for u in G.units:
+		if u.team != G.PLAYER and u.visible:
+			var uc: Vector2i = G.cell_of(u.position)
+			if uc.x >= c0.x and uc.x < c0.x + s.x and uc.y >= c0.y and uc.y < c0.y + s.y:
+				return false
+	for b in G.buildings:
+		if b.team == G.PLAYER and _rect_gap(c0, s, b.cell0, b.size) <= 6:
+			return true
+	return false
+
+
+func _try_place() -> void:
+	if not place_ok:
+		hud.message("Can't build there - stay close to your base", Color(1.0, 0.6, 0.4))
+		return
+	var cost: int = G.BUILDINGS[place_kind]["cost"]
+	if G.money[0] < cost:
+		hud.message("Not enough credits", Color(1.0, 0.6, 0.4))
+		_cancel_mode()
+		return
+	G.money[0] -= cost
+	spawn_building(place_kind, G.PLAYER, place_c0, false)
+	if not Input.is_key_pressed(KEY_SHIFT):
+		_cancel_mode()
+
+
+# ---------------------------------------------------------------- self-test (developer use)
+
+func _auto_place(kind: String) -> bool:
+	var hq = G.nearest_building(G.PLAYER, "hq", Vector3.ZERO)
+	if hq == null:
+		return false
+	var cost: int = G.BUILDINGS[kind]["cost"]
+	if G.money[0] < cost or not G.can_build(G.PLAYER, kind):
+		return false
+	var s: Vector2i = G.BUILDINGS[kind]["size"]
+	for r in range(3, 12):
+		for dx in range(-r, r + 1):
+			for dy in range(-r, r + 1):
+				var c0 := Vector2i(hq.cell0.x + dx, hq.cell0.y + dy)
+				if _valid_place(kind, c0) and G.area_free(c0 - Vector2i.ONE, s + Vector2i(2, 2)):
+					G.money[0] -= cost
+					spawn_building(kind, G.PLAYER, c0, false)
+					return true
+	return false
+
+
+func _report() -> void:
+	var cnt: Array = [{}, {}]
+	for u in G.units:
+		cnt[u.team][u.kind] = cnt[u.team].get(u.kind, 0) + 1
+	var harv := ""
+	for u in G.units:
+		if u.kind == "harvester":
+			harv += "%d:%s/%d " % [u.team, u.hstate, int(u.cargo)]
+	print("[t=%4d] $%d / $%d | P %s bld=%d | E %s bld=%d | waves=%d | lost %s | harv %s | fps %d" % [
+		int(G.time), G.money[0], G.money[1], cnt[0], G.count_buildings(0, "", false),
+		cnt[1], G.count_buildings(1, "", false), ai.wave_n, G.lost, harv, Engine.get_frames_per_second()])
+
+
+func _test_tick(delta: float) -> void:
+	test_t += delta
+	if shot_path != "" and not shot_taken and test_t >= shot_at:
+		shot_taken = true
+		_take_shot()
+	if test_mode == "":
+		return
+	var sec := int(test_t)
+	if sec % 30 == 0 and sec != test_last:
+		test_last = sec
+		_report()
+	if test_mode == "steer":
+		_steer_test()
+		return
+	if test_mode == "salvage":
+		_salvage_test()
+		return
+	if test_mode == "play":
+		for step in [[2, "barracks"], [12, "power"], [25, "factory"], [110, "turret"], [200, "power"], [260, "refinery"]]:
+			var key := "%s@%d" % [step[1], step[0]]
+			if sec >= step[0] and not test_done.has(key) and _auto_place(step[1]):
+				test_done[key] = true
+		if sec >= 40 and sec % 2 == 0 and not test_done.has("q%d" % sec):
+			test_done["q%d" % sec] = true
+			if G.queues[0]["factory"].size() < 2:
+				G.queue_unit(0, "tank")
+			if G.queues[0]["barracks"].size() < 2:
+				G.queue_unit(0, "rocket" if randf() < 0.4 else "trooper")
+		if sec >= 420 and sec % 25 == 0 and not test_done.has("a%d" % sec):
+			test_done["a%d" % sec] = true
+			var army: Array = G.units.filter(func(u): return u.team == G.PLAYER and u.weapon != "" and u.order == "idle")
+			var tgt = G.nearest_building(G.ENEMY, "", Vector3(0, 0, G.MAP))
+			if tgt != null and army.size() >= 6:
+				group_order(army, tgt.position, true)
+	if sec >= test_limit or G.game_over:
+		_report()
+		print("RESULT game_over=%s time=%d lost=%s" % [G.game_over, int(G.time), G.lost])
+		get_tree().quit()
+
+
+var _steer := {}
+
+
+## Drives a tank and a harvester around the player's HQ and power plant, and measures
+## sideways sliding (movement direction vs. the way the vehicle points).
+func _steer_test() -> void:
+	if _steer.is_empty():
+		_steer = {"units": [], "prev": [], "slip": [], "backs": [], "done": []}
+		for u in G.units:
+			if u.team == G.PLAYER:
+				u.cmd_stop()
+		for b in G.buildings:
+			if b.team == G.PLAYER:
+				print("BLD %s at (%.0f,%.0f)" % [b.kind, b.position.x, b.position.z])
+		for k in OS.get_environment("STEER_UNITS").split(",") if OS.get_environment("STEER_UNITS") != "" else ["tank", "harvester", "buggy"]:
+			var u = spawn_unit(k, G.PLAYER, Vector3(18.0, 0.0, 153.0 + 4.0 * _steer["units"].size()))
+			u.cmd_move(Vector3(52.0, 0.0, 153.0))
+			_steer["units"].append(u)
+			_steer["prev"].append(u.position)
+			_steer["slip"].append(0.0)
+			_steer["backs"].append(0)
+			_steer["done"].append(-1.0)
+			print("PATH %s %s" % [k, u.path])
+		return
+	var all_done := true
+	for i in _steer["units"].size():
+		var u = _steer["units"][i]
+		if not is_instance_valid(u):
+			continue
+		var mv: Vector3 = u.position - _steer["prev"][i]
+		_steer["prev"][i] = u.position
+		if u.back_t > 0.0 and u.back_t > 0.68:
+			_steer["backs"][i] += 1
+		if mv.length() > 0.02 and u.back_t <= 0.0 and u.position.distance_to(u.path[u.path.size() - 1] if u.path.size() > 0 else u.position) > 2.5:
+			var a := absf(wrapf(atan2(mv.x, mv.z) - u.rotation.y, -PI, PI))
+			_steer["slip"][i] = maxf(_steer["slip"][i], rad_to_deg(a))
+		if _steer["done"][i] < 0.0:
+			if u.position.distance_to(Vector3(52.0, 0.0, 153.0)) < 5.0 or u.order == "idle":
+				_steer["done"][i] = test_t
+			else:
+				all_done = false
+	if all_done or test_t > 60.0:
+		for i in _steer["units"].size():
+			var u = _steer["units"][i]
+			print("STEER %s arrived_at=%.1fs end=(%.1f,%.1f) max_slide_angle=%.0f deg backups=%d" % [u.kind, _steer["done"][i], u.position.x, u.position.z, _steer["slip"][i], _steer["backs"][i]])
+		get_tree().quit()
+
+
+var _sv := {}
+
+
+## Blows up an enemy tank next to the player's harvester (should leave a wreck it salvages),
+## and parks a damaged tank by a new War Factory (should get repaired for credits).
+func _salvage_test() -> void:
+	if _sv.is_empty():
+		var h = null
+		for u in G.units:
+			if u.team == G.PLAYER and u.kind == "harvester":
+				h = u
+		var et = spawn_unit("tank", G.ENEMY, h.position + Vector3(6, 0, -4))
+		et.die()
+		h.start_harvest(null)
+		spawn_building("factory", G.PLAYER, Vector2i(26, 66), true)
+		var t = null
+		for u in G.units:
+			if u.team == G.PLAYER and u.kind == "tank":
+				t = u
+		t.hp = 100.0
+		t.cmd_move(Vector3(58, 0, 145))
+		_sv = {"tank": t, "money0": G.money[0], "wrecks0": G.crystals.filter(func(c): return c.is_wreck).size(), "w": G.crystals.filter(func(c): return c.is_wreck)}
+		print("SALVAGE start wrecks=%d money=%d harvester_target_is_wreck=%s" % [_sv["wrecks0"], G.money[0], h.crystal != null and h.crystal.is_wreck])
+		return
+	if int(test_t * 2) % 10 == 0 and test_t - _sv.get("last", 0.0) >= 5.0:
+		_sv["last"] = test_t
+		var w = _sv["w"][0] if _sv["w"].size() > 0 else null
+		var t = _sv["tank"]
+		print("t=%2d wreck_left=%s money=%d tank_hp=%d" % [int(test_t), ("%d" % w.amount) if is_instance_valid(w) else "gone", G.money[0], int(t.hp)])
+		for u in G.units:
+			if u.team == G.PLAYER and u.kind == "harvester":
+				print("   harv pos=%s state=%s order=%s tgt=%s path=%s/%d back=%.1f" % [u.position, u.hstate, u.order, u.crystal.position if u.crystal != null and is_instance_valid(u.crystal) else null, u.path_i, u.path.size(), u.back_t])
+	if test_t > 60.0:
+		get_tree().quit()
+
+
+func _take_shot() -> void:
+	var cpos := OS.get_environment("SHARDFALL_SHOT_CAM")
+	if cpos != "":
+		var v := cpos.split(",")
+		cam.position = Vector3(float(v[0]), 0.0, float(v[1]))
+		if v.size() > 2:
+			cam.dist = float(v[2])
+		cam._apply()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(shot_path)
+	print("SHOT ", shot_path)
+	if test_mode == "":
+		get_tree().quit()

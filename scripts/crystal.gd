@@ -1,0 +1,56 @@
+extends Node3D
+## A glowing shard cluster. Harvesters mine it; it slowly grows back.
+
+const MAX := 400.0
+
+var amount := MAX
+var is_wreck := false
+var _t := 0.0
+
+static var _mat: StandardMaterial3D
+static var _mesh: BoxMesh
+
+
+func setup(rng: RandomNumberGenerator) -> void:
+	if _mat == null:
+		_mat = StandardMaterial3D.new()
+		_mat.albedo_color = Color(0.15, 0.8, 0.75)
+		_mat.metallic = 0.2
+		_mat.roughness = 0.15
+		_mat.emission_enabled = true
+		_mat.emission = Color(0.2, 0.9, 0.8)
+		_mat.emission_energy_multiplier = 1.1
+		_mesh = BoxMesh.new()
+		_mesh.size = Vector3(0.35, 1.0, 0.35)
+	for i in rng.randi_range(3, 6):
+		var mi := MeshInstance3D.new()
+		mi.mesh = _mesh
+		mi.material_override = _mat
+		var h := rng.randf_range(0.8, 2.0)
+		mi.scale = Vector3(1.0, h, 1.0)
+		mi.position = Vector3(rng.randf_range(-0.6, 0.6), h * 0.4, rng.randf_range(-0.6, 0.6))
+		mi.rotation = Vector3(rng.randf_range(-0.45, 0.45), rng.randf() * TAU, rng.randf_range(-0.45, 0.45))
+		add_child(mi)
+	amount = rng.randf_range(250.0, MAX)
+	_refresh()
+
+
+func take(a: float) -> void:
+	amount = maxf(0.0, amount - a)
+	_refresh()
+
+
+func _process(delta: float) -> void:
+	_t += delta
+	if _t < 1.0:
+		return
+	_t = 0.0
+	if amount < MAX:
+		amount = minf(MAX, amount + 1.0)
+		_refresh()
+
+
+func _refresh() -> void:
+	var s := 0.2 + 0.8 * amount / MAX
+	scale = Vector3(s, s, s)
+	visible = amount >= 5.0

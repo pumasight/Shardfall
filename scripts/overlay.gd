@@ -1,0 +1,56 @@
+extends Control
+## Screen-space drawing: health bars, build progress, harvester cargo, rally lines, drag box, mode hints.
+
+var main
+
+
+func _process(_delta: float) -> void:
+	queue_redraw()
+
+
+func _draw() -> void:
+	if main == null or main.cam == null:
+		return
+	var cam: Camera3D = main.cam.cam
+	for e in G.units + G.buildings:
+		if not is_instance_valid(e) or not e.alive or not e.visible:
+			continue
+		var show: bool = e.selected or e.hp < e.max_hp or e.constructing
+		if not show:
+			continue
+		var wp: Vector3 = e.position + Vector3(0.0, e.height + 0.8, 0.0)
+		if cam.is_position_behind(wp):
+			continue
+		var sp := cam.unproject_position(wp)
+		var w := 50.0 if e.is_building else clampf(e.radius * 22.0, 22.0, 40.0)
+		var frac := clampf(e.hp / e.max_hp, 0.0, 1.0)
+		var col := Color(0.3, 0.9, 0.3)
+		if frac < 0.3:
+			col = Color(0.95, 0.25, 0.2)
+		elif frac < 0.6:
+			col = Color(0.95, 0.8, 0.2)
+		draw_rect(Rect2(sp.x - w * 0.5 - 1.0, sp.y - 1.0, w + 2.0, 6.0), Color(0, 0, 0, 0.7))
+		draw_rect(Rect2(sp.x - w * 0.5, sp.y, w * frac, 4.0), col)
+		if e.constructing:
+			draw_rect(Rect2(sp.x - w * 0.5, sp.y + 6.0, w * e.built, 3.0), Color(0.4, 0.7, 1.0))
+		elif not e.is_building and e.kind == "harvester" and e.cargo > 0.0:
+			draw_rect(Rect2(sp.x - w * 0.5, sp.y + 6.0, w * e.cargo / 500.0, 3.0), Color(0.3, 1.0, 0.9))
+	for e in main.selected:
+		if is_instance_valid(e) and e.is_building and (e.kind == "barracks" or e.kind == "factory"):
+			var a: Vector3 = e.exit_point()
+			var b: Vector3 = e.rally
+			if not cam.is_position_behind(a) and not cam.is_position_behind(b):
+				var sa := cam.unproject_position(a)
+				var sb := cam.unproject_position(b)
+				draw_line(sa, sb, Color(0.4, 1.0, 0.5, 0.8), 2.0)
+				draw_circle(sb, 5.0, Color(0.4, 1.0, 0.5, 0.9))
+	if main.dragging:
+		var r := Rect2(main.drag_start, get_local_mouse_position() - main.drag_start).abs()
+		draw_rect(r, Color(0.3, 1.0, 0.4, 0.12))
+		draw_rect(r, Color(0.3, 1.0, 0.4, 0.9), false, 1.5)
+	var mp := get_local_mouse_position()
+	var font := ThemeDB.fallback_font
+	if main.mode == "amove":
+		draw_string(font, mp + Vector2(18, -6), "ATTACK-MOVE", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1.0, 0.4, 0.3))
+	elif main.mode == "place":
+		draw_string(font, mp + Vector2(18, -6), "Click to place   (Shift: place more, right-click: cancel)", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)

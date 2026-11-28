@@ -1,0 +1,245 @@
+extends CanvasLayer
+## Sidebar (credits, power, build and train buttons, minimap), messages, selection info, help, end screen.
+
+const MinimapScript = preload("res://scripts/minimap.gd")
+const OverlayScript = preload("res://scripts/overlay.gd")
+const SIDEBAR_W := 250
+
+const HELP := """CONTROLS
+Left-click / drag ........ select units  (double-click: all of that type)
+Right-click .............. move, attack, or send harvesters to crystals
+Harvesters also salvage vehicle wrecks for credits (right-click a wreck)
+Damaged vehicles: park near your War Factory (or right-click it) to repair
+F, then left-click ....... attack-move (fight anything on the way)
+X ........................ stop
+Ctrl+1-9 / 1-9 ........... set / select a group
+WASD, arrows, edges ...... scroll     Q / E  rotate     Wheel  zoom
+Middle-drag .............. pan        H  base     Space  selection
+Barracks / Factory selected + right-click ground = rally point
+Units: right-click a button to cancel one
+
+GOAL: destroy every enemy structure.     F1 shows / hides this."""
+
+var main
+var credits_lbl: Label
+var power_lbl: Label
+var sel_lbl: Label
+var msgs: VBoxContainer
+var help_panel: PanelContainer
+var help_t := 25.0
+var end_panel: PanelContainer
+var end_lbl: Label
+var build_btns := {}
+var unit_btns := {}
+var shown_money := 0.0
+
+
+func _ready() -> void:
+	var overlay = OverlayScript.new()
+	overlay.main = main
+	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(overlay)
+
+	var side := PanelContainer.new()
+	side.anchor_left = 1.0
+	side.anchor_right = 1.0
+	side.anchor_bottom = 1.0
+	side.offset_left = -SIDEBAR_W
+	side.add_theme_stylebox_override("panel", _style(Color(0.07, 0.08, 0.1, 0.94)))
+	add_child(side)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 6)
+	side.add_child(vb)
+	vb.add_child(_label("SHARDFALL", 22, Color(0.5, 0.95, 0.9)))
+	credits_lbl = _label("", 22, Color(1.0, 0.85, 0.35))
+	vb.add_child(credits_lbl)
+	power_lbl = _label("", 14, Color.WHITE)
+	vb.add_child(power_lbl)
+	vb.add_child(_label("STRUCTURES", 13, Color(0.65, 0.68, 0.75)))
+	var g1 := GridContainer.new()
+	g1.columns = 2
+	vb.add_child(g1)
+	for k in G.BUILD_ORDER:
+		var b := _button()
+		b.pressed.connect(Callable(main, "start_place").bind(k))
+		g1.add_child(b)
+		build_btns[k] = b
+	vb.add_child(_label("UNITS", 13, Color(0.65, 0.68, 0.75)))
+	var g2 := GridContainer.new()
+	g2.columns = 2
+	vb.add_child(g2)
+	for k in G.UNIT_ORDER:
+		var b := _button()
+		b.pressed.connect(_train.bind(k))
+		b.gui_input.connect(_unit_btn_input.bind(k))
+		g2.add_child(b)
+		unit_btns[k] = b
+	var spacer := Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	vb.add_child(spacer)
+	var mm = MinimapScript.new()
+	mm.main = main
+	vb.add_child(mm)
+
+	var selp := PanelContainer.new()
+	selp.anchor_top = 1.0
+	selp.anchor_bottom = 1.0
+	selp.offset_left = 10
+	selp.offset_top = -46
+	selp.offset_bottom = -10
+	selp.add_theme_stylebox_override("panel", _style(Color(0.07, 0.08, 0.1, 0.8)))
+	add_child(selp)
+	sel_lbl = _label("", 15, Color.WHITE)
+	selp.add_child(sel_lbl)
+
+	msgs = VBoxContainer.new()
+	msgs.position = Vector2(14, 10)
+	msgs.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(msgs)
+
+	help_panel = PanelContainer.new()
+	help_panel.position = Vector2(14, 150)
+	help_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	help_panel.add_theme_stylebox_override("panel", _style(Color(0.05, 0.06, 0.08, 0.85)))
+	var hl := _label(HELP, 15, Color(0.9, 0.92, 0.95))
+	hl.add_theme_font_override("font", _mono())
+	help_panel.add_child(hl)
+	add_child(help_panel)
+
+	end_panel = PanelContainer.new()
+	end_panel.set_anchors_preset(Control.PRESET_CENTER)
+	end_panel.add_theme_stylebox_override("panel", _style(Color(0.05, 0.06, 0.08, 0.92)))
+	end_lbl = _label("", 22, Color.WHITE)
+	end_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	end_panel.add_child(end_lbl)
+	end_panel.visible = false
+	add_child(end_panel)
+
+	shown_money = G.money[0]
+
+
+func _process(delta: float) -> void:
+	var m: int = G.money[0]
+	shown_money = move_toward(shown_money, m, maxf(300.0, absf(m - shown_money) * 4.0) * delta)
+	credits_lbl.text = "$ %d" % int(shown_money)
+	var made := G.power_made(0)
+	var used := G.power_used(0)
+	if used > made:
+		power_lbl.text = "Power %d / %d   LOW POWER - build a Power Plant" % [used, made]
+		power_lbl.modulate = Color(1.0, 0.45, 0.35)
+	else:
+		power_lbl.text = "Power %d / %d" % [used, made]
+		power_lbl.modulate = Color(0.75, 1.0, 0.75)
+	for k in build_btns:
+		var b: Button = build_btns[k]
+		var s: Dictionary = G.BUILDINGS[k]
+		var ok := G.can_build(0, k)
+		b.disabled = not ok or G.game_over
+		b.text = "%s\n$%d" % [s["name"], s["cost"]]
+		b.modulate = Color.WHITE if ok and m >= int(s["cost"]) else Color(0.6, 0.6, 0.6)
+		if ok:
+			b.tooltip_text = ""
+		else:
+			var req: String = s["req"]
+			b.tooltip_text = "Requires %s" % (G.BUILDINGS[req]["name"] if req != "" else "Command Center")
+	for k in unit_btns:
+		var b: Button = unit_btns[k]
+		var s: Dictionary = G.UNITS[k]
+		var ok := G.can_train(0, k)
+		b.disabled = not ok or G.game_over
+		var q: Array = G.queues[0][s["from"]]
+		var n := q.count(k)
+		var extra := ""
+		if n > 0:
+			extra = "  x%d" % n
+			if q[0] == k:
+				extra += "  %d%%" % int(G.progress[0][s["from"]] * 100.0)
+		b.text = "%s\n$%d%s" % [s["name"], s["cost"], extra]
+		b.modulate = Color.WHITE if ok and m >= int(s["cost"]) else Color(0.6, 0.6, 0.6)
+		b.tooltip_text = "" if ok else "Requires %s" % G.BUILDINGS[s["from"]]["name"]
+	sel_lbl.text = main.selection_text()
+	for l in msgs.get_children():
+		var t: float = l.get_meta("t") - delta
+		l.set_meta("t", t)
+		l.modulate.a = clampf(t, 0.0, 1.0)
+		if t <= 0.0:
+			l.queue_free()
+	if help_t > 0.0:
+		help_t -= delta
+		if help_t <= 0.0:
+			help_panel.visible = false
+
+
+func message(text: String, col: Color = Color.WHITE) -> void:
+	var l := _label(text, 19, col)
+	l.add_theme_color_override("font_outline_color", Color.BLACK)
+	l.add_theme_constant_override("outline_size", 5)
+	l.set_meta("t", 4.5)
+	msgs.add_child(l)
+	if G.sfx != null:
+		G.sfx.play("blip", null, -12.0)
+	if msgs.get_child_count() > 6:
+		msgs.get_child(0).queue_free()
+
+
+func toggle_help() -> void:
+	help_panel.visible = not help_panel.visible
+	help_t = 0.0
+
+
+func show_end(win: bool, details: String) -> void:
+	help_panel.visible = false
+	end_lbl.text = "%s\n\n%s\n\nPress R to play again" % ["VICTORY" if win else "DEFEAT", details]
+	end_lbl.add_theme_color_override("font_color", Color(0.5, 1.0, 0.6) if win else Color(1.0, 0.45, 0.4))
+	end_panel.visible = true
+	end_panel.offset_left = -260
+	end_panel.offset_right = 260
+	end_panel.offset_top = -110
+	end_panel.offset_bottom = 110
+
+
+func _train(k: String) -> void:
+	if G.queue_unit(0, k):
+		return
+	if not G.can_train(0, k):
+		message("Requires %s" % G.BUILDINGS[G.UNITS[k]["from"]]["name"], Color(1.0, 0.6, 0.4))
+	else:
+		message("Not enough credits", Color(1.0, 0.6, 0.4))
+
+
+func _unit_btn_input(ev, k: String) -> void:
+	if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_RIGHT:
+		if G.cancel_unit(0, k):
+			message("%s cancelled" % G.UNITS[k]["name"])
+
+
+func _label(t: String, sz: int, c: Color) -> Label:
+	var l := Label.new()
+	l.text = t
+	l.add_theme_font_size_override("font_size", sz)
+	l.add_theme_color_override("font_color", c)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
+
+
+func _button() -> Button:
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(112, 52)
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size", 12)
+	return b
+
+
+func _style(c: Color) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = c
+	s.set_content_margin_all(10)
+	s.set_corner_radius_all(4)
+	return s
+
+
+func _mono() -> SystemFont:
+	var f := SystemFont.new()
+	f.font_names = PackedStringArray(["DejaVu Sans Mono", "Liberation Mono", "monospace"])
+	return f
