@@ -60,6 +60,9 @@ func dock_point() -> Vector3:
 
 
 func _process(delta: float) -> void:
+	if G.paused:
+		return
+	delta *= G.sim_speed
 	if not alive or G.game_over:
 		return
 	if constructing:

@@ -46,6 +46,9 @@ func take(a: float) -> void:
 
 
 func _process(delta: float) -> void:
+	if G.paused:
+		return
+	delta *= G.sim_speed
 	_life -= delta
 	if _life <= 0.0:
 		_remove()

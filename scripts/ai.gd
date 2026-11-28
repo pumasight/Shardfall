@@ -22,6 +22,9 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if G.paused:
+		return
+	delta *= G.sim_speed
 	if G.game_over:
 		return
 	t += delta

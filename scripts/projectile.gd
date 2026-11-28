@@ -14,6 +14,9 @@ var trail_t := 0.0
 
 
 func _physics_process(delta: float) -> void:
+	if G.paused:
+		return
+	delta *= G.sim_speed
 	life -= delta
 	if homing and target != null and is_instance_valid(target) and target.alive:
 		aim = target.center()

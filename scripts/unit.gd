@@ -78,6 +78,9 @@ func init(k: String, t: int) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if G.paused:
+		return
+	delta *= G.sim_speed
 	if not alive or G.game_over:
 		return
 	cooldown -= delta

@@ -63,6 +63,8 @@ var fx
 var sfx
 var hud
 var cam
+var paused := false
+var sim_speed := 1.0
 var game_over := false
 var time := 0.0
 var _hash := {}

@@ -342,8 +342,8 @@ func spawn_building(kind: String, team: int, c0: Vector2i, instant: bool):
 
 func _physics_process(delta: float) -> void:
 	G.rebuild_hash()
-	if not G.game_over:
-		G.tick(delta)
+	if not G.game_over and not G.paused:
+		G.tick(delta * G.sim_speed)
 		fog_t -= delta
 		if fog_t <= 0.0:
 			fog_t = 0.2
@@ -548,8 +548,13 @@ func _key(ev) -> void:
 		if hq != null:
 			cam.position = hq.position
 	elif k == KEY_SPACE:
+		_toggle_pause()
+	elif k == KEY_TAB:
 		if not selected.is_empty():
 			cam.position = selected[0].position
+	elif k == KEY_T:
+		G.sim_speed = 0.25 if G.sim_speed == 1.0 else 1.0
+		G.hud.message("Slow motion %s" % ("on (0.25x)" if G.sim_speed < 1.0 else "off"), Color(0.7, 0.9, 1.0))
 	elif k == KEY_F1:
 		hud.toggle_help()
 	elif k >= KEY_1 and k <= KEY_9:
@@ -856,6 +861,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "waypoints":
 		_waypoint_test()
 		return
+	if test_mode == "pause":
+		_pause_test()
+		return
 	if test_mode == "play":
 		for step in [[2, "barracks"], [12, "power"], [25, "factory"], [110, "turret"], [200, "power"], [260, "refinery"]]:
 			var key := "%s@%d" % [step[1], step[0]]
@@ -885,6 +893,56 @@ var _steer := {}
 ## Drives a tank and a harvester around the player's HQ and power plant, and measures
 ## sideways sliding (movement direction vs. the way the vehicle points).
 var _wp := {}
+var _ps := {}
+var pause_label: Label = null
+
+## Space: freeze the simulation (units, AI, production, timers, projectiles). Camera, HUD and orders keep working.
+func _toggle_pause() -> void:
+	G.paused = not G.paused
+	if pause_label == null:
+		pause_label = Label.new()
+		pause_label.text = "PAUSED"
+		pause_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		pause_label.add_theme_font_size_override("font_size", 32)
+		pause_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
+		pause_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE, Control.PRESET_MODE_MINSIZE, 24)
+		G.hud.add_child(pause_label)
+	pause_label.visible = G.paused
+	G.hud.message("Paused: orders wait until you resume." if G.paused else "Resumed.", Color(1.0, 0.85, 0.3))
+
+
+## SHARDFALL_TEST=pause: pause, order a tank to move, check it does not move for 3 s, resume, check it moves.
+func _pause_test() -> void:
+	if _ps.is_empty():
+		for u in G.units:
+			if u.team == G.PLAYER:
+				u.cmd_stop()
+		var t = spawn_unit("tank", G.PLAYER, Vector3(18.0, 0.0, 153.0))
+		_toggle_pause()
+		t.cmd_move(Vector3(52.0, 0.0, 153.0))
+		_ps = {"u": t, "start": t.position, "phase": 0, "t0": test_t}
+		print("PAUSE started paused=%s" % G.paused)
+		return
+	var u = _ps["u"]
+	if not is_instance_valid(u) or not u.alive:
+		print("PAUSE FAIL unit died")
+		get_tree().quit()
+		return
+	if _ps["phase"] == 0 and test_t - _ps["t0"] >= 3.0:
+		var moved: float = u.position.distance_to(_ps["start"])
+		_ps["frozen"] = moved < 0.01
+		print("PAUSE frozen=%s moved_while_paused=%.3f" % [_ps["frozen"], moved])
+		_toggle_pause()
+		_ps["phase"] = 1
+		_ps["t1"] = test_t
+		_ps["start2"] = u.position
+		return
+	if _ps["phase"] == 1 and test_t - _ps["t1"] >= 3.0:
+		var moved2: float = u.position.distance_to(_ps["start2"])
+		var ok: bool = _ps["frozen"] and moved2 > 1.0
+		print("PAUSE %s frozen=%s moved_after_resume=%.2f" % ["PASS" if ok else "FAIL", _ps["frozen"], moved2])
+		get_tree().quit()
+
 
 ## SHARDFALL_TEST=waypoints: queue three legs (move, shift-move, shift-attack-move) and check the unit
 ## starts them in order (its goal changes to each point in turn) and ends idle at the last one.
