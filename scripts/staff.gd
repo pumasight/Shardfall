@@ -27,6 +27,10 @@ const PRIORITIES := ["balanced", "economy", "defence", "offence", "tech"]
 const RISKS := ["normal", "cautious", "allin"]
 var priority := "balanced"
 var risk := "normal"
+# Autopilot (Job change #37): the staff plays this seat using the player's own doctrine. It turns the
+# Quartermaster on and answers Operations' Hold proposals itself. Locked (player-controlled) squads are skipped.
+var autopilot := false
+var _qm_before := false
 var _qm_t := 0.0
 var _qm_msg_t := -100.0
 
@@ -48,6 +52,19 @@ func cycle_risk() -> void:
 
 func _next(list: Array, cur: String) -> String:
 	return list[(list.find(cur) + 1) % list.size()]
+
+
+func set_autopilot(on: bool) -> void:
+	if on == autopilot:
+		return
+	autopilot = on
+	if on:
+		_qm_before = qm_auto
+		qm_auto = true
+		G.hud.message("Autopilot ON: the staff plays for you. Enter = take a squad, Esc = cancel.", Color(0.7, 0.9, 1.0))
+	else:
+		qm_auto = _qm_before
+		G.hud.message("Autopilot OFF: you command again.", Color(0.7, 0.9, 1.0))
 
 
 func toggle_quartermaster() -> void:
@@ -100,6 +117,10 @@ func _quartermaster(delta: float) -> void:
 func think(delta: float) -> void:
 	_quartermaster(delta)
 	_t += delta
+	if not pending.is_empty() and pending["sq"].locked:
+		pending = {}   # the player took that squad
+	if autopilot and not pending.is_empty():
+		approve()
 	if not pending.is_empty() and G.time > pending["expires"]:
 		G.hud.message("Operations: proposal expired.", Color(0.7, 0.7, 0.7))
 		pending = {}
@@ -107,7 +128,7 @@ func think(delta: float) -> void:
 		return
 	_t = 0.0
 	for sq in G.squads[team]:
-		if sq.holding or sq.living().is_empty():
+		if sq.holding or sq.locked or sq.living().is_empty():
 			continue
 		if G.time < _quiet_until.get(sq, 0.0):
 			continue

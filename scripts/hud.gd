@@ -10,6 +10,7 @@ Left-click / drag ........ select units  (double-click: all of that type)
 Right-click .............. move, attack, or send harvesters to crystals
 Harvesters also salvage vehicle wrecks for credits (right-click a wreck)
 Damaged vehicles: park near your War Factory (or right-click it) to repair
+O  autopilot on/off      Enter  take or hand back selected squad   Esc  cancel autopilot
 F, then left-click ....... attack-move (fight anything on the way)
 X ........................ stop
 Ctrl+1-9 / 1-9 ........... set / select a group
@@ -31,6 +32,7 @@ var msgs: VBoxContainer
 var minimap
 var help_panel: PanelContainer
 var help_t := 25.0
+var chip: Label   # control-mode chip: STRATEGIC / AUTOPILOT / DIRECT: <squad>
 var end_panel: PanelContainer
 var end_lbl: Label
 var build_btns := {}
@@ -113,6 +115,11 @@ func _ready() -> void:
 	help_panel.add_child(hl)
 	add_child(help_panel)
 
+	chip = _label("STRATEGIC", 16, Color(0.8, 0.9, 1.0))
+	chip.position = Vector2(14, 120)
+	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(chip)
+
 	end_panel = PanelContainer.new()
 	end_panel.set_anchors_preset(Control.PRESET_CENTER)
 	end_panel.add_theme_stylebox_override("panel", _style(Color(0.05, 0.06, 0.08, 0.92)))
@@ -177,6 +184,11 @@ func _process(delta: float) -> void:
 		help_t -= delta
 		if help_t <= 0.0:
 			help_panel.visible = false
+
+
+func set_chip(text: String) -> void:
+	if chip != null and chip.text != text:
+		chip.text = text
 
 
 func ping_minimap(pos: Vector3) -> void:

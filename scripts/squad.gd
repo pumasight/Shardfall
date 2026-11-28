@@ -22,6 +22,9 @@ var defend_b = null           # the building this squad guards, or null
 var _defend_hp := 0.0
 var _defend_t := 0.0
 var _fighting := false
+# Direct control (Job change #37): the player took this squad. Staff/autopilot leave it alone and its
+# members stay in the squad even when given direct orders. Handing back resumes with a fresh Hold.
+var locked := false
 
 
 func _init(t: int, n: String) -> void:
@@ -116,6 +119,8 @@ func _defend_think(delta: float) -> void:
 func think(delta: float) -> void:
 	members = living()
 	_pick_leader()
+	if locked:
+		return
 	_defend_think(delta)
 	if not holding or members.is_empty():
 		return
@@ -141,3 +146,22 @@ func _pick_leader() -> void:
 		if is_instance_valid(m) and m.alive:
 			leader = m
 			return
+
+
+## Player takes direct control (Enter). Cancels the squad's own order logic until give_back().
+func take() -> void:
+	locked = true
+	holding = false
+	defend_b = null
+
+
+## Hand the squad back to the staff: it holds where it stands.
+func give_back() -> void:
+	locked = false
+	var list := living()
+	if list.is_empty():
+		return
+	var c := Vector3.ZERO
+	for m in list:
+		c += m.position
+	hold(c / float(list.size()))

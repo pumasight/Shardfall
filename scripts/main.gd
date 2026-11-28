@@ -356,6 +356,7 @@ func _physics_process(delta: float) -> void:
 			end_t = 1.0
 			_check_end()
 	selected = selected.filter(func(e): return is_instance_valid(e) and e.alive)
+	_update_chip()
 	_test_tick(delta)
 
 
@@ -544,7 +545,9 @@ func _unhandled_input(ev) -> void:
 func _key(ev) -> void:
 	var k: int = ev.keycode
 	if k == KEY_ESCAPE:
-		if mode != "":
+		if mode == "" and G.staff[G.PLAYER].autopilot:
+			G.staff[G.PLAYER].set_autopilot(false)
+		elif mode != "":
 			_cancel_mode()
 		else:
 			_clear_sel()
@@ -576,6 +579,11 @@ func _key(ev) -> void:
 			G.hud.message("Defend: click one of your buildings.", Color(0.6, 0.9, 1.0))
 	elif k == KEY_J:
 		_hold_selected_squads()
+	elif k == KEY_O:
+		var st = G.staff[G.PLAYER]
+		st.set_autopilot(not st.autopilot)
+	elif k == KEY_ENTER or k == KEY_KP_ENTER:
+		_take_or_return_squads()
 	elif k == KEY_U:   # not Q: the camera rotates while Q is held
 		G.staff[G.PLAYER].toggle_quartermaster()
 	elif k == KEY_P:
@@ -899,6 +907,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "quartermaster":
 		_qm_test()
 		return
+	if test_mode == "autopilot":
+		_autopilot_test()
+		return
 	if test_mode == "play":
 		for step in [[2, "barracks"], [12, "power"], [25, "factory"], [110, "turret"], [200, "power"], [260, "refinery"]]:
 			var key := "%s@%d" % [step[1], step[0]]
@@ -1136,6 +1147,38 @@ func _defend_selected_squads(p: Vector3) -> void:
 
 ## J key: Hold each selected squad where its members stand now (Job change #35 session B).
 ## Goes through squad.hold, which goes through G.issue like every other order.
+func _update_chip() -> void:
+	var taken: Array = []
+	for q in G.squads[G.PLAYER]:
+		if q.locked and not q.living().is_empty():
+			taken.append(q.name)
+	if not taken.is_empty():
+		G.hud.set_chip("DIRECT: " + ", ".join(taken) + ("  (autopilot on)" if G.staff[G.PLAYER].autopilot else ""))
+	elif G.staff[G.PLAYER].autopilot:
+		G.hud.set_chip("AUTOPILOT (Esc = cancel)")
+	else:
+		G.hud.set_chip("STRATEGIC")
+
+
+## Enter: take direct control of the selected squads, or hand them back if they are all taken already.
+func _take_or_return_squads() -> void:
+	var sqs: Array = []
+	for u in _sel_units():
+		if u.squad != null and not sqs.has(u.squad):
+			sqs.append(u.squad)
+	if sqs.is_empty():
+		G.hud.message("Enter needs selected squad units.", Color(0.8, 0.8, 0.8))
+		return
+	var all_taken := sqs.all(func(q): return q.locked)
+	for q in sqs:
+		if all_taken:
+			q.give_back()
+			G.hud.message("%s handed back to the staff." % q.name, Color(0.6, 1.0, 0.7))
+		else:
+			q.take()
+			G.hud.message("YOU: %s under direct control (Enter = hand back)." % q.name, Color(1.0, 0.85, 0.4))
+
+
 func _hold_selected_squads() -> void:
 	var done := {}
 	for u in _sel_units():
@@ -1432,6 +1475,58 @@ func _squadattack_test() -> void:
 	var d0: float = _sa["d0"]
 	print("SQUADATTACK %s dist_start=%.1f dist_end=%.1f alive=%d" % ["PASS" if d1 < d0 - 8.0 else "FAIL", d0, d1, list.size()])
 	get_tree().quit()
+
+
+## Autopilot test (compressed clock): autopilot at 5 s, takeover at 20 s, hand back at 50 s.
+func _autopilot_test() -> void:
+	var staff = G.staff[G.PLAYER]
+	if _ap.is_empty():
+		var c := Vector2i(30, 60)
+		for kind in ["barracks", "factory"]:
+			for i in 40:
+				if G.area_free(c, G.BUILDINGS[kind]["size"]):
+					spawn_building(kind, G.PLAYER, c, true)
+					break
+				c += Vector2i(4, 0)
+		G.money[G.PLAYER] = 3000
+		var us: Array = []
+		for i in 3:
+			us.append(spawn_unit("trooper", G.PLAYER, Vector3(10.0 + i, 0.0, 10.0)))
+		var sq = us[0].squad
+		for u in us:
+			sq.add(u)
+		_ap = {"us": us, "sq": sq, "ph": 0, "ok": true, "base": _qm_total()}
+		return
+	var sq = _ap["sq"]
+	var us: Array = _ap["us"]
+	var ph: int = _ap["ph"]
+	if ph == 0 and test_t > 5.0:
+		staff.set_autopilot(true)
+		_ap["ph"] = 1
+	elif ph == 1 and test_t > 20.0:
+		sq.take()
+		# an enemy walks up: autopilot must not give the locked squad a Hold, and a direct order must not break the squad
+		spawn_unit("trooper", 1 - G.PLAYER, Vector3(14.0, 0.0, 10.0))
+		G.issue(G.PLAYER, {"type": "move", "units": us, "pos": Vector3(20.0, 0.0, 12.0)})
+		_ap["ph"] = 2
+	elif ph == 2 and test_t > 45.0:
+		var in_squad: bool = us.all(func(u): return not is_instance_valid(u) or not u.alive or u.squad == sq)
+		_ap["ok"] = _ap["ok"] and in_squad and not sq.holding and sq.locked
+		print("AUTOPILOT taken: in_squad=%s holding=%s locked=%s" % [in_squad, sq.holding, sq.locked])
+		_ap["ph"] = 3
+	elif ph == 3 and test_t > 50.0:
+		sq.give_back()
+		_ap["ph"] = 4
+	elif ph == 4 and test_t > 55.0:
+		var grown: int = _qm_total() - _ap["base"]
+		var back_ok: bool = (not sq.locked) and (sq.holding or sq.living().is_empty())
+		var ok: bool = _ap["ok"] and grown >= 3 and back_ok
+		staff.set_autopilot(false)
+		print("AUTOPILOT %s economy_growth=%d handback_holding=%s qm_restored=%s" % ["PASS" if ok and not staff.qm_auto else "FAIL", grown, back_ok, not staff.qm_auto])
+		get_tree().quit()
+
+
+var _ap := {}
 
 
 func _qm_total() -> int:

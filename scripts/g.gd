@@ -410,7 +410,7 @@ func issue(team: int, cmd: Dictionary) -> void:
 	# A direct order (not from a squad's own hold logic) takes the unit out of its squad (Job change #35).
 	if not cmd.get("from_squad", false):
 		for u in list:
-			if u.squad != null:
+			if u.squad != null and not u.squad.locked:
 				u.squad.remove(u)
 	match cmd.get("type", ""):
 		"move", "amove":
