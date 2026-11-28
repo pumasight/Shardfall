@@ -363,6 +363,8 @@ func _mono() -> SystemFont:
 func _counter_hint(k: String) -> String:
 	var s: Dictionary = G.UNITS[k]
 	var w: String = s.get("weapon", "")
+	if s.has("hint"):
+		return "%s: %s" % [s["name"], s["hint"]]
 	if w == "" or not G.DAMAGE.has(w):
 		return "%s: does not attack" % s["name"]
 	var good: Array = []

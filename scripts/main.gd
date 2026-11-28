@@ -395,7 +395,7 @@ func _update_fog() -> void:
 	var eyes: Array = []
 	for u in G.units:
 		if u.team == G.PLAYER:
-			eyes.append([u.position, u.sight])
+			eyes.append([u.position, u.sight_now()])
 	for b in G.buildings:
 		if b.team == G.PLAYER:
 			eyes.append([b.position, float(b.stats["sight"]) + b.radius])
@@ -626,6 +626,12 @@ func _key(ev) -> void:
 			_cancel_mode()
 			mode = "squad_attack"
 			G.hud.message("Squad attack: click a point (Shift = several).", Color(1.0, 0.8, 0.5))
+	elif k == KEY_V:
+		# Change #13: deploy / undeploy the selected sensors (deployed = sees farther, cannot move).
+		for u in _sel_units():
+			if u.kind == "sensor":
+				u.set_deployed(not u.deployed)
+				G.hud.message("%s %s" % [u.stats["name"], "deployed: sees farther, stays put" if u.deployed else "packed up"], Color(0.6, 0.9, 1.0))
 	elif k == KEY_D:
 		if not _sel_units().is_empty():
 			_cancel_mode()
@@ -943,6 +949,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "scout":
 		_scout_test()
 		return
+	if test_mode == "sensor":
+		_sensor_test()
+		return
 	if test_mode == "cover":
 		_cover_test()
 		return
@@ -1073,6 +1082,33 @@ func _survival_test() -> void:
 
 
 var _scn := {}
+
+## Change #13 SHARDFALL_TEST=sensor: a tank 25 m away is beyond its own sight (17 m). A deployed sensor 6 m
+## from the tank sees the enemy (shared vision), so the tank must fire at it. Also checks deploy (sight x2, no move).
+func _sensor_test() -> void:
+	if _scn.is_empty():
+		var base = G.nearest_building(G.PLAYER, "", Vector3(18.0, 0.0, 153.0))
+		var bp: Vector3 = base.position if base != null else Vector3(18.0, 0.0, 153.0)
+		var tank = spawn_unit("tank", G.PLAYER, bp + Vector3(12.0, 0.0, -6.0))
+		var e = spawn_unit("trooper", G.ENEMY, tank.position + Vector3(25.0, 0.0, 0.0))
+		var s = spawn_unit("sensor", G.PLAYER, tank.position + Vector3(0.0, 0.0, 6.0))
+		s.set_deployed(true)
+		var deploy_ok: bool = absf(s.sight_now() - s.sight * G.SENSOR_DEPLOY_SIGHT) < 0.01 and s.speed == 0.0
+		s.cmd_move(tank.position + Vector3(-10.0, 0.0, 0.0))
+		var gap: float = tank.position.distance_to(e.position)
+		_scn = {"tank": tank, "e": e, "s": s, "t0": G.time, "hp0": e.hp, "gap": gap, "deploy_ok": deploy_ok, "still": s.position}
+		print("SENSOR start gap=%.1f tank_sight=%.1f deploy_ok=%s" % [gap, tank.sight_now(), deploy_ok])
+		return
+	var tank = _scn["tank"]
+	var e = _scn["e"]
+	var s = _scn["s"]
+	var still: bool = s.position.distance_to(_scn["still"]) < 0.01
+	var hit: bool = (not is_instance_valid(e)) or (not e.alive) or e.hp < _scn["hp0"]
+	var ok: bool = _scn["gap"] > 17.0 and _scn["deploy_ok"] and still and hit
+	if not hit and G.time - _scn["t0"] < 60.0:
+		return
+	print("SENSOR %s gap=%.1f hit=%s deployed_still=%s deploy_ok=%s" % ["PASS" if ok else "FAIL", _scn["gap"], hit, still, _scn["deploy_ok"]])
+	get_tree().quit()
 
 ## SHARDFALL_TEST=scout: one scout, no orders, 240 s of game time. It must stay alive and the share of coarse
 ## map cells ever seen (by anyone) must grow past 40%. Also checks enemy units ignore it beyond G.SCOUT_STEALTH.

@@ -32,6 +32,10 @@ const UNITS := {
 		"dmg": 36.0, "rof": 1.7, "weapon": "shell", "armor": "vehicle", "radius": 1.5, "from": "factory"},
 	"scout": {"name": "Scout", "cost": 60, "time": 3.0, "hp": 35, "speed": 11.0, "range": 0.0, "sight": 11.0,
 		"dmg": 0.0, "rof": 1.0, "weapon": "", "armor": "infantry", "radius": 0.5, "from": "barracks"},
+	# Change #13 sensor: no weapon, far sight. Its sight reveals enemies to every friendly unit (shared vision).
+	"sensor": {"name": "Sensor Drone", "cost": 150, "time": 5.0, "hp": 45, "speed": 9.0, "range": 0.0, "sight": 34.0,
+		"dmg": 0.0, "rof": 1.0, "weapon": "", "armor": "infantry", "radius": 0.9, "from": "factory",
+		"hint": "sees far, can't fight"},
 	"harvester": {"name": "Harvester", "cost": 900, "time": 10.0, "hp": 600, "speed": 5.0, "range": 0.0, "sight": 10.0,
 		"dmg": 0.0, "rof": 1.0, "weapon": "", "armor": "vehicle", "radius": 1.7, "from": "factory"},
 }
@@ -47,7 +51,7 @@ const BUILDINGS := {
 }
 
 const BUILD_ORDER := ["power", "refinery", "barracks", "factory", "turret"]
-const UNIT_ORDER := ["trooper", "rocket", "scout", "buggy", "tank", "harvester"]
+const UNIT_ORDER := ["trooper", "rocket", "scout", "sensor", "buggy", "tank", "harvester"]
 
 ## Damage multiplier by weapon, then by armor: rifles shred infantry, rockets crack armor.
 const DAMAGE := {
@@ -58,6 +62,10 @@ const DAMAGE := {
 
 ## Scouts are small and quiet: enemy units only notice them inside this distance (change #20).
 const SCOUT_STEALTH := 7.0
+## Change #13: a player unit with a weapon also picks targets that any friendly eye can see, up to this range.
+const SHARED_REACH := 24.0
+## Change #13: a deployed sensor (key V) sees this many times farther, and cannot move.
+const SENSOR_DEPLOY_SIGHT := 2.0
 ## Coarse "last seen" grid for the player's side (XC x XC cells, time of last sight, -1 = never). The scout reads it.
 const XC := 12
 const XCELL := MAP / XC

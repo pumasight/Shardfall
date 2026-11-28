@@ -24,6 +24,7 @@ var muzzle: Node3D
 var cargo_vis: Node3D
 
 var order := "idle"          # idle, move, attack, amove, harvest
+var deployed := false        # change #13: sensor deployed (sees farther, cannot move)
 var target = null
 var goal := Vector3.ZERO
 var guard := Vector3.ZERO
@@ -126,6 +127,8 @@ func _physics_process(delta: float) -> void:
 # ---------------------------------------------------------------- orders
 
 func cmd_move(p: Vector3, append := false) -> void:
+	if deployed:
+		return
 	scout_wait = 8.0
 	retreating = false
 	cover_resume = null
@@ -256,7 +259,18 @@ func in_reach(t) -> bool:
 
 ## Sight, extended on raised ground (any level above 0).
 func sight_now() -> float:
-	return sight * G.HIGH_GROUND_SIGHT if G.level_at(position) > 0 else sight
+	var s := sight * (G.SENSOR_DEPLOY_SIGHT if deployed else 1.0)
+	return s * G.HIGH_GROUND_SIGHT if G.level_at(position) > 0 else s
+
+## Change #13: a deployed sensor stands still and sees farther. Moving orders are refused while deployed.
+func set_deployed(on: bool) -> void:
+	deployed = on
+	speed = 0.0 if on else float(stats["speed"])
+	if on:
+		order = "idle"
+		path = PackedVector3Array()
+		path_i = 0
+		target = null
 
 
 ## Small "^" above units on raised ground, so the bonus is readable.
@@ -300,7 +314,11 @@ func _think() -> void:
 			order = "idle"
 			guard = position
 	if weapon != "" and target == null and (order == "idle" or order == "amove"):
-		target = G.find_enemy(team, position, sight_now(), team == G.PLAYER)
+		# Change #13 shared vision: player units also pick up enemies that any friendly eye sees, out to SHARED_REACH.
+		var reach := sight_now()
+		if team == G.PLAYER:
+			reach = maxf(reach, G.SHARED_REACH)
+		target = G.find_enemy(team, position, reach, team == G.PLAYER)
 
 
 ## Change #20 auto-scout. Never fights. Hurt: goes home and heals. Enemy near: runs away (out of sight,
