@@ -211,6 +211,13 @@ static func _prim_building(root: Node3D, kind: String, tc: Color) -> Dictionary:
 			box(root, Vector3(4.4, 3.2, 0.3), Vector3(0, 1.6, 2.65), dark_m)
 			box(root, Vector3(4.8, 0.3, 0.32), Vector3(0, 3.35, 2.66), mat(Color(0.95, 0.75, 0.1), 0.1, 0.6))
 			cyl(root, 0.5, 2.0, Vector3(-2.6, 5.5, -2.2), steel_m)
+		"popup":
+			cyl(root, 1.4, 0.8, Vector3(0, 0.4, 0), conc, Vector3.ZERO, 1.2)
+			var phead := marker(root, Vector3(0, 0.8, 0))
+			box(phead, Vector3(1.1, 0.7, 1.3), Vector3(0, 0.35, 0), team_m)
+			cyl(phead, 0.12, 2.0, Vector3(0, 0.45, 1.4), steel_m, Vector3(PI / 2, 0, 0))
+			out["head"] = phead
+			out["muzzle"] = marker(phead, Vector3(0, 0.45, 2.4))
 		"turret":
 			cyl(root, 1.7, 1.0, Vector3(0, 0.5, 0), conc, Vector3.ZERO, 1.4)
 			var head := marker(root, Vector3(0, 1.0, 0))
@@ -383,6 +390,12 @@ static func build_building(root: Node3D, kind: String, tc: Color) -> Dictionary:
 			ok = model(root, "space/buildingCorner.obj", 5.4, Vector3.ZERO, 0.0, tc)
 		"factory":
 			ok = model(root, "space/buildingOpen.obj", 7.4, Vector3(0, 0, -0.4), 0.0, tc)
+		"popup":
+			ok = model(root, "td/tower-round-bottom-a.glb", 2.4, Vector3.ZERO)
+			var phead := marker(root, Vector3(0, 1.4, 0))
+			model(phead, "td/weapon-cannon.glb", 1.6, Vector3.ZERO, 0.0, tc)
+			out["head"] = phead
+			out["muzzle"] = marker(phead, Vector3(0, 0.6, 1.2))
 		"turret":
 			ok = model(root, "td/tower-round-bottom-a.glb", 3.4, Vector3.ZERO)
 			var head := marker(root, Vector3(0, 2.0, 0))

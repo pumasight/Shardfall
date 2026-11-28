@@ -8,9 +8,13 @@ const MAX_MEMBERS := 8
 const HOLD_RADIUS := 4.0      # a member further than this from the hold point (and idle) is pulled back
 const THINK_EVERY := 1.0      # seconds of game time between squad decisions
 const NAMES := ["Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf", "Hotel"]
+# Officer names (Job change #36, part 1): original names, 8 x 8 = 64 unique "First Surname" pairs.
+const OFFICER_FIRST := ["Wren", "Hale", "Dreth", "Ostrander", "Mira", "Kell", "Tobin", "Sable"]
+const OFFICER_SURNAME := ["Varga", "Ashby", "Corle", "Fenn", "Quill", "Brandt", "Idris", "Morrow"]
 
 var team: int
 var name := ""
+var officer := ""            # the named squad leader, e.g. "Wren Varga" (Job change #36)
 var members: Array = []
 var leader = null            # first living member for now; the highest rank once #34 exists
 var holding := false
@@ -34,6 +38,12 @@ var locked := false
 func _init(t: int, n: String) -> void:
 	team = t
 	name = n
+
+
+## Unique officer name for the n-th squad of a team (deterministic, no RNG, same for both teams).
+static func officer_name(n: int) -> String:
+	var i := n % (OFFICER_FIRST.size() * OFFICER_SURNAME.size())
+	return "%s %s" % [OFFICER_FIRST[i % OFFICER_FIRST.size()], OFFICER_SURNAME[i / OFFICER_FIRST.size()]]
 
 
 func add(u) -> void:

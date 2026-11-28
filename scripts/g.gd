@@ -53,9 +53,16 @@ const BUILDINGS := {
 	"factory": {"name": "War Factory", "cost": 1000, "time": 12.0, "hp": 1100, "size": Vector2i(4, 4), "power": -30, "req": "refinery", "sight": 10.0},
 	"turret": {"name": "Gun Turret", "cost": 500, "time": 8.0, "hp": 650, "size": Vector2i(2, 2), "power": -20, "req": "barracks", "sight": 20.0,
 		"range": 18.0, "dmg": 30.0, "rof": 1.3, "weapon": "shell"},
+	# Job change #38: hidden until an enemy walks inside its range, then pops up (0.5 s) and fires.
+	# Retracts after POPUP_HIDE_AFTER seconds with nobody near. Cheap, short range, fragile.
+	"popup": {"name": "Popup Turret", "cost": 400, "time": 6.0, "hp": 320, "size": Vector2i(2, 2), "power": -15, "req": "barracks", "sight": 14.0,
+		"range": 15.0, "dmg": 40.0, "rof": 1.0, "weapon": "bullet", "popup": true,
+		"hint": "hidden until enemies come close, great against rushes. Out-ranged by mortars and rockets, and a sensor can spot it"},
 }
+const POPUP_RISE_TIME := 0.5
+const POPUP_HIDE_AFTER := 5.0
 
-const BUILD_ORDER := ["power", "refinery", "barracks", "factory", "turret"]
+const BUILD_ORDER := ["power", "refinery", "barracks", "factory", "turret", "popup"]
 const UNIT_ORDER := ["trooper", "rocket", "scout", "sensor", "buggy", "tank", "mortar", "harvester"]
 
 ## Damage multiplier by weapon, then by armor: rifles shred infantry, rockets crack armor.
@@ -319,7 +326,7 @@ func find_enemy(team: int, p: Vector3, r: float, need_seen: bool):
 	if best != null:
 		return best
 	for b in buildings:
-		if b.team == team or not b.alive:
+		if b.team == team or not b.alive or b.concealed():
 			continue
 		if need_seen and not b.seen:
 			continue
@@ -527,6 +534,7 @@ func join_squad(u) -> void:
 		if n >= SquadScript.NAMES.size():
 			nm += " %d" % (n / SquadScript.NAMES.size() + 1)
 		sq = SquadScript.new(u.team, nm)
+		sq.officer = SquadScript.officer_name(n)
 		list.append(sq)
 	sq.add(u)
 

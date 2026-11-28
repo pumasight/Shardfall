@@ -16,6 +16,11 @@ var cooldown := 0.0
 var target = null
 var think_t := 0.0
 var smoke_t := 0.0
+# Popup turret state (Job change #38): up_t 0 = hidden underground, 1 = fully up.
+var up_t := 0.0
+var wake_t := 0.0     # counts down the 0.5 s warning after an enemy comes close
+var idle_t := 0.0     # seconds since an enemy was last in range
+var hatch: MeshInstance3D
 
 
 func init(k: String, t: int, c0: Vector2i, instant: bool) -> void:
@@ -48,6 +53,54 @@ func init(k: String, t: int, c0: Vector2i, instant: bool) -> void:
 		hp = max_hp * 0.1
 	vis.scale.y = maxf(0.03, built)
 	seen = t == G.PLAYER
+	if stats.has("popup"):
+		_make_hatch()
+
+
+## True while a popup turret is retracted: not targetable by anyone (enemy units, towers, AI).
+func concealed() -> bool:
+	return stats.has("popup") and not constructing and up_t < 0.5
+
+
+func _make_hatch() -> void:
+	var m := CylinderMesh.new()
+	m.top_radius = radius * 0.8
+	m.bottom_radius = radius * 0.8
+	m.height = 0.12
+	hatch = MeshInstance3D.new()
+	hatch.mesh = m
+	var mt := StandardMaterial3D.new()
+	mt.albedo_color = Color(0.18, 0.2, 0.22)
+	hatch.material_override = mt
+	hatch.position.y = 0.06
+	hatch.visible = false
+	add_child(hatch)
+
+
+## Rises when an enemy is inside its range, sinks again after POPUP_HIDE_AFTER seconds without one.
+func _popup(delta: float) -> void:
+	var rng: float = stats["range"]
+	var near := false
+	for u in G.units_near(position, rng + 2.0):
+		if u.team != team and u.alive and u.edge_dist(position) <= rng and not (u.kind == "scout" and u.edge_dist(position) > G.SCOUT_STEALTH):
+			near = true
+			break
+	if near:
+		idle_t = 0.0
+		if up_t < 1.0:
+			wake_t += delta
+	else:
+		idle_t += delta
+		wake_t = 0.0
+	if near and wake_t >= G.POPUP_RISE_TIME * 0.5:
+		up_t = minf(1.0, up_t + delta / (G.POPUP_RISE_TIME * 0.5))
+	elif idle_t >= G.POPUP_HIDE_AFTER:
+		up_t = maxf(0.0, up_t - delta / G.POPUP_RISE_TIME)
+	vis.position.y = -(height - 0.4) * (1.0 - up_t)
+	vis.visible = up_t > 0.02
+	hatch.visible = team == G.PLAYER or up_t > 0.02
+	if up_t < 1.0:
+		target = null
 
 
 func exit_point() -> Vector3:
@@ -84,7 +137,11 @@ func _process(delta: float) -> void:
 			smoke_t = 0.35 if hp > max_hp * 0.25 else 0.15
 			var off := Vector3(randf_range(-1.5, 1.5), 3.0, randf_range(-1.5, 1.5))
 			G.fx.puff(position + off, 0.7, Color(0.12, 0.12, 0.12, 0.6), 1.8)
-	if stats.has("range"):
+	if stats.has("popup"):
+		_popup(delta)
+		if up_t >= 1.0:
+			_turret(delta)
+	elif stats.has("range"):
 		_turret(delta)
 	if kind == "factory":
 		_repair(delta)

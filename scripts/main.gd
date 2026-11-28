@@ -324,6 +324,7 @@ func _make_bases() -> void:
 	spawn_building("factory", e, Vector2i(84, 22), true)
 	spawn_building("turret", e, Vector2i(74, 30), true)
 	spawn_building("turret", e, Vector2i(84, 30), true)
+	spawn_building("popup", e, Vector2i(79, 31), true)
 	spawn_unit("harvester", e, eref.dock_point())
 	spawn_unit("tank", e, Vector3(156.0, 0.0, 66.0))
 	for i in 3:
@@ -404,7 +405,11 @@ func _update_fog() -> void:
 		if u.team == G.ENEMY:
 			u.visible = _spotted(eyes, u.position, u.radius)
 	for b in G.buildings:
-		if b.team == G.ENEMY and not b.seen and _spotted(eyes, b.position, b.radius):
+		if b.team == G.ENEMY and b.stats.has("popup") and not b.constructing:
+			# Popup turrets are only seen while up, and forgotten again when they retract.
+			b.seen = b.up_t >= 0.5 and (b.seen or _spotted(eyes, b.position, b.radius))
+			b.visible = b.seen
+		elif b.team == G.ENEMY and not b.seen and _spotted(eyes, b.position, b.radius):
 			b.seen = true
 			b.visible = true
 	_update_ghosts()
@@ -952,10 +957,16 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "sensor":
 		_sensor_test()
 		return
+	if test_mode == "popup":
+		_popup_test()
+		return
 	if test_mode == "ranged":
 		_ranged_test()
 	if test_mode == "cover":
 		_cover_test()
+		return
+	if test_mode == "officer":
+		_officer_test()
 		return
 	if test_mode == "command":
 		_command_test()
@@ -1114,6 +1125,53 @@ func _sensor_test() -> void:
 
 ## Change #15 SHARDFALL_TEST=ranged: a mortar cannot see a trooper 38 m away on its own (sight 12) and a trooper 6 m
 ## away is inside its minimum range (in_reach false). A deployed sensor spots the far trooper, so the mortar must hit it.
+## SHARDFALL_TEST=popup: a player popup turret is hidden and untargetable; an enemy trooper outside its range
+## changes nothing; inside the range it pops up, becomes targetable and shoots; after the enemy is gone it retracts.
+func _popup_test() -> void:
+	if _scn.is_empty():
+		# A quiet corner, far from every other unit, so nothing else kills the dummy enemy.
+		var c: Vector2i = G.cell_of(Vector3(110.0, 0.0, 150.0))
+		for dx in range(0, 40, 3):
+			if G.area_free(c + Vector2i(dx, 0), Vector2i(2, 2)):
+				c += Vector2i(dx, 0)
+				break
+		var b = spawn_building("popup", G.PLAYER, c, true)
+		var e = spawn_unit("trooper", G.ENEMY, b.position + Vector3(30.0, 0.0, 0.0))
+		e.hold_ground = true
+		_scn = {"b": b, "e": e, "t0": G.time, "phase": 0, "hidden0": b.concealed() and G.find_enemy(G.ENEMY, b.position, 30.0, false) != b, "hp0": e.hp}
+		print("POPUP start hidden=%s" % _scn["hidden0"])
+		return
+	var b = _scn["b"]
+	var e = _scn["e"]
+	var ph: int = _scn["phase"]
+	var dt: float = G.time - _scn["t0"]
+	if ph == 0 and dt <= 3.0:
+		if is_instance_valid(e):
+			e.position = b.position + Vector3(30.0, 0.0, 0.0)   # pin it outside the range
+		if b.up_t > 0.0:
+			_scn["far_up"] = true
+	elif ph == 0:
+		_scn["far_stays_down"] = not _scn.has("far_up")
+		e.position = b.position + Vector3(9.0, 0.0, 0.0)
+		_scn["phase"] = 1
+		_scn["t1"] = G.time
+	elif ph == 1 and G.time - _scn["t1"] > 3.0:
+		var hit: bool = (not is_instance_valid(e)) or (not e.alive) or e.hp < _scn["hp0"]
+		_scn["rose"] = b.up_t >= 1.0 or hit
+		_scn["targetable"] = G.find_enemy(G.ENEMY, b.position, 30.0, false) == b or hit
+		_scn["hit"] = hit
+		if is_instance_valid(e):
+			e.free()
+		G.units.erase(e)
+		_scn["phase"] = 2
+		_scn["t2"] = G.time
+	elif ph == 2 and G.time - _scn["t2"] > 8.0:
+		var down: bool = b.up_t == 0.0 and b.concealed()
+		var ok: bool = _scn["hidden0"] and _scn["far_stays_down"] and _scn["rose"] and _scn["hit"] and down
+		print("POPUP %s hidden0=%s far_stays_down=%s rose=%s targetable_up=%s shot=%s retracted=%s" % ["PASS" if ok else "FAIL", _scn["hidden0"], _scn["far_stays_down"], _scn["rose"], _scn["targetable"], _scn["hit"], down])
+		get_tree().quit()
+
+
 func _ranged_test() -> void:
 	if _scn.is_empty():
 		var base = G.nearest_building(G.PLAYER, "", Vector3(18.0, 0.0, 153.0))
@@ -1224,6 +1282,22 @@ func _command_test() -> void:
 	var e = _cmd["e"]
 	var ok: bool = is_instance_valid(e) and e.order == "idle" and e.goal.distance_to(_cmd["before"]) < 0.01
 	print("COMMAND %s enemy_order=%s goal=(%.1f,%.1f)" % ["PASS" if ok else "FAIL", e.order, e.goal.x, e.goal.z])
+	get_tree().quit()
+
+
+## Job change #36 SHARDFALL_TEST=officer (part 1, names): 64 squad officer names are unique, and a
+## real squad created by join_squad gets a name. Instant, no game time needed.
+func _officer_test() -> void:
+	var seen := {}
+	for n in 64:
+		seen[G.SquadScript.officer_name(n)] = true
+	var unique: bool = seen.size() == 64
+	G.squads[G.PLAYER] = []
+	var u = spawn_unit("trooper", G.PLAYER, Vector3(20.0, 0.0, 20.0))
+	G.join_squad(u)
+	var sq = G.squads[G.PLAYER][0]
+	var named: bool = sq.officer.split(" ").size() == 2
+	print("OFFICER %s unique=%d sample=%s squad_officer=%s" % ["PASS" if unique and named else "FAIL", seen.size(), G.SquadScript.officer_name(0), sq.officer])
 	get_tree().quit()
 
 
