@@ -58,6 +58,14 @@ func hold(p: Vector3) -> void:
 		G.issue(team, {"type": "move", "units": list, "pos": p, "from_squad": true})
 
 
+## Attack: attack-move the whole squad to a point and drop any hold (Job change #35 part 3).
+func attack(p: Vector3) -> void:
+	holding = false
+	var list := living()
+	if not list.is_empty():
+		G.issue(team, {"type": "amove", "units": list, "pos": p, "from_squad": true})
+
+
 func think(delta: float) -> void:
 	members = living()
 	_pick_leader()

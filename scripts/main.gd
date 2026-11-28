@@ -503,6 +503,11 @@ func _unhandled_input(ev) -> void:
 				if mode == "place":
 					_try_place()
 					return
+				if mode == "squad_attack":
+					_attack_selected_squads(ground_at(ev.position))
+					if not ev.shift_pressed:
+						mode = ""
+					return
 				if mode == "amove":
 					G.issue(G.PLAYER, {"type": "amove", "units": _sel_units(), "pos": ground_at(ev.position), "append": ev.shift_pressed})
 					G.fx.marker(ground_at(ev.position), Color(1.0, 0.4, 0.3))
@@ -555,6 +560,11 @@ func _key(ev) -> void:
 			u.hold_ground = not u.hold_ground
 		if not sel.is_empty():
 			G.hud.message("Hold ground %s" % ("on" if sel[0].hold_ground else "off"), Color(0.8, 0.9, 1.0))
+	elif k == KEY_K:
+		if not _sel_units().is_empty():
+			_cancel_mode()
+			mode = "squad_attack"
+			G.hud.message("Squad attack: click a point (Shift = several).", Color(1.0, 0.8, 0.5))
 	elif k == KEY_J:
 		_hold_selected_squads()
 	elif k == KEY_Y:
@@ -1059,6 +1069,21 @@ func _hierarchy_test() -> void:
 	var ok: bool = _sq["held"] and released and sq.holding
 	print("HIERARCHY %s held=%s released=%s members=%d" % ["PASS" if ok else "FAIL", _sq["held"], released, sq.members.size()])
 	get_tree().quit()
+
+
+## K key then click: attack-move each selected squad to the point (Job change #35 part 3).
+func _attack_selected_squads(p: Vector3) -> void:
+	var done := {}
+	for u in _sel_units():
+		var sq = u.squad
+		if sq == null or done.has(sq):
+			continue
+		done[sq] = true
+		sq.attack(p)
+		G.hud.message("%s attacking." % sq.name, Color(1.0, 0.7, 0.5))
+	if done.is_empty():
+		# Units with no squad just get an ordinary attack-move.
+		G.issue(G.PLAYER, {"type": "amove", "units": _sel_units(), "pos": p})
 
 
 ## J key: Hold each selected squad where its members stand now (Job change #35 session B).
