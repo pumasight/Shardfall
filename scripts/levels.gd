@@ -1,0 +1,75 @@
+# Shardfall - GPL-3.0-or-later
+extends RefCounted
+## Campaign level data. Each level teaches ONE new idea by play.
+## main.gd reads it when SHARDFALL_LEVEL=<id> is set; with no level set, the skirmish map (level 0) runs as before.
+## Coordinates: buildings use grid cells (Vector2i, 2 m per cell); units use world metres (x, z) on the same map.
+## "unlocks" lists what the HUD should offer on that level (the unlock filter is not wired yet).
+## "win" and "lose" are descriptions for now; the checks are not written yet (see reports/campaign-order.md).
+
+const LEVELS := {
+	1: {
+		"id": 1,
+		"name": "First Steps",
+		"lesson": "Crystals are money. Send the harvester to work and build a refinery.",
+		"unlocks": ["power", "refinery"],
+		"money": [1000, 0],
+		"start": {
+			"buildings": [["hq", 0, [14, 74]], ["hq", 1, [78, 18]]],
+			"units": [["harvester", 0, [46, 146]], ["trooper", 0, [46, 139]], ["trooper", 0, [48, 139]]],
+		},
+		"win": {"type": "credits_earned", "amount": 1500},
+		"lose": {"type": "no_harvester_and_no_money"},
+		"hints": [
+			"Click a unit, then click the ground to move it. Right-click crystals to send a harvester.",
+			"Crystals are the only income. A refinery turns harvested crystals into credits.",
+			"A refinery needs power. Build a power plant first.",
+		],
+		"par_minutes": 6,
+	},
+	2: {
+		"id": 2,
+		"name": "Keep the Lights On",
+		"lesson": "No power, no production. Keep the plant ahead of what you build.",
+		"unlocks": ["power", "refinery", "barracks"],
+		"money": [1000, 400],
+		"start": {
+			"buildings": [["hq", 0, [14, 74]], ["power", 0, [20, 75]], ["refinery", 0, [13, 68]], ["hq", 1, [78, 18]]],
+			"units": [["harvester", 0, [46, 146]], ["trooper", 0, [46, 139]], ["trooper", 0, [48, 139]], ["trooper", 1, [150, 64]]],
+		},
+		"win": {"type": "destroy_enemy_buildings"},
+		"lose": {"type": "no_buildings_left"},
+		"hints": [
+			"Each building shows its power use. The bar at the top shows made versus used power.",
+			"Barracks turn out troopers. They are cheap, but weak in the open.",
+			"When power goes red, production slows. Build a second power plant.",
+		],
+		"par_minutes": 8,
+	},
+	3: {
+		"id": 3,
+		"name": "Iron",
+		"lesson": "Vehicles beat infantry in the open. Infantry need cover.",
+		"unlocks": ["power", "refinery", "barracks", "factory"],
+		"money": [1500, 600],
+		"start": {
+			"buildings": [["hq", 0, [14, 74]], ["power", 0, [20, 75]], ["refinery", 0, [13, 68]], ["barracks", 0, [24, 66]], ["hq", 1, [78, 18]]],
+			"units": [["harvester", 0, [46, 146]], ["trooper", 0, [46, 139]], ["trooper", 1, [150, 64]]],
+		},
+		"win": {"type": "destroy_enemy_buildings"},
+		"lose": {"type": "no_buildings_left"},
+		"hints": [
+			"The War Factory builds tanks and buggies. Tanks outlast troopers in open ground.",
+			"Troopers in the open die fast to tanks. Keep them near a building or a wall.",
+			"A damaged vehicle repairs at the War Factory.",
+		],
+		"par_minutes": 10,
+	},
+}
+
+
+static func get_level(id: int) -> Dictionary:
+	return LEVELS.get(id, {})
+
+
+static func ids() -> Array:
+	return LEVELS.keys()

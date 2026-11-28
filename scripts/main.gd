@@ -11,6 +11,7 @@ const VignetteScript = preload("res://scripts/vignette.gd")
 const AiScript = preload("res://scripts/ai.gd")
 const SfxScript = preload("res://scripts/sfx.gd")
 const Models = preload("res://scripts/models.gd")
+const LevelsScript = preload("res://scripts/levels.gd")
 
 const PLAYER_BASE := Vector2(34, 152)
 const ENEMY_BASE := Vector2(160, 40)
@@ -37,6 +38,7 @@ const GHOST_LIFE := 25.0
 var last_seen := {}  # unit id -> {unit, pos, t, node, mat}
 var end_t := 1.0
 var rng := RandomNumberGenerator.new()
+var level := {}  # campaign level data; empty = skirmish map
 
 # self-test / screenshot support (environment variables, used by the developer)
 var test_mode := ""
@@ -54,6 +56,14 @@ func _ready() -> void:
 	# Sandbox option: a hill on the normal map, to look at high ground. The default map stays flat.
 	if OS.get_environment("SHARDFALL_HILL") == "1":
 		G.set_level(Vector2i(40, 40), Vector2i(6, 6), 2)
+	# Campaign level (scripts/levels.gd). Unset = the skirmish map, unchanged.
+	var level_env := OS.get_environment("SHARDFALL_LEVEL")
+	if level_env != "":
+		level = LevelsScript.get_level(int(level_env))
+		if level.is_empty():
+			push_warning("Shardfall: no level %s" % level_env)
+		else:
+			G.money = level.get("money", [2500, 1500]).duplicate()
 	G.world = self
 	rng.seed = 7
 	_make_environment()
@@ -287,6 +297,9 @@ func _field(center: Vector2, n: int) -> void:
 
 
 func _make_bases() -> void:
+	if not level.is_empty():
+		_make_level_bases()
+		return
 	var p := G.PLAYER
 	var e := G.ENEMY
 	spawn_building("hq", p, Vector2i(14, 74), true)
@@ -916,6 +929,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "highground":
 		_highground_test()
 		return
+	if test_mode == "levels":
+		_levels_test()
+		return
 	if test_mode == "quartermaster":
 		_qm_test()
 		return
@@ -1521,6 +1537,49 @@ func _squadretreat_test() -> void:
 		var ok: bool = is_instance_valid(u0) and u0.alive and u0.retreating and sq2.holding
 		print("SQUADRETREAT %s retreating=%s squad_holding=%s hp=%.0f/%.0f" % ["PASS" if ok else "FAIL", str(u0.retreating), str(sq2.holding), u0.hp, u0.max_hp])
 		get_tree().quit()
+
+
+## Spawns the start buildings and units of the campaign level in `level` (data in scripts/levels.gd).
+func _make_level_bases() -> void:
+	for b in level.start.buildings:
+		spawn_building(b[0], b[1], Vector2i(b[2][0], b[2][1]), true)
+	for u in level.start.units:
+		spawn_unit(u[0], u[1], Vector3(u[2][0], 0.0, u[2][1]))
+
+
+## SHARDFALL_LEVEL=<id> SHARDFALL_TEST=levels: every level in the data is well formed, and the chosen level
+## spawned exactly its start buildings, units and money. Win/lose checks are not covered yet.
+func _levels_test() -> void:
+	var problems: Array = []
+	for id in LevelsScript.ids():
+		var lv: Dictionary = LevelsScript.get_level(id)
+		if lv.get("id", -1) != id or lv.get("hints", []).size() != 3 or not lv.has("win") or not lv.has("lose"):
+			problems.append("level %d malformed" % id)
+	if not LevelsScript.get_level(99).is_empty():
+		problems.append("unknown id returned data")
+	if level.is_empty():
+		problems.append("no level loaded (set SHARDFALL_LEVEL)")
+	else:
+		for team in 2:
+			var want_b := 0
+			var want_u := 0
+			for b in level.start.buildings:
+				if b[1] == team:
+					want_b += 1
+			for u in level.start.units:
+				if u[1] == team:
+					want_u += 1
+			var got_b: int = G.buildings.filter(func(bld): return bld.team == team).size()
+			var got_u: int = G.units.filter(func(unit): return unit.team == team).size()
+			if got_b != want_b:
+				problems.append("team %d buildings %d/%d" % [team, got_b, want_b])
+			if got_u != want_u:
+				problems.append("team %d units %d/%d" % [team, got_u, want_u])
+		if G.money[0] != level.money[0] or G.money[1] != level.money[1]:
+			problems.append("money %s" % str(G.money))
+	var ok := problems.is_empty()
+	print("LEVELS %s level=%s problems=%s" % ["PASS" if ok else "FAIL", str(level.get("id", "none")), str(problems)])
+	get_tree().quit()
 
 
 ## SHARDFALL_TEST=highground: the same trooper hit by the same shot from a flat cell and from a raised hill cell
