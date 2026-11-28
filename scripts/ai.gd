@@ -10,6 +10,7 @@ var wave_t := 120.0
 var wave_n := 0
 var harass_done := false
 var holds := 0
+var harv_alive := 1
 var layout: Array = []
 var defend_cd := 0.0
 
@@ -24,7 +25,8 @@ func _physics_process(delta: float) -> void:
 	if G.game_over:
 		return
 	t += delta
-	income += delta * 5.0
+	# Income rises with living harvesters (floor 2/s, +1.5/s each; 2 harvesters = the old 5/s).
+	income += delta * (2.0 + 1.5 * harv_alive)
 	if income >= 1.0:
 		G.money[T] += int(income)
 		income -= int(income)
@@ -52,6 +54,7 @@ func _produce() -> void:
 	for u in G.units:
 		if u.team == T and u.kind == "harvester":
 			harvs += 1
+	harv_alive = harvs
 	harvs += G.queues[T]["factory"].count("harvester")
 	if harvs < (2 if t > 300.0 else 1) and G.can_train(T, "harvester"):
 		if G.money[T] >= 900:
