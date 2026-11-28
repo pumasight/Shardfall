@@ -67,6 +67,12 @@ const LEVELS := {
 }
 
 
+# Level picked on the level select screen (hud.gd). 0 = Sandbox (the skirmish map).
+# Static, so it survives the scene reload that a pick triggers.
+static var chosen := 0
+static var chosen_set := false
+
+
 static func get_level(id: int) -> Dictionary:
 	return LEVELS.get(id, {})
 

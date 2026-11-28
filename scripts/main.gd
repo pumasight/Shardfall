@@ -59,6 +59,9 @@ func _ready() -> void:
 		G.set_level(Vector2i(40, 40), Vector2i(6, 6), 2)
 	# Campaign level (scripts/levels.gd). Unset = the skirmish map, unchanged.
 	var level_env := OS.get_environment("SHARDFALL_LEVEL")
+	# The level select screen (hud.gd) sets LevelsScript.chosen; the env var wins if both are set.
+	if level_env == "" and LevelsScript.chosen > 0:
+		level_env = str(LevelsScript.chosen)
 	if level_env != "":
 		level = LevelsScript.get_level(int(level_env))
 		if level.is_empty():
@@ -603,6 +606,8 @@ func _key(ev) -> void:
 		if not _sel_units().is_empty():
 			_cancel_mode()
 			mode = "amove"
+	elif k == KEY_M:
+		hud.toggle_level_panel()
 	elif k == KEY_X:
 		G.issue(G.PLAYER, {"type": "stop", "units": _sel_units()})
 	elif k == KEY_H:
@@ -963,6 +968,9 @@ func _test_tick(delta: float) -> void:
 		return
 	if test_mode == "levels":
 		_levels_test()
+		return
+	if test_mode == "levelselect":
+		_levelselect_test()
 		return
 	if test_mode == "levelwin":
 		_levelwin_test()
@@ -1648,6 +1656,38 @@ func _levels_test() -> void:
 	var ok := problems.is_empty()
 	print("LEVELS %s level=%s problems=%s" % ["PASS" if ok else "FAIL", str(level.get("id", "none")), str(problems)])
 	get_tree().quit()
+
+
+## SHARDFALL_TEST=levelselect: the level select panel lists Sandbox plus every level, M toggles it,
+## and nothing is picked yet (LevelsScript.chosen = 0). Picking itself reloads the scene, so it is not run here.
+func _levelselect_test() -> void:
+	var problems: Array = []
+	var panel = hud.level_panel
+	if panel == null:
+		problems.append("no level panel")
+	else:
+		var buttons := 0
+		for c in panel.get_children():
+			buttons += _count_buttons(c)
+		if buttons != LevelsScript.ids().size() + 1:
+			problems.append("buttons %d" % buttons)
+		var before: bool = panel.visible
+		hud.toggle_level_panel()
+		if panel.visible == before:
+			problems.append("toggle did nothing")
+		hud.toggle_level_panel()
+	if LevelsScript.chosen != 0:
+		problems.append("chosen starts at %d" % LevelsScript.chosen)
+	var ok := problems.is_empty()
+	print("LEVELSELECT %s problems=%s" % ["PASS" if ok else "FAIL", str(problems)])
+	get_tree().quit()
+
+
+func _count_buttons(node: Node) -> int:
+	var n := 1 if node is Button else 0
+	for c in node.get_children():
+		n += _count_buttons(c)
+	return n
 
 
 ## SHARDFALL_TEST=highground: the same trooper hit by the same shot from a flat cell and from a raised hill cell

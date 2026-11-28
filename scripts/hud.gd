@@ -2,6 +2,7 @@ extends CanvasLayer
 ## Sidebar (credits, power, build and train buttons, minimap), messages, selection info, help, end screen.
 
 const MinimapScript = preload("res://scripts/minimap.gd")
+const LevelsScript = preload("res://scripts/levels.gd")
 const OverlayScript = preload("res://scripts/overlay.gd")
 const SIDEBAR_W := 250
 
@@ -31,6 +32,7 @@ var sel_lbl: Label
 var msgs: VBoxContainer
 var minimap
 var help_panel: PanelContainer
+var level_panel: PanelContainer   # level select, see _build_level_panel()
 var help_t := 25.0
 var hint_panel: PanelContainer   # campaign hint pop-up, created on first use
 var hint_lbl: Label
@@ -133,6 +135,7 @@ func _ready() -> void:
 	add_child(end_panel)
 
 	_apply_unlocks()
+	_build_level_panel()
 	shown_money = G.money[0]
 
 
@@ -240,6 +243,48 @@ func show_hint(text: String) -> void:
 func _on_hint_input(ev: InputEvent) -> void:
 	if ev is InputEventMouseButton and ev.pressed:
 		hint_panel.visible = false
+
+
+## Level select (press M). Lists Sandbox plus every campaign level in scripts/levels.gd.
+## Shown at the first start of a run only (not in tests, not when SHARDFALL_LEVEL is set).
+func _build_level_panel() -> void:
+	level_panel = PanelContainer.new()
+	level_panel.anchor_left = 0.5
+	level_panel.anchor_right = 0.5
+	level_panel.offset_left = -200
+	level_panel.offset_right = 200
+	level_panel.offset_top = 120
+	level_panel.add_theme_stylebox_override("panel", _style(Color(0.08, 0.1, 0.14, 0.95)))
+	var box := VBoxContainer.new()
+	level_panel.add_child(box)
+	box.add_child(_label("Choose a mission (M to close)", 18, Color(1.0, 0.95, 0.7)))
+	var entries := [[0, "Sandbox", "Skirmish map with everything unlocked."]]
+	var ids: Array = LevelsScript.ids()
+	ids.sort()
+	for id in ids:
+		var lv: Dictionary = LevelsScript.get_level(id)
+		entries.append([id, "L%d  %s" % [id, lv.get("name", "")], lv.get("lesson", "")])
+	for e in entries:
+		var b := _button()
+		b.text = e[1]
+		b.tooltip_text = e[2]
+		b.custom_minimum_size = Vector2(360, 34)
+		b.pressed.connect(_pick_level.bind(e[0]))
+		box.add_child(b)
+	add_child(level_panel)
+	level_panel.visible = not LevelsScript.chosen_set \
+		and OS.get_environment("SHARDFALL_TEST") == "" and OS.get_environment("SHARDFALL_LEVEL") == ""
+
+
+func toggle_level_panel() -> void:
+	level_panel.visible = not level_panel.visible
+
+
+## Picking a mission reloads the scene; main.gd reads LevelsScript.chosen at start.
+func _pick_level(id: int) -> void:
+	LevelsScript.chosen = id
+	LevelsScript.chosen_set = true
+	get_tree().reload_current_scene()
 
 
 func toggle_help() -> void:
