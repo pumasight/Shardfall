@@ -41,6 +41,11 @@ var hstate := ""
 var crystal = null
 var refinery = null
 var htimer := 0.0
+# stall watchdog for to_ref / to_field (job change #2)
+var hwatch_state := ""
+var hwatch_d := 1e9
+var hwatch_t := 0.0
+var hwatch_pi := 0
 
 
 func init(k: String, t: int) -> void:
@@ -507,6 +512,37 @@ func _go_return() -> void:
 
 
 func _do_harvest(delta: float) -> void:
+	# Stall watchdog (job change #2): if a harvester heading to the refinery or a crystal
+	# gets no closer for 6 s, re-route it once and log the case.
+	if hstate != hwatch_state:
+		hwatch_state = hstate
+		hwatch_d = 1e9
+		hwatch_t = 0.0
+	if hstate == "to_ref" or hstate == "to_field":
+		var tgt := position
+		if hstate == "to_ref" and refinery != null and is_instance_valid(refinery):
+			tgt = refinery.dock_point()
+		elif hstate == "to_field" and crystal != null and is_instance_valid(crystal):
+			tgt = crystal.position
+		var dist := position.distance_to(tgt)
+		# progress = getting closer, or reaching the next waypoint (detours around walls are not a stall)
+		var progressed := dist < hwatch_d - 1.0 or path_i != hwatch_pi
+		hwatch_pi = path_i
+		if progressed:
+			hwatch_d = dist
+			hwatch_t = 0.0
+		else:
+			hwatch_t += delta
+			if hwatch_t > 6.0:
+				hwatch_t = 0.0
+				hwatch_d = 1e9
+				var dock_open := G.is_open(G.cell_of(tgt))
+				print("[harvest-stall] team %d %s at (%.0f,%.0f) dock_open=%s, re-routing" % [team, hstate, position.x, position.z, str(dock_open)])
+				if hstate == "to_ref":
+					_go_return()
+				else:
+					_next_crystal()
+				return
 	match hstate:
 		"to_field":
 			if not _crystal_ok():

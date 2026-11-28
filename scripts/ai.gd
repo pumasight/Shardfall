@@ -140,8 +140,15 @@ func _attack() -> void:
 		return
 	wave_n += 1
 	wave_t = maxf(55.0, 100.0 - wave_n * 6.0)
-	for u in group:
-		u.cmd_amove(dest + Vector3(randf_range(-5.0, 5.0), 0.0, randf_range(-5.0, 5.0)))
+	# From wave 2 on, a few units hunt the player's nearest harvester first, then join the main push.
+	var hv = G.nearest_unit_of(G.PLAYER, "harvester", home) if wave_n >= 2 else null
+	var hunters := 2 + (1 if wave_n >= 4 else 0)
+	for i in group.size():
+		var u = group[i]
+		if hv != null and i < hunters:
+			u.cmd_amove(hv.position)
+		else:
+			u.cmd_amove(dest + Vector3(randf_range(-5.0, 5.0), 0.0, randf_range(-5.0, 5.0)))
 	if G.hud != null:
 		G.hud.message("Enemy attack wave %d incoming!" % wave_n, Color(1.0, 0.45, 0.35))
 
