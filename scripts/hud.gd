@@ -16,7 +16,7 @@ Ctrl+1-9 / 1-9 ........... set / select a group
 WASD, arrows, edges ...... scroll     Q / E  rotate     Wheel  zoom
 Middle-drag .............. pan        H  base     Tab  selection  G  hold ground
 J  hold squad position     K  squad attack (click)
-P  doctrine priority         B  doctrine risk (Q = quartermaster auto)
+P  doctrine priority         B  doctrine risk     U  quartermaster auto
 Y / N  approve / reject staff proposal
 Barracks / Factory selected + right-click ground = rally point
 Units: right-click a button to cancel one

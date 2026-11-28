@@ -576,7 +576,7 @@ func _key(ev) -> void:
 			G.hud.message("Defend: click one of your buildings.", Color(0.6, 0.9, 1.0))
 	elif k == KEY_J:
 		_hold_selected_squads()
-	elif k == KEY_Q:
+	elif k == KEY_U:   # not Q: the camera rotates while Q is held
 		G.staff[G.PLAYER].toggle_quartermaster()
 	elif k == KEY_P:
 		G.staff[G.PLAYER].cycle_priority()
