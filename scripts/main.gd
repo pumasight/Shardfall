@@ -95,6 +95,11 @@ func _make_environment() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_energy = 0.7
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	# Job visual: mild depth fog so far-off ground fades into the sky colour.
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.72, 0.7, 0.64)
+	env.fog_density = 0.0015
+	env.fog_aerial_perspective = 0.3
 	env.glow_enabled = true
 	env.glow_intensity = 0.9
 	env.glow_bloom = 0.08
