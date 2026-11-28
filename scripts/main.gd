@@ -578,6 +578,10 @@ func _key(ev) -> void:
 		_hold_selected_squads()
 	elif k == KEY_Q:
 		G.staff[G.PLAYER].toggle_quartermaster()
+	elif k == KEY_P:
+		G.staff[G.PLAYER].cycle_priority()
+	elif k == KEY_B:
+		G.staff[G.PLAYER].cycle_risk()
 	elif k == KEY_Y:
 		G.staff[G.PLAYER].approve()
 	elif k == KEY_N:
@@ -888,6 +892,9 @@ func _test_tick(delta: float) -> void:
 		return
 	if test_mode == "defend":
 		_defend_test()
+		return
+	if test_mode == "squadattack":
+		_squadattack_test()
 		return
 	if test_mode == "quartermaster":
 		_qm_test()
@@ -1356,6 +1363,16 @@ func _take_shot() -> void:
 ## SHARDFALL_TEST=defend: a squad defending a building holds beside it; when an enemy hits the
 ## building the squad fights, and it goes back to holding afterwards.
 var _df := {}
+var _sa := {}
+
+
+## Mean distance from the given units to a goal point (ground plane).
+func _sa_dist(list: Array, goal: Vector3) -> float:
+	var total := 0.0
+	for u in list:
+		total += Vector3(u.position.x - goal.x, 0.0, u.position.z - goal.z).length()
+	return total / maxf(float(list.size()), 1.0)
+
 
 ## SHARDFALL_TEST=quartermaster: with 3000 credits, barracks and factory built, AUTO on must queue units within
 ## 15 s; AUTO off must queue nothing for 10 s. Total = queued + living player units (production moves units
@@ -1387,6 +1404,33 @@ func _qm_test() -> void:
 		return
 	var grown2: int = _qm_total() - _st["base"]
 	print("QM off %s queued=%d" % ["PASS" if grown2 == 0 else "FAIL", grown2])
+	get_tree().quit()
+
+
+## K-style squad attack-move: the spawned troopers should walk most of the way to the clicked point.
+## (The squad can absorb other player units nearby, so only the spawned ones are measured.)
+func _squadattack_test() -> void:
+	var goal := Vector3(30.0, 0.0, 10.0)
+	if _sa.is_empty():
+		var us: Array = []
+		for i in 3:
+			us.append(spawn_unit("trooper", G.PLAYER, Vector3(10.0 + i, 0.0, 10.0)))
+		var sq = us[0].squad
+		if sq == null:
+			print("SQUADATTACK FAIL no squad")
+			get_tree().quit()
+			return
+		for u in us:
+			sq.add(u)   # make sure all three are in the squad that gets the order
+		sq.attack(goal)
+		_sa = {"us": us, "t0": test_t, "d0": _sa_dist(us, goal)}
+		return
+	if test_t - _sa["t0"] < 25.0:
+		return
+	var list: Array = _sa["us"].filter(func(u): return is_instance_valid(u) and u.alive)
+	var d1 := _sa_dist(list, goal)
+	var d0: float = _sa["d0"]
+	print("SQUADATTACK %s dist_start=%.1f dist_end=%.1f alive=%d" % ["PASS" if d1 < d0 - 8.0 else "FAIL", d0, d1, list.size()])
 	get_tree().quit()
 
 

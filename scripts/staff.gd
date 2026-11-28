@@ -22,6 +22,11 @@ const QM_THINK_EVERY := 3.0    # seconds between production checks
 const QM_RESERVE := 150        # credits kept back so the Quartermaster never empties the bank
 const QM_MESSAGE_GAP := 10.0   # seconds between its chat messages
 var qm_auto := false
+# Doctrine (cycled with P and B). Only changes the Quartermaster's order; the player can always override.
+const PRIORITIES := ["balanced", "economy", "defence", "offence", "tech"]
+const RISKS := ["normal", "cautious", "allin"]
+var priority := "balanced"
+var risk := "normal"
 var _qm_t := 0.0
 var _qm_msg_t := -100.0
 
@@ -31,6 +36,20 @@ func _init(t: int) -> void:
 
 
 ## Q key: switch the Quartermaster between AUTO and off.
+func cycle_priority() -> void:
+	priority = _next(PRIORITIES, priority)
+	G.hud.message("Doctrine: priority %s." % priority, Color(0.7, 0.9, 1.0))
+
+
+func cycle_risk() -> void:
+	risk = _next(RISKS, risk)
+	G.hud.message("Doctrine: risk %s." % risk, Color(0.7, 0.9, 1.0))
+
+
+func _next(list: Array, cur: String) -> String:
+	return list[(list.find(cur) + 1) % list.size()]
+
+
 func toggle_quartermaster() -> void:
 	qm_auto = not qm_auto
 	G.hud.message("Quartermaster: AUTO %s." % ("on" if qm_auto else "off"), Color(0.7, 0.9, 1.0))
@@ -50,15 +69,28 @@ func _quartermaster(delta: float) -> void:
 		if u.team == team and u.kind == "harvester":
 			harvs += 1
 	harvs += G.queues[team]["factory"].count("harvester")
+	# Doctrine priority changes the targets; risk changes how much cash is kept back.
+	var harv_goal := 2
+	var barracks_goal := 2
+	var factory_goal := 2
+	var reserve: int = QM_RESERVE
+	match priority:
+		"economy": harv_goal = 3
+		"defence": barracks_goal = 3
+		"offence": factory_goal = 3
+		"tech": reserve += 200   # keep cash for buildings
+	match risk:
+		"cautious": reserve += 150
+		"allin": reserve = 50
 	var want: Array = []
-	if harvs < 2:
+	if harvs < harv_goal:
 		want.append("harvester")
-	if G.queues[team]["barracks"].size() < 2:
+	if G.queues[team]["barracks"].size() < barracks_goal:
 		want.append("trooper")
-	if G.queues[team]["factory"].size() < 2:
+	if G.queues[team]["factory"].size() < factory_goal:
 		want.append("tank")
 	for kind in want:
-		if G.money[team] < int(G.UNITS[kind]["cost"]) + QM_RESERVE:
+		if G.money[team] < int(G.UNITS[kind]["cost"]) + reserve:
 			continue
 		if G.queue_unit(team, kind) and G.time - _qm_msg_t >= QM_MESSAGE_GAP:
 			_qm_msg_t = G.time
