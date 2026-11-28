@@ -576,6 +576,8 @@ func _key(ev) -> void:
 			G.hud.message("Defend: click one of your buildings.", Color(0.6, 0.9, 1.0))
 	elif k == KEY_J:
 		_hold_selected_squads()
+	elif k == KEY_Q:
+		G.staff[G.PLAYER].toggle_quartermaster()
 	elif k == KEY_Y:
 		G.staff[G.PLAYER].approve()
 	elif k == KEY_N:
@@ -886,6 +888,9 @@ func _test_tick(delta: float) -> void:
 		return
 	if test_mode == "defend":
 		_defend_test()
+		return
+	if test_mode == "quartermaster":
+		_qm_test()
 		return
 	if test_mode == "play":
 		for step in [[2, "barracks"], [12, "power"], [25, "factory"], [110, "turret"], [200, "power"], [260, "refinery"]]:
@@ -1351,6 +1356,50 @@ func _take_shot() -> void:
 ## SHARDFALL_TEST=defend: a squad defending a building holds beside it; when an enemy hits the
 ## building the squad fights, and it goes back to holding afterwards.
 var _df := {}
+
+## SHARDFALL_TEST=quartermaster: with 3000 credits, barracks and factory built, AUTO on must queue units within
+## 15 s; AUTO off must queue nothing for 10 s. Total = queued + living player units (production moves units
+## from queue to field, so the total only grows when the Quartermaster queues something).
+func _qm_test() -> void:
+	var staff = G.staff[G.PLAYER]
+	if _st.is_empty():
+		var c := Vector2i(30, 60)
+		for kind in ["barracks", "factory"]:
+			for i in 40:
+				if G.area_free(c, G.BUILDINGS[kind]["size"]):
+					spawn_building(kind, G.PLAYER, c, true)
+					break
+				c += Vector2i(4, 0)
+		G.money[G.PLAYER] = 3000
+		staff.qm_auto = true
+		_st = {"t0": test_t, "phase": 1, "base": _qm_total()}
+		return
+	if _st["phase"] == 1:
+		if test_t - _st["t0"] < 15.0:
+			return
+		var grown: int = _qm_total() - _st["base"]
+		print("QM on %s queued_or_built=%d" % ["PASS" if grown >= 3 else "FAIL", grown])
+		staff.qm_auto = false
+		G.money[G.PLAYER] = 3000
+		_st = {"t0": test_t, "phase": 2, "base": _qm_total()}
+		return
+	if test_t - _st["t0"] < 10.0:
+		return
+	var grown2: int = _qm_total() - _st["base"]
+	print("QM off %s queued=%d" % ["PASS" if grown2 == 0 else "FAIL", grown2])
+	get_tree().quit()
+
+
+func _qm_total() -> int:
+	var n := 0
+	for team_q in [G.PLAYER]:
+		for kind in G.queues[team_q]:
+			n += G.queues[team_q][kind].size()
+	for u in G.units:
+		if u.team == G.PLAYER and u.alive:
+			n += 1
+	return n
+
 
 func _defend_test() -> void:
 	if _df.is_empty():

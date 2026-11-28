@@ -16,12 +16,57 @@ var pending: Dictionary = {}   # {"sq": squad, "pos": Vector3, "expires": float}
 var _t := 0.0
 var _quiet_until: Dictionary = {}  # squad -> game time before which no new proposal is made
 
+# Quartermaster (Job change #35, S4): AUTO unit production. Off by default; the Q key turns it on.
+# It only queues units through G.queue_unit, the same path the player's buttons use.
+const QM_THINK_EVERY := 3.0    # seconds between production checks
+const QM_RESERVE := 150        # credits kept back so the Quartermaster never empties the bank
+const QM_MESSAGE_GAP := 10.0   # seconds between its chat messages
+var qm_auto := false
+var _qm_t := 0.0
+var _qm_msg_t := -100.0
+
 
 func _init(t: int) -> void:
 	team = t
 
 
+## Q key: switch the Quartermaster between AUTO and off.
+func toggle_quartermaster() -> void:
+	qm_auto = not qm_auto
+	G.hud.message("Quartermaster: AUTO %s." % ("on" if qm_auto else "off"), Color(0.7, 0.9, 1.0))
+
+
+## Keeps two harvesters alive or in the factory queue, and keeps two units queued at each of
+## barracks and factory, as long as credits stay above the reserve.
+func _quartermaster(delta: float) -> void:
+	if not qm_auto:
+		return
+	_qm_t += delta
+	if _qm_t < QM_THINK_EVERY:
+		return
+	_qm_t = 0.0
+	var harvs := 0
+	for u in G.units:
+		if u.team == team and u.kind == "harvester":
+			harvs += 1
+	harvs += G.queues[team]["factory"].count("harvester")
+	var want: Array = []
+	if harvs < 2:
+		want.append("harvester")
+	if G.queues[team]["barracks"].size() < 2:
+		want.append("trooper")
+	if G.queues[team]["factory"].size() < 2:
+		want.append("tank")
+	for kind in want:
+		if G.money[team] < int(G.UNITS[kind]["cost"]) + QM_RESERVE:
+			continue
+		if G.queue_unit(team, kind) and G.time - _qm_msg_t >= QM_MESSAGE_GAP:
+			_qm_msg_t = G.time
+			G.hud.message("Quartermaster: queued a %s." % G.UNITS[kind]["name"], Color(0.7, 0.9, 1.0))
+
+
 func think(delta: float) -> void:
+	_quartermaster(delta)
 	_t += delta
 	if not pending.is_empty() and G.time > pending["expires"]:
 		G.hud.message("Operations: proposal expired.", Color(0.7, 0.7, 0.7))
