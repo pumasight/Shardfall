@@ -907,6 +907,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "squadretreat":
 		_squadretreat_test()
 		return
+	if test_mode == "squadcover":
+		_squadcover_test()
+		return
 	if test_mode == "quartermaster":
 		_qm_test()
 		return
@@ -1483,6 +1486,7 @@ func _squadattack_test() -> void:
 ## Squad retreat test (S6): a holding squad keeps holding while one hurt member (below RETREAT_HP,
 ## under attack) pulls back to repair. PASS if that member is retreating and the squad still holds.
 var _sr := {}
+var _sc := {}
 
 func _squadretreat_test() -> void:
 	var hold_p := Vector3(10.0, 0.0, 10.0)
@@ -1511,6 +1515,38 @@ func _squadretreat_test() -> void:
 		var ok: bool = is_instance_valid(u0) and u0.alive and u0.retreating and sq2.holding
 		print("SQUADRETREAT %s retreating=%s squad_holding=%s hp=%.0f/%.0f" % ["PASS" if ok else "FAIL", str(u0.retreating), str(sq2.holding), u0.hp, u0.max_hp])
 		get_tree().quit()
+
+
+## SHARDFALL_TEST=squadcover: a squad holds at (10,10) with a tank and a rocket trooper. An enemy trooper
+## appears 12 m away. PASS if the rocket trooper is still alive and the tank sits between it and the enemy
+## (or the enemy is already dead). Numbers are printed so a FAIL can be read.
+func _squadcover_test() -> void:
+	var hold_p := Vector3(10.0, 0.0, 10.0)
+	if _sc.is_empty():
+		G.squads[G.PLAYER] = []  # fresh squads: join_squad would otherwise add units to an old squad
+		var tank = spawn_unit("tank", G.PLAYER, Vector3(10.0, 0.0, 10.0))
+		var rocket = spawn_unit("rocket", G.PLAYER, Vector3(13.0, 0.0, 10.0))
+		var sq = tank.squad
+		sq.add(tank)
+		sq.add(rocket)
+		sq.hold(hold_p)
+		var foe = spawn_unit("trooper", G.ENEMY, Vector3(24.0, 0.0, 10.0))
+		_sc = {"tank": tank, "rocket": rocket, "foe": foe, "t0": test_t, "sq": sq}
+		return
+	if test_t - _sc["t0"] < 4.0:
+		return
+	var tank2 = _sc["tank"]
+	var rocket2 = _sc["rocket"]
+	var foe2 = _sc["foe"]
+	var foe_dead: bool = not is_instance_valid(foe2) or not foe2.alive
+	var shielded: bool = is_instance_valid(rocket2) and rocket2.alive and is_instance_valid(tank2) and tank2.alive \
+		and is_instance_valid(foe2) and rocket2._shields_line(foe2.position, tank2)
+	var ok: bool = is_instance_valid(rocket2) and rocket2.alive and (shielded or foe_dead)
+	var rd: float = rocket2.position.distance_to(foe2.position) if is_instance_valid(rocket2) and is_instance_valid(foe2) else -1.0
+	print("SQUADCOVER %s shielded=%s foe_dead=%s rocket_dist_to_foe=%.1f" % ["PASS" if ok else "FAIL", str(shielded), str(foe_dead), rd])
+	if is_instance_valid(tank2) and is_instance_valid(rocket2):
+		print("SQUADCOVER_DBG cover_orders=%d tank=%s/%s rocket=%s/%s foe=%s" % [_sc["sq"].cover_orders, str(tank2.position), tank2.order, str(rocket2.position), rocket2.order, str(foe2.position) if is_instance_valid(foe2) else "gone"])
+	get_tree().quit()
 
 
 ## Autopilot test (compressed clock): autopilot at 5 s, takeover at 20 s, hand back at 50 s.

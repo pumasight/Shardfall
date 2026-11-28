@@ -18,6 +18,10 @@ var hold_pos := Vector3.ZERO
 var _t := 0.0
 # Defend (Job change #35 part 4): hold next to a friendly building and react when it is hit.
 const DEFEND_RANGE := 25.0    # an enemy this close to the building counts as attacking it
+# Cover (Job change #10/#11 as an officer tool): while holding, an enemy this close to the hold point
+# makes idle members step behind the heaviest member, so the shield is between them and the enemy.
+const COVER_FOE_RANGE := 18.0
+var cover_orders := 0         # how many cover moves this squad issued (tests / debug)
 var defend_b = null           # the building this squad guards, or null
 var _defend_hp := 0.0
 var _defend_t := 0.0
@@ -116,6 +120,39 @@ func _defend_think(delta: float) -> void:
 	_defend_hp = defend_b.hp
 
 
+## Shield the idle members behind the heaviest member (the shield) when a foe is close. Cheap: runs
+## only on the squad think tick, and only moves members that are not already covered by a shield.
+## Spots farther than HOLD_RADIUS from the hold point are skipped so the hold pull-back does not fight it.
+func _cover_think() -> void:
+	var foe = G.find_enemy(team, hold_pos, COVER_FOE_RANGE, false)
+	if foe == null:
+		return
+	var hp := Vector3(hold_pos.x, 0.0, hold_pos.z)
+	var shield = null  # only members close to the hold point can shield (a far unit cannot help here)
+	for m in members:
+		if m.position.distance_to(hp) > HOLD_RADIUS + 2.0:
+			continue
+		if shield == null or m.radius > shield.radius + 0.01:
+			shield = m
+	if shield == null:
+		return
+	var from: Vector3 = foe.position
+	var away: Vector3 = shield.position - from
+	away.y = 0.0
+	if away.length() < 0.1:
+		return
+	away = away.normalized()
+	for m in members:
+		if m == shield or m.order != "idle" or m._shields_line(from, shield):
+			continue
+		var cp: Vector3 = shield.position + away * (shield.radius + m.radius + 0.8)
+		cp.y = 0.0
+		if cp.distance_to(hp) > HOLD_RADIUS:
+			continue
+		cover_orders += 1
+		G.issue(team, {"type": "move", "units": [m], "pos": cp, "from_squad": true})
+
+
 func think(delta: float) -> void:
 	members = living()
 	_pick_leader()
@@ -128,6 +165,7 @@ func think(delta: float) -> void:
 	if _t < THINK_EVERY:
 		return
 	_t = 0.0
+	_cover_think()
 	var back: Array = []
 	var hp := Vector3(hold_pos.x, 0.0, hold_pos.z)
 	for m in members:
