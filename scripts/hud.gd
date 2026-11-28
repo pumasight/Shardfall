@@ -157,7 +157,9 @@ func _process(delta: float) -> void:
 		if n > 0:
 			extra = "  x%d" % n
 			if q[0] == k:
-				extra += "  %d%%" % int(G.progress[0][s["from"]] * 100.0)
+				var pr: float = clampf(G.progress[0][s["from"]], 0.0, 1.0)
+				var filled := int(round(pr * 6.0))
+				extra += "\n[%s%s] %d%%" % ["#".repeat(filled), "-".repeat(6 - filled), int(pr * 100.0)]
 		b.text = "%s\n$%d%s" % [s["name"], s["cost"], extra]
 		b.modulate = Color.WHITE if ok and m >= int(s["cost"]) else Color(0.6, 0.6, 0.6)
 		b.tooltip_text = _counter_hint(k) + ("" if ok else "\nRequires %s" % G.BUILDINGS[s["from"]]["name"])
