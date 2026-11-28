@@ -70,6 +70,19 @@ func _produce() -> void:
 		G.queue_unit(T, "rocket" if randf() < 0.35 else "trooper")
 	if G.queues[T]["factory"].size() < 2 and G.can_train(T, "tank"):
 		G.queue_unit(T, "tank" if randf() < 0.55 else "buggy")
+	# Scouting: keep one Sensor Drone alive after the opening (#13). Rare and
+	# capped at one, so it does not crowd out the army. Same rules as the player.
+	if t > 240.0 and randf() < 0.02 and G.queues[T]["factory"].count("sensor") == 0 \
+			and _sensors_alive() == 0 and G.can_train(T, "sensor"):
+		G.queue_unit(T, "sensor")
+
+
+func _sensors_alive() -> int:
+	var n := 0
+	for u in G.units:
+		if u.team == T and u.kind == "sensor":
+			n += 1
+	return n
 
 
 func _rebuild() -> void:
