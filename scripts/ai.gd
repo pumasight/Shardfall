@@ -9,6 +9,7 @@ var income := 0.0
 var wave_t := 120.0
 var wave_n := 0
 var harass_done := false
+var holds := 0
 var layout: Array = []
 var defend_cd := 0.0
 
@@ -138,6 +139,20 @@ func _attack() -> void:
 	var dest = _player_target(home)
 	if dest == null:
 		return
+	# Hold back: if the player has at least three times as many fighters near the target, wait and build up.
+	# At most 1 hold in a row, so the AI always attacks eventually.
+	var defenders := 0
+	for u in G.units:
+		if u.team == G.PLAYER and u.alive and u.kind != "harvester" and u.position.distance_to(dest) < 30.0:
+			defenders += 1
+	if defenders >= 3 * group.size() and holds < 1:
+		holds += 1
+		wave_t = 20.0
+		if G.hud != null:
+			G.hud.message("Enemy holds back: your army is too strong for wave %d." % (wave_n + 1), Color(0.7, 0.8, 1.0))
+		print("[ai-hold] wave=%d group=%d defenders=%d hold=%d" % [wave_n + 1, group.size(), defenders, holds])
+		return
+	holds = 0
 	wave_n += 1
 	wave_t = maxf(55.0, 100.0 - wave_n * 6.0)
 	# From wave 2 on, a few units hunt the player's nearest harvester first, then join the main push.
