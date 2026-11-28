@@ -31,6 +31,9 @@ var dragging := false
 var mouse_down := false
 var press_double := false
 var fog_t := 0.0
+## Job change #8: last-seen ghosts of enemy units that left sight.
+const GHOST_LIFE := 25.0
+var last_seen := {}  # unit id -> {unit, pos, t, node, mat}
 var end_t := 1.0
 var rng := RandomNumberGenerator.new()
 
@@ -371,6 +374,42 @@ func _update_fog() -> void:
 		if b.team == G.ENEMY and not b.seen and _spotted(eyes, b.position, b.radius):
 			b.seen = true
 			b.visible = true
+	_update_ghosts()
+
+
+func _update_ghosts() -> void:
+	for u in G.units:
+		if u.team == G.ENEMY and u.visible:
+			last_seen[u.get_instance_id()] = {"unit": u, "pos": u.position, "t": G.time}
+	for id in last_seen.keys():
+		var g: Dictionary = last_seen[id]
+		var u = g["unit"]
+		var age: float = G.time - float(g["t"])
+		if not is_instance_valid(u) or not u.alive or u.visible or age > GHOST_LIFE:
+			if g.has("node") and is_instance_valid(g["node"]):
+				g["node"].queue_free()
+			last_seen.erase(id)
+			continue
+		if not g.has("node"):
+			var mi := MeshInstance3D.new()
+			var sm := SphereMesh.new()
+			sm.radius = 0.6
+			sm.height = 1.2
+			mi.mesh = sm
+			var m := StandardMaterial3D.new()
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			mi.material_override = m
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(mi)
+			g["node"] = mi
+			g["mat"] = m
+		var node: MeshInstance3D = g["node"]
+		var mat: StandardMaterial3D = g["mat"]
+		var pos: Vector3 = g["pos"]
+		node.position = pos + Vector3(0.0, 0.9, 0.0)
+		var c := Color(1.0, 0.25, 0.2, 0.5 * (1.0 - age / GHOST_LIFE))
+		mat.albedo_color = c
 
 
 func _spotted(eyes: Array, p: Vector3, extra: float) -> bool:
