@@ -51,6 +51,9 @@ var shot_taken := false
 
 func _ready() -> void:
 	G.reset()
+	# Sandbox option: a hill on the normal map, to look at high ground. The default map stays flat.
+	if OS.get_environment("SHARDFALL_HILL") == "1":
+		G.set_level(Vector2i(40, 40), Vector2i(6, 6), 2)
 	G.world = self
 	rng.seed = 7
 	_make_environment()
@@ -1536,8 +1539,14 @@ func _highground_test() -> void:
 	var hill_loss: float = h0 - hill.hp
 	var flat_loss: float = f0 - flat.hp
 	var ratio: float = hill_loss / flat_loss if flat_loss > 0.0 else -1.0
-	var ok: bool = G.level_at(hill.position) == 2 and G.level_at(atk.position) == 0 and absf(ratio - G.HIGH_GROUND_DAMAGE) < 0.01
-	print("HIGHGROUND %s hill_loss=%.2f flat_loss=%.2f ratio=%.3f expected=%.2f" % ["PASS" if ok else "FAIL", hill_loss, flat_loss, ratio, G.HIGH_GROUND_DAMAGE])
+	# Range: the hill trooper reaches a foe 13 m away (normal reach 11 m, x1.25 = 13.75 m on the hill); a flat one cannot.
+	var far_hill = spawn_unit("trooper", G.ENEMY, Vector3(72.0, 0.0, 85.0))
+	var far_flat = spawn_unit("trooper", G.ENEMY, Vector3(33.0, 0.0, 20.0))
+	var hill_reach: bool = hill.in_reach(far_hill)
+	var flat_reach: bool = flat.in_reach(far_flat)
+	var ok: bool = G.level_at(hill.position) == 2 and G.level_at(atk.position) == 0 and absf(ratio - G.HIGH_GROUND_DAMAGE) < 0.01 \
+		and hill_reach and not flat_reach
+	print("HIGHGROUND %s hill_loss=%.2f flat_loss=%.2f ratio=%.3f expected=%.2f hill_reach_13m=%s flat_reach_13m=%s" % ["PASS" if ok else "FAIL", hill_loss, flat_loss, ratio, G.HIGH_GROUND_DAMAGE, str(hill_reach), str(flat_reach)])
 	get_tree().quit()
 
 

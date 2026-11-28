@@ -13,6 +13,7 @@ var speed := 5.0
 var weapon := ""
 var reach := 10.0
 var sight := 15.0
+var _chevron: Label3D = null  # high-ground marker, created on first use
 var dmg := 10.0
 var rof := 1.0
 var cooldown := 0.0
@@ -236,6 +237,37 @@ func _can_see(t) -> bool:
 	return t.seen if t.is_building else t.visible
 
 
+## Reach against a target: standing above it gives HIGH_GROUND_RANGE more reach.
+func reach_to(t) -> float:
+	return reach * G.HIGH_GROUND_RANGE if G.level_at(position) > G.level_at(t.position) else reach
+
+
+func in_reach(t) -> bool:
+	return t.edge_dist(position) <= reach_to(t)
+
+
+## Sight, extended on raised ground (any level above 0).
+func sight_now() -> float:
+	return sight * G.HIGH_GROUND_SIGHT if G.level_at(position) > 0 else sight
+
+
+## Small "^" above units on raised ground, so the bonus is readable.
+func _update_chevron() -> void:
+	var on_high := G.level_at(position) > 0
+	if on_high and _chevron == null:
+		_chevron = Label3D.new()
+		_chevron.text = "^"
+		_chevron.font_size = 64
+		_chevron.pixel_size = 0.012
+		_chevron.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_chevron.no_depth_test = true
+		_chevron.modulate = Color(0.95, 0.85, 0.35)
+		_chevron.position = Vector3(0.0, 2.4, 0.0)
+		add_child(_chevron)
+	if _chevron != null:
+		_chevron.visible = on_high
+
+
 func _think() -> void:
 	hurt_t -= 0.25
 	if retreating and order != "move":
@@ -257,7 +289,7 @@ func _think() -> void:
 			order = "idle"
 			guard = position
 	if weapon != "" and target == null and (order == "idle" or order == "amove"):
-		target = G.find_enemy(team, position, sight, team == G.PLAYER)
+		target = G.find_enemy(team, position, sight_now(), team == G.PLAYER)
 
 
 func _do_idle(delta: float) -> void:
@@ -268,7 +300,7 @@ func _do_idle(delta: float) -> void:
 		return
 	if target == null:
 		return
-	if target.edge_dist(position) <= reach:
+	if in_reach(target):
 		_fire_at(delta)
 	elif position.distance_to(guard) < 16.0:
 		_chase(delta)
@@ -287,7 +319,7 @@ func _do_attack(delta: float) -> void:
 		order = "idle"
 		guard = position
 		return
-	if target.edge_dist(position) <= reach:
+	if in_reach(target):
 		_fire_at(delta)
 	else:
 		_chase(delta)
@@ -295,11 +327,10 @@ func _do_attack(delta: float) -> void:
 
 func _do_amove(delta: float) -> void:
 	if target != null:
-		var d: float = target.edge_dist(position)
-		if d <= reach:
+		if in_reach(target):
 			_fire_at(delta)
 			return
-		if d <= sight + 6.0:
+		if target.edge_dist(position) <= sight_now() + 6.0:
 			_chase(delta)
 			return
 		target = null
@@ -594,6 +625,7 @@ func _separate(delta: float) -> void:
 
 func _effects(delta: float) -> void:
 	anim_t += delta
+	_update_chevron()
 	if armor == "infantry":
 		body.position.y = absf(sin(anim_t * 9.0)) * 0.12 if moving else 0.0
 	if turret != null and target == null:

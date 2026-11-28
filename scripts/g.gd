@@ -15,6 +15,9 @@ const SALVAGE := 0.4
 const REPAIR_RATE := 0.06
 # High ground: direct fire from a lower level does this much damage (tunable).
 const HIGH_GROUND_DAMAGE := 0.75
+# High ground: range and sight bonuses (tunable). Range applies when standing above the target.
+const HIGH_GROUND_RANGE := 1.25
+const HIGH_GROUND_SIGHT := 1.3
 const REPAIR_COST := 0.5
 const REPAIR_RANGE := 11.0
 
