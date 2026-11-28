@@ -3,7 +3,7 @@ extends RefCounted
 ## Campaign level data. Each level teaches ONE new idea by play.
 ## main.gd reads it when SHARDFALL_LEVEL=<id> is set; with no level set, the skirmish map (level 0) runs as before.
 ## Coordinates: buildings use grid cells (Vector2i, 2 m per cell); units use world metres (x, z) on the same map.
-## "unlocks" lists what the HUD should offer on that level (the unlock filter is not wired yet).
+## "unlocks" lists what the HUD should offer on that level (hud.gd hides every build/train button not in this list when a level is loaded).
 ## "win" and "lose" are descriptions for now; the checks are not written yet (see reports/campaign-order.md).
 
 const LEVELS := {
@@ -11,7 +11,7 @@ const LEVELS := {
 		"id": 1,
 		"name": "First Steps",
 		"lesson": "Crystals are money. Send the harvester to work and build a refinery.",
-		"unlocks": ["power", "refinery"],
+		"unlocks": ["power", "refinery", "harvester"],
 		"money": [1000, 0],
 		"start": {
 			"buildings": [["hq", 0, [14, 74]], ["hq", 1, [78, 18]]],
@@ -30,7 +30,7 @@ const LEVELS := {
 		"id": 2,
 		"name": "Keep the Lights On",
 		"lesson": "No power, no production. Keep the plant ahead of what you build.",
-		"unlocks": ["power", "refinery", "barracks"],
+		"unlocks": ["power", "refinery", "barracks", "harvester", "trooper"],
 		"money": [1000, 400],
 		"start": {
 			"buildings": [["hq", 0, [14, 74]], ["power", 0, [20, 75]], ["refinery", 0, [13, 68]], ["hq", 1, [78, 18]]],
@@ -49,7 +49,7 @@ const LEVELS := {
 		"id": 3,
 		"name": "Iron",
 		"lesson": "Vehicles beat infantry in the open. Infantry need cover.",
-		"unlocks": ["power", "refinery", "barracks", "factory"],
+		"unlocks": ["power", "refinery", "barracks", "factory", "harvester", "trooper", "tank"],
 		"money": [1500, 600],
 		"start": {
 			"buildings": [["hq", 0, [14, 74]], ["power", 0, [20, 75]], ["refinery", 0, [13, 68]], ["barracks", 0, [24, 66]], ["hq", 1, [78, 18]]],

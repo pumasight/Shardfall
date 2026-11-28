@@ -132,6 +132,7 @@ func _ready() -> void:
 	end_panel.visible = false
 	add_child(end_panel)
 
+	_apply_unlocks()
 	shown_money = G.money[0]
 
 
@@ -255,6 +256,17 @@ func show_end(win: bool, details: String) -> void:
 	end_panel.offset_right = 260
 	end_panel.offset_top = -110
 	end_panel.offset_bottom = 110
+
+
+## Campaign levels show only what their data unlocks (scripts/levels.gd). Skirmish (no level) shows everything.
+func _apply_unlocks() -> void:
+	if main.level.is_empty():
+		return
+	var unlocks: Array = main.level.get("unlocks", [])
+	for k in build_btns:
+		build_btns[k].visible = k in unlocks
+	for k in unit_btns:
+		unit_btns[k].visible = k in unlocks
 
 
 func _train(k: String) -> void:
