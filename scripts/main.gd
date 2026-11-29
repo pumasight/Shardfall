@@ -286,6 +286,8 @@ func _make_forest(fields: Array) -> void:
 		var p := G.cell_center(cells[i])
 		var sc := 0.8 + 0.5 * float((cells[i].x * 7 + cells[i].y * 13) % 5) / 4.0
 		tmm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(sc, sc, sc)), Vector3(p.x, 2.25 * sc, p.z)))
+		G.tree_idx[cells[i]] = i
+	G.tree_mm = tmm
 	var tmi := MultiMeshInstance3D.new()
 	tmi.multimesh = tmm
 	add_child(tmi)
@@ -488,6 +490,24 @@ func _roadbuild_test() -> void:
 	var r3: Dictionary = G.RoadBuild.order(G.PLAYER, a, Vector3(150, 0, 150))
 	if r3["ok"]:
 		problems.append("sealed target accepted")
+	# AI stage (step 3): before 8 min it lays nothing; after, it orders one road at a time, max 3.
+	G.road_jobs.clear()
+	G.money[1] = 5000
+	ai.t = 100.0
+	ai._roads()
+	if not G.road_jobs.is_empty():
+		problems.append("ai built a road too early")
+	ai.t = 500.0
+	ai._roads()
+	var ai_jobs := 0
+	for j in G.road_jobs:
+		if j["team"] == 1:
+			ai_jobs += 1
+	if ai_jobs != 1:
+		problems.append("ai jobs=%d want 1" % ai_jobs)
+	ai._roads()
+	if G.road_jobs.size() > 1:
+		problems.append("ai started a second job at once")
 	print("ROADBUILD %s cells=%d %s" % ["PASS" if problems.is_empty() else "FAIL", G.road_cells.size(), str(problems)])
 	get_tree().quit(0 if problems.is_empty() else 1)
 

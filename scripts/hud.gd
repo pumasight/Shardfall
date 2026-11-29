@@ -20,6 +20,7 @@ Middle-drag .............. pan        H  base     Tab  selection  G  hold ground
 J  hold squad position     K  squad attack (click)     R  cycle squad role
 P  doctrine priority         B  doctrine risk     U  quartermaster auto
 Y / N  approve / reject staff proposal
+L, then click start and end ... lay a road (units move faster on it)
 Barracks / Factory selected + right-click ground = rally point
 Units: right-click a button to cancel one
 

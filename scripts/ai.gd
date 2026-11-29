@@ -44,8 +44,42 @@ func _physics_process(delta: float) -> void:
 	_produce()
 	_plant_ieds()
 	_bunker()
+	_roads()
 	_attack()
 	_spy()
+
+
+## Change #49 step 3: after 8 minutes the AI lays a few roads from its HQ to its nearest far crystal field,
+## one job at a time (same RoadBuild rules and prices as the player).
+var roads_built := 0
+const MAX_AI_ROADS := 3
+
+func _roads() -> void:
+	if t < 480.0 or roads_built >= MAX_AI_ROADS or not G.Features.on("roads") or G.money[T] < 300:
+		return
+	for j in G.road_jobs:
+		if j["team"] == T:
+			return
+	var hq = G.nearest_building(T, "hq", Vector3.ZERO)
+	if hq == null:
+		return
+	var best = null
+	var bd := 1e9
+	for c in G.crystals:
+		if not is_instance_valid(c):
+			continue
+		var d: float = c.position.distance_to(hq.position)
+		if d > 30.0 and d < bd and not G.RoadBuild.on_road(c.position):
+			bd = d
+			best = c
+	if best == null:
+		return
+	var r: Dictionary = G.RoadBuild.order(T, hq.position + (best.position - hq.position).normalized() * 9.0, best.position)
+	roads_built += 1   # count refusals too, so it never loops on an impossible route
+	if r["ok"]:
+		print("[ai] road ordered cells=%d" % r["cells"])
+	else:
+		print("[ai] road refused: %s" % r["reason"])
 
 
 ## Change #55 step 3: one bunker per phase on the enemy's route to the player's base. The slot rules

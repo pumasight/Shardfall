@@ -152,6 +152,8 @@ var buildings: Array = []
 ## Change #49: finished road cells, tree cells that can be cleared, running road jobs.
 var road_cells := {}
 var tree_cells := {}
+var tree_mm: MultiMesh = null   # tree cones, so a cleared tree can be hidden
+var tree_idx := {}             # cell -> instance index in tree_mm
 var road_jobs: Array = []
 var ieds: Array = []   # change #43: planted IEDs (armed, not yet triggered)
 ## Squads per team (Job change #35). Each entry is a squad.gd object.
@@ -203,6 +205,8 @@ func reset() -> void:
 	terrain_level.clear()
 	road_cells.clear()
 	tree_cells.clear()
+	tree_mm = null
+	tree_idx.clear()
 	road_jobs.clear()
 	hills.clear()
 	forest_cover = PackedByteArray()

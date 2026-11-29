@@ -62,6 +62,8 @@ static func tick(delta: float) -> void:
 			if G.tree_cells.has(c):
 				G.tree_cells.erase(c)
 				G.set_solid(c, Vector2i.ONE, false)
+				if G.tree_mm != null and G.tree_idx.has(c):   # hide the cleared tree's cone
+					G.tree_mm.set_instance_transform(G.tree_idx[c], Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
 			G.road_cells[c] = true
 			_draw_cell(c)
 			j["i"] += 1
