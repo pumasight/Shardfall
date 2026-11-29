@@ -224,6 +224,8 @@ var forest_cover := PackedByteArray()
 var water := {}
 ## Change #48 step 2: standing bridges (bridge.gd). Empty unless a bridge was placed.
 var bridges: Array = []
+## Change #48 step 4: ferry rafts (ferry.gd). Empty unless SHARDFALL_FERRY=1.
+var ferries: Array = []
 
 
 func in_forest(p: Vector3) -> bool:
@@ -312,6 +314,14 @@ func clear_line(a: Vector3, b: Vector3, r: float = 0.0) -> bool:
 		if r > 0.0 and (not is_open(cell_of(p + side)) or not is_open(cell_of(p - side))):
 			return false
 	return true
+
+
+## True if a ground route exists. find_path() always returns something (a partial path to the
+## closest point when there is no route), so use this to test reachability.
+func has_route(from: Vector3, to: Vector3) -> bool:
+	var a: Vector2i = nearest_open(cell_of(from))
+	var b: Vector2i = nearest_open(cell_of(to))
+	return a == b or astar.get_id_path(a, b).size() > 1
 
 
 ## Grid A* path, then trimmed so units walk in straight lines where they can.

@@ -51,6 +51,11 @@ func init(c_cells: Array, t: int) -> void:
 	G.buildings.append(self)
 
 
+## Building loops (g.gd find_enemy) ask this; a bridge is never hidden.
+func concealed() -> bool:
+	return false
+
+
 func die() -> void:
 	if not alive:
 		return

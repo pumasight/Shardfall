@@ -254,6 +254,8 @@ func _make_forest(fields: Array) -> void:
 		_make_river()
 		if OS.get_environment("SHARDFALL_BRIDGE") == "1":  # opt-in (#48 step 2)
 			_make_bridge()
+		if OS.get_environment("SHARDFALL_FERRY") == "1":  # opt-in (#48 step 4)
+			_make_ferry()
 	# One MultiMesh each (thousands of cells): cheap cones for trees, flat quads for the dirt.
 	var cone := CylinderMesh.new()
 	cone.top_radius = 0.0
@@ -329,6 +331,81 @@ func _make_bridge() -> void:
 	var b = BridgeScript.new()
 	b.init(cells, G.PLAYER)
 	add_child(b)
+
+
+## Change #48 step 4: a ferry raft across the river, at the crossing nearest the map centre.
+## Opt-in with SHARDFALL_FERRY=1 (needs the river). See scripts/ferry.gd.
+const FerryScript = preload("res://scripts/ferry.gd")
+func _make_ferry() -> void:
+	if G.water.is_empty():
+		return
+	var mid := Vector2(G.N * 0.5, G.N * 0.5)
+	var w := Vector2i(-1, -1)
+	var best := 1e9
+	for c in G.water.keys():
+		var dd := Vector2(c).distance_squared_to(mid)
+		if dd < best:
+			best = dd
+			w = c
+	var best_width := 1 << 20
+	var pair: Array = []
+	for d in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(1, -1)]:
+		var a := _steps_to_land(w, d)
+		var b := _steps_to_land(w, -d)
+		if a > 0 and b > 0 and a + b < best_width:
+			best_width = a + b
+			pair = [w + d * a, w - d * b]
+	if pair.is_empty():
+		return
+	var f = FerryScript.new()
+	f.init(G.cell_center(pair[0]), G.cell_center(pair[1]))
+	add_child(f)
+
+
+## Steps from water cell c along d until the first dry, open cell (-1 if none within 15).
+func _steps_to_land(c: Vector2i, d: Vector2i) -> int:
+	for k in range(1, 16):
+		var q := c + d * k
+		if q.x < 0 or q.y < 0 or q.x >= G.N or q.y >= G.N:
+			return -1
+		if G.is_open(q) and not G.water.has(q):
+			return k
+	return -1
+
+
+## SHARDFALL_TEST=ferry (change #48 step 4): no land route across the river, yet a trooper
+## boards the raft at one bank, is carried over and reaches its goal on the far bank.
+func _ferry_test() -> void:
+	if _scn.is_empty():
+		if G.ferries.is_empty():
+			print("FERRY FAIL: run with SHARDFALL_MAP=forest SHARDFALL_RIVER=1 SHARDFALL_FERRY=1")
+			get_tree().quit()
+			return
+		var f = G.ferries[0]
+		var problems: Array = []
+		if G.has_route(f.docks[0], f.docks[1]):
+			problems.append("land route across the river exists")
+		var t = spawn_unit("trooper", G.PLAYER, f.docks[0])
+		t.hp = 9999.0  # only the crossing is under test
+		t.cmd_move(f.docks[1])
+		if t.ferry_goal == null:
+			problems.append("no ferry order (ferry_goal null)")
+		_scn = {"t": t, "goal": f.docks[1], "problems": problems, "t0": G.time, "rode": false}
+		return
+	var t = _scn["t"]
+	var alive: bool = is_instance_valid(t) and t.alive
+	if alive and t.riding != null:
+		_scn["rode"] = true
+	var done: bool = alive and t.riding == null and _scn["rode"] and t.position.distance_to(_scn["goal"]) < 3.0
+	if not done and alive and G.time - _scn["t0"] < 120.0:
+		return
+	var problems: Array = _scn["problems"]
+	if not _scn["rode"]:
+		problems.append("trooper never boarded")
+	if not done:
+		problems.append("trooper did not land at the goal (alive=%s)" % alive)
+	print("FERRY %s %s (%.0f s)" % ["PASS" if problems.is_empty() else "FAIL", "; ".join(problems), G.time - _scn["t0"]])
+	get_tree().quit()
 
 
 ## SHARDFALL_TEST=bridge (change #48 step 2): a bridge opens the river for ground units;
@@ -1191,6 +1268,9 @@ func _test_tick(delta: float) -> void:
 		return
 	if test_mode == "river":
 		_river_test()
+		return
+	if test_mode == "ferry":
+		_ferry_test()
 		return
 	if test_mode == "forest":
 		_forest_test()

@@ -35,6 +35,9 @@ var guard := Vector3.ZERO
 var chasing := false
 var path := PackedVector3Array()
 var path_i := 0
+## Change #48 step 4: set while aboard a ferry (ferry.gd); ferry_goal = {p, f, dock} while waiting for one.
+var riding = null
+var ferry_goal = null
 var repath_t := 0.0
 var think_t := 0.0
 var stuck_t := 0.0
@@ -111,6 +114,8 @@ func _physics_process(delta: float) -> void:
 		return
 	delta *= G.sim_speed
 	if not alive or G.game_over:
+		return
+	if riding != null:   # aboard a ferry: the raft moves us
 		return
 	cooldown -= delta
 	# Change #44: a sniper that moved this frame must stand still for a second before it fires.
@@ -693,6 +698,15 @@ func _set_path(p: Vector3) -> void:
 		last_pos = position
 		return
 	path = G.find_path(position, p, minf(radius, 1.2))
+	ferry_goal = null
+	if not G.ferries.is_empty() and not G.has_route(position, p):
+		# No land route: a ferry across the river may take us (change #48 step 4).
+		for f in G.ferries:
+			var i: int = f.dock_for(position, p)
+			if i >= 0:
+				ferry_goal = {"p": p, "f": f, "dock": i}
+				path = G.find_path(position, f.docks[i], minf(radius, 1.2))
+				break
 	back_t = 0.0
 	blocked_t = 0.0
 	path_i = 0
