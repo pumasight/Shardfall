@@ -606,7 +606,12 @@ func _garrison_hill() -> void:
 		if Vector2(p["hill"]).distance_to(Vector2(ec)) < Vector2(best["hill"]).distance_to(Vector2(ec)):
 			best = p
 	for i in 2:
-		_garrison.append(spawn_unit("trooper", G.ENEMY, G.cell_center(best["hill"])))
+		var gu = spawn_unit("trooper", G.ENEMY, G.cell_center(best["hill"]))
+		# Leave the squad before any squad order can move it (squads are enemy-AI command too).
+		gu.garrison = true
+		for sq in G.squads[G.ENEMY]:
+			sq.remove(gu)
+		_garrison.append(gu)
 
 
 func spawn_unit(kind: String, team: int, at: Vector3, rally = null):
@@ -1263,6 +1268,13 @@ func _report() -> void:
 	print("[t=%4d] $%d / $%d | P %s bld=%d | E %s bld=%d | waves=%d | lost %s | harv %s | fps %d" % [
 		int(G.time), G.money[0], G.money[1], cnt[0], G.count_buildings(0, "", false),
 		cnt[1], G.count_buildings(1, "", false), ai.wave_n, G.lost, harv, Engine.get_frames_per_second()])
+	# Step 3b debug: where the garrison troopers are, which order they have, and whether a squad took them.
+	if int(G.time) % 30 == 0 and not _garrison.is_empty():
+		for gu in _garrison:
+			if is_instance_valid(gu) and gu.alive:
+				print("[garrison] t=%d pos=(%.0f,%.0f) level=%d order=%s squad=%s" % [int(G.time), gu.position.x, gu.position.z, G.level_at(gu.position), gu.order, str(gu.squad != null)])
+			else:
+				print("[garrison] t=%d dead" % int(G.time))
 
 
 func _test_tick(delta: float) -> void:

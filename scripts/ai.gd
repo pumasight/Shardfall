@@ -120,7 +120,7 @@ func _plant_ieds() -> void:
 func _army() -> Array:
 	var out: Array = []
 	for u in G.units:
-		if u.team == T and u.kind != "harvester":
+		if u.team == T and u.kind != "harvester" and not u.garrison:
 			out.append(u)
 	return out
 

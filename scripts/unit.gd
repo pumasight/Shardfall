@@ -66,6 +66,7 @@ var hwatch_pi := 0
 # Survival (change #10): a hurt unit with no attack order pulls back to base.
 var squad = null             # squad.gd object this unit belongs to (Job change #35), null if none
 var hold_ground := false     # G key: never retreat
+var garrison := false        # Change #57 step 3b: fixed hill guard; AI waves and squads never move it
 var retreating := false      # true while a retreat leg is active (a player order clears it)
 var hurt_t := 0.0            # seconds since the last hit (counts down in _think)
 var threat = null            # last unit that hit us (change #11 cover)
