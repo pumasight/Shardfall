@@ -33,6 +33,27 @@ var _fighting := false
 # Direct control (Job change #37): the player took this squad. Staff/autopilot leave it alone and its
 # members stay in the squad even when given direct orders. Handing back resumes with a fresh Hold.
 var locked := false
+# Roles (Job change #41): a standing job the staff/autopilot or the player (R key) gives the squad.
+# Every behaviour reuses hold / attack-move (_go_hold, _go_attack); nothing here moves units directly.
+const ROLES := ["none", "defense", "strike", "highground", "escort", "recon"]
+const ROLE_NAMES := {"none": "No role", "defense": "Base Defense", "strike": "Strike", "highground": "High Ground",
+	"escort": "Harvester Escort", "recon": "Recon"}
+const ROLE_THINK := 1.5
+const STRIKE_GATHER := 3        # strike squads wait for this many members (or GATHER_MAX seconds)
+const GATHER_MAX := 15.0
+const STRIKE_RETREAT_HP := 0.4  # average squad HP fraction below which a strike squad falls back
+const STRIKE_RESUME_HP := 0.75  # ... and goes back to gathering once it has healed this much
+const ESCORT_RANGE := 22.0      # a foe this close to the escorted harvester is engaged
+const ESCORT_FOLLOW := 7.0      # the escort re-holds when the harvester moves this far from the hold point
+const HIGH_SEARCH := 30.0       # metres around the anchor searched for high ground
+var role := "none"
+var role_state := ""            # "", "gather", "assault", "retreat", "fight", "set" (debug / tests)
+var role_anchor = null          # optional Vector3 chosen by the player (high ground search centre)
+var role_note := ""             # e.g. "no terrain heights: nearest point used"
+var role_target = null          # the harvester / building the role currently follows or attacks
+var _role_t := 0.0
+var _role_t0 := 0.0
+var _role_hp := {}              # building -> hp at the last check (Base Defense)
 
 
 func _init(t: int, n: String) -> void:
@@ -163,11 +184,213 @@ func _cover_think() -> void:
 		G.issue(team, {"type": "move", "units": [m], "pos": cp, "from_squad": true})
 
 
+## Give the squad a standing role (Job change #41). A role replaces a defend duty.
+func set_role(r: String, anchor = null) -> void:
+	if not ROLES.has(r):
+		return
+	role = r
+	role_anchor = anchor
+	role_state = ""
+	role_note = ""
+	role_target = null
+	_role_hp = {}
+	_role_t = ROLE_THINK
+	_role_t0 = G.time
+	if r != "none":
+		defend_b = null
+
+
+func cycle_role() -> void:
+	set_role(ROLES[(ROLES.find(role) + 1) % ROLES.size()])
+
+
+func role_name() -> String:
+	return ROLE_NAMES[role]
+
+
+func _centre() -> Vector3:
+	var list := living()
+	var c := Vector3.ZERO
+	for m in list:
+		c += m.position
+	return c / float(maxi(list.size(), 1))
+
+
+func _home() -> Vector3:
+	var hq = G.nearest_building(team, "hq", _centre())
+	if hq == null:
+		hq = G.nearest_building(team, "", _centre())
+	return hq.position if hq != null else _centre()
+
+
+func _hp_fraction() -> float:
+	var a := 0.0
+	var b := 0.0
+	for m in members:
+		a += m.hp
+		b += m.max_hp
+	return a / maxf(b, 1.0)
+
+
+func _all_idle() -> bool:
+	for m in members:
+		if m.order != "idle":
+			return false
+	return true
+
+
+## Best high ground near the anchor: highest terrain level, then nearest. Without any height
+## difference this is simply the nearest open point to the anchor (role_note says so).
+func _find_high_ground(anchor: Vector3) -> Vector3:
+	var best: Vector3 = anchor
+	var best_l := -1
+	var best_d := INF
+	var step := 2.0
+	var n := int(HIGH_SEARCH / step)
+	for ix in range(-n, n + 1):
+		for iz in range(-n, n + 1):
+			var p := anchor + Vector3(ix * step, 0.0, iz * step)
+			if not G.is_open(G.cell_of(p)):
+				continue
+			var l: int = G.level_at(p)
+			var d := p.distance_to(anchor)
+			if d > HIGH_SEARCH:
+				continue
+			if l > best_l or (l == best_l and d < best_d):
+				best_l = l
+				best_d = d
+				best = p
+	best = G.cell_center(G.nearest_open(G.cell_of(best)))
+	role_note = "" if best_l > 0 else "no higher terrain nearby: nearest point used"
+	return best
+
+
+func _nearest_enemy_building(p: Vector3):
+	var best = null
+	var bd := INF
+	for b in G.buildings:
+		if b.team != team and b.alive and not b.constructing:
+			var d: float = p.distance_squared_to(b.position)
+			if d < bd:
+				bd = d
+				best = b
+	return best
+
+
+func _role_think(delta: float) -> void:
+	if role == "none" or role == "recon" or members.is_empty():
+		return
+	_role_t += delta
+	if _role_t < ROLE_THINK:
+		return
+	_role_t = 0.0
+	match role:
+		"defense": _think_defense()
+		"strike": _think_strike()
+		"highground": _think_highground()
+		"escort": _think_escort()
+
+
+func _think_defense() -> void:
+	# Hold at home; attack-move onto a foe near any own building that lost HP since the last check.
+	var attacked = null
+	for b in G.buildings:
+		if b.team != team or not b.alive:
+			continue
+		var was: float = _role_hp.get(b, b.hp)
+		_role_hp[b] = b.hp
+		if b.hp < was - 0.01:
+			var foe = G.find_enemy(team, b.position, DEFEND_RANGE, false)
+			if foe != null:
+				attacked = foe
+	if attacked != null:
+		role_state = "fight"
+		_go_attack(attacked.position)
+	elif role_state == "fight":
+		# fight over when no foe is near any of our buildings
+		for b in G.buildings:
+			if b.team == team and b.alive and G.find_enemy(team, b.position, DEFEND_RANGE, false) != null:
+				return
+		role_state = "set"
+		_go_hold(_home())
+	elif not holding:
+		role_state = "set"
+		_go_hold(_home())
+
+
+func _think_strike() -> void:
+	var hpf := _hp_fraction()
+	if role_state == "retreat":
+		if hpf >= STRIKE_RESUME_HP:
+			role_state = "gather"
+			_role_t0 = G.time
+		return
+	if hpf < STRIKE_RETREAT_HP:
+		role_state = "retreat"
+		_go_hold(_home())
+		return
+	if role_state == "" or role_state == "gather":
+		if role_state == "":
+			role_state = "gather"
+			_role_t0 = G.time
+			_go_hold(_home())
+			return
+		if members.size() >= STRIKE_GATHER or G.time - _role_t0 >= GATHER_MAX:
+			role_state = "assault"
+		else:
+			return
+	var tgt = role_target
+	if tgt == null or not is_instance_valid(tgt) or not tgt.alive:
+		tgt = _nearest_enemy_building(_centre())
+		role_target = tgt
+		if tgt != null:
+			_go_attack(tgt.position)
+	elif _all_idle():
+		_go_attack(tgt.position)   # arrived or got stuck: keep pushing
+
+
+func _think_highground() -> void:
+	if role_state == "set":
+		if not holding:
+			_go_hold(hold_pos)
+		return
+	var anchor: Vector3 = role_anchor if role_anchor != null else _home()
+	role_state = "set"
+	_go_hold(_find_high_ground(anchor))
+
+
+func _think_escort() -> void:
+	var h = null
+	var bd := INF
+	for u in G.units:
+		if u.team == team and u.alive and u.kind == "harvester":
+			var d: float = u.position.distance_squared_to(_centre())
+			if d < bd:
+				bd = d
+				h = u
+	if h == null:
+		if not holding:
+			_go_hold(_home())   # no harvester left: wait at home
+		return
+	role_target = h
+	var foe = G.find_enemy(team, h.position, ESCORT_RANGE, false)
+	if foe != null:
+		role_state = "fight"
+		_go_attack(foe.position)
+		return
+	var hp2 := Vector3(hold_pos.x, 0.0, hold_pos.z)
+	var hh := Vector3(h.position.x, 0.0, h.position.z)
+	if role_state == "fight" or not holding or hp2.distance_to(hh) > ESCORT_FOLLOW:
+		role_state = "set"
+		_go_hold(h.position)
+
+
 func think(delta: float) -> void:
 	members = living()
 	_pick_leader()
 	if locked:
 		return
+	_role_think(delta)
 	_defend_think(delta)
 	if not holding or members.is_empty():
 		return

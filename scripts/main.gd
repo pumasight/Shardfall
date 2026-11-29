@@ -644,6 +644,8 @@ func _key(ev) -> void:
 			G.hud.message("Defend: click one of your buildings.", Color(0.6, 0.9, 1.0))
 	elif k == KEY_J:
 		_hold_selected_squads()
+	elif k == KEY_R:
+		_cycle_roles()
 	elif k == KEY_O:
 		var st = G.staff[G.PLAYER]
 		st.set_autopilot(not st.autopilot)
@@ -950,6 +952,9 @@ func _test_tick(delta: float) -> void:
 		return
 	if test_mode == "survival":
 		_survival_test()
+		return
+	if test_mode == "roles":
+		_roles_test()
 		return
 	if test_mode == "airscout":
 		_airscout_test()
@@ -1447,7 +1452,15 @@ func _update_chip() -> void:
 	for q in G.squads[G.PLAYER]:
 		if q.locked and not q.living().is_empty():
 			taken.append(q.name)
-	if not taken.is_empty():
+	var roles: Array = []
+	for u in _sel_units():
+		if u.squad != null and u.squad.role != "none":
+			var t: String = "%s: %s" % [u.squad.name, u.squad.role_name()]
+			if not roles.has(t):
+				roles.append(t)
+	if not roles.is_empty():
+		G.hud.set_chip("ROLE  " + ", ".join(roles))
+	elif not taken.is_empty():
 		G.hud.set_chip("DIRECT: " + ", ".join(taken) + ("  (autopilot on)" if G.staff[G.PLAYER].autopilot else ""))
 	elif G.staff[G.PLAYER].autopilot:
 		G.hud.set_chip("AUTOPILOT (Esc = cancel)")
@@ -1472,6 +1485,20 @@ func _take_or_return_squads() -> void:
 		else:
 			q.take()
 			G.hud.message("YOU: %s under direct control (Enter = hand back)." % q.name, Color(1.0, 0.85, 0.4))
+
+
+## R key: cycle the role of each selected squad (Job change #41).
+func _cycle_roles() -> void:
+	var done := {}
+	for u in _sel_units():
+		var sq = u.squad
+		if sq == null or done.has(sq):
+			continue
+		done[sq] = true
+		sq.cycle_role()
+		G.hud.message("%s role: %s." % [sq.name, sq.role_name()], Color(0.7, 0.9, 1.0))
+	if done.is_empty():
+		G.hud.message("R needs selected squad units.", Color(0.8, 0.8, 0.8))
 
 
 func _hold_selected_squads() -> void:
@@ -2082,4 +2109,89 @@ func _defend_test() -> void:
 		var killed: bool = not is_instance_valid(foe) or not foe.alive
 		var ok: bool = _df["held"] and (_df["fought"] or killed)
 		print("DEFEND react %s fought=%s foe_dead=%s rehold=%s" % ["PASS" if ok else "FAIL", _df["fought"], killed, sq.holding])
+		get_tree().quit()
+
+
+## SHARDFALL_TEST=roles (Job change #41): each role does its defining thing.
+## defense: reacts to a hit on a building; escort: follows its harvester when it moves;
+## strike: attack-moves onto the enemy base; highground: ends on higher terrain (a hill is made if the map is flat).
+var _ro := {}
+
+func _roles_test() -> void:
+	if _ro.is_empty():
+		var bp: Vector3 = G.nearest_building(G.PLAYER, "hq", Vector3.ZERO).position
+		var mk := func(at: Vector3, n: int, role: String):
+			var us: Array = []
+			for i in n:
+				us.append(spawn_unit("trooper", G.PLAYER, at + Vector3(i, 0.0, 0.0)))
+			var sq = G.SquadScript.new(G.PLAYER, "T" + role)
+			G.squads[G.PLAYER].append(sq)
+			for u in us:
+				if u.squad != null:
+					u.squad.remove(u)
+				sq.add(u)
+			sq.set_role(role)
+			return sq
+		_ro["bp"] = bp
+		_ro["def"] = mk.call(bp + Vector3(8.0, 0.0, 8.0), 3, "defense")
+		var h = spawn_unit("harvester", G.PLAYER, bp + Vector3(-12.0, 0.0, 14.0))
+		_ro["h"] = h
+		_ro["esc"] = mk.call(bp + Vector3(-8.0, 0.0, 14.0), 3, "escort")
+		_ro["str"] = mk.call(bp + Vector3(12.0, 0.0, -4.0), 3, "strike")
+		# High ground: a sandbox hill 14 m from the base (only if the map has none), squad starts on the flat.
+		var hc := G.cell_of(bp + Vector3(-14.0, 0.0, -14.0))
+		G.set_level(hc - Vector2i(3, 3), Vector2i(7, 7), 1)
+		_ro["hg_anchor"] = bp + Vector3(-14.0, 0.0, -14.0)
+		_ro["hg"] = mk.call(bp + Vector3(-4.0, 0.0, -4.0), 3, "highground")
+		_ro["hg"].role_anchor = _ro["hg_anchor"]
+		_ro["t0"] = test_t
+		_ro["phase"] = 0
+		var eb = null
+		for b in G.buildings:
+			if b.team == G.ENEMY and b.alive:
+				eb = b
+				break
+		_ro["eb"] = eb
+		_ro["str_d0"] = _ro["str"]._centre().distance_to(eb.position)
+		return
+	var bp: Vector3 = _ro["bp"]
+	if _ro["phase"] == 0:
+		if test_t - _ro["t0"] < 4.0:
+			return
+		# Hit a building with an enemy trooper close by, and send the harvester away.
+		var tb = G.nearest_building(G.PLAYER, "hq", bp)
+		var foe = spawn_unit("trooper", G.ENEMY, tb.position + Vector3(10.0, 0.0, 6.0))
+		_ro["foe"] = foe
+		tb.take_damage(20.0, "rifle", foe)
+		_ro["h0"] = _ro["h"].position
+		G.issue(G.PLAYER, {"type": "move", "units": [_ro["h"]], "pos": _ro["h"].position + Vector3(25.0, 0.0, 0.0)})
+		_ro["phase"] = 1
+		_ro["t1"] = test_t
+		return
+	if _ro["phase"] == 1:
+		var st = _ro["str"]
+		if not st.living().is_empty():
+			_ro["str_min"] = minf(_ro.get("str_min", 1e9), st._centre().distance_to(_ro["eb"].position))
+			_ro["str_state"] = st.role_state
+		if _ro["def"].role_state == "fight":
+			_ro["def_fought"] = true
+		if test_t - _ro["t1"] < 40.0:
+			return
+		var d: Object = _ro["def"]
+		var foe = _ro["foe"]
+		var foe_dead: bool = not is_instance_valid(foe) or not foe.alive
+		var ok_def: bool = _ro.get("def_fought", false) or foe_dead
+		print("ROLES defense %s fought=%s foe_dead=%s" % ["PASS" if ok_def else "FAIL", _ro.get("def_fought", false), foe_dead])
+		var h = _ro["h"]
+		var esc = _ro["esc"]
+		var dist: float = esc._centre().distance_to(h.position)
+		var moved: float = h.position.distance_to(_ro["h0"])
+		print("ROLES escort %s dist=%.1f harvester_moved=%.1f" % ["PASS" if (dist < 14.0 and moved > 10.0) else "FAIL", dist, moved])
+		var s = _ro["str"]
+		var d1: float = _ro.get("str_min", 1e9)
+		var ok_s: bool = d1 < _ro["str_d0"] - 15.0
+		print("ROLES strike %s state=%s dist_start=%.1f closest=%.1f alive=%d" % ["PASS" if ok_s else "FAIL", _ro.get("str_state", ""), _ro["str_d0"], d1, s.living().size()])
+		var hg = _ro["hg"]
+		var lv: int = G.level_at(hg._centre())
+		print("ROLES highground %s level=%d note=%s" % ["PASS" if lv >= 1 else "FAIL", lv, hg.role_note if hg.role_note != "" else "terrain heights used (hill made by test)"])
 		get_tree().quit()

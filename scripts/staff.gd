@@ -33,6 +33,17 @@ var autopilot := false
 var _qm_before := false
 var _qm_t := 0.0
 var _qm_msg_t := -100.0
+# Roles (Job change #41): doctrine decides which standing roles the squads get (cycled order, one per squad).
+const ROLE_PLANS := {
+	"balanced": ["defense", "escort", "strike"],
+	"economy": ["escort", "defense", "escort", "strike"],
+	"defence": ["defense", "highground", "defense", "escort", "highground"],
+	"offence": ["strike", "strike", "defense", "escort", "strike"],
+	"tech": ["defense", "escort", "highground"],
+}
+const IDLE_BEFORE_PROPOSAL := 10.0
+var _idle_since: Dictionary = {}
+var _role_t := 0.0
 
 
 func _init(t: int) -> void:
@@ -114,8 +125,32 @@ func _quartermaster(delta: float) -> void:
 			G.hud.message("Quartermaster: queued a %s." % G.UNITS[kind]["name"], Color(0.7, 0.9, 1.0))
 
 
+## The role the doctrine still wants: the plan minus the roles squads already have.
+func suggest_role(sq) -> String:
+	var want: Array = ROLE_PLANS.get(priority, ROLE_PLANS["balanced"]).duplicate()
+	for q in G.squads[team]:
+		if q != sq and q.role != "none" and not q.living().is_empty() and want.has(q.role):
+			want.erase(q.role)
+	return want[0] if not want.is_empty() else "defense"
+
+
+## Autopilot: every squad without a role gets one from the doctrine plan.
+func _assign_roles(delta: float) -> void:
+	_role_t += delta
+	if _role_t < 3.0:
+		return
+	_role_t = 0.0
+	for sq in G.squads[team]:
+		if sq.role == "none" and not sq.locked and not sq.living().is_empty():
+			var r: String = suggest_role(sq)
+			sq.set_role(r)
+			G.hud.message("Operations: %s takes the %s role." % [sq.name, sq.role_name()], Color(0.7, 0.9, 1.0))
+
+
 func think(delta: float) -> void:
 	_quartermaster(delta)
+	if autopilot:
+		_assign_roles(delta)
 	_t += delta
 	if not pending.is_empty() and pending["sq"].locked:
 		pending = {}   # the player took that squad
@@ -136,6 +171,24 @@ func think(delta: float) -> void:
 			pending = {"sq": sq, "pos": _centroid(sq), "expires": G.time + EXPIRE_AFTER}
 			G.hud.message("Operations: %s is in contact. Hold here? Y = yes, N = no" % sq.name, Color(1.0, 0.85, 0.4))
 			return
+	# Idle and without a role for a while (player team only): propose one.
+	if team != G.PLAYER:
+		return
+	for sq in G.squads[team]:
+		var list: Array = sq.living()
+		var idle: bool = sq.role == "none" and not sq.locked and not list.is_empty() and sq.defend_b == null \
+			and list.all(func(m): return m.order == "idle")
+		if not idle:
+			_idle_since.erase(sq)
+			continue
+		if not _idle_since.has(sq):
+			_idle_since[sq] = G.time
+		if G.time - _idle_since[sq] < IDLE_BEFORE_PROPOSAL or G.time < _quiet_until.get(sq, 0.0):
+			continue
+		var r: String = suggest_role(sq)
+		pending = {"sq": sq, "role": r, "expires": G.time + EXPIRE_AFTER}
+		G.hud.message("Operations: %s is idle, assign %s? Y = yes, N = no" % [sq.name, G.SquadScript.ROLE_NAMES[r]], Color(1.0, 0.85, 0.4))
+		return
 
 
 ## Y key: the player approves the pending proposal; the squad takes the Hold.
@@ -143,9 +196,14 @@ func approve() -> void:
 	if pending.is_empty():
 		return
 	var sq = pending["sq"]
-	var p: Vector3 = pending["pos"]
+	var pending_role: String = pending.get("role", "")
+	var p: Vector3 = pending.get("pos", Vector3.ZERO)
 	pending = {}
 	if sq.living().is_empty():
+		return
+	if pending_role != "":
+		sq.set_role(pending_role)
+		G.hud.message("Operations: understood. %s is now %s." % [sq.name, sq.role_name()], Color(0.6, 1.0, 0.7))
 		return
 	sq.hold(p)
 	G.hud.message("Operations: understood. %s holds here." % sq.name, Color(0.6, 1.0, 0.7))
