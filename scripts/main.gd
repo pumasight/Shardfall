@@ -590,6 +590,23 @@ func _make_bases() -> void:
 	spawn_unit("tank", e, Vector3(156.0, 0.0, 66.0))
 	for i in 3:
 		spawn_unit("trooper", e, Vector3(150.0 + i * 2.0, 0.0, 64.0))
+	_garrison_hill()
+
+
+## Change #57 step 3b (only with plateaus, SHARDFALL_HILLS=1): two enemy troopers start on the plateau top
+## nearest the enemy base, so the AI holds one hill from the first second.
+func _garrison_hill() -> void:
+	# Opt-in (SHARDFALL_GARRISON=1): in a 510 s run the garrison coincided with 42 harvester stalls (0 without),
+	# probably because squad orders pull the troopers off the hill into the enemy harvest corridor. Not default yet.
+	if G.hills.is_empty() or OS.get_environment("SHARDFALL_GARRISON") != "1":
+		return
+	var ec := G.cell_of(Vector3(ENEMY_BASE.x, 0, ENEMY_BASE.y))
+	var best: Dictionary = G.hills[0]
+	for p in G.hills:
+		if Vector2(p["hill"]).distance_to(Vector2(ec)) < Vector2(best["hill"]).distance_to(Vector2(ec)):
+			best = p
+	for i in 2:
+		_garrison.append(spawn_unit("trooper", G.ENEMY, G.cell_center(best["hill"])))
 
 
 func spawn_unit(kind: String, team: int, at: Vector3, rally = null):
@@ -2414,6 +2431,7 @@ func _squadattack_test() -> void:
 var _sr := {}
 var _sc := {}
 var _hl := {}
+var _garrison: Array = []   # Change #57 step 3b: enemy troopers placed on a plateau at start
 
 func _squadretreat_test() -> void:
 	var hold_p := Vector3(10.0, 0.0, 10.0)
@@ -3255,6 +3273,13 @@ func _hills_test() -> void:
 	if not _hl["spawned"]:
 		if test_t - _hl["t0"] < 2.0:
 			return
+		# Step 3b: the start garrison must stand on the plateau top (level 2) by now.
+		var g_on := 0
+		for gu in _garrison:
+			if is_instance_valid(gu) and gu.alive and G.level_at(gu.position) == Hills.TOP_LEVEL:
+				g_on += 1
+		_hl["garrison"] = g_on
+		_hl["garrison_n"] = _garrison.size()
 		var p: Dictionary = G.hills[0]
 		var u = spawn_unit("trooper", G.ENEMY, G.cell_center(p["field"]))
 		_hl["unit"] = u
@@ -3270,8 +3295,9 @@ func _hills_test() -> void:
 	if not done:
 		return
 	var st: Dictionary = _hl["static"]
-	var ok: bool = st["ok"] and _hl["reached"]
-	print("HILLS %s hills=%d/7 single_ramp=%d levels_ok=%d bases_connected=%s ai_climb=%s in=%.1fs" % ["PASS" if ok else "FAIL", st["n"], st["single"], st["levels"], str(st["conn"]), str(_hl["reached"]), _hl["path_t"]])
+	var g_ok: bool = OS.get_environment("SHARDFALL_GARRISON") != "1" or (_hl.get("garrison_n", 0) == 2 and _hl.get("garrison", 0) == 2)
+	var ok: bool = st["ok"] and _hl["reached"] and g_ok
+	print("HILLS %s hills=%d/7 single_ramp=%d levels_ok=%d bases_connected=%s ai_climb=%s in=%.1fs garrison=%d/%d" % ["PASS" if ok else "FAIL", st["n"], st["single"], st["levels"], str(st["conn"]), str(_hl["reached"]), _hl["path_t"], _hl.get("garrison", 0), _hl.get("garrison_n", 0)])
 	get_tree().quit()
 
 
