@@ -2413,6 +2413,7 @@ func _squadattack_test() -> void:
 ## under attack) pulls back to repair. PASS if that member is retreating and the squad still holds.
 var _sr := {}
 var _sc := {}
+var _hl := {}
 
 func _squadretreat_test() -> void:
 	var hold_p := Vector3(10.0, 0.0, 10.0)
@@ -3246,6 +3247,35 @@ func _spy_ai_stage() -> void:
 ## SHARDFALL_TEST=hills (run with SHARDFALL_HILLS=1, optionally SHARDFALL_MAP=forest): one plateau per harvest
 ## area (7), each with a single ramp, top level 2, ramp level 1, and both bases still reach every field.
 func _hills_test() -> void:
+	# Phase 1 (static, first frame): plateau count, single ramp, levels, reachability. Phase 2 (after 2 s):
+	# an AI-team trooper is ordered to the first plateau top and must stand on level 2 within 45 s (ramp path).
+	if _hl.is_empty():
+		_hl = {"static": _hills_static(), "t0": test_t, "spawned": false, "reached": false, "path_t": -1.0}
+		return
+	if not _hl["spawned"]:
+		if test_t - _hl["t0"] < 2.0:
+			return
+		var p: Dictionary = G.hills[0]
+		var u = spawn_unit("trooper", G.ENEMY, G.cell_center(p["field"]))
+		_hl["unit"] = u
+		_hl["spawned"] = true
+		_hl["t1"] = test_t
+		G.issue(G.ENEMY, {"type": "amove", "units": [u], "pos": G.cell_center(p["hill"])})
+		return
+	var unit = _hl["unit"]
+	if is_instance_valid(unit) and unit.alive and G.level_at(unit.position) == Hills.TOP_LEVEL:
+		_hl["reached"] = true
+		_hl["path_t"] = test_t - _hl["t1"]
+	var done: bool = _hl["reached"] or test_t - _hl["t1"] > 45.0
+	if not done:
+		return
+	var st: Dictionary = _hl["static"]
+	var ok: bool = st["ok"] and _hl["reached"]
+	print("HILLS %s hills=%d/7 single_ramp=%d levels_ok=%d bases_connected=%s ai_climb=%s in=%.1fs" % ["PASS" if ok else "FAIL", st["n"], st["single"], st["levels"], str(st["conn"]), str(_hl["reached"]), _hl["path_t"]])
+	get_tree().quit()
+
+
+func _hills_static() -> Dictionary:
 	var plans: Array = G.hills
 	var n_single := 0
 	var n_levels := 0
@@ -3265,5 +3295,4 @@ func _hills_test() -> void:
 	# done when the plateau is placed (Hills.make). Every field must still be reachable from the player base.
 	var conn: bool = Hills.connected([bases[0]], fields)
 	var ok: bool = plans.size() == 7 and n_single == plans.size() and n_levels == plans.size() and conn
-	print("HILLS %s hills=%d/7 single_ramp=%d levels_ok=%d bases_connected=%s" % ["PASS" if ok else "FAIL", plans.size(), n_single, n_levels, str(conn)])
-	get_tree().quit()
+	return {"ok": ok, "n": plans.size(), "single": n_single, "levels": n_levels, "conn": conn}

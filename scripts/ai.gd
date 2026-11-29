@@ -2,6 +2,7 @@ extends Node
 ## Enemy commander: mines, trains a mixed army, rebuilds its base, raids, and attacks in growing waves.
 
 const T := 1
+const Hills = preload("res://scripts/hills.gd")
 
 var t := 0.0
 var think := 2.0
@@ -303,6 +304,10 @@ func on_attacked(victim, attacker) -> void:
 		return
 	defend_cd = 4.0
 	var p: Vector3 = attacker.position
+	# Change #57 step 3: a field with a plateau is defended from the high ground (the ramp is the way up).
+	var dest: Vector3 = Hills.top_for_field(G.hills, victim.position)
+	if dest == Vector3.INF:
+		dest = p
 	for u in _army():
 		if u.order == "idle" and u.position.distance_to(p) < 45.0:
-			G.issue(T, {"type": "amove", "units": [u], "pos": p})
+			G.issue(T, {"type": "amove", "units": [u], "pos": dest})

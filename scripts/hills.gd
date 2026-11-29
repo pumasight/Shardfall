@@ -171,6 +171,16 @@ static func draw(parent: Node3D, plans: Array) -> void:
 			parent.add_child(strip)
 
 
+## Change #57 step 3: the plateau top that belongs to the field a position is at (within 8 cells = 16 m),
+## or Vector3.INF when that field has no plateau. Used by the AI to claim high ground when a field is attacked.
+static func top_for_field(plans: Array, pos: Vector3) -> Vector3:
+	var c := G.cell_of(pos)
+	for p in plans:
+		if Vector2(p["field"]).distance_to(Vector2(c)) <= 8.0:
+			return G.cell_center(p["hill"])
+	return Vector3.INF
+
+
 static func _mat(col: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = col
