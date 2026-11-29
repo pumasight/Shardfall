@@ -344,6 +344,28 @@ func show_end(win: bool, details: String) -> void:
 	end_panel.offset_bottom = 110
 
 
+## Scoreboard screen (Job change #54), shown instead of the plain end text.
+func show_scoreboard(d: Dictionary) -> void:
+	var id: int = d["level_id"]
+	var next_ok: bool = d["win"] and LevelsScript.ids().has(id + 1)
+	var panel := G.Scoreboard.build_panel(d, {
+		"continue": func(): _pick_level(id + 1 if next_ok else id),
+		"replay": func(): _pick_level(id),
+		"menu": func():
+			panel_hide(); level_panel.visible = true})
+	panel.set_anchors_preset(Control.PRESET_CENTER)
+	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	panel.name = "Scoreboard"
+	add_child(panel)
+
+
+func panel_hide() -> void:
+	var n := get_node_or_null("Scoreboard")
+	if n != null:
+		n.queue_free()
+
+
 ## Campaign levels show only what their data unlocks (scripts/levels.gd). Skirmish (no level) shows everything.
 func _apply_unlocks() -> void:
 	# Feature switches (Job change #53): a switched-off feature has no button.

@@ -338,6 +338,8 @@ func spawn_unit(kind: String, team: int, at: Vector3, rally = null):
 	u.init(kind, team)
 	add_child(u)
 	G.units.append(u)
+	if G.time > 0.5:   # start units do not count as "built"
+		G.stats["units_built"][team] += 1
 	if team == G.ENEMY:
 		u.visible = false
 	if kind == "harvester":
@@ -356,6 +358,8 @@ func spawn_building(kind: String, team: int, c0: Vector2i, instant: bool):
 		G.feat_use(kind)
 	add_child(b)
 	G.buildings.append(b)
+	if G.time > 0.5:
+		G.stats["bldgs_built"][team] += 1
 	if team == G.ENEMY:
 		b.visible = b.seen
 	for u in G.units:
@@ -506,6 +510,15 @@ func _end(win: bool) -> void:
 	if test_mode == "" and OS.get_environment("SHARDFALL_LEVEL") == "":
 		G.feat_record_game()
 	var t := int(G.time)
+	if test_mode == "":
+		# Scoreboard (Job change #54): save bests, keep a text copy for the lab, show the screen.
+		var d: Dictionary = G.Scoreboard.collect(G, win, level)
+		G.Scoreboard.save_best(d)
+		var f := FileAccess.open(G.Features.dir + "last-scoreboard.txt", FileAccess.WRITE)
+		if f != null:
+			f.store_string(G.Scoreboard.text(d))
+		hud.show_scoreboard(d)
+		return
 	hud.show_end(win, "Time %d:%02d     Your losses: %d     Enemy losses: %d" % [t / 60, t % 60, G.lost[0], G.lost[1]])
 
 
@@ -961,6 +974,9 @@ func _test_tick(delta: float) -> void:
 	if sec % 30 == 0 and sec != test_last:
 		test_last = sec
 		_report()
+	if test_mode == "scoreboard":
+		_scoreboard_test()
+		return
 	if test_mode == "steward":
 		_steward_test()
 		return
@@ -2371,4 +2387,87 @@ func _steward_test() -> void:
 	F.dir = real_dir
 	F.snapshot()
 	print("STEWARD ", "PASS" if fails.is_empty() else "FAIL " + str(fails))
+	get_tree().quit()
+
+
+## SHARDFALL_TEST=scoreboard (Job change #54): fake finished games in a scratch folder.
+func _scoreboard_test() -> void:
+	var F = G.Features
+	var S = G.Scoreboard
+	var real_dir: String = F.dir
+	F.dir = "user://scoreboard_test/"
+	DirAccess.make_dir_recursive_absolute(F.dir)
+	for f in ["features.json", "telemetry.json", "steward-log.md", "scores.json"]:
+		DirAccess.remove_absolute(F.dir + f)
+	var fails := []
+	var lvl := {"id": 2, "name": "Keep the Lights On", "par_minutes": 8}
+	# Game 1: a win. Player lost 3 units + 1 building, enemy lost 7 units + 2 buildings.
+	G.stats = S.new_stats()
+	G.stats["units_built"] = [10, 4]
+	G.stats["units_lost"] = [3, 7]
+	G.stats["bldgs_built"] = [4, 1]
+	G.stats["bldgs_lost"] = [1, 2]
+	G.lost = [4, 9]
+	G.earned = [2000, 500]
+	G.time = 300.0
+	G.feat_used = {"ieds": 3, "sensor": 1}
+	G.feat_loss = {"ieds": 5}
+	var d: Dictionary = S.collect(G, true, lvl)
+	if d["side"][0]["kills"] != 9 or d["side"][1]["kills"] != 4:
+		fails.append("kills do not match the other side's losses: %s" % [d["side"]])
+	if d["side"][0]["units_lost"] + d["side"][0]["bldgs_lost"] != G.lost[0]:
+		fails.append("player losses do not add up")
+	# 1000 + (480-300)*0.5 + 90 - 15 - 15 + 200 = 1350
+	if d["score"] != 1350 or d["stars"] != 1:
+		fails.append("score/stars wrong: %d %d" % [d["score"], d["stars"]])
+	var ids: Array = d["features"].map(func(f): return f["id"])
+	if not ("ieds" in ids and "sensor" in ids) or "artillery" in ids:
+		fails.append("feature lines wrong: %s" % [ids])
+	S.save_best(d)
+	if d["new_best_score"]:
+		fails.append("first score announced as new best")
+	# Same game again: not better, no new best. Better game: new best.
+	var d2: Dictionary = S.collect(G, true, lvl)
+	S.save_best(d2)
+	if d2["new_best_score"] or d2["new_best_time"]:
+		fails.append("equal game shown as new best")
+	G.earned = [4000, 500]
+	G.time = 200.0
+	var d3: Dictionary = S.collect(G, true, lvl)
+	S.save_best(d3)
+	if not (d3["new_best_score"] and d3["new_best_time"]):
+		fails.append("better game not shown as new best")
+	# A loss: no victory bonus, zero stars, never negative, loss time does not become best time.
+	G.time = 100.0
+	var d4: Dictionary = S.collect(G, false, lvl)
+	S.save_best(d4)
+	if d4["stars"] != 0 or d4["score"] < 0 or d4["new_best_time"]:
+		fails.append("loss scoring wrong")
+	# Choices change the state file; a forced-on feature survives the steward.
+	S.choose("ieds", "add")
+	S.choose("sensor", "drop")
+	var st: Dictionary = F.load_state()["states"]
+	if st.get("ieds") != "on" or st.get("sensor") != "off":
+		fails.append("choices not saved: %s" % [st])
+	var bad := {"used": 5, "loss_caused": 6, "loss_total": 10}
+	for i in 3:
+		F.record_game({"ieds": bad, "artillery": bad}, "2026-11-28")
+	var dis: Dictionary = F.load_state()["disabled"]
+	if dis.has("ieds"):
+		fails.append("steward overrode Force on")
+	if not dis.has("artillery"):
+		fails.append("steward sanity: artillery should be disabled")
+	S.choose("ieds", "keep")
+	if F.load_state()["states"].get("ieds") != "auto":
+		fails.append("Keep did not return to auto")
+	# Text dump and the panel can be built without a screen.
+	var txt: String = S.text(d3)
+	print(txt)
+	var panel: Control = S.build_panel(d3, {})
+	if panel.get_child_count() == 0 or not ("VICTORY" in txt):
+		fails.append("panel/text empty")
+	panel.free()
+	F.dir = real_dir
+	F.snapshot()
+	print("SCOREBOARD ", "PASS" if fails.is_empty() else "FAIL " + str(fails))
 	get_tree().quit()

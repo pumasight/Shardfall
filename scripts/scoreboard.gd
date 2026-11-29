@@ -1,0 +1,150 @@
+# Shardfall - GPL-3.0-or-later
+extends RefCounted
+## Scoreboard after each level (Job change #54). Pure data + a plain Control panel; no secret maths.
+##
+## SCORE FORMULA (all of it, in one place):
+##   score = 1000 if victory, else 0
+##         + 10 per enemy thing destroyed (units and buildings)
+##         - 5 per unit you lost, - 15 per building you lost
+##         + credits earned / 10
+##         + on victory: 0.5 per second you finished under the level's par time
+##   (never below 0). Stars: Victory = 1, score >= STAR2 = 2, score >= STAR3 = 3. Defeat = 0 stars.
+## Best score and best (fastest winning) time per level are saved in scores.json next to features.json.
+
+const Features = preload("res://scripts/features.gd")
+const STAR2 := 1500
+const STAR3 := 2200
+const DEFAULT_PAR_MIN := 10
+
+
+static func new_stats() -> Dictionary:
+	var s := {}
+	for k in ["units_built", "units_lost", "bldgs_built", "bldgs_lost"]:
+		s[k] = [0, 0]
+	return s
+
+
+## Everything the board shows, taken from the finished game. `level` is the level dict ({} = skirmish).
+static func collect(g, win: bool, level: Dictionary) -> Dictionary:
+	var st: Dictionary = g.stats
+	var side := []
+	for t in 2:
+		var o := 1 - t
+		side.append({
+			"units_built": st["units_built"][t], "units_lost": st["units_lost"][t],
+			"bldgs_built": st["bldgs_built"][t], "bldgs_lost": st["bldgs_lost"][t],
+			"kills": st["units_lost"][o] + st["bldgs_lost"][o],
+			"earned": g.earned[t], "credits_left": g.money[t],
+		})
+	var par: float = float(level.get("par_minutes", DEFAULT_PAR_MIN)) * 60.0
+	var score := 0.0
+	if win:
+		score += 1000.0 + maxf(0.0, par - g.time) * 0.5
+	var me: Dictionary = side[0]
+	score += 10.0 * me["kills"] - 5.0 * me["units_lost"] - 15.0 * me["bldgs_lost"] + me["earned"] / 10.0
+	score = maxf(0.0, score)
+	var stars := 0
+	if win:
+		stars = 3 if score >= STAR3 else (2 if score >= STAR2 else 1)
+	var total: int = g.lost[0] + g.lost[1]
+	var feats := []
+	for id in Features.REGISTRY:
+		var used: int = g.feat_used.get(id, 0)
+		var caused: int = g.feat_loss.get(id, 0)
+		if used == 0 and caused == 0:
+			continue
+		var v := Features.verdict({"used": used, "loss_caused": caused, "loss_total": total})
+		feats.append({"id": id, "name": Features.REGISTRY[id]["name"], "used": used, "caused": caused,
+			"verdict": v["v"], "why": v["why"], "state": Features.state_of(id)})
+	return {"win": win, "level_id": int(level.get("id", 0)), "level_name": level.get("name", "Skirmish"),
+		"time": g.time, "par": par, "score": int(score), "stars": stars, "side": side, "features": feats,
+		"new_best_score": false, "new_best_time": false}
+
+
+## Saves best score / best winning time; sets the "new best" flags in d (true only if better than before).
+static func save_best(d: Dictionary) -> void:
+	var path: String = Features.dir + "scores.json"
+	var all: Dictionary = Features._read(path, {})
+	var key := str(d["level_id"])
+	var old: Dictionary = all.get(key, {})
+	if not old.has("score") or d["score"] > old["score"]:
+		d["new_best_score"] = old.has("score")   # a first-ever score is not announced as "new best"
+		old["score"] = d["score"]
+	if d["win"] and (not old.has("time") or d["time"] < old["time"]):
+		d["new_best_time"] = old.has("time")
+		old["time"] = d["time"]
+	all[key] = old
+	Features._write(path, all)
+
+
+## Keep/Add/Drop in one click: Add = Force on, Keep = Auto (steward decides), Drop = Force off. Applies next game.
+static func choose(id: String, choice: String) -> void:
+	Features.set_state(id, {"add": "on", "keep": "auto", "drop": "off"}.get(choice, "auto"))
+
+
+static func _mmss(t: float) -> String:
+	return "%d:%02d" % [int(t) / 60, int(t) % 60]
+
+
+## Plain-text version (used by the lab, the test and as the panel's body text).
+static func text(d: Dictionary) -> String:
+	var L := []
+	L.append("%s - %s (%s)" % ["VICTORY" if d["win"] else "DEFEAT", d["level_name"], "*".repeat(d["stars"]) if d["stars"] > 0 else "no stars"])
+	var best := ""
+	if d["new_best_score"]:
+		best += "  NEW BEST SCORE"
+	if d["new_best_time"]:
+		best += "  NEW BEST TIME"
+	L.append("Time %s (par %s)   Score %d%s" % [_mmss(d["time"]), _mmss(d["par"]), d["score"], best])
+	L.append("%-18s %8s %8s" % ["", "You", "Enemy"])
+	var rows := [["Units built", "units_built"], ["Units lost", "units_lost"], ["Buildings built", "bldgs_built"],
+		["Buildings lost", "bldgs_lost"], ["Destroyed", "kills"], ["Credits earned", "earned"], ["Credits left", "credits_left"]]
+	for r in rows:
+		L.append("%-18s %8d %8d" % [r[0], d["side"][0][r[1]], d["side"][1][r[1]]])
+	if d["features"].is_empty():
+		L.append("Features: none were used this game.")
+	for f in d["features"]:
+		L.append("%s: used %d, caused %d enemy losses. Numbers suggest: %s (%s). Now: %s" % [f["name"], f["used"], f["caused"], f["verdict"], f["why"], f["state"]])
+	return "\n".join(L)
+
+
+## Builds the screen. callbacks = {"continue": Callable, "replay": Callable, "menu": Callable, "features": Callable (optional)}.
+static func build_panel(d: Dictionary, callbacks: Dictionary) -> PanelContainer:
+	var p := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.05, 0.06, 0.08, 0.95)
+	sb.set_content_margin_all(14)
+	p.add_theme_stylebox_override("panel", sb)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	p.add_child(box)
+	var head := Label.new()
+	head.text = text(d)
+	head.add_theme_font_size_override("font_size", 15)
+	head.add_theme_color_override("font_color", Color(0.5, 1.0, 0.6) if d["win"] else Color(1.0, 0.5, 0.45))
+	box.add_child(head)
+	if not d["features"].is_empty():
+		var t := Label.new()
+		t.text = "Adjust features for the next level (Add = force on, Keep = steward decides, Drop = force off):"
+		box.add_child(t)
+	for f in d["features"]:
+		var row := HBoxContainer.new()
+		var nm := Label.new()
+		nm.text = "%s  [%s]" % [f["name"], f["verdict"]]
+		nm.custom_minimum_size.x = 300
+		row.add_child(nm)
+		for c in ["add", "keep", "drop"]:
+			var b := Button.new()
+			b.text = c.capitalize()
+			b.pressed.connect(func(): choose(f["id"], c); nm.text = "%s  -> %s" % [f["name"], c])
+			row.add_child(b)
+		box.add_child(row)
+	var bar := HBoxContainer.new()
+	for pair in [["Continue", "continue"], ["Replay", "replay"], ["Menu", "menu"]]:
+		var b := Button.new()
+		b.text = pair[0]
+		if callbacks.has(pair[1]):
+			b.pressed.connect(callbacks[pair[1]])
+		bar.add_child(b)
+	box.add_child(bar)
+	return p

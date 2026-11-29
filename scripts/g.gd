@@ -130,6 +130,7 @@ var ieds: Array = []   # change #43: planted IEDs (armed, not yet triggered)
 ## Squads per team (Job change #35). Each entry is a squad.gd object.
 const SquadScript = preload("res://scripts/squad.gd")
 const Features = preload("res://scripts/features.gd")
+const Scoreboard = preload("res://scripts/scoreboard.gd")
 var squads: Array = [[], []]
 ## Staff per team (Job change #35 session B): Operations proposals. Created in main.gd _ready.
 var staff: Array = [null, null]
@@ -140,6 +141,8 @@ var lost: Array = [0, 0]
 ## Steward telemetry (Job change #53): feature id -> times used / enemy losses it caused this game.
 var feat_used := {}
 var feat_loss := {}
+## Scoreboard counters per team [player, enemy] (Job change #54): see scoreboard.gd.
+var stats := Scoreboard.new_stats()
 var earned: Array = [0, 0]  # credits brought in by harvesters (level win checks)
 var queues: Array = []
 var progress: Array = []
@@ -171,6 +174,7 @@ func reset() -> void:
 	lost = [0, 0]
 	feat_used = {}
 	feat_loss = {}
+	stats = Scoreboard.new_stats()
 	Features.snapshot()
 	earned = [0, 0]
 	queues = [{"barracks": [], "factory": []}, {"barracks": [], "factory": []}]

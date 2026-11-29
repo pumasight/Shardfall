@@ -76,6 +76,7 @@ func die() -> void:
 		return
 	alive = false
 	G.lost[team] += 1
+	G.stats["bldgs_lost" if G.BUILDINGS.has(kind) else "units_lost"][team] += 1
 	_on_die()
 	queue_free()
 
