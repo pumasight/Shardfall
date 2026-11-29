@@ -342,10 +342,14 @@ func _bridge_test() -> void:
 	var eb := _free_cell_near(G.cell_of(Vector3(ENEMY_BASE.x, 0, ENEMY_BASE.y)))
 	var b = G.bridges[0]
 	var problems: Array = []
+	if not G.buildings.has(b):
+		problems.append("bridge not in G.buildings (enemy targeting cannot see it)")
 	if G.astar.get_id_path(pb, eb).size() <= 1:
 		problems.append("no route with bridge")
 	var u = spawn_unit("trooper", G.PLAYER, b.position)
 	b.take_damage(10000.0, "bullet", null)
+	if G.buildings.has(b):
+		problems.append("bridge still in G.buildings after it fell")
 	if G.astar.get_id_path(pb, eb).size() > 1:
 		problems.append("route still open after bridge fell")
 	if not G.water.has(b.cells[0]) or G.is_open(b.cells[0]):
@@ -2378,7 +2382,7 @@ func _levels_test() -> void:
 			for u in level.start.units:
 				if u[1] == team:
 					want_u += 1
-			var got_b: int = G.buildings.filter(func(bld): return bld.team == team).size()
+			var got_b: int = G.buildings.filter(func(bld): return bld.team == team and bld.kind != "bridge").size()
 			var got_u: int = G.units.filter(func(unit): return unit.team == team).size()
 			if got_b != want_b:
 				problems.append("team %d buildings %d/%d" % [team, got_b, want_b])

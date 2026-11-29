@@ -2,12 +2,14 @@
 extends "res://scripts/entity.gd"
 ## A bridge over the river (change #48 step 2). Its cells are water cells that ground
 ## units can cross while it stands. When it falls the cells turn back into water and
-## any unit standing on them dies. Kept out of G.buildings for now, so enemy targeting
-## does not see it yet (a later step adds that).
+## any unit standing on them dies. It is in G.buildings (step 3), so enemy targeting,
+## splash and the building loops see it like any building. It has no sight of its own.
 
 const Models = preload("res://scripts/models.gd")
 
 var cells: Array = []   # Vector2i cells this bridge covers
+var cell0 := Vector2i.ZERO   # building-style bounding box (see init)
+var size := Vector2i.ONE
 
 
 func init(c_cells: Array, t: int) -> void:
@@ -15,8 +17,16 @@ func init(c_cells: Array, t: int) -> void:
 	team = t
 	is_building = true
 	armor = "building"
-	stats = {"name": "Bridge"}
+	stats = {"name": "Bridge", "sight": 0.0, "power": 0}  # power 0: g.gd sums power over G.buildings
 	cells = c_cells
+	# Building loops read cell0/size as a bounding box (minimap, clicks, placement checks).
+	var lo := Vector2i(1 << 20, 1 << 20)
+	var hi := Vector2i(-(1 << 20), -(1 << 20))
+	for c in cells:
+		lo = Vector2i(mini(lo.x, c.x), mini(lo.y, c.y))
+		hi = Vector2i(maxi(hi.x, c.x), maxi(hi.y, c.y))
+	cell0 = lo
+	size = hi - lo + Vector2i.ONE
 	var mid := Vector3.ZERO
 	for c in cells:
 		mid += G.cell_center(c)
@@ -38,6 +48,7 @@ func init(c_cells: Array, t: int) -> void:
 	for c in cells:
 		G.set_solid(c, Vector2i.ONE, false)
 	G.bridges.append(self)
+	G.buildings.append(self)
 
 
 func die() -> void:
@@ -45,6 +56,7 @@ func die() -> void:
 		return
 	alive = false
 	G.bridges.erase(self)
+	G.buildings.erase(self)
 	for c in cells:
 		G.set_solid(c, Vector2i.ONE, true)
 	# Anyone on the planks goes into the river.

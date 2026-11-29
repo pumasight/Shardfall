@@ -17,7 +17,7 @@ var defend_cd := 0.0
 
 func _ready() -> void:
 	for b in G.buildings:
-		if b.team == T and b.kind != "hq":
+		if b.team == T and b.kind != "hq" and b.kind != "bridge":
 			layout.append([b.kind, b.cell0])
 
 
