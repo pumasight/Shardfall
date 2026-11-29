@@ -41,7 +41,20 @@ func _physics_process(delta: float) -> void:
 	if G.count_buildings(T, "hq", false) > 0:
 		_rebuild()
 	_produce()
+	_plant_ieds()
 	_attack()
+
+
+## Change #43: after 5 minutes the enemy plants a few hidden IEDs on the route between the two bases.
+func _plant_ieds() -> void:
+	if not G.Features.on("ieds") or t < 300.0 or randf() > 0.5 or G.active_ieds(T) >= 3:
+		return
+	var mine = G.nearest_building(T, "hq", Vector3.ZERO)
+	var theirs = G.nearest_building(G.PLAYER, "hq", Vector3.ZERO)
+	if mine == null or theirs == null:
+		return
+	var p: Vector3 = mine.position.lerp(theirs.position, randf_range(0.25, 0.4))
+	G.place_ied(T, p + Vector3(randf_range(-4.0, 4.0), 0.0, randf_range(-4.0, 4.0)))
 
 
 func _army() -> Array:

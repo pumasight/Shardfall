@@ -89,6 +89,10 @@ const MORTAR_ARC := 9.0
 const BOMB_SPLASH := 4.5
 const BOMB_TRIGGER := 1.5
 const BOMB_MAX := 3
+## Change #43: hidden IEDs. Cost per mine, max active per team.
+const IED_COST := 60
+const IED_MAX := 6
+const IedScript := preload("res://scripts/ied.gd")
 ## Scouts are small and quiet: enemy units only notice them inside this distance (change #20).
 const SCOUT_STEALTH := 7.0
 ## Change #13: a player unit with a weapon also picks targets that any friendly eye can see, up to this range.
@@ -122,6 +126,7 @@ func stamp_explored(eyes: Array) -> void:
 
 var units: Array = []
 var buildings: Array = []
+var ieds: Array = []   # change #43: planted IEDs (armed, not yet triggered)
 ## Squads per team (Job change #35). Each entry is a squad.gd object.
 const SquadScript = preload("res://scripts/squad.gd")
 const Features = preload("res://scripts/features.gd")
@@ -365,6 +370,27 @@ func team_sees(team: int, p: Vector3) -> bool:
 	return false
 
 
+## Change #43: how many IEDs a team has armed right now.
+func active_ieds(team: int) -> int:
+	var n := 0
+	for d in ieds:
+		if d.team == team:
+			n += 1
+	return n
+
+
+## Plant an IED. Needs a barracks (engineers), credits and a free slot. Returns true if planted.
+func place_ied(team: int, at: Vector3) -> bool:
+	if not Features.on("ieds") or count_buildings(team, "barracks") == 0 or money[team] < IED_COST or active_ieds(team) >= IED_MAX:
+		return false
+	money[team] -= IED_COST
+	var d = IedScript.new()
+	d.setup(team, at)
+	world.add_child(d)
+	ieds.append(d)
+	return true
+
+
 func nearest_building(team: int, kind: String, p: Vector3):
 	var best = null
 	var bd := INF
@@ -503,6 +529,10 @@ func tick(delta: float) -> void:
 			sq.think(delta)
 		if staff[team] != null:
 			staff[team].think(delta)
+	for d in ieds.duplicate():
+		d.think(delta)
+		if d.triggered:
+			ieds.erase(d)
 	# Small steady income for the player so losing a harvester is never a dead end.
 	_trickle += delta * 2.0
 	if _trickle >= 1.0:
