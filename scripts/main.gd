@@ -2988,7 +2988,13 @@ func _canopy_test() -> void:
 		print("CANOPY FAIL: no open and canopy road cells 6-8 m apart (share %.2f)" % share)
 		get_tree().quit()
 		return
-	spawn_unit("airscout", G.PLAYER, spot)
+	var ap = spawn_unit("airscout", G.PLAYER, spot)
+	# Part 2: the air scout's explore picks must never be a canopy cell (20 picks, randomised).
+	var picked_canopy := 0
+	for _i in 20:
+		var pick: Vector3 = ap._scout_pick()
+		if G.in_canopy(pick):
+			picked_canopy += 1
 	var e_open = spawn_unit("trooper", G.ENEMY, G.cell_center(on_open))
 	var e_canopy = spawn_unit("trooper", G.ENEMY, G.cell_center(on_canopy))
 	_update_fog()
@@ -2997,6 +3003,6 @@ func _canopy_test() -> void:
 	spawn_unit("tank", G.PLAYER, G.cell_center(on_canopy) + Vector3(5, 0, 0))
 	_update_fog()
 	var ground_sees: bool = e_canopy.visible
-	var ok: bool = seen_open and not seen_canopy and ground_sees and share > 0.55 and share < 0.8
-	print("CANOPY %s share=%.2f aerial_sees_open=%s aerial_sees_canopy=%s ground_sees_canopy=%s" % ["PASS" if ok else "FAIL", share, seen_open, seen_canopy, ground_sees])
+	var ok: bool = seen_open and not seen_canopy and ground_sees and share > 0.55 and share < 0.8 and picked_canopy == 0
+	print("CANOPY %s share=%.2f aerial_sees_open=%s aerial_sees_canopy=%s ground_sees_canopy=%s scout_canopy_picks=%d" % ["PASS" if ok else "FAIL", share, seen_open, seen_canopy, ground_sees, picked_canopy])
 	get_tree().quit()

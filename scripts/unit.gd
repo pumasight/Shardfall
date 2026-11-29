@@ -455,6 +455,9 @@ func _scout_pick() -> Vector3:
 			var c := Vector3((cx + 0.5) * G.XCELL, 0.0, (cz + 0.5) * G.XCELL)
 			if not _walkable(c):
 				continue
+			# Change #47b part 2: an air scout cannot see under canopy, so do not send it to explore there.
+			if kind == "airscout" and G.in_canopy(c):
+				continue
 			var bad := false
 			for th in scout_threats:
 				if G.time - float(th["t"]) < SCOUT_MEMORY and c.distance_to(th["p"]) < SCOUT_FEAR + 12.0:
