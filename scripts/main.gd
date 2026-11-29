@@ -3048,15 +3048,28 @@ func _bunker_test() -> void:
 		var e = spawn_unit("trooper", G.ENEMY, b3.position + Vector3(10.0, 0.0, 0.0))
 		_scn = {"ok": ok, "b": b3, "e": e, "t0": G.time, "hp0": e.hp}
 		return
-	var e = _scn["e"]
-	var e_alive: bool = is_instance_valid(e) and e.alive
-	if e_alive and G.time - _scn["t0"] < 20.0:
+	# Stage 3 (#55 step 2c): an enemy mortar 33 m away (outside bunker range, inside its own range) shoots the
+	# bunker, which is given 100 HP so it can die in the test. A sensor 30 m away gives the enemy the sight.
+	if not _scn.has("m"):
+		var e = _scn["e"]
+		var e_alive: bool = is_instance_valid(e) and e.alive
+		if e_alive and G.time - _scn["t0"] < 20.0:
+			return
+		var ok0: Dictionary = _scn["ok"]
+		ok0["bunker_fires"] = not e_alive or e.hp < _scn["hp0"]
+		ok0["bunker_alive"] = is_instance_valid(_scn["b"]) and _scn["b"].alive
+		_bunker_ai_stage(ok0)
+		var b = _scn["b"]
+		b.hp = 100.0
+		spawn_unit("sensor", G.ENEMY, b.position + Vector3(30.0, 0.0, 0.0))
+		spawn_unit("mortar", G.ENEMY, b.position + Vector3(33.0, 0.0, 0.0))
+		_scn["m"] = G.time
+		return
+	var bb = _scn["b"]
+	if is_instance_valid(bb) and bb.alive and G.time - _scn["m"] < 45.0:
 		return
 	var ok: Dictionary = _scn["ok"]
-	var hurt: bool = not e_alive or e.hp < _scn["hp0"]
-	ok["bunker_fires"] = hurt
-	ok["bunker_alive"] = is_instance_valid(_scn["b"]) and _scn["b"].alive
-	_bunker_ai_stage(ok)
+	ok["mortar_kills_bunker"] = not (is_instance_valid(bb) and bb.alive)
 	var all_ok := true
 	for k in ok:
 		all_ok = all_ok and bool(ok[k])
