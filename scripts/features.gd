@@ -27,6 +27,7 @@ const REGISTRY := {
 	"canopy": {"name": "Road canopy (#47b)", "kinds": []},
 	"bunkers": {"name": "Bunkers (#55)", "kinds": ["bunker"]},
 	"spies": {"name": "Spies (#56)", "kinds": ["spy"]},
+	"roads": {"name": "Buildable roads (#49)", "kinds": []},
 	"highground": {"name": "High-ground plateaus (#57)", "kinds": []},
 }
 

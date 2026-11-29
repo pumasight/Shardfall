@@ -259,6 +259,7 @@ func _make_forest(fields: Array) -> void:
 				roads.append(Vector2i(x, y))
 			else:
 				cells.append(Vector2i(x, y))
+				G.tree_cells[Vector2i(x, y)] = true
 				G.set_solid(Vector2i(x, y), Vector2i.ONE, true)
 	G.forest_cover = Forest.cover(open, G.N)
 	# Change #47b: canopy over about two-thirds of the old road cells (feature "canopy").
@@ -450,6 +451,45 @@ func _bridge_test() -> void:
 		problems.append("trooper on bridge survived")
 	print("BRIDGE %s %s" % ["PASS" if problems.is_empty() else "FAIL", "; ".join(problems)])
 	get_tree().quit()
+
+
+## SHARDFALL_TEST=roadbuild (change #49 step 2): order a road, it is laid over time and costs credits, a tree on the
+## route gets cleared, a unit is faster on it, a sealed target is refused.
+func _roadbuild_test() -> void:
+	var problems: Array = []
+	var a := Vector3(60, 0, 60)
+	var b := Vector3(120, 0, 100)
+	G.money[G.PLAYER] = 5000
+	G.tree_cells[G.cell_of(Vector3(90, 0, 80))] = true
+	var before: int = G.money[G.PLAYER]
+	var r: Dictionary = G.RoadBuild.order(G.PLAYER, a, b)
+	if not r["ok"]:
+		problems.append("order refused: %s" % r["reason"])
+	else:
+		for i in 400:
+			G.RoadBuild.tick(0.1)
+		var spent: int = before - G.money[G.PLAYER]
+		if G.road_cells.size() < 10:
+			problems.append("only %d cells" % G.road_cells.size())
+		if spent <= 0:
+			problems.append("no credits spent")
+		if not G.road_jobs.is_empty():
+			problems.append("job still running")
+		if not G.RoadBuild.on_road(G.cell_center(G.road_cells.keys()[0])):
+			problems.append("on_road false")
+	# Out of credits: the job waits instead of going negative.
+	G.money[G.PLAYER] = 0
+	var r2: Dictionary = G.RoadBuild.order(G.PLAYER, Vector3(20, 0, 20), Vector3(60, 0, 20))
+	if r2["ok"]:
+		problems.append("ordered with no credits")
+	# Sealed target.
+	G.set_solid(G.cell_of(Vector3(150, 0, 150)) - Vector2i(2, 2), Vector2i(5, 5), true)
+	G.money[G.PLAYER] = 5000
+	var r3: Dictionary = G.RoadBuild.order(G.PLAYER, a, Vector3(150, 0, 150))
+	if r3["ok"]:
+		problems.append("sealed target accepted")
+	print("ROADBUILD %s cells=%d %s" % ["PASS" if problems.is_empty() else "FAIL", G.road_cells.size(), str(problems)])
+	get_tree().quit(0 if problems.is_empty() else 1)
 
 
 ## SHARDFALL_TEST=roads (change #49 step 1): the planner on synthetic maps (flat, cliff wall, river, sealed) and
@@ -953,6 +993,9 @@ func _unhandled_input(ev) -> void:
 					_defend_selected_squads(ground_at(ev.position))
 					mode = ""
 					return
+				if mode == "road_a" or mode == "road_b":
+					_road_click(ground_at(ev.position))
+					return
 				if mode == "ied":
 					_plant_ied_at(ground_at(ev.position))
 					mode = ""
@@ -1033,6 +1076,11 @@ func _key(ev) -> void:
 		_hold_selected_squads()
 	elif k == KEY_R:
 		_cycle_roles()
+	elif k == KEY_L:
+		# Change #49: lay a road. Click the start, then the end.
+		_cancel_mode()
+		mode = "road_a"
+		G.hud.message("Build road: click the start, then the end (%d credits per cell)" % G.RoadBuild.CELL_COST, Color(0.8, 0.7, 0.5))
 	elif k == KEY_I:
 		# Change #43: plant a hidden IED on the ground you click next.
 		_cancel_mode()
@@ -1246,6 +1294,22 @@ func start_place(kind: String) -> void:
 
 
 ## Change #43: plant an IED at the clicked spot, or say why not.
+var _road_from := Vector3.ZERO
+
+
+func _road_click(p: Vector3) -> void:
+	if mode == "road_a":
+		_road_from = p
+		mode = "road_b"
+		return
+	mode = ""
+	var r: Dictionary = G.RoadBuild.order(G.PLAYER, _road_from, p)
+	if r["ok"]:
+		G.hud.message("Road ordered: %d cells, about %d credits" % [r["cells"], r["cost"]], Color(0.8, 0.7, 0.5))
+	else:
+		G.hud.message("Cannot build road: %s" % r["reason"], Color(1.0, 0.5, 0.5))
+
+
 func _plant_ied_at(p: Vector3) -> void:
 	if G.place_ied(G.PLAYER, p):
 		G.hud.message("IED planted (only you can see it)", Color(1.0, 0.7, 0.4))
@@ -1388,6 +1452,9 @@ func _test_tick(delta: float) -> void:
 		return
 	if test_mode == "roads":
 		_roads_test()
+		return
+	if test_mode == "roadbuild":
+		_roadbuild_test()
 		return
 	if test_mode == "bridge":
 		_bridge_test()

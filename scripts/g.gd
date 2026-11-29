@@ -149,8 +149,13 @@ func stamp_explored(eyes: Array) -> void:
 
 var units: Array = []
 var buildings: Array = []
+## Change #49: finished road cells, tree cells that can be cleared, running road jobs.
+var road_cells := {}
+var tree_cells := {}
+var road_jobs: Array = []
 var ieds: Array = []   # change #43: planted IEDs (armed, not yet triggered)
 ## Squads per team (Job change #35). Each entry is a squad.gd object.
+const RoadBuild = preload("res://scripts/road_build.gd")
 const SquadScript = preload("res://scripts/squad.gd")
 const Features = preload("res://scripts/features.gd")
 const Bunkers = preload("res://scripts/bunkers.gd")
@@ -196,6 +201,9 @@ func reset() -> void:
 	crystals.clear()
 	crystal_cells.clear()
 	terrain_level.clear()
+	road_cells.clear()
+	tree_cells.clear()
+	road_jobs.clear()
 	hills.clear()
 	forest_cover = PackedByteArray()
 	canopy = PackedByteArray()
@@ -644,6 +652,8 @@ func cancel_unit(team: int, kind: String) -> bool:
 
 func tick(delta: float) -> void:
 	time += delta
+	if not road_jobs.is_empty():
+		RoadBuild.tick(delta)
 	for team in 2:
 		for sq in squads[team]:
 			sq.think(delta)
