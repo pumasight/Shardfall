@@ -27,6 +27,7 @@ const REGISTRY := {
 	"canopy": {"name": "Road canopy (#47b)", "kinds": []},
 	"bunkers": {"name": "Bunkers (#55)", "kinds": ["bunker"]},
 	"spies": {"name": "Spies (#56)", "kinds": ["spy"]},
+	"highground": {"name": "High-ground plateaus (#57)", "kinds": []},
 }
 
 ## Where the files live. Tests point this at a scratch folder.

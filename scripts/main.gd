@@ -222,8 +222,9 @@ func _make_map() -> void:
 		placed += 1
 	for f in all_fields:
 		_field(f, 18 if f == Vector2(96, 96) else 12)
-	# Change #57 step 1 (opt-in): one high-ground plateau with a single ramp per harvest area.
-	if OS.get_environment("SHARDFALL_HILLS") == "1":
+	# Change #57 step 1: one high-ground plateau with a single ramp per harvest area.
+	# On by default (feature "highground"); SHARDFALL_HILLS=0 turns the plateaus off for a run.
+	if G.Features.on("highground") and OS.get_environment("SHARDFALL_HILLS") != "0":
 		var field_cells: Array = []
 		for f in all_fields:
 			field_cells.append(G.cell_of(Vector3(f.x, 0, f.y)))
