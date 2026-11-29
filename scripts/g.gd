@@ -18,6 +18,8 @@ const HIGH_GROUND_DAMAGE := 0.75
 # High ground: range and sight bonuses (tunable). Range applies when standing above the target.
 const HIGH_GROUND_RANGE := 1.25
 const HIGH_GROUND_SIGHT := 1.3
+# Change #47 step 2: units standing in forest (within 2 cells of a tree) are seen only this close.
+const FOREST_SIGHT := 10.0
 const REPAIR_COST := 0.5
 const REPAIR_RANGE := 11.0
 
@@ -181,6 +183,7 @@ func reset() -> void:
 	crystals.clear()
 	crystal_cells.clear()
 	terrain_level.clear()
+	forest_cover = PackedByteArray()
 	_hash.clear()
 	money = [2500, 1500]
 	lost = [0, 0]
@@ -212,6 +215,17 @@ func cell_of(p: Vector3) -> Vector2i:
 
 func cell_center(c: Vector2i) -> Vector3:
 	return Vector3((c.x + 0.5) * CELL, 0.0, (c.y + 0.5) * CELL)
+
+
+## Change #47 step 2: 1 per cell that lies in forest (forest maps only; empty on other maps).
+var forest_cover := PackedByteArray()
+
+
+func in_forest(p: Vector3) -> bool:
+	if forest_cover.is_empty():
+		return false
+	var c := cell_of(p)
+	return forest_cover[c.y * N + c.x] == 1
 
 
 func is_open(c: Vector2i) -> bool:

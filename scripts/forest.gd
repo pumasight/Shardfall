@@ -168,3 +168,20 @@ static func longest_straight(path: Array) -> int:
 		last = d
 		best = maxi(best, run)
 	return best
+
+
+## Change #47 step 2: a cell is "in forest" when a solid tree cell lies within 2 cells of it.
+static func cover(open: PackedByteArray, n: int) -> PackedByteArray:
+	var out := PackedByteArray()
+	out.resize(n * n)
+	for y in n:
+		for x in n:
+			var hit := 0
+			for dy in range(-2, 3):
+				for dx in range(-2, 3):
+					var cx: int = x + dx
+					var cy: int = y + dy
+					if cx >= 0 and cy >= 0 and cx < n and cy < n and open[cy * n + cx] == 0:
+						hit = 1
+			out[y * n + x] = hit
+	return out

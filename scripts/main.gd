@@ -248,6 +248,7 @@ func _make_forest(fields: Array) -> void:
 			else:
 				cells.append(Vector2i(x, y))
 				G.set_solid(Vector2i(x, y), Vector2i.ONE, true)
+	G.forest_cover = Forest.cover(open, G.N)
 	# One MultiMesh each (thousands of cells): cheap cones for trees, flat quads for the dirt.
 	var cone := CylinderMesh.new()
 	cone.top_radius = 0.0
@@ -471,9 +472,15 @@ func _update_fog() -> void:
 		if b.team == G.PLAYER:
 			eyes.append([b.position, float(b.stats["sight"]) + b.radius])
 	G.stamp_explored(eyes)
+	# Change #47 step 2: inside forest, enemies are seen only within FOREST_SIGHT (same rule for every forest map).
+	var short_eyes := []
+	for e in eyes:
+		short_eyes.append([e[0], minf(e[1], G.FOREST_SIGHT)])
 	for u in G.units:
 		if u.team == G.ENEMY:
 			u.visible = _spotted(eyes, u.position, u.radius)
+			if u.visible and G.in_forest(u.position):
+				u.visible = _spotted(short_eyes, u.position, u.radius)
 	for b in G.buildings:
 		if b.team == G.ENEMY and b.stats.has("popup") and not b.constructing:
 			# Popup turrets are only seen while up, and forgotten again when they retract.
@@ -1077,6 +1084,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "forest":
 		_forest_test()
 		return
+	if test_mode == "forestsight":
+		_forest_sight_test()
+		return
 	if test_mode == "bomber":
 		_bomber_test()
 		return
@@ -1439,6 +1449,38 @@ func _forest_test() -> void:
 	if not arrived:
 		_scn["problems"].append("trooper did not arrive (alive=%s, closest %.0f m)" % [is_instance_valid(e) and e.alive, _scn.get("best", 999.0)])
 	print("FOREST %s %s (trooper %.0f s)" % ["PASS" if _scn["problems"].is_empty() else "FAIL", "; ".join(_scn["problems"]), G.time - _scn["t0"]])
+	get_tree().quit()
+
+
+## SHARDFALL_TEST=forestsight (change #47 step 2): on the forest map an enemy 8 m away on a forest road is seen,
+## the same enemy 16 m away (inside the tank's 17 m sight but past FOREST_SIGHT) is not.
+func _forest_sight_test() -> void:
+	if forest_info.is_empty():
+		print("FORESTSIGHT FAIL: run with SHARDFALL_MAP=forest")
+		get_tree().quit()
+		return
+	var pb := _free_cell_near(G.cell_of(Vector3(PLAYER_BASE.x, 0, PLAYER_BASE.y)))
+	var eb := _free_cell_near(G.cell_of(Vector3(ENEMY_BASE.x, 0, ENEMY_BASE.y)))
+	var path: Array = Array(G.astar.get_id_path(pb, eb))
+	# Pick route cells by real distance from the tank: first cell past 8 m, and first cell past 14 m.
+	var k := path.size() / 3
+	var p0 := G.cell_center(path[k])
+	var j8 := k + 1
+	while j8 < path.size() - 1 and G.cell_center(path[j8]).distance_to(p0) < 8.0:
+		j8 += 1
+	var j14 := j8
+	while j14 < path.size() - 1 and G.cell_center(path[j14]).distance_to(p0) < 14.0:
+		j14 += 1
+	spawn_unit("tank", G.PLAYER, p0)
+	var e = spawn_unit("trooper", G.ENEMY, G.cell_center(path[j8]))
+	var near_ok: bool = G.in_forest(e.position)
+	_update_fog()
+	var seen_8m: bool = e.visible
+	e.position = G.cell_center(path[j14])
+	_update_fog()
+	var seen_16m: bool = e.visible
+	var ok: bool = near_ok and seen_8m and not seen_16m
+	print("FORESTSIGHT %s in_forest=%s seen_8m=%s seen_%.0fm=%s" % ["PASS" if ok else "FAIL", near_ok, seen_8m, p0.distance_to(e.position), seen_16m])
 	get_tree().quit()
 
 
