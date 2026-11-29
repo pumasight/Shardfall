@@ -77,6 +77,10 @@ func _produce() -> void:
 		G.queue_unit(T, "sensor")
 
 
+	# Change #42: suicide bombers in small numbers after a few minutes (the cap is in G.can_train).
+	if t > 240.0 and randf() < 0.02 and G.queues[T]["barracks"].count("bomber") == 0 \
+			and _count_kind("bomber") < 1 + wave_n / 2 and G.can_train(T, "bomber"):
+		G.queue_unit(T, "bomber")
 	# Change #15: a few mortars late in the game; they only fire at what the AI's own units can see.
 	if t > 420.0 and randf() < 0.03 and G.queues[T]["factory"].count("mortar") == 0 \
 			and _count_kind("mortar") < 1 + wave_n / 3 and _count_kind("mortar") < 3 and G.can_train(T, "mortar"):

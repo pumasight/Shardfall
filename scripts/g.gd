@@ -45,6 +45,11 @@ const UNITS := {
 	"mortar": {"name": "Mortar Crawler", "cost": 700, "time": 10.0, "hp": 90, "speed": 4.0, "range": 46.0, "minrange": 12.0,
 		"sight": 12.0, "dmg": 55.0, "rof": 5.0, "weapon": "mortar", "armor": "vehicle", "radius": 1.3, "from": "factory",
 		"hint": "outranges everything, needs a spotter, blind up close. Beaten by fast raiders and anything that reaches it"},
+	# Change #42 suicide bomber: cheap, fragile, runs at the nearest enemy and blows up on contact or when killed.
+	# Its blast hits EVERY unit and building near it (friend and foe), like the mortar splash.
+	"bomber": {"name": "Suicide Bomber", "cost": 120, "time": 4.0, "hp": 30, "speed": 7.0, "range": 0.0, "sight": 16.0,
+		"dmg": 90.0, "rof": 1.0, "weapon": "", "armor": "infantry", "radius": 0.5, "from": "barracks",
+		"hint": "big blast, hits friend and foe, keep your own troops back"},
 	"harvester": {"name": "Harvester", "cost": 900, "time": 10.0, "hp": 600, "speed": 5.0, "range": 0.0, "sight": 10.0,
 		"dmg": 0.0, "rof": 1.0, "weapon": "", "armor": "vehicle", "radius": 1.7, "from": "factory"},
 }
@@ -67,7 +72,7 @@ const POPUP_RISE_TIME := 0.5
 const POPUP_HIDE_AFTER := 5.0
 
 const BUILD_ORDER := ["power", "refinery", "barracks", "factory", "turret", "popup"]
-const UNIT_ORDER := ["trooper", "rocket", "scout", "airscout", "sensor", "buggy", "tank", "mortar", "harvester"]
+const UNIT_ORDER := ["trooper", "rocket", "scout", "airscout", "sensor", "buggy", "tank", "mortar", "bomber", "harvester"]
 
 ## Damage multiplier by weapon, then by armor: rifles shred infantry, rockets crack armor.
 const DAMAGE := {
@@ -80,6 +85,10 @@ const DAMAGE := {
 ## Change #15: mortar shell splash radius (full damage at the centre, 40% at the edge) and arc height.
 const MORTAR_SPLASH := 5.0
 const MORTAR_ARC := 9.0
+## Change #42: suicide bomber blast radius, trigger distance (edge to edge) and cap per team (alive + queued).
+const BOMB_SPLASH := 4.5
+const BOMB_TRIGGER := 1.5
+const BOMB_MAX := 3
 ## Scouts are small and quiet: enemy units only notice them inside this distance (change #20).
 const SCOUT_STEALTH := 7.0
 ## Change #13: a player unit with a weapon also picks targets that any friendly eye can see, up to this range.
@@ -419,7 +428,16 @@ func can_build(team: int, kind: String) -> bool:
 
 
 func can_train(team: int, kind: String) -> bool:
-	return count_buildings(team, UNITS[kind]["from"]) > 0
+	if count_buildings(team, UNITS[kind]["from"]) == 0:
+		return false
+	# Change #42: at most BOMB_MAX bombers per team, counting the ones queued.
+	if kind == "bomber":
+		var n: int = queues[team]["barracks"].count("bomber")
+		for u in units:
+			if u.team == team and u.alive and u.kind == "bomber":
+				n += 1
+		return n < BOMB_MAX
+	return true
 
 
 func queue_unit(team: int, kind: String) -> bool:

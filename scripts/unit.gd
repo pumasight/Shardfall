@@ -302,6 +302,9 @@ func _think() -> void:
 	if kind == "scout" or kind == "airscout":
 		_scout_think()
 		return
+	if kind == "bomber":
+		_bomber_think()
+		return
 	if _should_retreat():
 		_retreat()
 		return
@@ -372,6 +375,45 @@ func _scout_think() -> void:
 		return
 	if order == "idle":
 		_begin(_scout_pick(), false)
+
+
+## Change #42 suicide bomber. Hunts the nearest enemy (sight-limited for the player) and detonates when
+## within BOMB_TRIGGER of it. A player walk order clears `target`, so the bomber then just walks.
+## Note: _begin() clears `target`, so the target is set AFTER calling it.
+func _bomber_think() -> void:
+	if is_instance_valid(target) and target.alive:
+		if target.edge_dist(position) <= G.BOMB_TRIGGER:
+			die()
+			return
+		if order == "idle":
+			var foe = target
+			_begin(foe.position, false)
+			target = foe
+		return
+	if order == "attack":
+		order = "idle"   # its ordered target is gone: go back to hunting
+	if order == "idle" or order == "amove":
+		var foe = G.find_enemy(team, position, 30.0, team == G.PLAYER)
+		if foe != null:
+			_begin(foe.position, false)
+			target = foe
+
+
+## Blast on death (so every kill of a bomber is a detonation). Hits every unit and building near it,
+## friend or foe, with the same falloff as the mortar splash; buildings take extra damage.
+func _bomb_blast() -> void:
+	var r: float = G.BOMB_SPLASH
+	var dmg_: float = float(stats["dmg"])
+	for u in G.units.duplicate():
+		if is_instance_valid(u) and u.alive and u != self:
+			var d: float = u.edge_dist(position)
+			if d <= r:
+				u.take_damage(dmg_ * lerpf(1.0, 0.4, d / r), "mortar", self)
+	for b in G.buildings.duplicate():
+		if is_instance_valid(b) and b.alive and b.edge_dist(position) <= r:
+			b.take_damage(dmg_ * 2.0, "mortar", self)
+	G.fx.explosion(position, 1.0, false)
+	G.sfx.play("boom", position, -4.0)
 
 
 const SCOUT_FEAR := 20.0
@@ -608,6 +650,8 @@ func _seg_dist(a: Vector3, b: Vector3, p: Vector3) -> Vector2:
 
 func _on_die() -> void:
 	G.units.erase(self)
+	if kind == "bomber":
+		_bomb_blast()
 	if visible:
 		G.fx.explosion(center(), 0.5 if armor == "infantry" else 1.3, armor != "infantry")
 	if armor == "vehicle":
