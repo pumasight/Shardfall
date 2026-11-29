@@ -185,3 +185,58 @@ static func cover(open: PackedByteArray, n: int) -> PackedByteArray:
 						hit = 1
 			out[y * n + x] = hit
 	return out
+
+
+## Change #47b: tree canopy over the old forest roads. About two-thirds of the road cells get canopy, in
+## connected blobs (a smooth field, not random dots). The road between the two bases is kept clear, so there
+## is always an open stretch where aerial scouts still see. Pure logic, like the rest of this file.
+static func canopy(open: PackedByteArray, n: int, a: Vector2i, b: Vector2i) -> PackedByteArray:
+	var out := PackedByteArray()
+	out.resize(n * n)
+	var vals: Array = []
+	for y in n:
+		for x in n:
+			if open[y * n + x] == 1:
+				vals.append(_canopy_field(x, y))
+	vals.sort()
+	if vals.is_empty():
+		return out
+	var thr: float = vals[int(vals.size() / 3.0)]  # bottom third stays open, so two-thirds are canopy
+	for y in n:
+		for x in n:
+			if open[y * n + x] == 1 and _canopy_field(x, y) >= thr:
+				out[y * n + x] = 1
+	for c in _road_path(open, n, a, b):
+		out[c.y * n + c.x] = 0
+	return out
+
+
+static func _canopy_field(x: int, y: int) -> float:
+	return sin(x * 0.13 + 1.3 * sin(y * 0.05)) + sin(y * 0.11 + 0.7 * cos(x * 0.07))
+
+
+## Breadth-first route over open road cells from a to b (empty if none).
+static func _road_path(open: PackedByteArray, n: int, a: Vector2i, b: Vector2i) -> Array:
+	var prev := {a: a}
+	var q: Array = [a]
+	var head := 0
+	while head < q.size():
+		var c: Vector2i = q[head]
+		head += 1
+		if c == b:
+			break
+		for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var nb: Vector2i = c + d
+			if nb.x < 0 or nb.y < 0 or nb.x >= n or nb.y >= n or prev.has(nb) or open[nb.y * n + nb.x] != 1:
+				continue
+			prev[nb] = c
+			q.append(nb)
+	var path: Array = []
+	if not prev.has(b):
+		return path
+	var cur: Vector2i = b
+	while cur != a:
+		path.append(cur)
+		cur = prev[cur]
+	path.append(a)
+	return path

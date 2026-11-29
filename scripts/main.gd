@@ -250,6 +250,10 @@ func _make_forest(fields: Array) -> void:
 				cells.append(Vector2i(x, y))
 				G.set_solid(Vector2i(x, y), Vector2i.ONE, true)
 	G.forest_cover = Forest.cover(open, G.N)
+	# Change #47b: canopy over about two-thirds of the old road cells (feature "canopy").
+	if G.Features.on("canopy"):
+		G.canopy = Forest.canopy(open, G.N, pb, eb)
+		_make_canopy_overlay(roads)
 	if OS.get_environment("SHARDFALL_RIVER") == "1":  # opt-in until bridges exist (#48 step 2)
 		_make_river()
 		if OS.get_environment("SHARDFALL_BRIDGE") == "1":  # opt-in (#48 step 2)
@@ -647,22 +651,26 @@ func _process(_delta: float) -> void:
 
 func _update_fog() -> void:
 	var eyes: Array = []
+	var ground_eyes: Array = []  # Change #47b: everything except aerial scouts (they cannot see under canopy)
 	for u in G.units:
 		if u.team == G.PLAYER:
 			eyes.append([u.position, u.sight_now()])
+			if u.kind != "airscout":
+				ground_eyes.append([u.position, u.sight_now()])
 	for b in G.buildings:
 		if b.team == G.PLAYER:
 			eyes.append([b.position, float(b.stats["sight"]) + b.radius])
+			ground_eyes.append([b.position, float(b.stats["sight"]) + b.radius])
 	G.stamp_explored(eyes)
 	# Change #47 step 2: inside forest, enemies are seen only within FOREST_SIGHT (same rule for every forest map).
-	var short_eyes := []
-	for e in eyes:
-		short_eyes.append([e[0], minf(e[1], G.FOREST_SIGHT)])
+	var short_eyes := _short_eyes(eyes)
+	var short_ground := _short_eyes(ground_eyes)
 	for u in G.units:
 		if u.team == G.ENEMY:
-			u.visible = _spotted(eyes, u.position, u.radius)
+			var on_canopy := G.in_canopy(u.position)
+			u.visible = _spotted(ground_eyes if on_canopy else eyes, u.position, u.radius)
 			if u.visible and G.in_forest(u.position):
-				u.visible = _spotted(short_eyes, u.position, u.radius)
+				u.visible = _spotted(short_ground if on_canopy else short_eyes, u.position, u.radius)
 	for b in G.buildings:
 		if b.team == G.ENEMY and b.stats.has("popup") and not b.constructing:
 			# Popup turrets are only seen while up, and forgotten again when they retract.
@@ -672,6 +680,14 @@ func _update_fog() -> void:
 			b.seen = true
 			b.visible = true
 	_update_ghosts()
+
+
+## Change #47 step 2: eyes with their sight capped at the forest sight range.
+func _short_eyes(list: Array) -> Array:
+	var out := []
+	for e in list:
+		out.append([e[0], minf(e[1], G.FOREST_SIGHT)])
+	return out
 
 
 func _update_ghosts() -> void:
@@ -1277,6 +1293,9 @@ func _test_tick(delta: float) -> void:
 		return
 	if test_mode == "forestsight":
 		_forest_sight_test()
+		return
+	if test_mode == "canopy":
+		_canopy_test()
 		return
 	if test_mode == "bomber":
 		_bomber_test()
@@ -2898,4 +2917,86 @@ func _scoreboard_test() -> void:
 	F.dir = real_dir
 	F.snapshot()
 	print("SCOREBOARD ", "PASS" if fails.is_empty() else "FAIL " + str(fails))
+	get_tree().quit()
+
+
+## Change #47b: darker green strip over canopy road cells (drawn above the dirt, below the units).
+func _make_canopy_overlay(roads: Array) -> void:
+	var cells: Array = []
+	for c in roads:
+		if G.canopy[c.y * G.N + c.x] == 1:
+			cells.append(c)
+	if cells.is_empty():
+		return
+	var quad := BoxMesh.new()
+	quad.size = Vector3(G.CELL, 0.01, G.CELL)
+	quad.material = Models.mat(Color(0.08, 0.2, 0.09), 0.0, 1.0)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = quad
+	mm.instance_count = cells.size()
+	for i in cells.size():
+		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, G.cell_center(cells[i]) + Vector3(0, 0.045, 0)))
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	add_child(mmi)
+
+
+## First cell in list whose centre is between lo and hi metres from p (Vector2i, or Vector2i(-1,-1)).
+func _cell_at_distance(list: Array, p: Vector3, lo: float, hi: float) -> Vector2i:
+	for c in list:
+		var d := G.cell_center(c).distance_to(p)
+		if d >= lo and d <= hi:
+			return c
+	return Vector2i(-1, -1)
+
+
+## SHARDFALL_TEST=canopy (change #47b): on the forest map an aerial scout 7 m from an enemy trooper on an open
+## road sees it, but not an enemy trooper 7 m away on a canopy road cell. A tank 5 m from the canopy trooper
+## (ground sight) still sees it. About two-thirds of the road cells must be canopy.
+func _canopy_test() -> void:
+	if forest_info.is_empty() or G.canopy.is_empty():
+		print("CANOPY FAIL: run with SHARDFALL_MAP=forest and feature canopy on")
+		get_tree().quit()
+		return
+	var canopy_cells: Array = []
+	var open_cells: Array = []
+	var road_n := 0
+	# Road cells come from the generator's open map (1 = road).
+	var open_map: PackedByteArray = forest_info["open"]
+	for y in G.N:
+		for x in G.N:
+			if open_map[y * G.N + x] != 1:
+				continue
+			road_n += 1
+			if G.canopy[y * G.N + x] == 1:
+				canopy_cells.append(Vector2i(x, y))
+			else:
+				open_cells.append(Vector2i(x, y))
+	var share := float(canopy_cells.size()) / maxf(float(road_n), 1.0)
+	# Find a spot with an open road cell and a canopy road cell both 6-8 m away (scan canopy cells in turn).
+	var spot := Vector3.ZERO
+	var on_open := Vector2i(-1, -1)
+	var on_canopy := Vector2i(-1, -1)
+	for spot_cell in canopy_cells:
+		spot = G.cell_center(spot_cell)
+		on_open = _cell_at_distance(open_cells, spot, 6.0, 8.0)
+		on_canopy = _cell_at_distance(canopy_cells, spot, 6.0, 8.0)
+		if on_open != Vector2i(-1, -1) and on_canopy != Vector2i(-1, -1):
+			break
+	if on_open == Vector2i(-1, -1) or on_canopy == Vector2i(-1, -1):
+		print("CANOPY FAIL: no open and canopy road cells 6-8 m apart (share %.2f)" % share)
+		get_tree().quit()
+		return
+	spawn_unit("airscout", G.PLAYER, spot)
+	var e_open = spawn_unit("trooper", G.ENEMY, G.cell_center(on_open))
+	var e_canopy = spawn_unit("trooper", G.ENEMY, G.cell_center(on_canopy))
+	_update_fog()
+	var seen_open: bool = e_open.visible
+	var seen_canopy: bool = e_canopy.visible
+	spawn_unit("tank", G.PLAYER, G.cell_center(on_canopy) + Vector3(5, 0, 0))
+	_update_fog()
+	var ground_sees: bool = e_canopy.visible
+	var ok: bool = seen_open and not seen_canopy and ground_sees and share > 0.55 and share < 0.8
+	print("CANOPY %s share=%.2f aerial_sees_open=%s aerial_sees_canopy=%s ground_sees_canopy=%s" % ["PASS" if ok else "FAIL", share, seen_open, seen_canopy, ground_sees])
 	get_tree().quit()

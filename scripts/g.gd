@@ -184,6 +184,7 @@ func reset() -> void:
 	crystal_cells.clear()
 	terrain_level.clear()
 	forest_cover = PackedByteArray()
+	canopy = PackedByteArray()
 	_hash.clear()
 	money = [2500, 1500]
 	lost = [0, 0]
@@ -219,6 +220,9 @@ func cell_center(c: Vector2i) -> Vector3:
 
 ## Change #47 step 2: 1 per cell that lies in forest (forest maps only; empty on other maps).
 var forest_cover := PackedByteArray()
+## Change #47b: canopy flag per cell (1 = a road cell under tree canopy; aerial scouts cannot see into it).
+## Empty unless the forest map generated it (feature "canopy").
+var canopy := PackedByteArray()
 
 ## Change #48: water cells (Vector2i -> true). Empty on maps without a river.
 var water := {}
@@ -233,6 +237,13 @@ func in_forest(p: Vector3) -> bool:
 		return false
 	var c := cell_of(p)
 	return forest_cover[c.y * N + c.x] == 1
+
+
+func in_canopy(p: Vector3) -> bool:
+	if canopy.is_empty():
+		return false
+	var c := cell_of(p)
+	return canopy[c.y * N + c.x] == 1
 
 
 func is_open(c: Vector2i) -> bool:
@@ -425,8 +436,12 @@ func lure_in_sight(u):
 
 ## True when a unit of `team` is close enough to see point p with its own eyes (used by AI artillery, same as the player's fog).
 func team_sees(team: int, p: Vector3) -> bool:
+	var under_canopy := in_canopy(p)
 	for u in units_near(p, 40.0):
 		if u.team == team and u.alive and p.distance_to(u.position) <= u.sight_now():
+			# Change #47b: aerial scouts cannot see a unit under canopy; ground sight still works.
+			if under_canopy and u.kind == "airscout":
+				continue
 			return true
 	return false
 
