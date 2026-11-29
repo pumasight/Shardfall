@@ -222,6 +222,8 @@ var forest_cover := PackedByteArray()
 
 ## Change #48: water cells (Vector2i -> true). Empty on maps without a river.
 var water := {}
+## Change #48 step 2: standing bridges (bridge.gd). Empty unless a bridge was placed.
+var bridges: Array = []
 
 
 func in_forest(p: Vector3) -> bool:

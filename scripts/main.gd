@@ -252,6 +252,8 @@ func _make_forest(fields: Array) -> void:
 	G.forest_cover = Forest.cover(open, G.N)
 	if OS.get_environment("SHARDFALL_RIVER") == "1":  # opt-in until bridges exist (#48 step 2)
 		_make_river()
+		if OS.get_environment("SHARDFALL_BRIDGE") == "1":  # opt-in (#48 step 2)
+			_make_bridge()
 	# One MultiMesh each (thousands of cells): cheap cones for trees, flat quads for the dirt.
 	var cone := CylinderMesh.new()
 	cone.top_radius = 0.0
@@ -312,6 +314,46 @@ func _make_river() -> void:
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
 	add_child(mi)
+
+
+## Change #48 step 2: a bridge across the river at the map centre (water cells with x+y in N..N+2).
+## Opt-in with SHARDFALL_BRIDGE=1 until the bridge is buildable.
+const BridgeScript = preload("res://scripts/bridge.gd")
+func _make_bridge() -> void:
+	var cells: Array = []
+	for c in G.water.keys():
+		if c.x + c.y >= G.N and c.x + c.y <= G.N + 2:
+			cells.append(c)
+	if cells.is_empty():
+		return
+	var b = BridgeScript.new()
+	b.init(cells, G.PLAYER)
+	add_child(b)
+
+
+## SHARDFALL_TEST=bridge (change #48 step 2): a bridge opens the river for ground units;
+## when it falls the route closes again and a trooper standing on it dies.
+func _bridge_test() -> void:
+	if G.bridges.is_empty():
+		print("BRIDGE FAIL: run with SHARDFALL_MAP=forest SHARDFALL_RIVER=1 SHARDFALL_BRIDGE=1")
+		get_tree().quit()
+		return
+	var pb := _free_cell_near(G.cell_of(Vector3(PLAYER_BASE.x, 0, PLAYER_BASE.y)))
+	var eb := _free_cell_near(G.cell_of(Vector3(ENEMY_BASE.x, 0, ENEMY_BASE.y)))
+	var b = G.bridges[0]
+	var problems: Array = []
+	if G.astar.get_id_path(pb, eb).size() <= 1:
+		problems.append("no route with bridge")
+	var u = spawn_unit("trooper", G.PLAYER, b.position)
+	b.take_damage(10000.0, "bullet", null)
+	if G.astar.get_id_path(pb, eb).size() > 1:
+		problems.append("route still open after bridge fell")
+	if not G.water.has(b.cells[0]) or G.is_open(b.cells[0]):
+		problems.append("bridge cell not water again")
+	if is_instance_valid(u) and u.alive:
+		problems.append("trooper on bridge survived")
+	print("BRIDGE %s %s" % ["PASS" if problems.is_empty() else "FAIL", "; ".join(problems)])
+	get_tree().quit()
 
 
 ## SHARDFALL_TEST=river (change #48): on the forest map no ground route crosses the river.
@@ -1139,6 +1181,9 @@ func _test_tick(delta: float) -> void:
 		return
 	if test_mode == "lure":
 		_lure_test()
+		return
+	if test_mode == "bridge":
+		_bridge_test()
 		return
 	if test_mode == "river":
 		_river_test()
