@@ -22,6 +22,7 @@ const REGISTRY := {
 	"artillery": {"name": "Mortar crawler (#15)", "kinds": ["mortar"]},
 	"sensor": {"name": "Sensor drone (#13)", "kinds": ["sensor"]},
 	"ieds": {"name": "Hidden IEDs (#43)", "kinds": []},
+	"sniper": {"name": "Sniper (#44)", "kinds": ["sniper"]},
 }
 
 ## Where the files live. Tests point this at a scratch folder.

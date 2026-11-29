@@ -17,6 +17,9 @@ var _chevron: Label3D = null  # high-ground marker, created on first use
 var dmg := 10.0
 var rof := 1.0
 var cooldown := 0.0
+## Change #44 sniper: seconds left before it may fire again after it last moved (moving resets it to 1 s).
+var aim_t := 0.0
+var _prev_pos := Vector3.ZERO
 var turn_rate := 7.0
 var body: Node3D
 var turret: Node3D
@@ -109,6 +112,12 @@ func _physics_process(delta: float) -> void:
 	if not alive or G.game_over:
 		return
 	cooldown -= delta
+	# Change #44: a sniper that moved this frame must stand still for a second before it fires.
+	if kind == "sniper":
+		if position.distance_to(_prev_pos) > 0.02:
+			aim_t = 1.0
+		aim_t = maxf(0.0, aim_t - delta)
+		_prev_pos = position
 	think_t -= delta
 	if think_t <= 0.0:
 		think_t = 0.25
@@ -558,7 +567,7 @@ func _fire_at(delta: float) -> void:
 	else:
 		rotation.y = lerp_angle(rotation.y, want, minf(1.0, turn_rate * delta))
 		aimed = absf(wrapf(want - rotation.y, -PI, PI)) < 0.3
-	if aimed and cooldown <= 0.0:
+	if aimed and cooldown <= 0.0 and aim_t <= 0.0:
 		cooldown = rof * randf_range(0.9, 1.1)
 		G.fx.fire(weapon, muzzle.global_position, target, dmg, self)
 

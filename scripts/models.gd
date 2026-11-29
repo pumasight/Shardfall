@@ -347,6 +347,12 @@ static func build_unit(root: Node3D, kind: String, tc: Color) -> Dictionary:
 			box(body, Vector3(0.5, 0.45, 0.25), Vector3(0, 1.0, -0.3), dark_m)
 			ball(body, 0.12, Vector3(0.0, 1.45, -0.3), mat(Color(0.9, 0.2, 0.1), 0.2, 0.5, 0.6), 8)
 			out["muzzle"] = marker(body, Vector3(0, 1.0, 0.5))
+		"sniper":
+			# Change #44: a soldier with a long rifle and a small scope.
+			ok = model(body, "chars/character-soldier.glb", 1.75, Vector3.ZERO, 0.0, tc, true)
+			box(body, Vector3(0.1, 0.12, 1.2), Vector3(0.3, 1.0, 0.2), dark_m)
+			box(body, Vector3(0.12, 0.12, 0.25), Vector3(0.3, 1.15, 0.1), steel_m)
+			out["muzzle"] = marker(body, Vector3(0.3, 1.0, 0.8))
 		"scout":
 			ok = model(body, "chars/character-soldier.glb", 1.3, Vector3.ZERO, 0.0, tc, true)
 		"buggy":

@@ -45,6 +45,10 @@ const UNITS := {
 	"mortar": {"name": "Mortar Crawler", "cost": 700, "time": 10.0, "hp": 90, "speed": 4.0, "range": 46.0, "minrange": 12.0,
 		"sight": 12.0, "dmg": 55.0, "rof": 5.0, "weapon": "mortar", "armor": "vehicle", "radius": 1.3, "from": "factory",
 		"hint": "outranges everything, needs a spotter, blind up close. Beaten by fast raiders and anything that reaches it"},
+	# Change #44 sniper: long reach, one heavy shot per few seconds, only hurts infantry, must stand still to aim.
+	"sniper": {"name": "Sniper", "cost": 300, "time": 8.0, "hp": 40, "speed": 3.5, "range": 34.0, "minrange": 6.0,
+		"sight": 36.0, "dmg": 120.0, "rof": 3.5, "weapon": "sniper", "armor": "infantry", "radius": 0.5, "from": "barracks",
+		"hint": "kills infantry at long range, helpless up close, vehicles shrug it off"},
 	# Change #42 suicide bomber: cheap, fragile, runs at the nearest enemy and blows up on contact or when killed.
 	# Its blast hits EVERY unit and building near it (friend and foe), like the mortar splash.
 	"bomber": {"name": "Suicide Bomber", "cost": 120, "time": 4.0, "hp": 30, "speed": 7.0, "range": 0.0, "sight": 16.0,
@@ -72,7 +76,7 @@ const POPUP_RISE_TIME := 0.5
 const POPUP_HIDE_AFTER := 5.0
 
 const BUILD_ORDER := ["power", "refinery", "barracks", "factory", "turret", "popup"]
-const UNIT_ORDER := ["trooper", "rocket", "scout", "airscout", "sensor", "buggy", "tank", "mortar", "bomber", "harvester"]
+const UNIT_ORDER := ["trooper", "rocket", "scout", "airscout", "sensor", "buggy", "tank", "mortar", "bomber", "sniper", "harvester"]
 
 ## Damage multiplier by weapon, then by armor: rifles shred infantry, rockets crack armor.
 const DAMAGE := {
@@ -80,6 +84,8 @@ const DAMAGE := {
 	"shell": {"infantry": 0.45, "vehicle": 1.0, "building": 0.8},
 	"mortar": {"infantry": 1.0, "vehicle": 0.7, "building": 0.9},
 	"rocket": {"infantry": 0.3, "vehicle": 1.25, "building": 1.0},
+	# Change #44: sniper rifle, a heavy shot that barely scratches armour or buildings.
+	"sniper": {"infantry": 1.0, "vehicle": 0.1, "building": 0.05},
 }
 
 ## Change #15: mortar shell splash radius (full damage at the centre, 40% at the edge) and arc height.

@@ -84,7 +84,7 @@ func fire(weapon: String, from: Vector3, target, dmg: float, shooter) -> void:
 	var team: int = shooter.team if is_instance_valid(shooter) else -1
 	var aim: Vector3 = target.center() + Vector3(randf_range(-0.3, 0.3), randf_range(-0.2, 0.2), randf_range(-0.3, 0.3))
 	match weapon:
-		"bullet":
+		"bullet", "sniper":
 			_flash(from, 0.35)
 			G.sfx.play("gun", from, -6.0)
 			_tracer(from, aim)

@@ -1004,6 +1004,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "scout":
 		_scout_test()
 		return
+	if test_mode == "sniper":
+		_sniper_test()
+		return
 	if test_mode == "bomber":
 		_bomber_test()
 		return
@@ -1295,6 +1298,35 @@ func _airscout_test() -> void:
 	var ns: int = _scn["vs"].size()
 	var ok: bool = na > ns and fled_armed and ignored_unarmed and a.flying
 	print("AIRSCOUT %s cells_air=%d cells_ground=%d fled_armed=%s ignored_unarmed=%s hp=%.0f" % ["PASS" if ok else "FAIL", na, ns, fled_armed, ignored_unarmed, a.hp])
+	get_tree().quit()
+
+
+## SHARDFALL_TEST=sniper (change #44): a sniper 30 m from an enemy trooper (out of the trooper's 11 m reach) kills it
+## while staying alive. A direct sniper hit on a tank removes only a small part of its health.
+func _sniper_test() -> void:
+	if _scn.is_empty():
+		var base = G.nearest_building(G.PLAYER, "", Vector3(18.0, 0.0, 153.0))
+		var bp: Vector3 = base.position if base != null else Vector3(18.0, 0.0, 153.0)
+		var c: Vector3 = bp + Vector3(24.0, 0.0, -10.0)
+		var s = spawn_unit("sniper", G.PLAYER, c)
+		var e = spawn_unit("trooper", G.ENEMY, c + Vector3(30.0, 0.0, 0.0))
+		var tank = spawn_unit("tank", G.ENEMY, c + Vector3(0.0, 0.0, 80.0))
+		var before: float = tank.hp
+		tank.take_damage(120.0, "sniper", s)
+		_scn = {"s": s, "e": e, "t0": G.time, "last_d": 30.0, "tank_drop": before - tank.hp, "tank_max": tank.max_hp}
+		print("SNIPER start tank_hit=%.1f of %.0f" % [before - tank.hp, tank.max_hp])
+		return
+	var s = _scn["s"]
+	var e = _scn["e"]
+	var e_alive: bool = is_instance_valid(e) and e.alive
+	if e_alive and is_instance_valid(s) and s.alive:
+		_scn["last_d"] = e.edge_dist(s.position)
+	if e_alive and G.time - _scn["t0"] < 25.0:
+		return
+	var killed: bool = not e_alive
+	var s_alive: bool = is_instance_valid(s) and s.alive
+	var ok: bool = killed and s_alive and _scn["last_d"] > 11.0 and _scn["tank_drop"] <= 0.15 * _scn["tank_max"]
+	print("SNIPER %s trooper_killed=%s sniper_alive=%s shot_range=%.1f tank_drop=%.1f" % ["PASS" if ok else "FAIL", killed, s_alive, _scn["last_d"], _scn["tank_drop"]])
 	get_tree().quit()
 
 
