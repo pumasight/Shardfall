@@ -410,6 +410,12 @@ static func build_building(root: Node3D, kind: String, tc: Color) -> Dictionary:
 			ok = model(root, "space/buildingCorner.obj", 5.4, Vector3.ZERO, 0.0, tc)
 		"factory":
 			ok = model(root, "space/buildingOpen.obj", 7.4, Vector3(0, 0, -0.4), 0.0, tc)
+		"bunker":
+			ok = model(root, "td/tower-round-bottom-a.glb", 2.8, Vector3.ZERO)
+			var bhead := marker(root, Vector3(0, 1.2, 0))
+			model(bhead, "td/weapon-cannon.glb", 1.4, Vector3.ZERO, 0.0, tc)
+			out["head"] = bhead
+			out["muzzle"] = marker(bhead, Vector3(0, 0.5, 1.0))
 		"popup":
 			ok = model(root, "td/tower-round-bottom-a.glb", 2.4, Vector3.ZERO)
 			var phead := marker(root, Vector3(0, 1.4, 0))

@@ -605,6 +605,8 @@ func spawn_unit(kind: String, team: int, at: Vector3, rally = null):
 func spawn_building(kind: String, team: int, c0: Vector2i, instant: bool):
 	var b = BuildingScript.new()
 	b.init(kind, team, c0, instant)
+	if kind == "bunker":
+		G.claim_bunker(team)
 	if not instant:
 		G.feat_use(kind)
 	add_child(b)
@@ -1308,6 +1310,9 @@ func _test_tick(delta: float) -> void:
 		return
 	if test_mode == "popup":
 		_popup_test()
+		return
+	if test_mode == "bunker":
+		_bunker_test()
 		return
 	if test_mode == "ranged":
 		_ranged_test()
@@ -3006,3 +3011,45 @@ func _canopy_test() -> void:
 	var ok: bool = seen_open and not seen_canopy and ground_sees and share > 0.55 and share < 0.8 and picked_canopy == 0
 	print("CANOPY %s share=%.2f aerial_sees_open=%s aerial_sees_canopy=%s ground_sees_canopy=%s scout_canopy_picks=%d" % ["PASS" if ok else "FAIL", share, seen_open, seen_canopy, ground_sees, picked_canopy])
 	get_tree().quit()
+
+
+## Change #55 step 1, SHARDFALL_TEST=bunker: one bunker per phase per side. A second one in the same phase is
+## refused (even after the first dies), the slot frees in the next phase, and an unused slot does not carry over.
+func _bunker_test() -> void:
+	if not _scn.is_empty():
+		return
+	_scn = {"done": true}
+	G.time = 10.0
+	var P := G.PLAYER
+	spawn_building("barracks", P, _quiet_cell(Vector2i(3, 3)), true)
+	var ok := {}
+	ok["first"] = G.can_build(P, "bunker")
+	var b1 = spawn_building("bunker", P, _quiet_cell(Vector2i(2, 2)), true)
+	ok["second_same_phase_refused"] = not G.can_build(P, "bunker")
+	b1.die()
+	ok["still_refused_after_death"] = not G.can_build(P, "bunker")
+	G.time = 320.0   # phase 1 (Midgame) with the default 15 min par
+	ok["phase1_allowed"] = G.can_build(P, "bunker")
+	spawn_building("bunker", P, _quiet_cell(Vector2i(2, 2)), true)
+	ok["phase1_second_refused"] = not G.can_build(P, "bunker")
+	# Phase 2 (Endgame): the phase-2 slot is still one slot, and the unused enemy slots did not carry over.
+	G.time = 650.0
+	ok["phase2_allowed"] = G.can_build(P, "bunker")
+	spawn_building("bunker", P, _quiet_cell(Vector2i(2, 2)), true)
+	ok["phase2_second_refused"] = not G.can_build(P, "bunker")
+	ok["no_carry_over"] = G.bunker_free(G.ENEMY) and not G.bunker_used[G.ENEMY][0]
+	ok["feature_on"] = G.Features.on("bunkers")
+	var all_ok := true
+	for k in ok:
+		all_ok = all_ok and bool(ok[k])
+	print("BUNKER %s %s" % ["PASS" if all_ok else "FAIL", ok])
+	get_tree().quit()
+
+
+func _quiet_cell(size: Vector2i) -> Vector2i:
+	var base: Vector2i = G.cell_of(Vector3(110.0, 0.0, 150.0))
+	for dz in range(0, 60, 4):
+		for dx in range(0, 60, 4):
+			if G.area_free(base + Vector2i(dx, dz), size):
+				return base + Vector2i(dx, dz)
+	return base

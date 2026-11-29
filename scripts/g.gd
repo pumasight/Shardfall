@@ -74,6 +74,10 @@ const BUILDINGS := {
 		"range": 18.0, "dmg": 30.0, "rof": 1.3, "weapon": "shell"},
 	# Job change #38: hidden until an enemy walks inside its range, then pops up (0.5 s) and fires.
 	# Retracts after POPUP_HIDE_AFTER seconds with nobody near. Cheap, short range, fragile.
+	# Change #55: a bunker is a cheap-ish gun on a road; limited to one per phase per side.
+	"bunker": {"name": "Bunker", "cost": 350, "time": 9.0, "hp": 600, "size": Vector2i(2, 2), "power": -15, "req": "barracks", "sight": 18.0,
+		"range": 16.0, "dmg": 30.0, "rof": 1.2, "weapon": "shell",
+		"hint": "one per phase per side. Weak to mortars and bombers, short range"},
 	"popup": {"name": "Popup Turret", "cost": 400, "time": 6.0, "hp": 320, "size": Vector2i(2, 2), "power": -15, "req": "barracks", "sight": 14.0,
 		"range": 15.0, "dmg": 40.0, "rof": 1.0, "weapon": "bullet", "popup": true,
 		"hint": "hidden until enemies come close, great against rushes. Out-ranged by mortars and rockets, and a sensor can spot it"},
@@ -144,6 +148,8 @@ var ieds: Array = []   # change #43: planted IEDs (armed, not yet triggered)
 ## Squads per team (Job change #35). Each entry is a squad.gd object.
 const SquadScript = preload("res://scripts/squad.gd")
 const Features = preload("res://scripts/features.gd")
+const Bunkers = preload("res://scripts/bunkers.gd")
+const LevelsData = preload("res://scripts/levels.gd")
 const Scoreboard = preload("res://scripts/scoreboard.gd")
 var squads: Array = [[], []]
 ## Staff per team (Job change #35 session B): Operations proposals. Created in main.gd _ready.
@@ -194,6 +200,7 @@ func reset() -> void:
 	Features.snapshot()
 	earned = [0, 0]
 	queues = [{"barracks": [], "factory": []}, {"barracks": [], "factory": []}]
+	bunker_used = [[false, false, false], [false, false, false]]
 	progress = [{"barracks": 0.0, "factory": 0.0}, {"barracks": 0.0, "factory": 0.0}]
 	game_over = false
 	time = 0.0
@@ -532,10 +539,29 @@ func has_power(team: int) -> bool:
 func can_build(team: int, kind: String) -> bool:
 	if not Features.kind_on(kind):
 		return false
+	if kind == "bunker" and not bunker_free(team):
+		return false
 	if count_buildings(team, "hq") == 0:
 		return false
 	var req: String = BUILDINGS[kind]["req"]
 	return req == "" or count_buildings(team, req) > 0
+
+
+# Change #55: one bunker slot per phase per side. Used slots stay used when the bunker dies.
+var bunker_used := [[false, false, false], [false, false, false]]
+
+
+func bunker_phase() -> int:
+	var par: float = float(LevelsData.get_level(LevelsData.chosen).get("par_minutes", Bunkers.DEFAULT_PAR_MIN))
+	return Bunkers.phase_at(time, par)
+
+
+func bunker_free(team: int) -> bool:
+	return not bunker_used[team][bunker_phase()]
+
+
+func claim_bunker(team: int) -> void:
+	bunker_used[team][bunker_phase()] = true
 
 
 func can_train(team: int, kind: String) -> bool:
