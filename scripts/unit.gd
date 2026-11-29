@@ -39,6 +39,7 @@ var repath_t := 0.0
 var think_t := 0.0
 var stuck_t := 0.0
 var blocked_t := 0.0
+var lure_unseen := 0.0   # change #46: seconds a chased lure has been out of sight
 var back_t := 0.0
 var last_pos := Vector3.ZERO
 var moving := false
@@ -325,11 +326,23 @@ func _think() -> void:
 		var hb = _home_base()
 		if hb != null and position.distance_to(hb.position) <= 9.0:
 			hp = minf(max_hp, hp + max_hp * REPAIR_RATE * 0.25)
-	if target != null and (not is_instance_valid(target) or not target.alive or not _can_see(target)):
+	# Change #46 lure leash: a lure keeps being chased for G.LURE_LEASH seconds after it drops out of sight.
+	var lost: bool = target != null and (not is_instance_valid(target) or not target.alive or not _can_see(target))
+	if target != null and is_instance_valid(target) and target.alive and target.kind == "lure":
+		lure_unseen = lure_unseen + 0.25 if lost else 0.0
+		lost = lost and lure_unseen >= G.LURE_LEASH
+	if lost:
 		target = null
+		lure_unseen = 0.0
 		if order == "attack":
 			order = "idle"
 			guard = position
+	# Change #46 lure: an AI fighter that can see a lure switches to it, even while it has another target.
+	if weapon != "" and team != G.PLAYER and (order == "idle" or order == "amove") \
+			and (target == null or target.kind != "lure"):
+		var lu = G.lure_in_sight(self)
+		if lu != null:
+			target = lu
 	if weapon != "" and target == null and (order == "idle" or order == "amove"):
 		# Change #13 shared vision: player units also pick up enemies that any friendly eye sees, out to SHARED_REACH.
 		var reach := sight_now()

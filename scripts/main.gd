@@ -1007,6 +1007,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "sniper":
 		_sniper_test()
 		return
+	if test_mode == "lure":
+		_lure_test()
+		return
 	if test_mode == "bomber":
 		_bomber_test()
 		return
@@ -1298,6 +1301,28 @@ func _airscout_test() -> void:
 	var ns: int = _scn["vs"].size()
 	var ok: bool = na > ns and fled_armed and ignored_unarmed and a.flying
 	print("AIRSCOUT %s cells_air=%d cells_ground=%d fled_armed=%s ignored_unarmed=%s hp=%.0f" % ["PASS" if ok else "FAIL", na, ns, fled_armed, ignored_unarmed, a.hp])
+	get_tree().quit()
+
+
+## SHARDFALL_TEST=lure (change #46): an enemy trooper that can see a lure switches to it, even though a sensor
+## (another target) stands closer to it. The lure is unarmed. PASS if the trooper's first target is the lure.
+func _lure_test() -> void:
+	if _scn.is_empty():
+		var c := Vector3(60.0, 0.0, 60.0)
+		var lure = spawn_unit("lure", G.PLAYER, c + Vector3(12.0, 0.0, 0.0))
+		spawn_unit("sensor", G.PLAYER, c + Vector3(0.0, 0.0, -8.0))
+		var e = spawn_unit("trooper", G.ENEMY, c)
+		var unarmed: bool = lure.weapon == "" and G.UNITS["lure"]["dmg"] == 0.0
+		_scn = {"lure": lure, "e": e, "first": "", "t0": G.time, "unarmed": unarmed}
+		print("LURE start")
+		return
+	var e = _scn["e"]
+	if _scn["first"] == "" and is_instance_valid(e) and e.target != null:
+		_scn["first"] = "lure" if e.target == _scn["lure"] else "other"
+	if _scn["first"] == "" and G.time - _scn["t0"] < 3.0:
+		return
+	var ok: bool = _scn["first"] == "lure" and _scn["unarmed"]
+	print("LURE %s first_target=%s lure_unarmed=%s" % ["PASS" if ok else "FAIL", _scn["first"], _scn["unarmed"]])
 	get_tree().quit()
 
 

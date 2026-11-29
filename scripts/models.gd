@@ -353,6 +353,10 @@ static func build_unit(root: Node3D, kind: String, tc: Color) -> Dictionary:
 			box(body, Vector3(0.1, 0.12, 1.2), Vector3(0.3, 1.0, 0.2), dark_m)
 			box(body, Vector3(0.12, 0.12, 0.25), Vector3(0.3, 1.15, 0.1), steel_m)
 			out["muzzle"] = marker(body, Vector3(0.3, 1.0, 0.8))
+		"lure":
+			# Change #46: a light soldier with a bright beacon on a pole, so the owner can tell it apart.
+			ok = model(body, "chars/character-soldier.glb", 1.3, Vector3.ZERO, 0.0, tc, true)
+			ball(body, 0.14, Vector3(0.0, 1.5, 0.0), mat(Color(1.0, 0.85, 0.2), 0.2, 0.5, 0.6), 8)
 		"scout":
 			ok = model(body, "chars/character-soldier.glb", 1.3, Vector3.ZERO, 0.0, tc, true)
 		"buggy":

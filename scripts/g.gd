@@ -49,6 +49,10 @@ const UNITS := {
 	"sniper": {"name": "Sniper", "cost": 300, "time": 8.0, "hp": 40, "speed": 3.5, "range": 34.0, "minrange": 6.0,
 		"sight": 36.0, "dmg": 120.0, "rof": 3.5, "weapon": "sniper", "armor": "infantry", "radius": 0.5, "from": "barracks",
 		"hint": "kills infantry at long range, helpless up close, vehicles shrug it off"},
+	# Change #46 lure: a cheap, fast, unarmed decoy. Enemy fighters that can see it drop their target and chase it.
+	"lure": {"name": "Lure", "cost": 80, "time": 3.0, "hp": 40, "speed": 9.0, "range": 0.0, "sight": 12.0,
+		"dmg": 0.0, "rof": 1.0, "weapon": "", "armor": "infantry", "radius": 0.5, "from": "barracks",
+		"hint": "bait: enemies chase it, lead them into a trap"},
 	# Change #42 suicide bomber: cheap, fragile, runs at the nearest enemy and blows up on contact or when killed.
 	# Its blast hits EVERY unit and building near it (friend and foe), like the mortar splash.
 	"bomber": {"name": "Suicide Bomber", "cost": 120, "time": 4.0, "hp": 30, "speed": 7.0, "range": 0.0, "sight": 16.0,
@@ -76,7 +80,7 @@ const POPUP_RISE_TIME := 0.5
 const POPUP_HIDE_AFTER := 5.0
 
 const BUILD_ORDER := ["power", "refinery", "barracks", "factory", "turret", "popup"]
-const UNIT_ORDER := ["trooper", "rocket", "scout", "airscout", "sensor", "buggy", "tank", "mortar", "bomber", "sniper", "harvester"]
+const UNIT_ORDER := ["trooper", "rocket", "scout", "airscout", "sensor", "buggy", "tank", "mortar", "bomber", "sniper", "lure", "harvester"]
 
 ## Damage multiplier by weapon, then by armor: rifles shred infantry, rockets crack armor.
 const DAMAGE := {
@@ -101,6 +105,8 @@ const IED_MAX := 6
 const IedScript := preload("res://scripts/ied.gd")
 ## Scouts are small and quiet: enemy units only notice them inside this distance (change #20).
 const SCOUT_STEALTH := 7.0
+## Change #46 lure: seconds an AI fighter keeps chasing a lure it can no longer see.
+const LURE_LEASH := 15.0
 ## Change #13: a player unit with a weapon also picks targets that any friendly eye can see, up to this range.
 const SHARED_REACH := 24.0
 ## Change #13: a deployed sensor (key V) sees this many times farther, and cannot move.
@@ -369,6 +375,22 @@ func find_enemy(team: int, p: Vector3, r: float, need_seen: bool):
 		if d <= r and d < bd:
 			bd = d
 			best = b
+	return best
+
+
+## Change #46 lure: the nearest enemy lure that unit `u` can see with its own eyes, or null.
+func lure_in_sight(u):
+	if not Features.on("lure"):
+		return null
+	var best = null
+	var bd := INF
+	for v in units_near(u.position, u.sight_now() + 2.0):
+		if v.team == u.team or not v.alive or v.kind != "lure":
+			continue
+		var d: float = v.edge_dist(u.position)
+		if d <= u.sight_now() and d < bd:
+			bd = d
+			best = v
 	return best
 
 
