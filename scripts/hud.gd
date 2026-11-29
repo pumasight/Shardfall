@@ -32,6 +32,7 @@ var sel_lbl: Label
 var msgs: VBoxContainer
 var minimap
 var help_panel: PanelContainer
+var features_panel: PanelContainer
 var level_panel: PanelContainer   # level select, see _build_level_panel()
 var help_t := 25.0
 var hint_panel: PanelContainer   # campaign hint pop-up, created on first use
@@ -258,6 +259,7 @@ func _build_level_panel() -> void:
 	var box := VBoxContainer.new()
 	level_panel.add_child(box)
 	box.add_child(_label("Choose a mission (M to close)", 18, Color(1.0, 0.95, 0.7)))
+	box.add_child(_label(G.Features.notes_line() + "  (F4: features)", 12, Color(0.7, 0.8, 0.9)))
 	var entries := [[0, "Sandbox", "Skirmish map with everything unlocked."]]
 	var ids: Array = LevelsScript.ids()
 	ids.sort()
@@ -274,6 +276,45 @@ func _build_level_panel() -> void:
 	add_child(level_panel)
 	level_panel.visible = not LevelsScript.chosen_set \
 		and OS.get_environment("SHARDFALL_TEST") == "" and OS.get_environment("SHARDFALL_LEVEL") == ""
+
+
+## Features screen (F4): one row per feature with Auto / Force on / Force off. Changes apply from the next game.
+func toggle_features_panel() -> void:
+	if features_panel != null:
+		features_panel.queue_free()
+		features_panel = null
+		return
+	features_panel = PanelContainer.new()
+	features_panel.anchor_left = 0.5
+	features_panel.anchor_right = 0.5
+	features_panel.offset_left = -330
+	features_panel.offset_right = 330
+	features_panel.offset_top = 80
+	features_panel.add_theme_stylebox_override("panel", _style(Color(0.08, 0.1, 0.14, 0.96)))
+	var box := VBoxContainer.new()
+	features_panel.add_child(box)
+	box.add_child(_label("Features (F4 closes). Changes apply from the next game.", 16, Color(1.0, 0.95, 0.7)))
+	box.add_child(_label(G.Features.notes_line(), 13, Color(0.7, 0.8, 0.9)))
+	for r in G.Features.rows():
+		var row := HBoxContainer.new()
+		var txt := "%s - %s%s" % [r["name"], r["state"].to_upper(), " (switched off by steward)" if r["disabled"] and r["state"] == "auto" else ""]
+		var lb := _label(txt, 13, Color.WHITE)
+		lb.custom_minimum_size = Vector2(300, 0)
+		lb.tooltip_text = "Last game: %s. %s" % [r["verdict"], r["why"]]
+		row.add_child(lb)
+		for st in ["auto", "on", "off"]:
+			var b := _button()
+			b.text = {"auto": "Auto", "on": "Force on", "off": "Force off"}[st]
+			b.pressed.connect(_set_feature.bind(r["id"], st))
+			row.add_child(b)
+		box.add_child(row)
+	add_child(features_panel)
+
+
+func _set_feature(id: String, st: String) -> void:
+	G.Features.set_state(id, st)
+	toggle_features_panel()
+	toggle_features_panel()
 
 
 func toggle_level_panel() -> void:
@@ -305,13 +346,18 @@ func show_end(win: bool, details: String) -> void:
 
 ## Campaign levels show only what their data unlocks (scripts/levels.gd). Skirmish (no level) shows everything.
 func _apply_unlocks() -> void:
+	# Feature switches (Job change #53): a switched-off feature has no button.
+	for k in build_btns:
+		build_btns[k].visible = G.Features.kind_on(k)
+	for k in unit_btns:
+		unit_btns[k].visible = G.Features.kind_on(k)
 	if main.level.is_empty():
 		return
 	var unlocks: Array = main.level.get("unlocks", [])
 	for k in build_btns:
-		build_btns[k].visible = k in unlocks
+		build_btns[k].visible = k in unlocks and G.Features.kind_on(k)
 	for k in unit_btns:
-		unit_btns[k].visible = k in unlocks
+		unit_btns[k].visible = k in unlocks and G.Features.kind_on(k)
 
 
 func _train(k: String) -> void:

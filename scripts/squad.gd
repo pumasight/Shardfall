@@ -186,8 +186,9 @@ func _cover_think() -> void:
 
 ## Give the squad a standing role (Job change #41). A role replaces a defend duty.
 func set_role(r: String, anchor = null) -> void:
-	if not ROLES.has(r):
+	if not ROLES.has(r) or not G.Features.on("squad_roles"):
 		return
+	G.feat_used["squad_roles"] = G.feat_used.get("squad_roles", 0) + 1
 	role = r
 	role_anchor = anchor
 	role_state = ""

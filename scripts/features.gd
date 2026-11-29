@@ -1,0 +1,186 @@
+# Shardfall - GPL-3.0-or-later
+extends RefCounted
+## Feature switches + the "steward" (Job change #53).
+## Every optional feature is listed in REGISTRY. Code asks `Features.on("air_scout")`; off = the feature behaves as if
+## it did not exist (not buildable, not trained). All are ON by default.
+## The steward reads simple numbers after each finished game and may switch a feature off, but only after the SAME bad
+## verdict in STREAK games in a row, never during a running game, and never against the player's FORCE ON.
+## It judges from numbers, not from fun: reasons say "numbers suggest...". Tim still plays and decides.
+## Files (all in `dir`): features.json (player states + disables, editable by hand), telemetry.json, steward-log.md.
+
+const STREAK := 3               # same bad verdict in this many games before a disable
+const DOMINANT_SHARE := 0.35    # one feature causing more than this share of all losses = DETRACTS
+const MIN_LOSSES := 8           # ignore the share test in games with fewer losses than this
+const KEEP_GAMES := 20          # telemetry history length
+
+## id -> name + what it switches. "kinds" are unit/building kinds in G.UNITS / G.BUILDINGS that need the feature.
+const REGISTRY := {
+	"popup_weapons": {"name": "Popup turret (#38)", "kinds": ["popup"]},
+	"air_scout": {"name": "Air scout (#40)", "kinds": ["airscout"]},
+	"squad_roles": {"name": "Squad roles (#41)", "kinds": []},
+	"suicide_bomber": {"name": "Suicide bomber (#42)", "kinds": ["bomber"]},
+	"artillery": {"name": "Mortar crawler (#15)", "kinds": ["mortar"]},
+	"sensor": {"name": "Sensor drone (#13)", "kinds": ["sensor"]},
+}
+
+## Where the files live. Tests point this at a scratch folder.
+static var dir := "user://"
+## States and disables as they were when the current game started (never changes mid-game).
+static var _snap := {}
+static var _snap_loaded := false
+
+
+static func feature_of(kind: String) -> String:
+	for id in REGISTRY:
+		if kind in REGISTRY[id]["kinds"]:
+			return id
+	return ""
+
+
+## True if the feature exists in this game. Unknown ids count as on.
+static func on(id: String) -> bool:
+	if not REGISTRY.has(id):
+		return true
+	if not _snap_loaded:
+		snapshot()
+	var st: String = _snap.get("states", {}).get(id, "auto")
+	if st == "off":
+		return false
+	if st == "on":
+		return true
+	return not _snap.get("disabled", {}).has(id)
+
+
+static func kind_on(kind: String) -> bool:
+	var id := feature_of(kind)
+	return id == "" or on(id)
+
+
+## Call at game start: freezes the switches for the whole game.
+static func snapshot() -> void:
+	_snap = load_state()
+	_snap_loaded = true
+
+
+static func load_state() -> Dictionary:
+	var d := _read(dir + "features.json", {})
+	if not d.has("states"):
+		d["states"] = {}
+	if not d.has("disabled"):
+		d["disabled"] = {}
+	return d
+
+
+static func save_state(d: Dictionary) -> void:
+	_write(dir + "features.json", d)
+
+
+## Player override: "auto", "on" or "off". Applies from the next game.
+static func set_state(id: String, st: String) -> void:
+	var d := load_state()
+	d["states"][id] = st
+	save_state(d)
+
+
+static func state_of(id: String) -> String:
+	return load_state()["states"].get(id, "auto")
+
+
+## One line for the menu: "Steward notes: N features switched off".
+static func notes_line() -> String:
+	var off := 0
+	var d := load_state()
+	for id in REGISTRY:
+		if d["states"].get(id, "auto") == "off" or (d["states"].get(id, "auto") == "auto" and d["disabled"].has(id)):
+			off += 1
+	return "Steward notes: %d feature%s switched off" % [off, "" if off == 1 else "s"]
+
+
+## Plain-English verdict for one feature in one game. rec = {used, loss_caused, loss_total}.
+## Returns {"v": "adds"|"neutral"|"detracts", "why": String}.
+static func verdict(rec: Dictionary) -> Dictionary:
+	var used: int = rec.get("used", 0)
+	var caused: int = rec.get("loss_caused", 0)
+	var total: int = rec.get("loss_total", 0)
+	if used == 0 and caused == 0:
+		return {"v": "neutral", "why": "never used in this game"}
+	if total >= MIN_LOSSES and float(caused) / float(total) > DOMINANT_SHARE:
+		return {"v": "detracts", "why": "numbers suggest it caused %d%% of all losses (%d of %d)" % [int(100.0 * caused / total), caused, total]}
+	return {"v": "adds", "why": "used %d times, %d of %d losses" % [used, caused, total]}
+
+
+## Add one finished game. games_rec = {feature_id: {used, loss_caused, loss_total}}.
+## Appends to telemetry, then runs the steward. Returns the list of ids switched off by this call.
+static func record_game(games_rec: Dictionary, date: String) -> Array:
+	var tel: Array = _read(dir + "telemetry.json", {"games": []}).get("games", [])
+	var row := {}
+	for id in REGISTRY:
+		row[id] = verdict(games_rec.get(id, {}))
+	tel.append(row)
+	while tel.size() > KEEP_GAMES:
+		tel.pop_front()
+	_write(dir + "telemetry.json", {"games": tel})
+	return steward(tel, date)
+
+
+## The steward: a feature in AUTO state with the same DETRACTS verdict in the last STREAK games gets disabled.
+static func steward(tel: Array, date: String) -> Array:
+	var d := load_state()
+	var done := []
+	if tel.size() < STREAK:
+		return done
+	for id in REGISTRY:
+		if d["states"].get(id, "auto") != "auto" or d["disabled"].has(id):
+			continue
+		var bad := true
+		var why := ""
+		for i in range(tel.size() - STREAK, tel.size()):
+			var v: Dictionary = tel[i].get(id, {"v": "neutral"})
+			if v["v"] != "detracts":
+				bad = false
+				break
+			why = v.get("why", "")
+		if bad:
+			d["disabled"][id] = {"date": date, "reason": why, "games": STREAK}
+			done.append(id)
+			_log("## %s - %s switched off\nReason: %s in each of the last %d games.\nUndo: set it to FORCE ON in the Features screen (F4) or edit features.json.\n" \
+				% [date, REGISTRY[id]["name"], why, STREAK])
+	if not done.is_empty():
+		save_state(d)
+	return done
+
+
+## For the Features screen: id, name, state, last verdict text, disabled reason.
+static func rows() -> Array:
+	var d := load_state()
+	var tel: Array = _read(dir + "telemetry.json", {"games": []}).get("games", [])
+	var out := []
+	for id in REGISTRY:
+		var last: Dictionary = tel[-1].get(id, {}) if not tel.is_empty() else {}
+		var dis: Dictionary = d["disabled"].get(id, {})
+		out.append({"id": id, "name": REGISTRY[id]["name"], "state": d["states"].get(id, "auto"),
+			"verdict": last.get("v", "no data"), "why": dis.get("reason", last.get("why", "")), "disabled": not dis.is_empty()})
+	return out
+
+
+static func _log(text: String) -> void:
+	var p := dir + "steward-log.md"
+	var old := ""
+	if FileAccess.file_exists(p):
+		old = FileAccess.get_file_as_string(p)
+	var f := FileAccess.open(p, FileAccess.WRITE)
+	if f != null:
+		f.store_string(old + text + "\n")
+
+
+static func _read(path: String, fallback: Dictionary) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return fallback.duplicate(true)
+	var v = JSON.parse_string(FileAccess.get_file_as_string(path))
+	return v if v is Dictionary else fallback.duplicate(true)
+
+
+static func _write(path: String, d: Dictionary) -> void:
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(d, "  "))

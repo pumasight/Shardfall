@@ -66,6 +66,8 @@ func take_damage(amount: float, weapon: String, attacker) -> void:
 		_on_damaged(attacker)
 		G.notify_attacked(self, attacker)
 	if hp <= 0.0:
+		if is_instance_valid(attacker) and "kind" in attacker:
+			G.feat_kill(attacker.kind)
 		die()
 
 

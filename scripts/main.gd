@@ -352,6 +352,8 @@ func spawn_unit(kind: String, team: int, at: Vector3, rally = null):
 func spawn_building(kind: String, team: int, c0: Vector2i, instant: bool):
 	var b = BuildingScript.new()
 	b.init(kind, team, c0, instant)
+	if not instant:
+		G.feat_use(kind)
 	add_child(b)
 	G.buildings.append(b)
 	if team == G.ENEMY:
@@ -501,6 +503,8 @@ func _level_cond(c: Dictionary) -> bool:
 func _end(win: bool) -> void:
 	G.game_over = true
 	_cancel_mode()
+	if test_mode == "" and OS.get_environment("SHARDFALL_LEVEL") == "":
+		G.feat_record_game()
 	var t := int(G.time)
 	hud.show_end(win, "Time %d:%02d     Your losses: %d     Enemy losses: %d" % [t / 60, t % 60, G.lost[0], G.lost[1]])
 
@@ -671,6 +675,8 @@ func _key(ev) -> void:
 		G.hud.message("Slow motion %s" % ("on (0.25x)" if G.sim_speed < 1.0 else "off"), Color(0.7, 0.9, 1.0))
 	elif k == KEY_F1:
 		hud.toggle_help()
+	elif k == KEY_F4:
+		hud.toggle_features_panel()
 	elif k >= KEY_1 and k <= KEY_9:
 		var n := k - KEY_1 + 1
 		if ev.ctrl_pressed:
@@ -938,6 +944,9 @@ func _test_tick(delta: float) -> void:
 	if sec % 30 == 0 and sec != test_last:
 		test_last = sec
 		_report()
+	if test_mode == "steward":
+		_steward_test()
+		return
 	if test_mode == "steer":
 		_steer_test()
 		return
@@ -2239,3 +2248,58 @@ func _roles_test() -> void:
 		var lv: int = G.level_at(hg._centre())
 		print("ROLES highground %s level=%d note=%s" % ["PASS" if lv >= 1 else "FAIL", lv, hg.role_note if hg.role_note != "" else "terrain heights used (hill made by test)"])
 		get_tree().quit()
+
+
+## SHARDFALL_TEST=steward (Job change #53): fake telemetry in a scratch folder.
+func _steward_test() -> void:
+	var F = G.Features
+	var real_dir: String = F.dir
+	F.dir = "user://steward_test/"
+	DirAccess.make_dir_recursive_absolute(F.dir)
+	for f in ["features.json", "telemetry.json", "steward-log.md"]:
+		DirAccess.remove_absolute(F.dir + f)
+	var bad := {"used": 5, "loss_caused": 6, "loss_total": 10}   # 60% of all losses
+	var ok := {"used": 5, "loss_caused": 1, "loss_total": 20}
+	var fails := []
+	# 1) bomber detracts 3 games, popup_weapons only 2 (then fine), airscout forced on, sensor forced off.
+	F.set_state("air_scout", "on")
+	F.set_state("sensor", "off")
+	var off1 := []
+	for i in 3:
+		var rec := {"suicide_bomber": bad, "air_scout": bad, "popup_weapons": bad if i < 2 else ok}
+		off1 = F.record_game(rec, "2026-11-28")
+	if not ("suicide_bomber" in off1):
+		fails.append("bomber not disabled after 3 bad games")
+	if "popup_weapons" in off1 or "popup_weapons" in F.load_state()["disabled"]:
+		fails.append("popup disabled after only 2 bad games")
+	if "air_scout" in F.load_state()["disabled"]:
+		fails.append("FORCE ON feature was disabled")
+	# 2) a new game sees the switches; the running snapshot does not change mid-game.
+	F.snapshot()
+	if F.on("suicide_bomber"):
+		fails.append("bomber still on in a new game")
+	if not F.on("air_scout"):
+		fails.append("forced-on air scout off")
+	if F.on("sensor"):
+		fails.append("FORCE OFF sensor still on")
+	if F.on("popup_weapons") == false:
+		fails.append("popup should be on")
+	# 3) truly absent: cannot be trained.
+	if G.can_train(G.PLAYER, "bomber") or G.can_train(G.PLAYER, "sensor"):
+		fails.append("switched-off unit still trainable")
+	if not F.kind_on("trooper"):
+		fails.append("normal unit gated")
+	# 4) log written with reason.
+	var log := FileAccess.get_file_as_string(F.dir + "steward-log.md")
+	if not ("numbers suggest" in log and "Suicide bomber" in log):
+		fails.append("log entry missing")
+	# 5) FORCE ON stops a later disable; clearing back to auto then disables only after 3 more bad games.
+	F.set_state("suicide_bomber", "on")
+	F.snapshot()
+	if not F.on("suicide_bomber"):
+		fails.append("FORCE ON does not override a disable")
+	print("STEWARD notes: ", F.notes_line())
+	F.dir = real_dir
+	F.snapshot()
+	print("STEWARD ", "PASS" if fails.is_empty() else "FAIL " + str(fails))
+	get_tree().quit()

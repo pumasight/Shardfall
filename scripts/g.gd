@@ -124,6 +124,7 @@ var units: Array = []
 var buildings: Array = []
 ## Squads per team (Job change #35). Each entry is a squad.gd object.
 const SquadScript = preload("res://scripts/squad.gd")
+const Features = preload("res://scripts/features.gd")
 var squads: Array = [[], []]
 ## Staff per team (Job change #35 session B): Operations proposals. Created in main.gd _ready.
 var staff: Array = [null, null]
@@ -131,6 +132,9 @@ var crystals: Array = []
 var crystal_cells := {}
 var money: Array = [0, 0]
 var lost: Array = [0, 0]
+## Steward telemetry (Job change #53): feature id -> times used / enemy losses it caused this game.
+var feat_used := {}
+var feat_loss := {}
 var earned: Array = [0, 0]  # credits brought in by harvesters (level win checks)
 var queues: Array = []
 var progress: Array = []
@@ -160,6 +164,9 @@ func reset() -> void:
 	_hash.clear()
 	money = [2500, 1500]
 	lost = [0, 0]
+	feat_used = {}
+	feat_loss = {}
+	Features.snapshot()
 	earned = [0, 0]
 	queues = [{"barracks": [], "factory": []}, {"barracks": [], "factory": []}]
 	progress = [{"barracks": 0.0, "factory": 0.0}, {"barracks": 0.0, "factory": 0.0}]
@@ -421,6 +428,8 @@ func has_power(team: int) -> bool:
 
 
 func can_build(team: int, kind: String) -> bool:
+	if not Features.kind_on(kind):
+		return false
 	if count_buildings(team, "hq") == 0:
 		return false
 	var req: String = BUILDINGS[kind]["req"]
@@ -428,6 +437,8 @@ func can_build(team: int, kind: String) -> bool:
 
 
 func can_train(team: int, kind: String) -> bool:
+	if not Features.kind_on(kind):
+		return false
 	if count_buildings(team, UNITS[kind]["from"]) == 0:
 		return false
 	# Change #42: at most BOMB_MAX bombers per team, counting the ones queued.
@@ -440,11 +451,34 @@ func can_train(team: int, kind: String) -> bool:
 	return true
 
 
+## Steward telemetry helpers (Job change #53). `kind` is a unit/building kind; non-feature kinds are ignored.
+func feat_use(kind: String) -> void:
+	var id: String = Features.feature_of(kind)
+	if id != "":
+		feat_used[id] = feat_used.get(id, 0) + 1
+
+
+func feat_kill(attacker_kind: String) -> void:
+	var id: String = Features.feature_of(attacker_kind)
+	if id != "":
+		feat_loss[id] = feat_loss.get(id, 0) + 1
+
+
+## Called once when a real (non-test) game ends: hands the numbers to the steward.
+func feat_record_game() -> Array:
+	var rec := {}
+	var total: int = lost[0] + lost[1]
+	for id in Features.REGISTRY:
+		rec[id] = {"used": feat_used.get(id, 0), "loss_caused": feat_loss.get(id, 0), "loss_total": total}
+	return Features.record_game(rec, Time.get_date_string_from_system())
+
+
 func queue_unit(team: int, kind: String) -> bool:
 	var cost: int = UNITS[kind]["cost"]
 	if not can_train(team, kind) or money[team] < cost:
 		return false
 	money[team] -= cost
+	feat_use(kind)
 	queues[team][UNITS[kind]["from"]].append(kind)
 	return true
 
