@@ -229,6 +229,7 @@ func _make_map() -> void:
 			field_cells.append(G.cell_of(Vector3(f.x, 0, f.y)))
 		var base_cells: Array = [G.cell_of(Vector3(PLAYER_BASE.x, 0, PLAYER_BASE.y)), G.cell_of(Vector3(ENEMY_BASE.x, 0, ENEMY_BASE.y))]
 		G.hills = Hills.make(field_cells, base_cells, rng)
+		Hills.draw(self, G.hills)
 
 
 ## Change #47: SHARDFALL_MAP=forest. Every cell that is not a road or a clearing becomes a solid tree cell.

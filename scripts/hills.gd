@@ -144,3 +144,36 @@ static func _touches(seen: Dictionary, c: Vector2i) -> bool:
 		if seen.has(c + d):
 			return true
 	return false
+
+
+## Change #57 step 2: draw the plateau top (lighter disc) and each ramp cell (amber strip) so the player can see
+## the high ground. Visual only: the levels and solid cells are set by apply(). Flat ground, so no height is drawn.
+static func draw(parent: Node3D, plans: Array) -> void:
+	for p in plans:
+		var disc := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = (RADIUS + 0.5) * G.CELL
+		cm.bottom_radius = cm.top_radius
+		cm.height = 0.02
+		disc.mesh = cm
+		disc.material_override = _mat(Color(0.62, 0.58, 0.42, 0.35))
+		disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		disc.position = G.cell_center(p["hill"]) + Vector3(0, 0.03, 0)
+		parent.add_child(disc)
+		for c in p["ramp"]:
+			var strip := MeshInstance3D.new()
+			var bm := BoxMesh.new()
+			bm.size = Vector3(G.CELL, 0.04, G.CELL)
+			strip.mesh = bm
+			strip.material_override = _mat(Color(0.95, 0.7, 0.2, 0.6))
+			strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			strip.position = G.cell_center(c) + Vector3(0, 0.04, 0)
+			parent.add_child(strip)
+
+
+static func _mat(col: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	return m
