@@ -44,6 +44,7 @@ func _physics_process(delta: float) -> void:
 	_plant_ieds()
 	_bunker()
 	_attack()
+	_spy()
 
 
 ## Change #55 step 3: one bunker per phase on the enemy's route to the player's base. The slot rules
@@ -78,6 +79,29 @@ func _try_bunker(c0: Vector2i, size: Vector2i, cost: int) -> bool:
 	G.money[T] -= cost
 	G.world.spawn_building("bunker", T, c0, false)
 	return true
+
+
+## Change #56 step 2: in the endgame the AI queues its one spy (G.spy_used keeps it to one) and sends it
+## to the player's Command Center. The spy dies on arrival and that is not a loss. The AI does not use a
+## snapshot: it already plans from building positions, so this step only proves the rule works for the AI.
+## TODO: the AI does not hunt a player spy yet.
+func _spy() -> void:
+	var sp = null
+	for u in G.units:
+		if u.team == T and u.kind == "spy" and u.alive:
+			sp = u
+	if sp == null:
+		if G.bunker_phase() == G.Bunkers.PHASES - 1 and randf() < 0.05 and G.can_train(T, "spy"):
+			G.queue_unit(T, "spy")
+		return
+	if G.Spies.arrived(sp, G.PLAYER):
+		sp.die()
+		G.lost[T] -= 1  # a spy spent on purpose is not a loss
+		return
+	if sp.order == "idle":
+		var hq = G.nearest_building(G.PLAYER, "hq", sp.position)
+		if hq != null:
+			G.issue(T, {"type": "move", "units": [sp], "pos": hq.position})
 
 
 ## Change #43: after 5 minutes the enemy plants a few hidden IEDs on the route between the two bases.

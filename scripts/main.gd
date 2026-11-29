@@ -3175,6 +3175,10 @@ func _spy_test() -> void:
 		s.cmd_move(enemy_hq)
 		_scn = {"ok": ok, "s": s, "t0": G.time, "n_enemy": n_enemy}
 		return
+	# Stage 2 (Change #56 step 2): the enemy AI queues its own spy and sends it at the player's base.
+	if _scn.has("ai"):
+		_spy_ai_stage()
+		return
 	var sp = _scn["s"]
 	var sp_gone: bool = not is_instance_valid(sp) or not sp.alive
 	if not sp_gone and G.time - _scn["t0"] < 150.0:
@@ -3182,8 +3186,46 @@ func _spy_test() -> void:
 	var ok: Dictionary = _scn["ok"]
 	ok["reached_snapshot"] = spy_ghosts.size() > 0 and spy_ghosts.size() == _scn["n_enemy"]
 	ok["spy_spent"] = sp_gone
+	_scn["ai"] = {"ok": {}, "stage": 0}
+
+
+## Stage 2 of SHARDFALL_TEST=spy: the AI's own spy. Rolls the AI's queue (5% a tick, so 400 rolls queue one),
+## checks it cannot queue a second, then sends a spy with 9999 HP to the player's Command Center.
+func _spy_ai_stage() -> void:
+	var st: Dictionary = _scn["ai"]
+	var ok: Dictionary = st["ok"]
+	if st["stage"] == 0:
+		G.spy_used[G.ENEMY] = false
+		G.money[G.ENEMY] = 5000
+		for i in 400:
+			ai._spy()
+			if G.spy_used[G.ENEMY]:
+				break
+		ok["ai_queues_spy"] = G.spy_used[G.ENEMY] and G.queues[G.ENEMY]["barracks"].count("spy") == 1
+		for i in 50:
+			ai._spy()
+		ok["ai_one_only"] = G.queues[G.ENEMY]["barracks"].count("spy") == 1
+		G.queues[G.ENEMY]["barracks"].clear()
+		G.spy_used[G.ENEMY] = false
+		var ehq: Vector3 = G.nearest_building(G.ENEMY, "hq", Vector3.ZERO).position
+		var s = spawn_unit("spy", G.ENEMY, ehq + Vector3(12.0, 0.0, 0.0))
+		s.hp = 9999.0  # the player's turrets would kill a 30 HP spy on the way; this checks the arrival path
+		st["sp"] = s
+		st["lost0"] = G.lost[G.ENEMY]
+		st["t0"] = G.time
+		st["stage"] = 1
+		return
+	ai._spy()
+	var s = st["sp"]
+	var gone: bool = not is_instance_valid(s) or not s.alive
+	if not gone and G.time - st["t0"] < 150.0:
+		return
+	ok["ai_spy_sent_and_spent"] = gone
+	ok["ai_spy_not_a_loss"] = G.lost[G.ENEMY] == st["lost0"]
 	var all_ok := true
+	for k in _scn["ok"]:
+		all_ok = all_ok and bool(_scn["ok"][k])
 	for k in ok:
 		all_ok = all_ok and bool(ok[k])
-	print("SPY %s %s" % ["PASS" if all_ok else "FAIL", ok])
+	print("SPY %s %s %s" % ["PASS" if all_ok else "FAIL", _scn["ok"], ok])
 	get_tree().quit()
