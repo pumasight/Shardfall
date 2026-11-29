@@ -220,6 +220,9 @@ func cell_center(c: Vector2i) -> Vector3:
 ## Change #47 step 2: 1 per cell that lies in forest (forest maps only; empty on other maps).
 var forest_cover := PackedByteArray()
 
+## Change #48: water cells (Vector2i -> true). Empty on maps without a river.
+var water := {}
+
 
 func in_forest(p: Vector3) -> bool:
 	if forest_cover.is_empty():

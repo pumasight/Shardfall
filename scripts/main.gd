@@ -250,6 +250,8 @@ func _make_forest(fields: Array) -> void:
 				cells.append(Vector2i(x, y))
 				G.set_solid(Vector2i(x, y), Vector2i.ONE, true)
 	G.forest_cover = Forest.cover(open, G.N)
+	if OS.get_environment("SHARDFALL_RIVER") == "1":  # opt-in until bridges exist (#48 step 2)
+		_make_river()
 	# One MultiMesh each (thousands of cells): cheap cones for trees, flat quads for the dirt.
 	var cone := CylinderMesh.new()
 	cone.top_radius = 0.0
@@ -279,6 +281,62 @@ func _make_forest(fields: Array) -> void:
 	var rmi := MultiMeshInstance3D.new()
 	rmi.multimesh = rmm
 	add_child(rmi)
+
+
+## Change #48 step 1: a river (water band) from edge to edge between the two bases, forest maps only.
+## It runs along the diagonal x = y, bent aside near the map centre so the middle crystal field stays dry.
+## Water cells are solid for ground units and are listed in G.water. No bridge yet: the bases are cut apart.
+const RIVER_HALF := 3.0       # half width in cells (measured along x - y)
+const RIVER_BEND := 20.0      # how far the river shifts away from the diagonal at the centre
+func _make_river() -> void:
+	var water_m := Models.mat(Color(0.12, 0.34, 0.55), 0.1, 0.25)
+	var cells: Array = []
+	for y in G.N:
+		for x in G.N:
+			var t := float(x + y) - float(G.N)
+			var d: float = RIVER_BEND * exp(-pow(t / 22.0, 2.0))
+			if absf(float(x - y) - d) <= RIVER_HALF:
+				var c := Vector2i(x, y)
+				cells.append(c)
+				G.water[c] = true
+				G.set_solid(c, Vector2i.ONE, true)
+	var quad := BoxMesh.new()
+	quad.size = Vector3(G.CELL, 0.05, G.CELL)
+	quad.material = water_m
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = quad
+	mm.instance_count = cells.size()
+	for i in cells.size():
+		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, G.cell_center(cells[i]) + Vector3(0, 0.04, 0)))
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	add_child(mi)
+
+
+## SHARDFALL_TEST=river (change #48): on the forest map no ground route crosses the river.
+func _river_test() -> void:
+	if G.water.is_empty():
+		print("RIVER FAIL: run with SHARDFALL_MAP=forest SHARDFALL_RIVER=1")
+		get_tree().quit()
+		return
+	var pb := _free_cell_near(G.cell_of(Vector3(PLAYER_BASE.x, 0, PLAYER_BASE.y)))
+	var eb := _free_cell_near(G.cell_of(Vector3(ENEMY_BASE.x, 0, ENEMY_BASE.y)))
+	var path := G.astar.get_id_path(pb, eb)
+	var problems: Array = []
+	if path.size() > 1:
+		problems.append("route exists (%d cells)" % path.size())
+	if G.water.has(pb) or G.water.has(eb):
+		problems.append("a base is in the water")
+	var fields_ok := 0
+	for f in [Vector2(96, 96), Vector2(64, 146), Vector2(40, 100), Vector2(112, 166)]:
+		var fc := G.cell_of(Vector3(f.x, 0, f.y))
+		if not G.water.has(fc) and G.astar.get_id_path(pb, fc).size() > 1 or G.astar.get_id_path(eb, fc).size() > 1:
+			fields_ok += 1
+	if fields_ok < 3:
+		problems.append("only %d fields dry/reachable" % fields_ok)
+	print("RIVER %s %s (water cells=%d)" % ["PASS" if problems.is_empty() else "FAIL", "; ".join(problems), G.water.size()])
+	get_tree().quit()
 
 
 func _cluster_shape(n: int) -> Array:
@@ -1081,6 +1139,9 @@ func _test_tick(delta: float) -> void:
 		return
 	if test_mode == "lure":
 		_lure_test()
+		return
+	if test_mode == "river":
+		_river_test()
 		return
 	if test_mode == "forest":
 		_forest_test()
