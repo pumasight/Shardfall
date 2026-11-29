@@ -118,7 +118,7 @@ static func _prim_unit(root: Node3D, kind: String, tc: Color) -> Dictionary:
 			else:
 				out["muzzle"] = marker(body, Vector3(0.2, 1.05, 0.7))
 			body.scale = Vector3.ONE * 1.25
-		"scout":
+		"scout", "spy":
 			capsule(body, 0.18, 0.9, Vector3(0, 0.55, 0), team_m)
 			ball(body, 0.16, Vector3(0, 1.1, 0), dark_m, 10)
 			body.scale = Vector3.ONE * 1.1

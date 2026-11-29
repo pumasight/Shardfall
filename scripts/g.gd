@@ -42,6 +42,11 @@ const UNITS := {
 	"sensor": {"name": "Sensor Drone", "cost": 150, "time": 5.0, "hp": 45, "speed": 9.0, "range": 0.0, "sight": 34.0,
 		"dmg": 0.0, "rof": 1.0, "weapon": "", "armor": "infantry", "radius": 0.9, "from": "factory",
 		"hint": "sees far, can't fight"},
+	# Change #56 spy: endgame only, one per side. Walks into the enemy Command Center once, records the
+	# enemy buildings as ghosts, then is spent (see scripts/spies.gd). No weapon, sees only 6 m.
+	"spy": {"name": "Spy", "cost": 120, "time": 6.0, "hp": 30, "speed": 8.0, "range": 0.0, "sight": 6.0,
+		"dmg": 0.0, "rof": 1.0, "weapon": "", "armor": "infantry", "radius": 0.5, "from": "barracks",
+		"hint": "endgame only: maps the enemy base once, then is spent"},
 	# Change #15 ranged: artillery. Very long range, arcing shell with splash, cannot fire inside minrange,
 	# slow reload, fragile, short own sight (it needs a spotter such as the Sensor Drone's shared vision).
 	"mortar": {"name": "Mortar Crawler", "cost": 700, "time": 10.0, "hp": 90, "speed": 4.0, "range": 46.0, "minrange": 12.0,
@@ -86,7 +91,7 @@ const POPUP_RISE_TIME := 0.5
 const POPUP_HIDE_AFTER := 5.0
 
 const BUILD_ORDER := ["power", "refinery", "barracks", "factory", "turret", "popup", "bunker"]
-const UNIT_ORDER := ["trooper", "rocket", "scout", "airscout", "sensor", "buggy", "tank", "mortar", "bomber", "sniper", "lure", "harvester"]
+const UNIT_ORDER := ["trooper", "rocket", "scout", "airscout", "sensor", "spy", "buggy", "tank", "mortar", "bomber", "sniper", "lure", "harvester"]
 
 ## Damage multiplier by weapon, then by armor: rifles shred infantry, rockets crack armor.
 const DAMAGE := {
@@ -201,6 +206,7 @@ func reset() -> void:
 	earned = [0, 0]
 	queues = [{"barracks": [], "factory": []}, {"barracks": [], "factory": []}]
 	bunker_used = [[false, false, false], [false, false, false]]
+	spy_used = [false, false]
 	progress = [{"barracks": 0.0, "factory": 0.0}, {"barracks": 0.0, "factory": 0.0}]
 	game_over = false
 	time = 0.0
@@ -549,6 +555,9 @@ func can_build(team: int, kind: String) -> bool:
 
 # Change #55: one bunker slot per phase per side. Used slots stay used when the bunker dies.
 var bunker_used := [[false, false, false], [false, false, false]]
+# Change #56: one spy per side per game. A queued or dead spy uses the slot up; cancelling a queued one frees it.
+var spy_used := [false, false]
+const Spies = preload("res://scripts/spies.gd")
 
 
 func bunker_phase() -> int:
@@ -570,6 +579,8 @@ func can_train(team: int, kind: String) -> bool:
 	if count_buildings(team, UNITS[kind]["from"]) == 0:
 		return false
 	# Change #42: at most BOMB_MAX bombers per team, counting the ones queued.
+	if kind == "spy" and (bunker_phase() != Bunkers.PHASES - 1 or spy_used[team]):
+		return false
 	if kind == "bomber":
 		var n: int = queues[team]["barracks"].count("bomber")
 		for u in units:
@@ -606,6 +617,8 @@ func queue_unit(team: int, kind: String) -> bool:
 	if not can_train(team, kind) or money[team] < cost:
 		return false
 	money[team] -= cost
+	if kind == "spy":
+		spy_used[team] = true
 	feat_use(kind)
 	queues[team][UNITS[kind]["from"]].append(kind)
 	return true
@@ -619,6 +632,8 @@ func cancel_unit(team: int, kind: String) -> bool:
 		return false
 	q.remove_at(i)
 	money[team] += int(UNITS[kind]["cost"])
+	if kind == "spy":
+		spy_used[team] = false
 	if i == 0:
 		progress[team][from] = 0.0
 	return true

@@ -37,7 +37,8 @@ var press_double := false
 var fog_t := 0.0
 ## Job change #8: last-seen ghosts of enemy units that left sight.
 const GHOST_LIFE := 25.0
-var last_seen := {}  # unit id -> {unit, pos, t, node, mat}
+var last_seen := {}
+var spy_ghosts: Array = []  # Change #56: enemy buildings recorded by a spy (ghost meshes)  # unit id -> {unit, pos, t, node, mat}
 var end_t := 1.0
 var rng := RandomNumberGenerator.new()
 var level := {}  # campaign level data; empty = skirmish map
@@ -682,6 +683,7 @@ func _update_fog() -> void:
 			b.seen = true
 			b.visible = true
 	_update_ghosts()
+	_update_spies()
 
 
 ## Change #47 step 2: eyes with their sight capped at the forest sight range.
@@ -1316,6 +1318,9 @@ func _test_tick(delta: float) -> void:
 		return
 	if test_mode == "bunker":
 		_bunker_test()
+		return
+	if test_mode == "spy":
+		_spy_test()
 		return
 	if test_mode == "ranged":
 		_ranged_test()
@@ -3107,3 +3112,78 @@ func _quiet_cell(size: Vector2i) -> Vector2i:
 			if G.area_free(base + Vector2i(dx, dz), size):
 				return base + Vector2i(dx, dz)
 	return base
+
+
+## Change #56: a player spy that reaches the enemy Command Center records every enemy building as a ghost,
+## then it is spent (removed without counting as a loss). Killed on the way = nothing recorded.
+func _update_spies() -> void:
+	for u in G.units:
+		if is_instance_valid(u) and u.kind == "spy" and u.alive and u.team == G.PLAYER and G.Spies.arrived(u, G.ENEMY):
+			_spy_report(u)
+
+
+func _spy_report(spy) -> void:
+	for s in G.Spies.snapshot(G.ENEMY):
+		var m := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(float(s["size"].x) * G.CELL, 3.0, float(s["size"].y) * G.CELL)
+		m.mesh = bm
+		var mat := StandardMaterial3D.new()
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_color = Color(0.7, 0.5, 1.0, 0.35)
+		m.material_override = mat
+		m.position = s["pos"] + Vector3(0.0, 1.5, 0.0)
+		add_child(m)
+		spy_ghosts.append(m)
+	spy.die()
+	G.lost[G.PLAYER] -= 1  # a spy spent on purpose is not a loss
+
+
+## Change #56 SHARDFALL_TEST=spy: refused before the endgame; in the endgame one can be queued, a second is
+## refused, cancelling frees the slot; a spy killed on the way records nothing; a spy that reaches the enemy
+## Command Center records the enemy buildings as ghosts and is spent.
+func _spy_test() -> void:
+	var P := G.PLAYER
+	if _scn.is_empty():
+		G.time = 10.0
+		ai.think = 99.0  # keep the enemy's own build tick out of the test
+		for u in G.units.duplicate():  # the enemy's starting troops would shoot the spy on its way
+			if u.team == G.ENEMY:
+				u.die()
+		spawn_building("barracks", P, _quiet_cell(Vector2i(3, 3)), true)
+		G.money[P] = 5000
+		var ok := {}
+		ok["feature_on"] = G.Features.on("spies")
+		ok["refused_early"] = not G.can_train(P, "spy")
+		G.time = 650.0  # endgame with the default 15 min par
+		ok["allowed_endgame"] = G.can_train(P, "spy")
+		ok["queued"] = G.queue_unit(P, "spy")
+		ok["second_refused"] = not G.can_train(P, "spy")
+		ok["cancel_frees"] = G.cancel_unit(P, "spy") and G.can_train(P, "spy")
+		G.queue_unit(P, "spy")  # the slot is used again
+		G.queues[P]["barracks"].clear()  # no production during the test
+		var bp: Vector3 = G.nearest_building(P, "hq", Vector3.ZERO).position
+		var enemy_hq: Vector3 = G.nearest_building(G.ENEMY, "hq", bp).position
+		var n_enemy: int = G.Spies.snapshot(G.ENEMY).size()
+		var dead = spawn_unit("spy", P, bp + Vector3(12.0, 0.0, 0.0))
+		dead.die()
+		_update_spies()
+		ok["killed_no_snapshot"] = spy_ghosts.is_empty()
+		var s = spawn_unit("spy", P, bp + Vector3(12.0, 0.0, 0.0))
+		s.hp = 9999.0  # enemy turrets would kill a 30 HP spy on the way; this test checks the arrival path
+		s.cmd_move(enemy_hq)
+		_scn = {"ok": ok, "s": s, "t0": G.time, "n_enemy": n_enemy}
+		return
+	var sp = _scn["s"]
+	var sp_gone: bool = not is_instance_valid(sp) or not sp.alive
+	if not sp_gone and G.time - _scn["t0"] < 150.0:
+		return
+	var ok: Dictionary = _scn["ok"]
+	ok["reached_snapshot"] = spy_ghosts.size() > 0 and spy_ghosts.size() == _scn["n_enemy"]
+	ok["spy_spent"] = sp_gone
+	var all_ok := true
+	for k in ok:
+		all_ok = all_ok and bool(ok[k])
+	print("SPY %s %s" % ["PASS" if all_ok else "FAIL", ok])
+	get_tree().quit()
