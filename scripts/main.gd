@@ -4,6 +4,7 @@ extends Node3D
 const UnitScript = preload("res://scripts/unit.gd")
 const BuildingScript = preload("res://scripts/building.gd")
 const CrystalScript = preload("res://scripts/crystal.gd")
+const Forest = preload("res://scripts/forest.gd")
 const FxScript = preload("res://scripts/fx.gd")
 const CamScript = preload("res://scripts/rts_camera.gd")
 const HudScript = preload("res://scripts/hud.gd")
@@ -22,6 +23,7 @@ var ai
 var selected: Array = []
 var groups := {}
 var obstacle_cells: Array = []
+var forest_info := {}  # result of Forest.generate when SHARDFALL_MAP=forest
 var mode := ""
 var place_kind := ""
 var place_c0 := Vector2i.ZERO
@@ -193,6 +195,10 @@ func _make_map() -> void:
 	# Rocks and woods, placed in mirrored pairs so both sides are fair.
 	var placed := 0
 	var tries := 0
+	var forest_map := OS.get_environment("SHARDFALL_MAP") == "forest"
+	if forest_map:
+		_make_forest(fields)
+		placed = 15
 	while placed < 15 and tries < 600:
 		tries += 1
 		var p := Vector2(rng.randf_range(10.0, G.MAP - 10.0), rng.randf_range(10.0, G.MAP - 10.0))
@@ -213,6 +219,64 @@ func _make_map() -> void:
 		placed += 1
 	for f in all_fields:
 		_field(f, 18 if f == Vector2(96, 96) else 12)
+
+
+## Change #47: SHARDFALL_MAP=forest. Every cell that is not a road or a clearing becomes a solid tree cell.
+func _make_forest(fields: Array) -> void:
+	var clear: Array = []
+	var roots: Array = []
+	for b in [PLAYER_BASE]:
+		var bc := G.cell_of(Vector3(b.x, 0, b.y))
+		clear.append(Vector3i(bc.x, bc.y, 9))
+	for f in fields + [Vector2(96, 96)]:
+		var fc := G.cell_of(Vector3(f.x, 0, f.y))
+		clear.append(Vector3i(fc.x, fc.y, 6))
+		roots.append(fc)
+	var pb := G.cell_of(Vector3(PLAYER_BASE.x, 0, PLAYER_BASE.y))
+	var eb := G.cell_of(Vector3(ENEMY_BASE.x, 0, ENEMY_BASE.y))
+	var res: Dictionary = Forest.generate(OS.get_environment("SHARDFALL_MAP_SEED").to_int() + 11, pb, eb, clear, roots)
+	forest_info = res
+	var open: PackedByteArray = res["open"]
+	var leaf := Models.mat(Color(0.12, 0.28, 0.13), 0.0, 0.85)
+	var road_m := Models.mat(Color(0.36, 0.28, 0.18), 0.0, 1.0)
+	var cells: Array = []
+	var roads: Array = []
+	for y in G.N:
+		for x in G.N:
+			if open[y * G.N + x] == 1:
+				roads.append(Vector2i(x, y))
+			else:
+				cells.append(Vector2i(x, y))
+				G.set_solid(Vector2i(x, y), Vector2i.ONE, true)
+	# One MultiMesh each (thousands of cells): cheap cones for trees, flat quads for the dirt.
+	var cone := CylinderMesh.new()
+	cone.top_radius = 0.0
+	cone.bottom_radius = 1.5
+	cone.height = 4.5
+	cone.material = leaf
+	var tmm := MultiMesh.new()
+	tmm.transform_format = MultiMesh.TRANSFORM_3D
+	tmm.mesh = cone
+	tmm.instance_count = cells.size()
+	for i in cells.size():
+		var p := G.cell_center(cells[i])
+		var sc := 0.8 + 0.5 * float((cells[i].x * 7 + cells[i].y * 13) % 5) / 4.0
+		tmm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(sc, sc, sc)), Vector3(p.x, 2.25 * sc, p.z)))
+	var tmi := MultiMeshInstance3D.new()
+	tmi.multimesh = tmm
+	add_child(tmi)
+	var quad := BoxMesh.new()
+	quad.size = Vector3(G.CELL, 0.03, G.CELL)
+	quad.material = road_m
+	var rmm := MultiMesh.new()
+	rmm.transform_format = MultiMesh.TRANSFORM_3D
+	rmm.mesh = quad
+	rmm.instance_count = roads.size()
+	for i in roads.size():
+		rmm.set_instance_transform(i, Transform3D(Basis.IDENTITY, G.cell_center(roads[i]) + Vector3(0, 0.02, 0)))
+	var rmi := MultiMeshInstance3D.new()
+	rmi.multimesh = rmm
+	add_child(rmi)
 
 
 func _cluster_shape(n: int) -> Array:
@@ -1010,6 +1074,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "lure":
 		_lure_test()
 		return
+	if test_mode == "forest":
+		_forest_test()
+		return
 	if test_mode == "bomber":
 		_bomber_test()
 		return
@@ -1301,6 +1368,77 @@ func _airscout_test() -> void:
 	var ns: int = _scn["vs"].size()
 	var ok: bool = na > ns and fled_armed and ignored_unarmed and a.flying
 	print("AIRSCOUT %s cells_air=%d cells_ground=%d fled_armed=%s ignored_unarmed=%s hp=%.0f" % ["PASS" if ok else "FAIL", na, ns, fled_armed, ignored_unarmed, a.hp])
+	get_tree().quit()
+
+
+# Nearest walkable cell to c (base buildings sit on the base cell itself).
+func _free_cell_near(c: Vector2i) -> Vector2i:
+	for r in range(0, 14):
+		for dx in range(-r, r + 1):
+			for dy in range(-r, r + 1):
+				if G.is_open(c + Vector2i(dx, dy)):
+					return c + Vector2i(dx, dy)
+	return c
+
+
+## SHARDFALL_TEST=forest SHARDFALL_MAP=forest (change #47): both bases and every crystal field are connected by road,
+## the shortest base-to-base route is at least 1.5x the straight line, no straight stretch is longer than 20 cells,
+## and an enemy trooper ordered from its base reaches the player base along that route.
+func _forest_test() -> void:
+	if _scn.is_empty():
+		var problems: Array = []
+		if forest_info.is_empty():
+			print("FOREST FAIL: run with SHARDFALL_MAP=forest")
+			get_tree().quit()
+			return
+		var pb := G.cell_of(Vector3(PLAYER_BASE.x, 0, PLAYER_BASE.y))
+		var eb := G.cell_of(Vector3(ENEMY_BASE.x, 0, ENEMY_BASE.y))
+		pb = _free_cell_near(pb)
+		eb = _free_cell_near(eb)
+		var path: Array = Array(G.astar.get_id_path(eb, pb))
+		var ratio: float = Forest.path_ratio(path, eb, pb)
+		var straight: int = Forest.longest_straight(path)
+		var open_n := 0
+		for v in forest_info["open"]:
+			open_n += v
+		var share := 1.0 - float(open_n) / float(G.N * G.N)
+		if OS.get_environment("SHARDFALL_FOREST_DUMP") != "":
+			var rows := PackedStringArray()
+			var on_path := {}
+			for pc in path:
+				on_path[pc] = true
+			for y in G.N:
+				var row := ""
+				for x in G.N:
+					row += "*" if on_path.has(Vector2i(x, y)) else ("." if forest_info["open"][y * G.N + x] == 1 else "#")
+				rows.append(row)
+			FileAccess.open("/tmp/forest_map.txt", FileAccess.WRITE).store_string("\n".join(rows))
+		for f in [Vector2(64, 146), Vector2(40, 100), Vector2(112, 166), Vector2(96, 96)]:
+			var fc := G.cell_of(Vector3(f.x, 0, f.y))
+			if G.astar.get_id_path(pb, fc).size() < 2:
+				problems.append("field %s unreachable" % fc)
+		if ratio < Forest.MIN_RATIO:
+			problems.append("route ratio %.2f < %.1f" % [ratio, Forest.MIN_RATIO])
+		if straight > 20:
+			problems.append("straight run %d" % straight)
+		if share < 0.5:
+			problems.append("trees cover only %.0f%%" % (share * 100.0))
+		print("FOREST map ratio=%.2f longest_straight=%d trees=%.0f%% tries=%d path_cells=%d" % [ratio, straight, share * 100.0, forest_info["tries"], path.size()])
+		var e = spawn_unit("trooper", G.ENEMY, G.cell_center(eb))
+		e.hp = 9999.0  # only the route is under test, not the player's defence
+		e.cmd_move(G.cell_center(pb))
+		_scn = {"goal": G.cell_center(pb), "e": e, "problems": problems, "t0": G.time}
+		return
+	var e = _scn["e"]
+	# The player base shoots back, so "arrived" means: got within 16 m of the goal at some point.
+	if is_instance_valid(e):
+		_scn["best"] = minf(_scn.get("best", 999.0), e.position.distance_to(_scn["goal"]))
+	var arrived: bool = _scn.get("best", 999.0) < 16.0
+	if not arrived and is_instance_valid(e) and e.alive and G.time - _scn["t0"] < 150.0:
+		return
+	if not arrived:
+		_scn["problems"].append("trooper did not arrive (alive=%s, closest %.0f m)" % [is_instance_valid(e) and e.alive, _scn.get("best", 999.0)])
+	print("FOREST %s %s (trooper %.0f s)" % ["PASS" if _scn["problems"].is_empty() else "FAIL", "; ".join(_scn["problems"]), G.time - _scn["t0"]])
 	get_tree().quit()
 
 
