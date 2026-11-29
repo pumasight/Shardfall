@@ -1,0 +1,94 @@
+# Shardfall
+
+Shardfall is a small real-time strategy game made with Godot 4.7. You command a base, mine
+crystals with harvesters, build an army and destroy the enemy base. It is inspired by the
+classic RTS formula (harvest, build, push), with modern controls and extras such as
+waypoints, squads, high ground, roads and an AI general.
+
+Everything in the game (names, art, sounds, stat tables) is original or CC0. See
+[License](#license).
+
+## Run it
+
+You need Godot 4.7 (the "Forward Plus" renderer is used).
+
+```
+godot --path .
+```
+
+Open the project in the Godot editor and press F5, or run the command above from this folder.
+
+Campaign levels and the sandbox are chosen in the game's level select screen.
+
+## Controls
+
+Press **F1** in the game to show or hide the full controls list. The short version:
+
+| Input | Action |
+|---|---|
+| Left-click / drag | Select units (double-click: all units of that type) |
+| Right-click | Move, attack, or send harvesters to crystals |
+| Right-click a wreck | Harvesters salvage it for credits |
+| F, then left-click | Attack-move (fight anything on the way) |
+| X | Stop |
+| 1-9 / Ctrl+1-9 | Select / set a group |
+| WASD, arrows, screen edges | Scroll the camera |
+| Q / E, wheel | Rotate, zoom |
+| Middle-drag | Pan |
+| H | Jump to base |
+| G | Hold ground (unit does not chase) |
+| J / K / R | Hold squad position / squad attack / cycle squad role |
+| O | Autopilot on or off |
+| Enter | Take command of, or hand back, the selected squad |
+| Esc | Cancel autopilot |
+| L, then two clicks | Lay a road (units move faster on it) |
+| P / B / U | Doctrine priority / risk / quartermaster auto |
+| Y / N | Approve / reject a staff proposal |
+
+Barracks and factories: select, then right-click the ground to set a rally point.
+
+**Goal:** destroy every enemy structure.
+
+## Tests
+
+The game has headless self-tests. They are selected with the `SHARDFALL_TEST` environment
+variable and print `PASS` or `FAIL`. For example:
+
+```
+SHARDFALL_TEST=roads godot --headless --path .
+SHARDFALL_TEST=play godot --headless --path . --fixed-fps 60
+```
+
+`play` is the regular self-test: it runs a full game with no input and reports script errors
+and frame time. Other modes include `roads`, `roadbuild`, `hills`, `highground`, `bridge`,
+`river`, `ferry`, `forest`, `levels`, `pause`, `waypoints`, `survival`, `cover`, `sensor`,
+`ranged`, `sniper`, `bunker`, `spy`, `command`, `hierarchy`, `staff`, `officer`, `morale`
+and `autopilot`. Some need a map or level set in another variable, for example
+`SHARDFALL_MAP=forest` or `SHARDFALL_LEVEL=7`. Look in `scripts/main.gd` for the full list.
+
+## Project layout
+
+- `scripts/main.gd`: game setup, input, the main loop and the test runner.
+- `scripts/g.gd`: shared game state and the order path (`G.issue`).
+- `scripts/unit.gd`, `scripts/building.gd`: units and buildings.
+- `scripts/ai.gd`: the enemy general.
+- `scripts/squad.gd`, `scripts/staff.gd`: squads, the staff and autopilot.
+- `scripts/roads.gd`, `scripts/road_build.gd`: road planner and road building.
+- `scripts/hills.gd`, `scripts/forest.gd`, `scripts/bridge.gd`, `scripts/ferry.gd`: terrain features.
+- `scripts/levels.gd`: campaign level data.
+- `scripts/features.gd`: feature switches (F4 in the game).
+- `scripts/hud.gd`, `scripts/minimap.gd`, `scripts/overlay.gd`: interface.
+- `assets/`: models and textures (see `assets/CREDITS.txt`).
+- `tools/`: `sheet.tscn`, a contact-sheet viewer for the asset folders
+  (`SHEET_DIR=chars godot --path . res://tools/sheet.tscn`).
+
+Feature switches are listed in `scripts/features.gd` (press F4 in the game to see them). Some
+terrain features are opt-in through environment variables such as `SHARDFALL_HILLS=1`; check
+`scripts/main.gd` for the current defaults.
+
+## License
+
+- Code: GNU General Public License v3.0 or later. See [LICENSE](LICENSE).
+- Assets: see [assets/CREDITS.txt](assets/CREDITS.txt). The 3D models are by Kenney
+  (CC0 1.0) and come from OpenGameArt.org packs.
+- The Godot engine is MIT licensed.
