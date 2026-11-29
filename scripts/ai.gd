@@ -42,7 +42,42 @@ func _physics_process(delta: float) -> void:
 		_rebuild()
 	_produce()
 	_plant_ieds()
+	_bunker()
 	_attack()
+
+
+## Change #55 step 3: one bunker per phase on the enemy's route to the player's base. The slot rules
+## (G.bunker_free / G.can_build) decide whether it may build; this only picks a free spot near the route.
+func _bunker() -> void:
+	if not G.Features.on("bunkers") or not G.can_build(T, "bunker"):
+		return
+	var cost: int = G.BUILDINGS["bunker"]["cost"]
+	if G.money[T] < cost + 150:
+		return
+	var mine = G.nearest_building(T, "hq", Vector3.ZERO)
+	var theirs = G.nearest_building(G.PLAYER, "hq", Vector3.ZERO)
+	if mine == null or theirs == null:
+		return
+	var base: Vector2i = G.cell_of(mine.position.lerp(theirs.position, 0.4))
+	var size: Vector2i = G.BUILDINGS["bunker"]["size"]
+	# Spiral outward from the route point; the first free 2x2 spot wins.
+	for r in range(0, 13, 2):
+		for dx in range(-r, r + 1, 2):
+			for dz in [-r, r]:
+				if _try_bunker(base + Vector2i(dx, dz), size, cost):
+					return
+		for dz in range(-r + 2, r - 1, 2):
+			for dx in [-r, r]:
+				if _try_bunker(base + Vector2i(dx, dz), size, cost):
+					return
+
+
+func _try_bunker(c0: Vector2i, size: Vector2i, cost: int) -> bool:
+	if not G.area_free(c0, size):
+		return false
+	G.money[T] -= cost
+	G.world.spawn_building("bunker", T, c0, false)
+	return true
 
 
 ## Change #43: after 5 minutes the enemy plants a few hidden IEDs on the route between the two bases.

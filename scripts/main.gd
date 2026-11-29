@@ -3022,6 +3022,7 @@ func _canopy_test() -> void:
 func _bunker_test() -> void:
 	if _scn.is_empty():
 		G.time = 10.0
+		ai.think = 99.0  # stop the enemy's own build tick so its bunker slot stays free for the AI check
 		var P := G.PLAYER
 		spawn_building("barracks", P, _quiet_cell(Vector2i(3, 3)), true)
 		var ok := {}
@@ -3055,11 +3056,35 @@ func _bunker_test() -> void:
 	var hurt: bool = not e_alive or e.hp < _scn["hp0"]
 	ok["bunker_fires"] = hurt
 	ok["bunker_alive"] = is_instance_valid(_scn["b"]) and _scn["b"].alive
+	_bunker_ai_stage(ok)
 	var all_ok := true
 	for k in ok:
 		all_ok = all_ok and bool(ok[k])
 	print("BUNKER %s %s" % ["PASS" if all_ok else "FAIL", ok])
 	get_tree().quit()
+
+
+## Change #55 step 3: the enemy AI places one bunker in the current phase, and not a second one in the same phase.
+## Its own think tick is stopped here so only the direct calls below act.
+func _bunker_ai_stage(ok: Dictionary) -> void:
+	ai.think = 99.0
+	var E := G.ENEMY
+	spawn_building("barracks", E, _quiet_cell(Vector2i(3, 3)), true)
+	G.money[E] = 2000
+	var before := _team_bunkers(E)
+	ai._bunker()
+	var after_one := _team_bunkers(E)
+	ok["ai_places_bunker"] = after_one == before + 1 and not G.bunker_free(E)
+	ai._bunker()
+	ok["ai_one_per_phase"] = _team_bunkers(E) == after_one
+
+
+func _team_bunkers(team: int) -> int:
+	var n := 0
+	for b in G.buildings:
+		if b.team == team and b.kind == "bunker":
+			n += 1
+	return n
 
 
 func _quiet_cell(size: Vector2i) -> Vector2i:
