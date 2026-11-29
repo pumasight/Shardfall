@@ -195,7 +195,8 @@ func _make_map() -> void:
 	# Rocks and woods, placed in mirrored pairs so both sides are fair.
 	var placed := 0
 	var tries := 0
-	var forest_map := OS.get_environment("SHARDFALL_MAP") == "forest"
+	# Forest map: from the env var (testing) or a campaign level with "map": "forest".
+	var forest_map: bool = OS.get_environment("SHARDFALL_MAP") == "forest" or str(level.get("map", "")) == "forest"
 	if forest_map:
 		_make_forest(fields)
 		placed = 15

@@ -121,6 +121,26 @@ const LEVELS := {
 		],
 		"par_minutes": 12,
 	},
+	7: {
+		"id": 7,
+		"name": "Forest Road",
+		"lesson": "In the forest you only see what is close. Trees block tanks; the road is the way through.",
+		"map": "forest",
+		"unlocks": ["power", "refinery", "barracks", "factory", "harvester", "trooper", "tank"],
+		"money": [1500, 600],
+		"start": {
+			"buildings": [["hq", 0, [14, 74]], ["power", 0, [20, 75]], ["refinery", 0, [13, 68]], ["barracks", 0, [24, 66]], ["hq", 1, [78, 18]]],
+			"units": [["harvester", 0, [46, 146]], ["trooper", 0, [46, 139]], ["trooper", 1, [150, 64]]],
+		},
+		"win": {"type": "destroy_enemy_buildings"},
+		"lose": {"type": "no_buildings_left"},
+		"hints": [
+			"Trees block every unit. Only the dirt roads go between the bases.",
+			"An enemy inside the trees is hidden from you beyond about 10 m. Move a trooper in close to spot it.",
+			"Tanks are slow on the roads. Send a few troopers ahead to watch the bends.",
+		],
+		"par_minutes": 12,
+	},
 }
 
 
