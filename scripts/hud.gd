@@ -159,7 +159,16 @@ func _process(delta: float) -> void:
 		b.disabled = not ok or G.game_over
 		b.text = "%s\n$%d" % [s["name"], s["cost"]]
 		b.modulate = Color.WHITE if ok and m >= int(s["cost"]) else Color(0.6, 0.6, 0.6)
-		if ok:
+		if k == "bunker":
+			# Change #55 step 2: say why a bunker is unavailable (its slot is per phase, not a tech rule).
+			var phase_name: String = G.Bunkers.phase_name(G.bunker_phase())
+			if not G.bunker_free(0):
+				b.tooltip_text = "Bunker: already built this phase (%s). One per phase." % phase_name
+			elif ok:
+				b.tooltip_text = "Bunker: available this phase (%s)" % phase_name
+			else:
+				b.tooltip_text = "Requires %s" % G.BUILDINGS[s["req"]]["name"]
+		elif ok:
 			b.tooltip_text = ""
 		else:
 			var req: String = s["req"]

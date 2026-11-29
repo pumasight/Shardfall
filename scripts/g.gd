@@ -85,7 +85,7 @@ const BUILDINGS := {
 const POPUP_RISE_TIME := 0.5
 const POPUP_HIDE_AFTER := 5.0
 
-const BUILD_ORDER := ["power", "refinery", "barracks", "factory", "turret", "popup"]
+const BUILD_ORDER := ["power", "refinery", "barracks", "factory", "turret", "popup", "bunker"]
 const UNIT_ORDER := ["trooper", "rocket", "scout", "airscout", "sensor", "buggy", "tank", "mortar", "bomber", "sniper", "lure", "harvester"]
 
 ## Damage multiplier by weapon, then by armor: rifles shred infantry, rockets crack armor.

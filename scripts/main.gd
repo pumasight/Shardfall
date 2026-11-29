@@ -1125,6 +1125,9 @@ func start_place(kind: String) -> void:
 	if G.game_over:
 		return
 	if not G.can_build(G.PLAYER, kind):
+		if kind == "bunker" and not G.bunker_free(G.PLAYER):
+			hud.message("Bunker: already built this phase", Color(1.0, 0.6, 0.4))
+			return
 		var req: String = G.BUILDINGS[kind]["req"]
 		hud.message("Requires %s" % (G.BUILDINGS[req]["name"] if req != "" else "Command Center"), Color(1.0, 0.6, 0.4))
 		return
@@ -3015,30 +3018,43 @@ func _canopy_test() -> void:
 
 ## Change #55 step 1, SHARDFALL_TEST=bunker: one bunker per phase per side. A second one in the same phase is
 ## refused (even after the first dies), the slot frees in the next phase, and an unused slot does not carry over.
+## Step 2 adds stage 2: a bunker in phase 2 shoots an enemy trooper 10 m away (it must kill it or dent it).
 func _bunker_test() -> void:
-	if not _scn.is_empty():
+	if _scn.is_empty():
+		G.time = 10.0
+		var P := G.PLAYER
+		spawn_building("barracks", P, _quiet_cell(Vector2i(3, 3)), true)
+		var ok := {}
+		ok["first"] = G.can_build(P, "bunker")
+		var b1 = spawn_building("bunker", P, _quiet_cell(Vector2i(2, 2)), true)
+		ok["second_same_phase_refused"] = not G.can_build(P, "bunker")
+		b1.die()
+		ok["still_refused_after_death"] = not G.can_build(P, "bunker")
+		G.time = 320.0   # phase 1 (Midgame) with the default 15 min par
+		ok["phase1_allowed"] = G.can_build(P, "bunker")
+		spawn_building("bunker", P, _quiet_cell(Vector2i(2, 2)), true)
+		ok["phase1_second_refused"] = not G.can_build(P, "bunker")
+		# Phase 2 (Endgame): the phase-2 slot is still one slot, and the unused enemy slots did not carry over.
+		G.time = 650.0
+		ok["phase2_allowed"] = G.can_build(P, "bunker")
+		var b3 = spawn_building("bunker", P, _quiet_cell(Vector2i(2, 2)), true)
+		ok["phase2_second_refused"] = not G.can_build(P, "bunker")
+		ok["no_carry_over"] = G.bunker_free(G.ENEMY) and not G.bunker_used[G.ENEMY][0]
+		ok["feature_on"] = G.Features.on("bunkers")
+		ok["in_build_order"] = "bunker" in G.BUILD_ORDER
+		ok["tooltip_phase"] = G.Bunkers.phase_name(G.bunker_phase()) == "Endgame"
+		# Stage 2: the bunker fires at a trooper 10 m away (range 16).
+		var e = spawn_unit("trooper", G.ENEMY, b3.position + Vector3(10.0, 0.0, 0.0))
+		_scn = {"ok": ok, "b": b3, "e": e, "t0": G.time, "hp0": e.hp}
 		return
-	_scn = {"done": true}
-	G.time = 10.0
-	var P := G.PLAYER
-	spawn_building("barracks", P, _quiet_cell(Vector2i(3, 3)), true)
-	var ok := {}
-	ok["first"] = G.can_build(P, "bunker")
-	var b1 = spawn_building("bunker", P, _quiet_cell(Vector2i(2, 2)), true)
-	ok["second_same_phase_refused"] = not G.can_build(P, "bunker")
-	b1.die()
-	ok["still_refused_after_death"] = not G.can_build(P, "bunker")
-	G.time = 320.0   # phase 1 (Midgame) with the default 15 min par
-	ok["phase1_allowed"] = G.can_build(P, "bunker")
-	spawn_building("bunker", P, _quiet_cell(Vector2i(2, 2)), true)
-	ok["phase1_second_refused"] = not G.can_build(P, "bunker")
-	# Phase 2 (Endgame): the phase-2 slot is still one slot, and the unused enemy slots did not carry over.
-	G.time = 650.0
-	ok["phase2_allowed"] = G.can_build(P, "bunker")
-	spawn_building("bunker", P, _quiet_cell(Vector2i(2, 2)), true)
-	ok["phase2_second_refused"] = not G.can_build(P, "bunker")
-	ok["no_carry_over"] = G.bunker_free(G.ENEMY) and not G.bunker_used[G.ENEMY][0]
-	ok["feature_on"] = G.Features.on("bunkers")
+	var e = _scn["e"]
+	var e_alive: bool = is_instance_valid(e) and e.alive
+	if e_alive and G.time - _scn["t0"] < 20.0:
+		return
+	var ok: Dictionary = _scn["ok"]
+	var hurt: bool = not e_alive or e.hp < _scn["hp0"]
+	ok["bunker_fires"] = hurt
+	ok["bunker_alive"] = is_instance_valid(_scn["b"]) and _scn["b"].alive
 	var all_ok := true
 	for k in ok:
 		all_ok = all_ok and bool(ok[k])
