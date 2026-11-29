@@ -186,6 +186,8 @@ var _alert_t := -100.0
 var _trickle := 0.0
 # Terrain level per cell (0 = flat). Units on a higher level than their attacker take less direct fire.
 var terrain_level := {}
+# Change #57 step 1: plateau plans placed at game start (scripts/hills.gd); empty unless SHARDFALL_HILLS=1.
+var hills: Array = []
 
 
 func reset() -> void:
@@ -194,6 +196,7 @@ func reset() -> void:
 	crystals.clear()
 	crystal_cells.clear()
 	terrain_level.clear()
+	hills.clear()
 	forest_cover = PackedByteArray()
 	canopy = PackedByteArray()
 	_hash.clear()

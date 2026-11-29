@@ -5,6 +5,7 @@ const UnitScript = preload("res://scripts/unit.gd")
 const BuildingScript = preload("res://scripts/building.gd")
 const CrystalScript = preload("res://scripts/crystal.gd")
 const Forest = preload("res://scripts/forest.gd")
+const Hills = preload("res://scripts/hills.gd")
 const FxScript = preload("res://scripts/fx.gd")
 const CamScript = preload("res://scripts/rts_camera.gd")
 const HudScript = preload("res://scripts/hud.gd")
@@ -221,6 +222,13 @@ func _make_map() -> void:
 		placed += 1
 	for f in all_fields:
 		_field(f, 18 if f == Vector2(96, 96) else 12)
+	# Change #57 step 1 (opt-in): one high-ground plateau with a single ramp per harvest area.
+	if OS.get_environment("SHARDFALL_HILLS") == "1":
+		var field_cells: Array = []
+		for f in all_fields:
+			field_cells.append(G.cell_of(Vector3(f.x, 0, f.y)))
+		var base_cells: Array = [G.cell_of(Vector3(PLAYER_BASE.x, 0, PLAYER_BASE.y)), G.cell_of(Vector3(ENEMY_BASE.x, 0, ENEMY_BASE.y))]
+		G.hills = Hills.make(field_cells, base_cells, rng)
 
 
 ## Change #47: SHARDFALL_MAP=forest. Every cell that is not a road or a clearing becomes a solid tree cell.
@@ -1353,6 +1361,9 @@ func _test_tick(delta: float) -> void:
 		return
 	if test_mode == "highground":
 		_highground_test()
+		return
+	if test_mode == "hills":
+		_hills_test()
 		return
 	if test_mode == "levels":
 		_levels_test()
@@ -3228,4 +3239,30 @@ func _spy_ai_stage() -> void:
 	for k in ok:
 		all_ok = all_ok and bool(ok[k])
 	print("SPY %s %s %s" % ["PASS" if all_ok else "FAIL", _scn["ok"], ok])
+	get_tree().quit()
+
+
+## SHARDFALL_TEST=hills (run with SHARDFALL_HILLS=1, optionally SHARDFALL_MAP=forest): one plateau per harvest
+## area (7), each with a single ramp, top level 2, ramp level 1, and both bases still reach every field.
+func _hills_test() -> void:
+	var plans: Array = G.hills
+	var n_single := 0
+	var n_levels := 0
+	for p in plans:
+		if Hills.single_ramp(p):
+			n_single += 1
+		var top_ok: bool = G.level_at(G.cell_center(p["hill"])) == Hills.TOP_LEVEL
+		var ramp_ok: bool = G.level_at(G.cell_center(p["ramp"][0])) == Hills.RAMP_LEVEL
+		if top_ok and ramp_ok:
+			n_levels += 1
+	var fields: Array = []
+	for f in [Vector2(96, 96), Vector2(64, 146), Vector2(40, 100), Vector2(112, 166)]:
+		fields.append(G.cell_of(Vector3(f.x, 0, f.y)))
+		fields.append(G.cell_of(Vector3(G.MAP - f.x, 0, G.MAP - f.y)))
+	var bases: Array = [G.cell_of(Vector3(PLAYER_BASE.x, 0, PLAYER_BASE.y))]
+	# Fields only: the enemy base cell is solid (its building is placed after the map), so the base check is
+	# done when the plateau is placed (Hills.make). Every field must still be reachable from the player base.
+	var conn: bool = Hills.connected([bases[0]], fields)
+	var ok: bool = plans.size() == 7 and n_single == plans.size() and n_levels == plans.size() and conn
+	print("HILLS %s hills=%d/7 single_ramp=%d levels_ok=%d bases_connected=%s" % ["PASS" if ok else "FAIL", plans.size(), n_single, n_levels, str(conn)])
 	get_tree().quit()
