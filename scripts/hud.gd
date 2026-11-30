@@ -300,6 +300,13 @@ func _build_level_panel() -> void:
 	for id in ids:
 		var lv: Dictionary = LevelsScript.get_level(id)
 		entries.append([id, "L%d  %s" % [id, lv.get("name", "")], lv.get("lesson", "")])
+	var db := _button()   # Difficulty (Job change #62): cycles Easy / Normal / Hard, applies from the next Skirmish
+	db.text = "Enemy difficulty: %s" % G.Features.DIFFICULTY_NAMES[G.Features.difficulty()]
+	db.tooltip_text = "Easy / Normal / Hard limits how smart the Skirmish enemy can roll. Campaign levels are unaffected."
+	db.pressed.connect(func():
+		G.Features.set_difficulty((G.Features.difficulty() + 1) % 3)
+		db.text = "Enemy difficulty: %s" % G.Features.DIFFICULTY_NAMES[G.Features.difficulty()])
+	box.add_child(db)
 	var SG = preload("res://scripts/savegame.gd")
 	for slot in ["quick", "auto"]:   # Load buttons (Job change #59 step 4): only for slots that exist
 		if SG.exists(slot):

@@ -93,6 +93,24 @@ static func set_state(id: String, st: String) -> void:
 	save_state(d)
 
 
+## Difficulty (Job change #62): 0 Easy, 1 Normal, 2 Hard. Stored in features.json; SHARDFALL_DIFFICULTY=0-2 overrides.
+## It only narrows the enemy's intelligence roll (see AiScript.roll_intel); no resource or vision cheats.
+const DIFFICULTY_NAMES := ["Easy", "Normal", "Hard"]
+
+
+static func difficulty() -> int:
+	var e := OS.get_environment("SHARDFALL_DIFFICULTY")
+	if e != "":
+		return clampi(int(e), 0, 2)
+	return clampi(int(load_state().get("difficulty", 1)), 0, 2)
+
+
+static func set_difficulty(v: int) -> void:
+	var d := load_state()
+	d["difficulty"] = clampi(v, 0, 2)
+	save_state(d)
+
+
 static func state_of(id: String) -> String:
 	return load_state()["states"].get(id, "auto")
 

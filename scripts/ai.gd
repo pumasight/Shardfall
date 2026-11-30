@@ -91,7 +91,14 @@ static func hold_decision(allowed: bool, defenders: int, group_size: int, ratio:
 
 
 ## One d20 roll from the game's seeded RNG (Skirmish rolls at start; a fixed seed repeats the game).
-static func roll_intel(rng: RandomNumberGenerator) -> int:
+## `difficulty` (Job change #62) limits the roll: Easy 1-8, Normal 5-16, Hard 13-20. Default -1 = the full range.
+const DIFFICULTY_RANGE := [[1, 8], [5, 16], [13, 20]]
+
+
+static func roll_intel(rng: RandomNumberGenerator, difficulty: int = -1) -> int:
+	if difficulty >= 0 and difficulty < DIFFICULTY_RANGE.size():
+		var r: Array = DIFFICULTY_RANGE[difficulty]
+		return rng.randi_range(r[0], r[1])
 	return rng.randi_range(INTEL_MIN, INTEL_MAX)
 
 

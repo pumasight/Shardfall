@@ -142,11 +142,11 @@ func _ready() -> void:
 			rng.seed = int(seed_env)
 		else:
 			rng.randomize()
-		ai.intel = AiScript.roll_intel(rng)
+		ai.intel = AiScript.roll_intel(rng, G.Features.difficulty())
 		ai.general = AiScript.roll_general(rng)
 		var gen: Dictionary = ai.GENERALS[ai.general]
 		print("[ai-roll] intel=%d general=%s (%s) seed=%d" % [ai.intel, gen["name"], ai.general, rng.seed])
-		skirmish_roll = "Enemy intelligence was %d/20, %s" % [ai.intel, gen["name"]]
+		skirmish_roll = "Enemy intelligence was %d/20, %s (%s)" % [ai.intel, gen["name"], G.Features.DIFFICULTY_NAMES[G.Features.difficulty()]]
 		hud.message("%s: \"%s\"" % [gen["name"], gen["quote"]], Color(1.0, 0.8, 0.5))
 	if OS.get_environment("SHARDFALL_TEST_LIMIT") != "":
 		test_limit = int(OS.get_environment("SHARDFALL_TEST_LIMIT"))
@@ -1663,6 +1663,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "command":
 		_command_test()
 		return
+	if test_mode == "difficulty":
+		_difficulty_test()
+		return
 	if test_mode == "general":
 		_general_test()
 		return
@@ -2311,6 +2314,39 @@ func _general_test() -> void:
 	ok = ok and once
 	print("\n".join(rows))
 	print("GENERAL %s hold_once=%s" % ["PASS" if ok else "FAIL", str(once)])
+	get_tree().quit()
+
+
+## SHARDFALL_TEST=difficulty (change #62): each level keeps its roll inside its range, the averages rise
+## Easy < Normal < Hard, and a higher roll thinks faster (so Hard reacts faster than Easy).
+func _difficulty_test() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 62
+	var means := []
+	var ok := true
+	for d in 3:
+		var lo := 99
+		var hi := 0
+		var sum := 0
+		for i in 400:
+			var v: int = AiScript.roll_intel(rng, d)
+			lo = mini(lo, v)
+			hi = maxi(hi, v)
+			sum += v
+		var r: Array = AiScript.DIFFICULTY_RANGE[d]
+		ok = ok and lo >= r[0] and hi <= r[1]
+		means.append(float(sum) / 400.0)
+		print("difficulty %s: roll %d-%d mean %.1f" % [G.Features.DIFFICULTY_NAMES[d], lo, hi, means[d]])
+	var easy = AiScript.new()
+	easy.intel = 4
+	var hard = AiScript.new()
+	hard.intel = 17
+	var faster: bool = hard.think_gap() < easy.think_gap()
+	print("think gap easy %.2f hard %.2f" % [easy.think_gap(), hard.think_gap()])
+	easy.free()
+	hard.free()
+	ok = ok and means[0] < means[1] and means[1] < means[2] and faster
+	print("DIFFICULTY %s" % ["PASS" if ok else "FAIL"])
 	get_tree().quit()
 
 
