@@ -1,0 +1,57 @@
+# Shardfall - GPL-3.0-or-later
+extends RefCounted
+## Info box on hover (Job change #58). Hold the mouse over a unit or building and press I: a small box says what it is
+## for and what beats it. All text lives in TABLE (kind -> one or two plain sentences), so a new unit/building adds ONE entry.
+## `text_for` returns "" when the thing is hidden by fog or its feature is switched off (nothing is leaked).
+
+const Features = preload("res://scripts/features.gd")
+
+const TABLE := {
+	# units
+	"trooper": "Cheap rifle infantry. Good against other infantry, weak against vehicles and rockets. Keep behind tanks.",
+	"rocket": "Rocket infantry. Cracks vehicles and buildings from farther than a trooper, but fragile up close.",
+	"buggy": "Fast light raider. Hunts harvesters and mortars, loses to rockets and tanks.",
+	"tank": "Main battle tank. Strong armour, shells hurt vehicles and buildings, weak against rocket troopers in numbers.",
+	"scout": "Fast, unarmed explorer with little sight. Reveals the map; flees from enemies.",
+	"airscout": "Flying scout with big sight. Cannot see under forest canopy; dies fast.",
+	"sensor": "Sensor Drone: huge sight shared with all your units, so tanks and mortars can fire at what it spots. Cannot fight.",
+	"spy": "Endgame only. Walks into the enemy Command Center once to map their buildings, then is spent.",
+	"mortar": "Mortar Crawler: very long range, splash damage, cannot hit close targets. Needs a spotter. Raiders beat it.",
+	"sniper": "Kills infantry from far away, one slow shot at a time. Vehicles shrug it off; helpless up close.",
+	"lure": "Unarmed decoy. Enemy fighters that see it chase it: lead them into a trap.",
+	"bomber": "Suicide Bomber: big blast that hurts friend and foe. Keep your own troops back.",
+	"harvester": "Collects crystals and returns them to a Refinery: your income. Defend it, the enemy hunts it.",
+	# buildings
+	"hq": "Command Center: your base heart. Lose every building and you lose the game.",
+	"power": "Power Plant: other buildings need power. Low power slows production.",
+	"refinery": "Refinery: harvesters unload crystals here. Gives a first harvester.",
+	"barracks": "Barracks: trains infantry. Right-click ground for a rally point.",
+	"factory": "War Factory: builds vehicles and repairs damaged ones parked nearby.",
+	"turret": "Gun Turret: fixed defence. Strong against vehicles, out-ranged by mortars.",
+	"bunker": "Bunker: sturdy gun on a road, one per phase per side. Weak to mortars and bombers.",
+	"popup": "Popup Turret: hidden until enemies are close, then fires. Great against rushes; sensors can spot it.",
+}
+
+static func has_entry(kind: String) -> bool:
+	return TABLE.has(kind)
+
+## Text for the thing under the mouse, or "" if nothing may be shown.
+static func text_for(e) -> String:
+	if e == null or not is_instance_valid(e) or not e.visible:
+		return ""
+	var k: String = e.kind
+	if not TABLE.has(k) or not Features.kind_on(k):
+		return ""
+	var spec: Dictionary = G.UNITS[k] if G.UNITS.has(k) else G.BUILDINGS[k]
+	var own: bool = e.team == G.PLAYER
+	var lines: Array = ["%s%s" % [spec["name"], "" if own else " (enemy)"], TABLE[k]]
+	if own:
+		lines.append("HP %d / %d" % [int(e.hp), int(e.max_hp)])
+	else:
+		lines.append("HP: %s" % ("damaged" if e.hp < e.max_hp * 0.5 else "healthy"))
+	if spec.has("range") and float(spec["range"]) > 0.0:
+		lines.append("Range %d m, sight %d m" % [int(spec["range"]), int(spec.get("sight", 0))])
+	var out := ""
+	for i in lines.size():
+		out += ("" if i == 0 else "\n") + str(lines[i])
+	return out

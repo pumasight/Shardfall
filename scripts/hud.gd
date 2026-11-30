@@ -16,6 +16,7 @@ F, then left-click ....... attack-move (fight anything on the way)
 X ........................ stop
 Ctrl+1-9 / 1-9 ........... set / select a group
 WASD, arrows, edges ...... scroll     Q / E  rotate     Wheel  zoom
+I  info box on hover (toggle)      Z  plant a hidden IED
 Middle-drag .............. pan        H  base     Tab  selection  G  hold ground
 J  hold squad position     K  squad attack (click)     R  cycle squad role
 P  doctrine priority         B  doctrine risk     U  quartermaster auto
@@ -33,6 +34,8 @@ var sel_lbl: Label
 var msgs: VBoxContainer
 var minimap
 var help_panel: PanelContainer
+var info_panel: PanelContainer   # change #58: hover info box (key I)
+var info_lbl: Label
 var features_panel: PanelContainer
 var level_panel: PanelContainer   # level select, see _build_level_panel()
 var help_t := 25.0
@@ -228,6 +231,27 @@ func message(text: String, col: Color = Color.WHITE) -> void:
 		G.sfx.play("blip", null, -12.0)
 	if msgs.get_child_count() > 6:
 		msgs.get_child(0).queue_free()
+
+
+## Change #58: show the hover info box near the mouse; empty text hides it.
+func show_info(text: String, at: Vector2) -> void:
+	if text == "":
+		if info_panel != null:
+			info_panel.visible = false
+		return
+	if info_panel == null:
+		info_panel = PanelContainer.new()
+		info_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		info_panel.add_theme_stylebox_override("panel", _style(Color(0.05, 0.07, 0.1, 0.94)))
+		info_lbl = _label("", 15, Color(0.92, 0.95, 1.0))
+		info_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+		info_lbl.custom_minimum_size = Vector2(300, 0)
+		info_panel.add_child(info_lbl)
+		add_child(info_panel)
+	info_lbl.text = text
+	info_panel.size = Vector2.ZERO
+	info_panel.position = at + Vector2(18, 18)
+	info_panel.visible = true
 
 
 ## Campaign hint pop-up (top centre). Click it to dismiss; it also fades after 20 s.

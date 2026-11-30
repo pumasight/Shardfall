@@ -809,7 +809,12 @@ func _physics_process(delta: float) -> void:
 	_test_tick(delta)
 
 
+var info_on := false   # change #58: key I toggles the hover info box
+
 func _process(_delta: float) -> void:
+	if info_on:
+		var mp := get_viewport().get_mouse_position()
+		hud.show_info(G.Info.text_for(pick(mp)), mp)
 	if mode == "place" and ghost != null:
 		var s: Vector2i = G.BUILDINGS[place_kind]["size"]
 		var gp := ground_at(get_viewport().get_mouse_position())
@@ -1076,6 +1081,10 @@ func _key(ev) -> void:
 		if not _sel_units().is_empty():
 			_cancel_mode()
 			mode = "amove"
+	elif k == KEY_I:
+		info_on = not info_on
+		if not info_on:
+			hud.show_info("", Vector2.ZERO)
 	elif k == KEY_M:
 		hud.toggle_level_panel()
 	elif k == KEY_X:
@@ -1115,7 +1124,7 @@ func _key(ev) -> void:
 		_cancel_mode()
 		mode = "road_a"
 		G.hud.message("Build road: click the start, then the end (%d credits per cell)" % G.RoadBuild.CELL_COST, Color(0.8, 0.7, 0.5))
-	elif k == KEY_I:
+	elif k == KEY_Z:
 		# Change #43: plant a hidden IED on the ground you click next.
 		_cancel_mode()
 		mode = "ied"
@@ -1470,6 +1479,9 @@ func _test_tick(delta: float) -> void:
 		return
 	if test_mode == "truce":
 		_truce_test()
+		return
+	if test_mode == "info":
+		_info_test()
 		return
 	if test_mode == "survival":
 		_survival_test()
@@ -2421,6 +2433,32 @@ func _truce_test() -> void:
 			_scn["seeds_differ"], _scn["quiet"], _scn["moved"], _scn["ied_hit"], _scn["ended"], _scn["resumed"], _scn["broke"]])
 		G.Truce.force = false
 		get_tree().quit()
+
+
+## SHARDFALL_TEST=info (change #58): every unit/building kind has an info entry, the text builds for visible things,
+## and a fog-hidden enemy gives no text.
+func _info_test() -> void:
+	var missing: Array = []
+	for k in G.UNITS:
+		if not G.Info.has_entry(k):
+			missing.append(k)
+	for k in G.BUILDINGS:
+		if not G.Info.has_entry(k):
+			missing.append(k)
+	var t = spawn_unit("tank", G.PLAYER, Vector3(18.0, 0.0, 153.0))
+	var foe = spawn_unit("trooper", G.ENEMY, Vector3(30.0, 0.0, 153.0))
+	t.visible = true
+	foe.visible = true
+	var mine_txt: String = G.Info.text_for(t)
+	var foe_txt: String = G.Info.text_for(foe)
+	foe.visible = false
+	var hidden_txt: String = G.Info.text_for(foe)
+	var hq = G.nearest_building(G.PLAYER, "hq", Vector3(18.0, 0.0, 153.0))
+	var hq_txt: String = G.Info.text_for(hq) if hq != null else ""
+	var ok: bool = missing.is_empty() and mine_txt.contains("Battle Tank") and mine_txt.contains("HP ") \
+		and foe_txt.contains("(enemy)") and not foe_txt.contains("HP 7") and hidden_txt == "" and hq_txt.contains("Command Center")
+	print("INFO %s missing=%s mine=%d foe=%d hidden='%s' hq=%d" % ["PASS" if ok else "FAIL", missing, mine_txt.length(), foe_txt.length(), hidden_txt, hq_txt.length()])
+	get_tree().quit()
 
 
 ## SHARDFALL_TEST=pause: pause, order a tank to move, check it does not move for 3 s, resume, check it moves.
