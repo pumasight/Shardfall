@@ -160,6 +160,7 @@ var ieds: Array = []   # change #43: planted IEDs (armed, not yet triggered)
 const RoadBuild = preload("res://scripts/road_build.gd")
 const SquadScript = preload("res://scripts/squad.gd")
 const Features = preload("res://scripts/features.gd")
+const Unknowns = preload("res://scripts/unknowns.gd")
 const Bunkers = preload("res://scripts/bunkers.gd")
 const LevelsData = preload("res://scripts/levels.gd")
 const Scoreboard = preload("res://scripts/scoreboard.gd")
@@ -195,6 +196,8 @@ var _trickle := 0.0
 var terrain_level := {}
 # Change #57 step 1: plateau plans placed at game start (scripts/hills.gd); empty unless SHARDFALL_HILLS=1.
 var hills: Array = []
+## Change #50: forest Unknown territories (dictionaries, see unknowns.gd). Empty off the forest map.
+var unknowns: Array = []
 
 
 func reset() -> void:
@@ -209,6 +212,7 @@ func reset() -> void:
 	tree_idx.clear()
 	road_jobs.clear()
 	hills.clear()
+	unknowns.clear()
 	forest_cover = PackedByteArray()
 	canopy = PackedByteArray()
 	_hash.clear()
@@ -656,6 +660,7 @@ func cancel_unit(team: int, kind: String) -> bool:
 
 func tick(delta: float) -> void:
 	time += delta
+	Unknowns.tick(delta)
 	if not road_jobs.is_empty():
 		RoadBuild.tick(delta)
 	for team in 2:

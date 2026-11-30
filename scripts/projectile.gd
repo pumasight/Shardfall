@@ -69,6 +69,7 @@ func _hit() -> void:
 
 ## Change #15: mortar splash. Hurts every enemy unit and building near the landing point, less toward the edge.
 func _splash() -> void:
+	G.Unknowns.hit_at(position, dmg)
 	var r: float = G.MORTAR_SPLASH
 	for u in G.units_near(position, r + 2.0):
 		if u.alive and u.team != team:

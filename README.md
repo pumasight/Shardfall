@@ -56,6 +56,8 @@ variable and print `PASS` or `FAIL`. For example:
 
 ```
 SHARDFALL_TEST=roads godot --headless --path .
+# forest Unknowns (needs the forest map):
+SHARDFALL_TEST=unknowns SHARDFALL_MAP=forest godot --headless --path .
 SHARDFALL_TEST=play godot --headless --path . --fixed-fps 60
 ```
 

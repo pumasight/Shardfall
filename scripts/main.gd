@@ -272,6 +272,20 @@ func _make_forest(fields: Array) -> void:
 			_make_bridge()
 		if OS.get_environment("SHARDFALL_FERRY") == "1":  # opt-in (#48 step 4)
 			_make_ferry()
+	# Change #50: territorial Unknowns in the forest (feature "unknowns", off with SHARDFALL_UNKNOWNS=0).
+	if G.Features.on("unknowns") and OS.get_environment("SHARDFALL_UNKNOWNS") != "0":
+		var avoid: Array = [Vector3i(pb.x, pb.y, G.Unknowns.AVOID_BASE), Vector3i(eb.x, eb.y, G.Unknowns.AVOID_BASE)]
+		var targets: Array = [pb, eb]
+		for f in fields + [Vector2(96, 96)]:
+			var fc2 := G.cell_of(Vector3(f.x, 0, f.y))
+			avoid.append(Vector3i(fc2.x, fc2.y, G.Unknowns.AVOID_FIELD))
+			avoid.append(Vector3i(G.N - 1 - fc2.x, G.N - 1 - fc2.y, G.Unknowns.AVOID_FIELD))
+			targets.append(fc2)
+			targets.append(Vector2i(G.N - 1 - fc2.x, G.N - 1 - fc2.y))
+		var urng := RandomNumberGenerator.new()
+		urng.seed = OS.get_environment("SHARDFALL_MAP_SEED").to_int() + 23
+		var spots: Array = G.Unknowns.place(open, G.N, urng, avoid, G.water, targets)
+		G.Unknowns.create(spots, G.canopy, G.N, self)
 	# One MultiMesh each (thousands of cells): cheap cones for trees, flat quads for the dirt.
 	var cone := CylinderMesh.new()
 	cone.top_radius = 0.0
@@ -1493,6 +1507,9 @@ func _test_tick(delta: float) -> void:
 		return
 	if test_mode == "canopy":
 		_canopy_test()
+		return
+	if test_mode == "unknowns":
+		_unknowns_test()
 		return
 	if test_mode == "bomber":
 		_bomber_test()
@@ -3486,3 +3503,104 @@ func _hills_static() -> Dictionary:
 	var conn: bool = Hills.connected([bases[0]], fields)
 	var ok: bool = plans.size() == 7 and n_single == plans.size() and n_levels == plans.size() and conn
 	return {"ok": ok, "n": plans.size(), "single": n_single, "levels": n_levels, "conn": conn}
+
+
+## SHARDFALL_TEST=unknowns SHARDFALL_MAP=forest (change #50): 3-5 territories, both bases and all fields still
+## reachable by a safe road; a trooper outside is safe; one inside is warned, then killed; the cooldown holds;
+## the kill reveals the territory (and raises its path cost); a sensor reveals another one; aerial scouts cannot
+## see a canopied one; three mortar shells destroy one and the cost goes back to normal. Steps the rules by hand.
+func _unknowns_test() -> void:
+	var bad: Array = []
+	var us: Array = G.unknowns
+	if us.size() < 3 or us.size() > 5:
+		print("UNKNOWNS FAIL: %d territories (run with SHARDFALL_MAP=forest)" % us.size())
+		get_tree().quit()
+		return
+	var open: PackedByteArray = forest_info["open"]
+	var pb := G.cell_of(Vector3(PLAYER_BASE.x, 0, PLAYER_BASE.y))
+	var eb := G.cell_of(Vector3(ENEMY_BASE.x, 0, ENEMY_BASE.y))
+	var spots: Array = []
+	for t in us:
+		spots.append({"c": t["c"], "r": t["r"]})
+	if not G.Unknowns.connected(open, G.N, spots, [pb, eb]):
+		bad.append("bases not safely connected")
+	var a: Dictionary = us[0]
+	var r_m: float = a["r"] * G.CELL
+	var spin := func(secs: float) -> void:
+		for i in int(secs / 0.25):
+			G.time += 0.25
+			G.rebuild_hash()
+			G.Unknowns.step()
+	G.time = 100.0
+	# 1. outside: safe
+	var out_t = spawn_unit("trooper", G.PLAYER, a["pos"] + Vector3(r_m + 5.0, 0, 0))
+	spin.call(10.0)
+	if not out_t.alive:
+		bad.append("unit outside was killed")
+	out_t.die()
+	# 2. inside: warned then killed; second one waits for the cooldown
+	var t1 = spawn_unit("trooper", G.PLAYER, _road_in(a, 0))
+	var t2 = spawn_unit("trooper", G.PLAYER, _road_in(a, 1))
+	var known0: bool = a["known"][G.PLAYER]
+	G.rebuild_hash()
+	G.Unknowns.step()
+	var warned: bool = a["warn"] >= 0.0
+	if t1.alive == false or t2.alive == false:
+		bad.append("struck without a warning")
+	spin.call(2.0)
+	var dead_after: int = int(not t1.alive) + int(not t2.alive)
+	if not warned or dead_after != 1:
+		bad.append("expected warning then exactly one kill (warned=%s dead=%d)" % [warned, dead_after])
+	spin.call(4.0)
+	if int(not t1.alive) + int(not t2.alive) != 1:
+		bad.append("cooldown broken")
+	spin.call(6.0)
+	if int(not t1.alive) + int(not t2.alive) != 2:
+		bad.append("second kill missing after cooldown (warn=%s next=%s time=%s d1=%.1f d2=%.1f alive=%s,%s r=%.1f)" % [a["warn"], a["next"], G.time, t1.position.distance_to(a["pos"]), t2.position.distance_to(a["pos"]), t1.alive, t2.alive, r_m])
+	# 3. reveal by the kill, path cost
+	var w: float = G.astar.get_point_weight_scale(a["c"]) if G.is_open(a["c"]) else PATH_COST_NA
+	if known0 or not a["known"][G.PLAYER] or (G.is_open(a["c"]) and w < 2.0):
+		bad.append("kill did not reveal (known0=%s)" % known0)
+	# 4. sensor reveals another territory; aerial scout cannot see a canopied one
+	var b: Dictionary = us[1]
+	var c: Dictionary = us[2]
+	c["canopied"] = true
+	var air = spawn_unit("airscout", G.PLAYER, c["pos"] + Vector3(3, 0, 0))
+	var sen = spawn_unit("sensor", G.PLAYER, b["pos"] + Vector3(r_m + 3.0, 0, 0))
+	spin.call(1.0)
+	if c["known"][G.PLAYER]:
+		bad.append("air scout revealed a canopied territory")
+	if not b["known"][G.PLAYER]:
+		bad.append("sensor did not reveal")
+	air.die()
+	sen.die()
+	# 5. mortar damage kills one; weights return to normal
+	for i in 3:
+		G.Unknowns.hit_at(a["pos"], 55.0)
+	if a["alive"]:
+		bad.append("territory survived 3 shells")
+	if G.is_open(a["c"]) and G.astar.get_point_weight_scale(a["c"]) > 1.01:
+		bad.append("path cost not restored")
+	var t3 = spawn_unit("trooper", G.PLAYER, _road_in(a, 0))
+	spin.call(12.0)
+	if not t3.alive:
+		bad.append("dead territory still kills")
+	print("UNKNOWNS %s territories=%d%s" % ["PASS" if bad.is_empty() else "FAIL", us.size(), "" if bad.is_empty() else " " + "; ".join(bad)])
+	get_tree().quit()
+
+
+const PATH_COST_NA := 99.0
+
+
+## An open (walkable) cell centre well inside a territory; k picks which one (units on tree cells get pushed out).
+func _road_in(t: Dictionary, k: int) -> Vector3:
+	var cells: Array = []
+	var r: int = t["r"] - 2
+	while cells.is_empty() and r <= t["r"]:
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				var c: Vector2i = t["c"] + Vector2i(dx, dy)
+				if dx * dx + dy * dy <= r * r and G.is_open(c):
+					cells.append(c)
+		r += 1
+	return G.cell_center(cells[mini(k * 5, cells.size() - 1)])
