@@ -108,6 +108,9 @@ var wave_t := 120.0
 var wave_n := 0
 var harass_done := false
 var holds := 0
+# Lab only (SHARDFALL_AIVAI_FAIR_AI): spots where the AI last SAW a player building.
+# With no cheat, this memory is the only way to find a target that is out of sight.
+var _mem: Array = []
 var harv_alive := 1
 var layout: Array = []
 var defend_cd := 0.0
@@ -351,13 +354,37 @@ func _player_target(from: Vector3):
 				if d < bd:
 					bd = d
 					best = u.position
+	if best == null and G.FAIR_AI and not _mem.is_empty():
+		# Nothing in sight: search the nearest remembered spot. It is used once; if the
+		# player's buildings are still there, the AI sees them on arrival and re-remembers.
+		var k := 0
+		for i in range(1, _mem.size()):
+			if from.distance_squared_to(_mem[i]) < from.distance_squared_to(_mem[k]):
+				k = i
+		best = _mem[k]
+		_mem.remove_at(k)
 	return best
+
+
+# Lab only: remember the player's buildings this team can currently see.
+func _remember_player_sightings() -> void:
+	for b in G.buildings:
+		if b.team == O and G.side_sees(T, b.position, b.radius):
+			var known := false
+			for p in _mem:
+				if p.distance_squared_to(b.position) < 64.0:   # within 8 m: same spot
+					known = true
+					break
+			if not known:
+				_mem.append(b.position)
 
 
 func _attack() -> void:
 	if G.Truce.active:
 		G.Truce.ai_roll()   # waves wait during a truce; the AI may betray it
 		return
+	if G.FAIR_AI:
+		_remember_player_sightings()
 	var hq = G.nearest_building(T, "", Vector3(G.MAP, 0.0, 0.0))
 	var home: Vector3 = hq.position if hq != null else Vector3(G.MAP * 0.8, 0.0, G.MAP * 0.2)
 	var army := _army()
