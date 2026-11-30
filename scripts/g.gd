@@ -10,6 +10,9 @@ const ENEMY := 1
 # Lab only (SHARDFALL_AIVAI_FAIR_TURRETS=1): turrets of BOTH teams need a visible target, like the
 # player's turrets always did. Off by default so normal play is unchanged. See reports/aivai-findings.md.
 var FAIR_TURRETS := OS.get_environment("SHARDFALL_AIVAI_FAIR_TURRETS") == "1"
+# Lab only (SHARDFALL_AIVAI_FAIR_AI=1): the AI picks targets only from what its own team can see
+# (ai.gd _player_target and the defender count). Off by default. See reports/aivai-findings.md.
+var FAIR_AI := OS.get_environment("SHARDFALL_AIVAI_FAIR_AI") == "1"
 const TEAM_COLORS := [Color(0.22, 0.5, 1.0), Color(0.95, 0.24, 0.16)]
 
 ## Share of a vehicle's price left in its wreck for harvesters to salvage.
@@ -425,6 +428,22 @@ func units_near(p: Vector3, r: float) -> Array:
 					if is_instance_valid(u) and p.distance_squared_to(u.position) <= r2:
 						res.append(u)
 	return res
+
+
+## True if any live unit or finished building of `team` has p within its sight (+ extra).
+## Team-neutral: used only by the lab check (FAIR_AI), so the AI sees what its own side sees.
+func side_sees(team: int, p: Vector3, extra: float) -> bool:
+	for u in units:
+		if u.team == team and u.alive:
+			var r: float = u.sight_now() + extra
+			if p.distance_squared_to(u.position) <= r * r:
+				return true
+	for b in buildings:
+		if b.team == team and not b.constructing:
+			var r: float = float(b.stats.get("sight", 0.0)) + b.radius + extra
+			if p.distance_squared_to(b.position) <= r * r:
+				return true
+	return false
 
 
 ## Closest enemy within r. Units first, then buildings. Player units only see what is visible.

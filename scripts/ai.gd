@@ -339,14 +339,14 @@ func _player_target(from: Vector3):
 	var best = null
 	var bd := INF
 	for b in G.buildings:
-		if b.team == O:
+		if b.team == O and (not G.FAIR_AI or G.side_sees(T, b.position, b.radius)):
 			var d := from.distance_squared_to(b.position)
 			if d < bd:
 				bd = d
 				best = b.position
 	if best == null:
 		for u in G.units:
-			if u.team == O:
+			if u.team == O and (not G.FAIR_AI or G.side_sees(T, u.position, u.radius)):
 				var d := from.distance_squared_to(u.position)
 				if d < bd:
 					bd = d
@@ -394,7 +394,7 @@ func _attack() -> void:
 	# At most 1 hold in a row, so the AI always attacks eventually.
 	var defenders := 0
 	for u in G.units:
-		if u.team == O and u.alive and u.kind != "harvester" and u.position.distance_to(dest) < 30.0:
+		if u.team == O and u.alive and u.kind != "harvester" and u.position.distance_to(dest) < 30.0 and (not G.FAIR_AI or G.side_sees(T, u.position, u.radius)):
 			defenders += 1
 	if hold_decision(_gen()["hold_allowed"], defenders, group.size(), _hold_ratio(), holds):
 		holds += 1
