@@ -58,6 +58,8 @@ variable and print `PASS` or `FAIL`. For example:
 SHARDFALL_TEST=roads godot --headless --path .
 # forest Unknowns (needs the forest map):
 SHARDFALL_TEST=unknowns SHARDFALL_MAP=forest godot --headless --path .
+# truces (random short peace, F7 breaks one; tests have none unless SHARDFALL_TRUCE=1):
+SHARDFALL_TEST=truce godot --headless --path .
 SHARDFALL_TEST=play godot --headless --path . --fixed-fps 60
 ```
 

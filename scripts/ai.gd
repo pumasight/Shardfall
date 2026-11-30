@@ -255,6 +255,9 @@ func _player_target(from: Vector3):
 
 
 func _attack() -> void:
+	if G.Truce.active:
+		G.Truce.ai_roll()   # waves wait during a truce; the AI may betray it
+		return
 	var hq = G.nearest_building(T, "", Vector3(G.MAP, 0.0, 0.0))
 	var home: Vector3 = hq.position if hq != null else Vector3(G.MAP * 0.8, 0.0, G.MAP * 0.2)
 	var army := _army()

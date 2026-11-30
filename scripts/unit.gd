@@ -578,6 +578,9 @@ func _chase(delta: float) -> void:
 
 
 func _fire_at(delta: float) -> void:
+	if G.Truce.active:
+		target = null   # truce: hold fire
+		return
 	path = PackedVector3Array()
 	path_i = 0
 	var to: Vector3 = target.position - position
@@ -597,7 +600,7 @@ func _fire_at(delta: float) -> void:
 func _on_damaged(attacker) -> void:
 	hurt_t = 3.0
 	threat = attacker
-	if weapon != "" and target == null and (order == "idle" or order == "amove") and attacker.alive:
+	if not G.Truce.active and weapon != "" and target == null and (order == "idle" or order == "amove") and attacker.alive:
 		target = attacker
 
 

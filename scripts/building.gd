@@ -186,7 +186,7 @@ func _turret(delta: float) -> void:
 		think_t = 0.3
 		if target == null or not is_instance_valid(target) or not target.alive or target.edge_dist(position) > rng:
 			target = G.find_enemy(team, position, rng, team == G.PLAYER)
-	if target == null or not is_instance_valid(target):
+	if G.Truce.active or target == null or not is_instance_valid(target):
 		target = null
 		return
 	var to: Vector3 = target.position - position

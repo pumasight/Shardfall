@@ -161,6 +161,7 @@ const RoadBuild = preload("res://scripts/road_build.gd")
 const SquadScript = preload("res://scripts/squad.gd")
 const Features = preload("res://scripts/features.gd")
 const Unknowns = preload("res://scripts/unknowns.gd")
+const Truce = preload("res://scripts/truce.gd")
 const Bunkers = preload("res://scripts/bunkers.gd")
 const LevelsData = preload("res://scripts/levels.gd")
 const Scoreboard = preload("res://scripts/scoreboard.gd")
@@ -213,6 +214,7 @@ func reset() -> void:
 	road_jobs.clear()
 	hills.clear()
 	unknowns.clear()
+	Truce.reset()
 	forest_cover = PackedByteArray()
 	canopy = PackedByteArray()
 	_hash.clear()
@@ -423,6 +425,8 @@ func units_near(p: Vector3, r: float) -> Array:
 
 ## Closest enemy within r. Units first, then buildings. Player units only see what is visible.
 func find_enemy(team: int, p: Vector3, r: float, need_seen: bool):
+	if Truce.active:
+		return null   # Job change #51: nobody picks targets during a truce
 	var best = null
 	var bd := INF
 	for u in units_near(p, r + 2.0):
@@ -661,6 +665,7 @@ func cancel_unit(team: int, kind: String) -> bool:
 func tick(delta: float) -> void:
 	time += delta
 	Unknowns.tick(delta)
+	Truce.tick(delta)
 	if not road_jobs.is_empty():
 		RoadBuild.tick(delta)
 	for team in 2:
@@ -728,6 +733,8 @@ func issue(team: int, cmd: Dictionary) -> void:
 		"move", "amove":
 			_spread_order(list, cmd.pos, cmd.type == "amove", append)
 		"attack":
+			if team == PLAYER and not cmd.get("from_squad", false):
+				Truce.break_by(team)   # an explicit attack order ends a truce
 			for u in list:
 				u.cmd_attack(cmd.target)
 		"stop":

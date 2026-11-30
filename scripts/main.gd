@@ -1143,6 +1143,8 @@ func _key(ev) -> void:
 	elif k == KEY_T:
 		G.sim_speed = 0.25 if G.sim_speed == 1.0 else 1.0
 		G.hud.message("Slow motion %s" % ("on (0.25x)" if G.sim_speed < 1.0 else "off"), Color(0.7, 0.9, 1.0))
+	elif k == KEY_F7:
+		G.Truce.break_by(G.PLAYER)
 	elif k == KEY_F1:
 		hud.toggle_help()
 	elif k == KEY_F4:
@@ -1465,6 +1467,9 @@ func _test_tick(delta: float) -> void:
 		return
 	if test_mode == "pause":
 		_pause_test()
+		return
+	if test_mode == "truce":
+		_truce_test()
 		return
 	if test_mode == "survival":
 		_survival_test()
@@ -2365,6 +2370,57 @@ func _staff_test() -> void:
 	var ok: bool = _st["ok"] and held
 	print("STAFF %s approve_hold=%s" % ["PASS" if ok else "FAIL", held])
 	get_tree().quit()
+
+
+## SHARDFALL_TEST=truce (Job change #51): during a truce a tank and an enemy trooper 8 m apart do not shoot, a move
+## order still works and a hidden IED still goes off; the truce ends by itself and fighting resumes; an attack order
+## breaks a truce at once; two seeds roll different schedules.
+func _truce_test() -> void:
+	if _scn.is_empty():
+		G.Truce.force = true
+		G.Truce.reset(1)
+		var a: Array = [G.Truce.next_start, G.Truce.rng.randf_range(G.Truce.LEN_MIN, G.Truce.LEN_MAX)]
+		G.Truce.reset(2)
+		var b: Array = [G.Truce.next_start, G.Truce.rng.randf_range(G.Truce.LEN_MIN, G.Truce.LEN_MAX)]
+		var seeds_differ: bool = absf(a[0] - b[0]) > 0.01 and absf(a[1] - b[1]) > 0.01
+		G.Truce.next_start = INF
+		var base = G.nearest_building(G.PLAYER, "", Vector3(18.0, 0.0, 153.0))
+		var bp: Vector3 = base.position if base != null else Vector3(18.0, 0.0, 153.0)
+		var p: Vector3 = bp + Vector3(30.0, 0.0, -10.0)
+		var tank = spawn_unit("tank", G.PLAYER, p)
+		var foe = spawn_unit("trooper", G.ENEMY, p + Vector3(8.0, 0.0, 0.0))
+		var foe2 = spawn_unit("trooper", G.ENEMY, p + Vector3(-9.0, 0.0, 12.0))
+		var ied = _ied_at(p + Vector3(-9.0, 0.0, 22.0))
+		G.Truce.start(12.0)
+		foe2._begin(p + Vector3(-9.0, 0.0, 22.0), false)
+		tank.cmd_move(p + Vector3(0.0, 0.0, -6.0))
+		_scn = {"tank": tank, "foe": foe, "foe2": foe2, "ied": ied, "t0": G.time, "ph": 0, "p": p, "seeds_differ": seeds_differ,
+			"tank_hp": tank.hp, "foe_hp": foe.hp}
+		print("TRUCE start active=%s seeds_differ=%s (%.0f/%.0f vs %.0f/%.0f)" % [G.Truce.active, seeds_differ, a[0], a[1], b[0], b[1]])
+		return
+	var tank = _scn["tank"]
+	var foe = _scn["foe"]
+	var dt: float = G.time - _scn["t0"]
+	if _scn["ph"] == 0 and dt >= 9.0:
+		_scn["quiet"] = G.Truce.active and tank.hp == _scn["tank_hp"] and is_instance_valid(foe) and foe.hp == _scn["foe_hp"]
+		_scn["moved"] = tank.position.distance_to(_scn["p"]) > 2.0
+		_scn["ied_hit"] = _scn["ied"].triggered and (not is_instance_valid(_scn["foe2"]) or not _scn["foe2"].alive or _scn["foe2"].hp < _scn["foe2"].max_hp)
+		_scn["ph"] = 1
+	elif _scn["ph"] == 1 and dt >= 14.0:
+		_scn["ended"] = not G.Truce.active
+		_scn["ph"] = 2
+	elif _scn["ph"] == 2 and dt >= 21.0:
+		_scn["resumed"] = not is_instance_valid(foe) or not foe.alive or foe.hp < _scn["foe_hp"] or tank.hp < _scn["tank_hp"]
+		# An attack order breaks a new truce.
+		G.Truce.start(60.0)
+		var t2 = spawn_unit("trooper", G.ENEMY, tank.position + Vector3(10.0, 0.0, 0.0))
+		G.issue(G.PLAYER, {"type": "attack", "units": [tank], "target": t2})
+		_scn["broke"] = not G.Truce.active and G.Truce.breaker == G.PLAYER
+		var ok: bool = _scn["seeds_differ"] and _scn["quiet"] and _scn["moved"] and _scn["ied_hit"] and _scn["ended"] and _scn["resumed"] and _scn["broke"]
+		print("TRUCE %s seeds_differ=%s quiet=%s moved=%s ied_hit=%s ended=%s resumed=%s broke_by_order=%s" % ["PASS" if ok else "FAIL",
+			_scn["seeds_differ"], _scn["quiet"], _scn["moved"], _scn["ied_hit"], _scn["ended"], _scn["resumed"], _scn["broke"]])
+		G.Truce.force = false
+		get_tree().quit()
 
 
 ## SHARDFALL_TEST=pause: pause, order a tank to move, check it does not move for 3 s, resume, check it moves.
