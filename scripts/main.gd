@@ -21,6 +21,8 @@ const ENEMY_BASE := Vector2(160, 40)
 var cam
 var hud
 var ai
+var aivai = null  # AI-vs-AI lab runner (SHARDFALL_TEST=aivai)
+var ai_player = null  # AI-vs-AI lab only (SHARDFALL_TEST=aivai): a brain for the player's team
 var selected: Array = []
 var groups := {}
 var obstacle_cells: Array = []
@@ -96,6 +98,17 @@ func _ready() -> void:
 	cam.position = Vector3(PLAYER_BASE.x + 14.0, 0.0, PLAYER_BASE.y - 12.0)
 	_update_fog()
 	test_mode = OS.get_environment("SHARDFALL_TEST")
+	if test_mode == "aivai":
+		# AI-vs-AI lab (#32): a brain for the player's team too. The player's staff stays on (it builds
+		# the start-less player base; the enemy has a prebuilt base instead, see reports/aivai-findings.md).
+		aivai = preload("res://scripts/aivai.gd").new(self)
+		# Give team A the enemy's start shape (barracks, factory, power, refinery, 2 turrets) before its
+		# brain records its layout, so both sides begin with a base that can train.
+		for kind in ["power", "refinery", "barracks", "factory", "turret", "turret"]:
+			_auto_place(kind)
+		ai_player = AiScript.new()
+		ai_player.setup(G.PLAYER)
+		add_child(ai_player)
 	if OS.get_environment("SHARDFALL_TEST_LIMIT") != "":
 		test_limit = int(OS.get_environment("SHARDFALL_TEST_LIMIT"))
 	shot_path = OS.get_environment("SHARDFALL_SHOT")
@@ -1454,6 +1467,10 @@ func _test_tick(delta: float) -> void:
 		shot_taken = true
 		_take_shot()
 	if test_mode == "":
+		return
+	if test_mode == "aivai":
+		if aivai.tick(delta):
+			get_tree().quit(0)
 		return
 	var sec := int(test_t)
 	if sec % 30 == 0 and sec != test_last:

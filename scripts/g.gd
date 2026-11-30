@@ -710,6 +710,9 @@ func notify_attacked(victim, attacker) -> void:
 			hud.message("Our base is under attack!" if victim.is_building else "Harvester under attack!", Color(1.0, 0.5, 0.3))
 	elif world != null and world.ai != null:
 		world.ai.on_attacked(victim, attacker)
+	# AI-vs-AI lab (#32): the player-side brain, if one runs, hears about its own team's losses too.
+	if victim.team == PLAYER and world != null and world.ai_player != null:
+		world.ai_player.on_attacked(victim, attacker)
 
 
 ## Single order path (Job change #30). Player input, the AI and tests all give orders here, so

@@ -1,0 +1,113 @@
+# Shardfall - GPL-3.0-or-later
+extends RefCounted
+## AI-vs-AI lab (Job change #32). SHARDFALL_TEST=aivai runs ONE game with an AI brain on both teams
+## and no player input, then writes a timeline and a summary, then quits.
+##
+## Environment (all optional):
+##   SEED=n          seeds the global RNG (same seed, same game)
+##   AI_A / AI_B     intelligence labels 1-20 (recorded only; the d20 dice are change #31, not built yet)
+##   AI_A_TYPE / AI_B_TYPE  general type labels (recorded only, same reason)
+##   MAX_TIME=s      game seconds before the game is called a draw (default 900)
+##   AIVAI_OUT=dir   output folder (default user://aivai; a shell helper passes its own folder)
+## Output: <OUT>/<name>_timeline.tsv (one row per 10 game seconds) and <OUT>/<name>_summary.tsv.
+## Team A = team 0 (PLAYER side slot), team B = team 1 (ENEMY side slot).
+
+const SAMPLE_EVERY := 10.0
+const KINDS_HEADER := "t\tmoney_a\tmoney_b\tarmy_a\tarmy_b\tharv_a\tharv_b\tbld_a\tbld_b\tlost_a\tlost_b\tkinds_a\tkinds_b"
+
+var main
+var t_next := 0.0
+var rows: Array = []
+var first_loss_t := -1.0
+var last_lost_sum := 0
+var max_time := 900.0
+var out_dir := ""
+var name_ := ""
+
+
+func _init(m) -> void:
+	main = m
+	seed(int(_env("SEED", "1")))
+	max_time = float(_env("MAX_TIME", "900"))
+	out_dir = _env("AIVAI_OUT", "user://aivai")
+	name_ = "A%s-%s_B%s-%s_s%s" % [_env("AI_A", "10"), _env("AI_A_TYPE", "none"),
+			_env("AI_B", "10"), _env("AI_B_TYPE", "none"), _env("SEED", "1")]
+	DirAccess.make_dir_recursive_absolute(out_dir)
+
+
+func _env(k: String, d: String) -> String:
+	var v := OS.get_environment(k)
+	return v if v != "" else d
+
+
+## Called every physics tick. Returns true when the game is over (or out of time) and files are written.
+func tick(_delta: float) -> bool:
+	if G.time >= t_next:
+		t_next = G.time + SAMPLE_EVERY
+		rows.append(_row())
+	var lost_sum: int = G.lost[0] + G.lost[1]
+	if first_loss_t < 0.0 and lost_sum > last_lost_sum:
+		first_loss_t = G.time
+	last_lost_sum = lost_sum
+	if G.game_over or G.time >= max_time:
+		_finish()
+		return true
+	return false
+
+
+func _row() -> String:
+	var army := [0, 0]
+	var harv := [0, 0]
+	var kinds := [{}, {}]
+	for u in G.units:
+		if not u.alive or u.team < 0 or u.team > 1:
+			continue
+		if u.kind == "harvester":
+			harv[u.team] += 1
+		elif u.weapon != "":
+			army[u.team] += 1
+			kinds[u.team][u.kind] = kinds[u.team].get(u.kind, 0) + 1
+	var parts: Array = ["%d" % int(G.time)]
+	parts.append("%d" % G.money[0])
+	parts.append("%d" % G.money[1])
+	parts.append("%d" % army[0])
+	parts.append("%d" % army[1])
+	parts.append("%d" % harv[0])
+	parts.append("%d" % harv[1])
+	parts.append("%d" % G.count_buildings(0, "", false))
+	parts.append("%d" % G.count_buildings(1, "", false))
+	parts.append("%d" % G.lost[0])
+	parts.append("%d" % G.lost[1])
+	parts.append(_kind_str(kinds[0]))
+	parts.append(_kind_str(kinds[1]))
+	return "\t".join(parts)
+
+
+func _kind_str(d: Dictionary) -> String:
+	var keys := d.keys()
+	keys.sort()
+	var s: Array = []
+	for k in keys:
+		s.append("%s:%d" % [k, d[k]])
+	return "|".join(s) if not s.is_empty() else "-"
+
+
+func _finish() -> void:
+	DirAccess.make_dir_recursive_absolute(out_dir)
+	var b0 := G.count_buildings(0, "", false)
+	var b1 := G.count_buildings(1, "", false)
+	var winner := "draw"
+	if G.game_over:
+		if b1 == 0 and b0 > 0:
+			winner = "A"
+		elif b0 == 0 and b1 > 0:
+			winner = "B"
+	var tl := FileAccess.open("%s/%s_timeline.tsv" % [out_dir, name_], FileAccess.WRITE)
+	tl.store_string(KINDS_HEADER + "\n" + "\n".join(rows) + "\n")
+	tl.close()
+	var sm := FileAccess.open("%s/%s_summary.tsv" % [out_dir, name_], FileAccess.WRITE)
+	sm.store_string("name\twinner\tgame_s\tfirst_loss_s\tlost_a\tlost_b\tbld_a\tbld_b\n")
+	sm.store_string("%s\t%s\t%d\t%d\t%d\t%d\t%d\t%d\n" % [name_, winner, int(G.time),
+			int(first_loss_t), G.lost[0], G.lost[1], b0, b1])
+	sm.close()
+	print("AIVAI RESULT %s winner=%s game_s=%d lost=%s" % [name_, winner, int(G.time), str(G.lost)])

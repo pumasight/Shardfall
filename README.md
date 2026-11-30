@@ -62,6 +62,8 @@ SHARDFALL_TEST=unknowns SHARDFALL_MAP=forest godot --headless --path .
 SHARDFALL_TEST=truce godot --headless --path .
 # info box (key I in the game):
 SHARDFALL_TEST=info godot --headless --path .
+# AI-vs-AI lab (one headless game, no player; tools/aivai.sh runs a batch of seeds):
+SHARDFALL_TEST=aivai SEED=3 MAX_TIME=600 godot --headless --path . --fixed-fps 60
 SHARDFALL_TEST=play godot --headless --path . --fixed-fps 60
 ```
 
