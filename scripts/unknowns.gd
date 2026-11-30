@@ -220,6 +220,7 @@ static func _reveal(t: Dictionary, team: int) -> void:
 	_set_weights(t, PATH_WEIGHT)
 	if team == G.PLAYER and t["mesh"] != null:
 		t["mesh"].visible = true
+		G.sfx.play("rustle", t["mesh"].position, -4.0)
 		if G.hud != null:
 			G.hud.message("Unknowns located: marked in red.", Color(1.0, 0.5, 0.4))
 
