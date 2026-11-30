@@ -90,9 +90,15 @@ static func hold_decision(allowed: bool, defenders: int, group_size: int, ratio:
 	return allowed and float(defenders) >= ratio * float(group_size) and holds_so_far < 1
 
 
-## One d20 roll from the game's seeded RNG (call only when the game is rolling intelligence).
-static func roll_intel() -> int:
-	return randi_range(INTEL_MIN, INTEL_MAX)
+## One d20 roll from the game's seeded RNG (Skirmish rolls at start; a fixed seed repeats the game).
+static func roll_intel(rng: RandomNumberGenerator) -> int:
+	return rng.randi_range(INTEL_MIN, INTEL_MAX)
+
+
+## Picks a general key (the nine named generals, not the legacy neutral set) from the seeded RNG.
+static func roll_general(rng: RandomNumberGenerator) -> String:
+	var keys := GENERALS.keys()
+	return keys[rng.randi() % keys.size()]
 
 
 var t := 0.0

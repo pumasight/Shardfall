@@ -127,6 +127,21 @@ func _ready() -> void:
 			if gen_key != "" and b.GENERALS.has(gen_key):
 				b.general = gen_key
 				print("[ai-general] team=%d %s (%s): \"%s\"" % [b.T, b.GENERALS[gen_key]["name"], gen_key, b.GENERALS[gen_key]["quote"]])
+	# Job change #31 step 4: normal Skirmish (no test mode, no campaign level) rolls the enemy's
+	# intelligence (1-20) and general from a seeded RNG. SHARDFALL_SEED=n repeats a game; unset = fresh.
+	# Tests and campaign levels keep the legacy AI so their numbers stay comparable.
+	elif test_mode == "" and level.is_empty():
+		var rng := RandomNumberGenerator.new()
+		var seed_env := OS.get_environment("SHARDFALL_SEED")
+		if seed_env != "":
+			rng.seed = int(seed_env)
+		else:
+			rng.randomize()
+		ai.intel = AiScript.roll_intel(rng)
+		ai.general = AiScript.roll_general(rng)
+		var gen: Dictionary = ai.GENERALS[ai.general]
+		print("[ai-roll] intel=%d general=%s (%s) seed=%d" % [ai.intel, gen["name"], ai.general, rng.seed])
+		hud.message("%s: \"%s\"" % [gen["name"], gen["quote"]], Color(1.0, 0.8, 0.5))
 	if OS.get_environment("SHARDFALL_TEST_LIMIT") != "":
 		test_limit = int(OS.get_environment("SHARDFALL_TEST_LIMIT"))
 	shot_path = OS.get_environment("SHARDFALL_SHOT")
