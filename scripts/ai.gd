@@ -471,6 +471,7 @@ func _attack() -> void:
 			G.issue(T, {"type": "amove", "units": [u], "pos": dest + Vector3(randf_range(-5.0, 5.0), 0.0, randf_range(-5.0, 5.0))})
 	if G.hud != null:
 		G.hud.message("Enemy attack wave %d incoming from the %s!" % [wave_n, _compass(home - dest)], Color(1.0, 0.45, 0.35))
+		G.sfx.play("warn", null, -6.0)
 		G.hud.ping_minimap(home)
 
 
