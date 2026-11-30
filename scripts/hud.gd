@@ -300,6 +300,14 @@ func _build_level_panel() -> void:
 	for id in ids:
 		var lv: Dictionary = LevelsScript.get_level(id)
 		entries.append([id, "L%d  %s" % [id, lv.get("name", "")], lv.get("lesson", "")])
+	var SG = preload("res://scripts/savegame.gd")
+	for slot in ["quick", "auto"]:   # Load buttons (Job change #59 step 4): only for slots that exist
+		if SG.exists(slot):
+			var lb := _button()
+			lb.text = "Load %s save" % slot
+			lb.tooltip_text = "Continue the %s save (F5 writes 'quick'; 'auto' is written at phase changes)." % slot
+			lb.pressed.connect(_load_slot.bind(slot))
+			box.add_child(lb)
 	for e in entries:
 		var b := _button()
 		b.text = e[1]
@@ -360,6 +368,16 @@ func _pick_level(id: int) -> void:
 	LevelsScript.chosen = id
 	LevelsScript.chosen_set = true
 	get_tree().reload_current_scene()
+
+
+## Menu Load: reload the scene on the saved level, main.gd applies the slot on its first tick.
+func _load_slot(slot: String) -> void:
+	var d: Dictionary = preload("res://scripts/savegame.gd").read(slot)
+	if d.is_empty():
+		message("No usable save in '%s'." % slot, Color(1.0, 0.7, 0.4))
+		return
+	LevelsScript.pending_load = slot
+	_pick_level(int(d["level_id"]))
 
 
 func toggle_help() -> void:

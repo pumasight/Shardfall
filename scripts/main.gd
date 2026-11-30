@@ -872,6 +872,10 @@ func spawn_building(kind: String, team: int, c0: Vector2i, instant: bool):
 
 func _physics_process(delta: float) -> void:
 	G.rebuild_hash()
+	if LevelsScript.pending_load != "":
+		var slot: String = LevelsScript.pending_load
+		LevelsScript.pending_load = ""
+		_quickload(slot)
 	if not G.game_over and not G.paused:
 		G.tick(delta * G.sim_speed)
 		_level_hints()
@@ -1701,7 +1705,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "autopilot":
 		_autopilot_test()
 		return
-	if test_mode == "play":
+	if test_mode == "saveloop":
+		_saveloop_check()
+	if test_mode == "play" or test_mode == "saveloop":
 		for step in [[2, "barracks"], [12, "power"], [25, "factory"], [110, "turret"], [200, "power"], [260, "refinery"]]:
 			var key := "%s@%d" % [step[1], step[0]]
 			if sec >= step[0] and not test_done.has(key) and _auto_place(step[1]):
@@ -1718,6 +1724,8 @@ func _test_tick(delta: float) -> void:
 			var tgt = G.nearest_building(G.ENEMY, "", Vector3(0, 0, G.MAP))
 			if tgt != null and army.size() >= 6:
 				G.issue(G.PLAYER, {"type": "amove", "units": army, "pos": tgt.position})
+	if test_mode == "saveloop" and not _sl.has("done"):
+		return
 	if sec >= test_limit or G.game_over:
 		_report()
 		print("RESULT game_over=%s time=%d lost=%s" % [G.game_over, int(G.time), G.lost])
@@ -2736,6 +2744,32 @@ func _info_test() -> void:
 		and foe_txt.contains("(enemy)") and not foe_txt.contains("HP 7") and hidden_txt == "" and hq_txt.contains("Command Center")
 	print("INFO %s missing=%s mine=%d foe=%d hidden='%s' hq=%d" % ["PASS" if ok else "FAIL", missing, mine_txt.length(), foe_txt.length(), hidden_txt, hq_txt.length()])
 	get_tree().quit()
+
+
+## Job change #59 step 4 SHARDFALL_TEST=saveloop: play like the "play" test; at game time 60 save, at 90 load
+## (time, money, unit and building counts must equal the save), then run 30 more seconds with no script error.
+var _sl := {}
+
+
+func _saveloop_check() -> void:
+	var SG = preload("res://scripts/savegame.gd")
+	if not _sl.has("saved") and G.time >= 60.0:
+		SG.dir = "user://save_test/"
+		_sl = {"saved": true, "t": G.time, "money": G.money.duplicate(), "u": G.units.size(), "b": G.buildings.size(), "d": SG.capture(self)}
+		SG.write(_sl["d"], "loop")
+	elif _sl.has("saved") and not _sl.has("loaded") and G.time >= 90.0:
+		_sl["loaded"] = true
+		SG.apply(SG.read("loop"), self)
+		_sl["ok_t"] = absf(G.time - _sl["t"]) < 0.01
+		_sl["ok_money"] = G.money == _sl["money"]
+		_sl["ok_u"] = G.units.size() == _sl["u"]
+		_sl["ok_b"] = G.buildings.size() == _sl["b"]
+		_sl["t_after"] = G.time
+	elif _sl.has("loaded") and G.time >= _sl["t_after"] + 30.0 and not _sl.has("done"):
+		_sl["done"] = true
+		var ok: bool = _sl["ok_t"] and _sl["ok_money"] and _sl["ok_u"] and _sl["ok_b"]
+		print("SAVELOOP %s t=%s money=%s units=%s buildings=%s ran_on=%.0fs" % ["PASS" if ok else "FAIL", _sl["ok_t"], _sl["ok_money"], _sl["ok_u"], _sl["ok_b"], G.time - _sl["t_after"]])
+		get_tree().quit()
 
 
 ## Job change #59 SHARDFALL_TEST=save: capture the scalar state, write it, scramble the game, read the file back,

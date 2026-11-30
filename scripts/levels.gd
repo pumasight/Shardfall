@@ -168,6 +168,7 @@ const LEVELS := {
 # Static, so it survives the scene reload that a pick triggers.
 static var chosen := 0
 static var chosen_set := false
+static var pending_load := ""   # save slot to apply on the first tick after a scene reload (menu Load button)
 
 
 static func get_level(id: int) -> Dictionary:

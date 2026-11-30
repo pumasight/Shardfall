@@ -67,6 +67,7 @@ SHARDFALL_TEST=info godot --headless --path .
 # AI-vs-AI lab (one headless game, no player; tools/aivai.sh runs a batch of seeds):
 SHARDFALL_TEST=aivai SEED=3 MAX_TIME=600 godot --headless --path . --fixed-fps 60
 SHARDFALL_TEST=play godot --headless --path . --fixed-fps 60
+SHARDFALL_TEST=saveloop SHARDFALL_TEST_LIMIT=300 godot --headless --path . --fixed-fps 60   # save at 60 s, load at 90 s, 30 s more
 ```
 
 `play` is the regular self-test: it runs a full game with no input and reports script errors
