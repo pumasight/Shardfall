@@ -176,5 +176,7 @@ static func _vague_warning() -> void:
 
 
 static func _say(text: String, c: Color) -> void:
+	if G.sfx != null:
+		G.sfx.play("chime", null, -8.0)
 	if G.hud != null:
 		G.hud.message(text, c)

@@ -117,5 +117,7 @@ static func ai_roll() -> void:
 
 
 static func _say(text: String, c: Color) -> void:
+	if G.sfx != null:
+		G.sfx.play("bell", null, -8.0)
 	if G.hud != null:
 		G.hud.message(text, c)

@@ -9,6 +9,12 @@ var _streams := {}
 var _players: Array = []
 var _next := 0
 var _recent := {}
+# Volume and mute (Job change #60). master * effects is applied to every sound.
+# Mute is F9 (M is the level panel). Not saved yet.
+var master := 1.0
+var effects := 1.0
+var muted := false
+var last_played := ""   # name of the last sound that actually started (tests read it)
 
 
 func _ready() -> void:
@@ -18,6 +24,13 @@ func _ready() -> void:
 	_streams["thud"] = _make(0.45, 9.0, 0.08, 70.0, 35.0, 0.6)
 	_streams["boom"] = _make(1.3, 3.5, 0.05, 65.0, 25.0, 1.0)
 	_streams["blip"] = _tone([880.0, 1320.0], 0.06, 0.25)
+	# Added in #60: short generated cues for truces, breakthroughs, warnings, UI.
+	_streams["bell"] = _tone([660.0, 990.0], 0.22, 0.3)
+	_streams["chime"] = _tone([523.0, 659.0, 784.0], 0.12, 0.25)
+	_streams["warn"] = _tone([440.0, 330.0], 0.15, 0.3)
+	_streams["click"] = _tone([1800.0], 0.012, 0.2)
+	_streams["rustle"] = _make(0.4, 6.0, 0.2, 0.0, 0.0, 0.35)
+	_streams["mortar"] = _make(0.7, 6.0, 0.1, 50.0, 30.0, 0.8)
 	for i in VOICES:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
@@ -71,10 +84,15 @@ func _wav(data: PackedByteArray) -> AudioStreamWAV:
 	return w
 
 
+func toggle_mute() -> bool:
+	muted = not muted
+	return muted
+
+
 func play(name: String, pos = null, vol_db: float = 0.0) -> void:
-	if not _streams.has(name):
+	if muted or not _streams.has(name):
 		return
-	var db := vol_db
+	var db := vol_db + linear_to_db(maxf(0.0001, master * effects))
 	if pos != null and G.cam != null:
 		var d: float = Vector2(pos.x - G.cam.position.x, pos.z - G.cam.position.z).length()
 		d = maxf(0.0, d - G.cam.dist * 0.4)
@@ -97,3 +115,4 @@ func play(name: String, pos = null, vol_db: float = 0.0) -> void:
 	p.volume_db = db
 	p.pitch_scale = randf_range(0.88, 1.12)
 	p.play()
+	last_played = name

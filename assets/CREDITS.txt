@@ -6,3 +6,5 @@ Downloaded from OpenGameArt.org:
   Car Kit 3.1             -> assets/cars
   Space Kit 1.0           -> assets/space
 Credit is not required by the license, but it's nice.
+
+Sounds (Job change #60): all cues in scripts/sfx.gd are generated in code at startup; no external sound files, nothing to credit.
