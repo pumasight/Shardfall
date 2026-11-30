@@ -13,6 +13,9 @@ var FAIR_TURRETS := OS.get_environment("SHARDFALL_AIVAI_FAIR_TURRETS") == "1"
 # Lab only (SHARDFALL_AIVAI_FAIR_AI=1): the AI picks targets only from what its own team can see
 # (ai.gd _player_target and the defender count). Off by default. See reports/aivai-findings.md.
 var FAIR_AI := OS.get_environment("SHARDFALL_AIVAI_FAIR_AI") == "1"
+# Lab only (SHARDFALL_AIVAI_FAIR_UNITS=1): AI units pick targets only from what their own team sees
+# (unit.gd auto-acquire). Without it, team B's units shoot through fog while team A's cannot (the team-B edge).
+var FAIR_UNITS := OS.get_environment("SHARDFALL_AIVAI_FAIR_UNITS") == "1"
 const TEAM_COLORS := [Color(0.22, 0.5, 1.0), Color(0.95, 0.24, 0.16)]
 
 ## Share of a vehicle's price left in its wreck for harvesters to salvage.
@@ -455,7 +458,8 @@ func find_enemy(team: int, p: Vector3, r: float, need_seen: bool):
 	for u in units_near(p, r + 2.0):
 		if u.team == team or not u.alive:
 			continue
-		if need_seen and not u.visible:
+		# Team-aware fog: the player checks the player's vision; other teams check their own units/buildings.
+		if need_seen and not (u.visible if team == PLAYER else side_sees(team, u.position, u.radius)):
 			continue
 		var d: float = u.edge_dist(p)
 		if u.kind == "scout" and d > SCOUT_STEALTH:
@@ -468,7 +472,7 @@ func find_enemy(team: int, p: Vector3, r: float, need_seen: bool):
 	for b in buildings:
 		if b.team == team or not b.alive or b.concealed():
 			continue
-		if need_seen and not b.seen:
+		if need_seen and not (b.seen if team == PLAYER else side_sees(team, b.position, b.radius)):
 			continue
 		var d: float = b.edge_dist(p)
 		if d <= r and d < bd:

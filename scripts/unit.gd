@@ -357,11 +357,11 @@ func _think() -> void:
 		if min_reach > 0.0:
 			# Artillery picks anything its team can see out to full range (player: fog; AI: a friendly unit's eyes).
 			reach = G.UNITS[kind]["range"]
-			target = G.find_enemy(team, position, reach, team == G.PLAYER)
+			target = G.find_enemy(team, position, reach, team == G.PLAYER or G.FAIR_UNITS)
 			if target != null and team != G.PLAYER and not G.team_sees(team, target.position):
 				target = null
 		else:
-			target = G.find_enemy(team, position, reach, team == G.PLAYER)
+			target = G.find_enemy(team, position, reach, team == G.PLAYER or G.FAIR_UNITS)
 
 
 ## Change #20 auto-scout. Never fights. Hurt: goes home and heals. Enemy near: runs away (out of sight,
@@ -421,7 +421,7 @@ func _bomber_think() -> void:
 	if order == "attack":
 		order = "idle"   # its ordered target is gone: go back to hunting
 	if order == "idle" or order == "amove":
-		var foe = G.find_enemy(team, position, 30.0, team == G.PLAYER)
+		var foe = G.find_enemy(team, position, 30.0, team == G.PLAYER or G.FAIR_UNITS)
 		if foe != null:
 			_begin(foe.position, false)
 			target = foe
