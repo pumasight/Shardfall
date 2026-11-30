@@ -116,6 +116,9 @@ var _mem: Array = []
 # AIs never find a first target and stall with a full bank (session 89).
 var BASE_MEM := OS.get_environment("SHARDFALL_AIVAI_BASE_MEM") == "1"
 var _base_known := false
+# Lab only (SHARDFALL_AIVAI_SPEND=1): lifts the army cap and raises the harvester gate
+# in _produce so the bank can be spent. Off in normal play (session 90).
+var SPEND := OS.get_environment("SHARDFALL_AIVAI_SPEND") == "1"
 var harv_alive := 1
 var layout: Array = []
 var defend_cd := 0.0
@@ -274,12 +277,15 @@ func _produce() -> void:
 			harvs += 1
 	harv_alive = harvs
 	harvs += G.queues[T]["factory"].count("harvester")
-	if harvs < (2 if t > 300.0 else 1) and G.can_train(T, "harvester"):
+	var harv_goal := 2 if t > 300.0 else 1
+	if SPEND:
+		harv_goal = 4 if t > 300.0 else 2
+	if harvs < harv_goal and G.can_train(T, "harvester"):
 		if G.money[T] >= 900:
 			G.queue_unit(T, "harvester")
 		return
 	var army: int = _army().size() + G.queues[T]["barracks"].size() + G.queues[T]["factory"].size()
-	if army >= mini(10 + wave_n * 4, 45):
+	if not SPEND and army >= mini(10 + wave_n * 4, 45):
 		return
 	if G.queues[T]["barracks"].size() < 2 and G.can_train(T, "trooper"):
 		G.queue_unit(T, "rocket" if randf() < 0.35 else "trooper")
