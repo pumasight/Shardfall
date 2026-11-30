@@ -111,6 +111,11 @@ var holds := 0
 # Lab only (SHARDFALL_AIVAI_FAIR_AI): spots where the AI last SAW a player building.
 # With no cheat, this memory is the only way to find a target that is out of sight.
 var _mem: Array = []
+# Lab only (SHARDFALL_AIVAI_BASE_MEM=1, with FAIR_AI): the AI knows where the enemy
+# start base is (map knowledge, like a human who scouted the map). Without it, fair
+# AIs never find a first target and stall with a full bank (session 89).
+var BASE_MEM := OS.get_environment("SHARDFALL_AIVAI_BASE_MEM") == "1"
+var _base_known := false
 var harv_alive := 1
 var layout: Array = []
 var defend_cd := 0.0
@@ -385,6 +390,12 @@ func _attack() -> void:
 		return
 	if G.FAIR_AI:
 		_remember_player_sightings()
+		if BASE_MEM and not _base_known:
+			# First call is at the start of the game: the enemy start buildings are the base.
+			_base_known = true
+			for b in G.buildings:
+				if b.team == O:
+					_mem.append(b.position)
 	var hq = G.nearest_building(T, "", Vector3(G.MAP, 0.0, 0.0))
 	var home: Vector3 = hq.position if hq != null else Vector3(G.MAP * 0.8, 0.0, G.MAP * 0.2)
 	var army := _army()
