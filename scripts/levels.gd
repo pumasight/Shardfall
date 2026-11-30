@@ -141,6 +141,26 @@ const LEVELS := {
 		],
 		"par_minutes": 12,
 	},
+	8: {
+		"id": 8,
+		"name": "Into the Trees",
+		"lesson": "Bunkers hold a corner of the forest. Spies slip into the canopy and show what hides there. Skippable: the same forest map as level 7.",
+		"map": "forest",
+		"unlocks": ["power", "refinery", "barracks", "factory", "harvester", "trooper", "tank", "bunker", "spy"],
+		"money": [1500, 600],
+		"start": {
+			"buildings": [["hq", 0, [14, 74]], ["power", 0, [20, 75]], ["refinery", 0, [13, 68]], ["barracks", 0, [24, 66]], ["hq", 1, [78, 18]]],
+			"units": [["harvester", 0, [46, 146]], ["trooper", 0, [46, 139]], ["trooper", 0, [48, 139]], ["spy", 0, [50, 141]], ["trooper", 1, [150, 64]]],
+		},
+		"win": {"type": "destroy_enemy_buildings"},
+		"lose": {"type": "no_buildings_left"},
+		"hints": [
+			"A Bunker holds infantry and shoots from inside the trees. It is slow to build, so place it where the road bends.",
+			"A Spy walks into the canopy and reveals what hides there, even Unknowns. It is fragile: keep it away from enemy troopers.",
+			"Unknowns warn before they strike. When you see the warning, move your infantry off that patch.",
+		],
+		"par_minutes": 14,
+	},
 }
 
 
