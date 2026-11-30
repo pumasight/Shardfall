@@ -96,7 +96,7 @@ func fire(weapon: String, from: Vector3, target, dmg: float, shooter) -> void:
 			_projectile(from, target, aim, 75.0, dmg, weapon, shooter, team, false)
 		"mortar":
 			_flash(from, 0.8)
-			G.sfx.play("cannon", from, -4.0)
+			G.sfx.play("mortar", from, -4.0)
 			puff(from, 0.7, Color(0.6, 0.6, 0.6, 0.5), 0.8)
 			var land: Vector3 = target.position + Vector3(randf_range(-1.5, 1.5), 0.0, randf_range(-1.5, 1.5))
 			_projectile(from, target, land, 0.0, dmg, weapon, shooter, team, false)
