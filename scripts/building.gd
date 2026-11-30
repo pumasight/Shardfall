@@ -185,7 +185,8 @@ func _turret(delta: float) -> void:
 	if think_t <= 0.0:
 		think_t = 0.3
 		if target == null or not is_instance_valid(target) or not target.alive or target.edge_dist(position) > rng:
-			target = G.find_enemy(team, position, rng, team == G.PLAYER)
+			# Team-B turrets used to fire at fogged units while the player's needed sight (asymmetry found in session 85).
+			target = G.find_enemy(team, position, rng, team == G.PLAYER or G.FAIR_TURRETS)
 	if G.Truce.active or target == null or not is_instance_valid(target):
 		target = null
 		return

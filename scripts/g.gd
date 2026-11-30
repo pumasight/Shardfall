@@ -7,6 +7,9 @@ const MAP := CELL * N
 const HASH := 8.0
 const PLAYER := 0
 const ENEMY := 1
+# Lab only (SHARDFALL_AIVAI_FAIR_TURRETS=1): turrets of BOTH teams need a visible target, like the
+# player's turrets always did. Off by default so normal play is unchanged. See reports/aivai-findings.md.
+var FAIR_TURRETS := OS.get_environment("SHARDFALL_AIVAI_FAIR_TURRETS") == "1"
 const TEAM_COLORS := [Color(0.22, 0.5, 1.0), Color(0.95, 0.24, 0.16)]
 
 ## Share of a vehicle's price left in its wreck for harvesters to salvage.
