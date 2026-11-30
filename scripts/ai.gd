@@ -310,6 +310,10 @@ func _produce() -> void:
 	if t > 420.0 and randf() < 0.03 and G.queues[T]["factory"].count("mortar") == 0 \
 			and _count_kind("mortar") < 1 + wave_n / 3 and _count_kind("mortar") < 3 and _can_tactic(SKILL["gate_mortar"]) and G.can_train(T, "mortar"):
 		G.queue_unit(T, "mortar")
+	# Change #52: use a breakthrough unit while the window is open (a few at a time).
+	var bk: String = G.Breakthrough.active_kind(T)
+	if bk != "" and _count_kind(bk) + G.queues[T][G.UNITS[bk]["from"]].count(bk) < 3 and G.can_train(T, bk):
+		G.queue_unit(T, bk)
 
 
 func _count_kind(k: String) -> int:

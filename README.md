@@ -60,6 +60,7 @@ SHARDFALL_TEST=roads godot --headless --path .
 SHARDFALL_TEST=unknowns SHARDFALL_MAP=forest godot --headless --path .
 # truces (random short peace, F7 breaks one; tests have none unless SHARDFALL_TRUCE=1):
 SHARDFALL_TEST=truce godot --headless --path .
+SHARDFALL_TEST=breakthrough godot --headless --path .
 # info box (key I in the game):
 SHARDFALL_TEST=info godot --headless --path .
 # AI-vs-AI lab (one headless game, no player; tools/aivai.sh runs a batch of seeds):

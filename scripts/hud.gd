@@ -191,9 +191,9 @@ func _process(delta: float) -> void:
 				var pr: float = clampf(G.progress[0][s["from"]], 0.0, 1.0)
 				var filled := int(round(pr * 6.0))
 				extra += "\n[%s%s] %d%%" % ["#".repeat(filled), "-".repeat(6 - filled), int(pr * 100.0)]
-		b.text = "%s\n$%d%s" % [s["name"], s["cost"], extra]
+		b.text = "%s\n$%d%s" % [s["name"], G.unit_cost(0, k), extra]
 		b.modulate = Color.WHITE if ok and m >= int(s["cost"]) else Color(0.6, 0.6, 0.6)
-		b.tooltip_text = _counter_hint(k) + ("" if ok else "\nRequires %s" % G.BUILDINGS[s["from"]]["name"])
+		b.tooltip_text = _counter_hint(k) + ("" if ok else ("\nNot yet available (tech)" if G.Breakthrough.locked(0, k) else "\nRequires %s" % G.BUILDINGS[s["from"]]["name"])) + "\nBreakthrough: the other side may field new units early; scout and expect surprises."
 	sel_lbl.text = main.selection_text()
 	for l in msgs.get_children():
 		var t: float = l.get_meta("t") - delta

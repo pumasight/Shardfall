@@ -171,6 +171,7 @@ const SquadScript = preload("res://scripts/squad.gd")
 const Features = preload("res://scripts/features.gd")
 const Unknowns = preload("res://scripts/unknowns.gd")
 const Truce = preload("res://scripts/truce.gd")
+const Breakthrough = preload("res://scripts/breakthrough.gd")
 const Info = preload("res://scripts/info.gd")
 const Bunkers = preload("res://scripts/bunkers.gd")
 const LevelsData = preload("res://scripts/levels.gd")
@@ -225,6 +226,7 @@ func reset() -> void:
 	hills.clear()
 	unknowns.clear()
 	Truce.reset()
+	Breakthrough.reset()
 	forest_cover = PackedByteArray()
 	canopy = PackedByteArray()
 	_hash.clear()
@@ -626,6 +628,8 @@ func claim_bunker(team: int) -> void:
 func can_train(team: int, kind: String) -> bool:
 	if not Features.kind_on(kind):
 		return false
+	if Breakthrough.locked(team, kind):
+		return false   # Job change #52: tech-locked until its time, unless this side has a breakthrough
 	if count_buildings(team, UNITS[kind]["from"]) == 0:
 		return false
 	# Change #42: at most BOMB_MAX bombers per team, counting the ones queued.
@@ -662,11 +666,16 @@ func feat_record_game() -> Array:
 	return Features.record_game(rec, Time.get_date_string_from_system())
 
 
+func unit_cost(team: int, kind: String) -> int:
+	return int(round(float(UNITS[kind]["cost"]) * Breakthrough.mult(team, kind)))
+
+
 func queue_unit(team: int, kind: String) -> bool:
-	var cost: int = UNITS[kind]["cost"]
+	var cost: int = unit_cost(team, kind)
 	if not can_train(team, kind) or money[team] < cost:
 		return false
 	money[team] -= cost
+	Breakthrough.note_queued(team, kind, 1)
 	if kind == "spy":
 		spy_used[team] = true
 	feat_use(kind)
@@ -681,7 +690,8 @@ func cancel_unit(team: int, kind: String) -> bool:
 	if i < 0:
 		return false
 	q.remove_at(i)
-	money[team] += int(UNITS[kind]["cost"])
+	money[team] += unit_cost(team, kind)
+	Breakthrough.note_queued(team, kind, -1)
 	if kind == "spy":
 		spy_used[team] = false
 	if i == 0:
@@ -693,6 +703,7 @@ func tick(delta: float) -> void:
 	time += delta
 	Unknowns.tick(delta)
 	Truce.tick(delta)
+	Breakthrough.tick(delta)
 	if not road_jobs.is_empty():
 		RoadBuild.tick(delta)
 	for team in 2:
@@ -720,7 +731,7 @@ func tick(delta: float) -> void:
 			if prods.is_empty():
 				continue
 			var s: Dictionary = UNITS[q[0]]
-			progress[team][kind] += delta * spd * (1.0 + 0.5 * (prods.size() - 1)) / float(s["time"])
+			progress[team][kind] += delta * spd * (1.0 + 0.5 * (prods.size() - 1)) / (float(s["time"]) * Breakthrough.mult(team, q[0]))
 			if progress[team][kind] >= 1.0:
 				progress[team][kind] = 0.0
 				var ukind: String = q.pop_front()
