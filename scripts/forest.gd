@@ -193,18 +193,21 @@ static func cover(open: PackedByteArray, n: int) -> PackedByteArray:
 static func canopy(open: PackedByteArray, n: int, a: Vector2i, b: Vector2i) -> PackedByteArray:
 	var out := PackedByteArray()
 	out.resize(n * n)
+	# Lab only (SHARDFALL_AIVAI_MIRROR_CANOPY=1): roll on f(c) + f(mirror c) so the canopy is point-symmetric.
+	# Default off: normal play keeps the plain field.
+	var mirror := OS.get_environment("SHARDFALL_AIVAI_MIRROR_CANOPY") == "1"
 	var vals: Array = []
 	for y in n:
 		for x in n:
 			if open[y * n + x] == 1:
-				vals.append(_canopy_field(x, y))
+				vals.append(_canopy_roll(x, y, n, mirror))
 	vals.sort()
 	if vals.is_empty():
 		return out
 	var thr: float = vals[int(vals.size() / 3.0)]  # bottom third stays open, so two-thirds are canopy
 	for y in n:
 		for x in n:
-			if open[y * n + x] == 1 and _canopy_field(x, y) >= thr:
+			if open[y * n + x] == 1 and _canopy_roll(x, y, n, mirror) >= thr:
 				out[y * n + x] = 1
 	for c in _road_path(open, n, a, b):
 		out[c.y * n + c.x] = 0
@@ -213,6 +216,14 @@ static func canopy(open: PackedByteArray, n: int, a: Vector2i, b: Vector2i) -> P
 
 static func _canopy_field(x: int, y: int) -> float:
 	return sin(x * 0.13 + 1.3 * sin(y * 0.05)) + sin(y * 0.11 + 0.7 * cos(x * 0.07))
+
+
+## The value that decides canopy for cell (x, y). With the lab flag it adds the point-mirror cell too.
+static func _canopy_roll(x: int, y: int, n: int, mirror: bool) -> float:
+	var v := _canopy_field(x, y)
+	if mirror:
+		v += _canopy_field(n - 1 - x, n - 1 - y)
+	return v
 
 
 ## Breadth-first route over open road cells from a to b (empty if none).
