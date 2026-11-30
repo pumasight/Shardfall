@@ -1615,6 +1615,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "command":
 		_command_test()
 		return
+	if test_mode == "general":
+		_general_test()
+		return
 	if test_mode == "hierarchy":
 		_hierarchy_test()
 		return
@@ -2203,6 +2206,29 @@ func _cover_test() -> void:
 	var moved: bool = rk.cover_moves > 0
 	var ok: bool = moved and shielded
 	print("COVER %s moved=%s shielded=%s | rocket=(%.1f,%.1f) order=%s moves=%d | tank=(%.1f,%.1f) line_dist=%.2f" % ["PASS" if ok else "FAIL", moved, shielded, rk.position.x, rk.position.z, rk.order, rk.cover_moves, tk.position.x, tk.position.z, seg.x])
+	get_tree().quit()
+
+
+## Change #31 SHARDFALL_TEST=general: at legacy intel, a group of 4 faces 9 defenders. Cautious (ratio ~2.1)
+## holds, Brash (ratio ~4.3) does not, Suicidal never holds. Also checks the hold-once rule. Pure logic, instant.
+func _general_test() -> void:
+	var ok := true
+	var rows := []
+	for key in ["cautious", "brash", "suicidal"]:
+		var b = AiScript.new()
+		b.general = key
+		var ratio: float = b._hold_ratio()
+		var holds_now: bool = AiScript.hold_decision(b._gen()["hold_allowed"], 9, 4, ratio, 0)
+		var expect: bool = key == "cautious"
+		var fine: bool = holds_now == expect
+		ok = ok and fine
+		rows.append("%s ratio=%.2f holds=%s %s" % [key, ratio, str(holds_now), "ok" if fine else "BAD"])
+		b.free()
+	# Hold only once in a row: a second hold in a row must not happen.
+	var once: bool = AiScript.hold_decision(true, 9, 4, 2.0, 1) == false
+	ok = ok and once
+	print("\n".join(rows))
+	print("GENERAL %s hold_once=%s" % ["PASS" if ok else "FAIL", str(once)])
 	get_tree().quit()
 
 

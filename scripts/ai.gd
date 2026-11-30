@@ -84,6 +84,12 @@ func _hold_ratio() -> float:
 	return base / float(_gen()["attack_mult"])   # above 1 = wants a bigger edge, so holds back sooner
 
 
+## Hold back this wave? Pure rule (no state), so the general tests can check it directly.
+## A general with hold_allowed false never holds; at most one hold in a row.
+static func hold_decision(allowed: bool, defenders: int, group_size: int, ratio: float, holds_so_far: int) -> bool:
+	return allowed and float(defenders) >= ratio * float(group_size) and holds_so_far < 1
+
+
 ## One d20 roll from the game's seeded RNG (call only when the game is rolling intelligence).
 static func roll_intel() -> int:
 	return randi_range(INTEL_MIN, INTEL_MAX)
@@ -384,7 +390,7 @@ func _attack() -> void:
 	for u in G.units:
 		if u.team == O and u.alive and u.kind != "harvester" and u.position.distance_to(dest) < 30.0:
 			defenders += 1
-	if _gen()["hold_allowed"] and defenders >= _hold_ratio() * group.size() and holds < 1:
+	if hold_decision(_gen()["hold_allowed"], defenders, group.size(), _hold_ratio(), holds):
 		holds += 1
 		wave_t = 20.0
 		if G.hud != null:
