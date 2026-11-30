@@ -109,6 +109,10 @@ func _ready() -> void:
 		ai_player = AiScript.new()
 		ai_player.setup(G.PLAYER)
 		add_child(ai_player)
+		# Tick-order test (lab only): physics callbacks run in tree order, so moving team B's brain to the
+		# front makes it think and spend first. Off by default; compare with reports/aivai-findings.md.
+		if OS.get_environment("SHARDFALL_AIVAI_ORDER") == "1":
+			move_child(ai_player, 0)
 		# Swap test (reports/aivai-findings.md): the first brain (tree order) moves to team A and the
 		# second to team B, with the same starts. Bias that follows the brain flips the winner's side;
 		# bias that follows the side does not.
