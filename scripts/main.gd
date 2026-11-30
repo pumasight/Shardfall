@@ -301,7 +301,9 @@ func _make_forest(fields: Array) -> void:
 	var res: Dictionary = Forest.generate(OS.get_environment("SHARDFALL_MAP_SEED").to_int() + 11, pb, eb, clear, roots)
 	forest_info = res
 	var open: PackedByteArray = res["open"]
-	var leaf := Models.mat(Color(0.12, 0.28, 0.13), 0.0, 0.85)
+	if OS.get_environment("SHARDFALL_TEST") == "aivai":  # lab only: is the road layout mirror-symmetric?
+		print(Forest.symmetry_line(open, G.N, pb, eb))
+	var leaf :=Models.mat(Color(0.12, 0.28, 0.13), 0.0, 0.85)
 	var road_m := Models.mat(Color(0.36, 0.28, 0.18), 0.0, 1.0)
 	var cells: Array = []
 	var roads: Array = []

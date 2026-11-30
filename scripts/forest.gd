@@ -240,3 +240,18 @@ static func _road_path(open: PackedByteArray, n: int, a: Vector2i, b: Vector2i) 
 		cur = prev[cur]
 	path.append(a)
 	return path
+
+
+## Lab-only symmetry check (AI-vs-AI, session 84): how many road cells have a road at the mirror cell.
+## Prints one line; used to tell whether the team-B edge comes from the road layout.
+static func symmetry_line(open: PackedByteArray, n: int, a: Vector2i, b: Vector2i) -> String:
+	var roads := 0
+	var agree := 0
+	for y in n:
+		for x in n:
+			if open[y * n + x] == 1:
+				roads += 1
+				var m := Vector2i(n - 1 - x, n - 1 - y)
+				if open[m.y * n + m.x] == 1:
+					agree += 1
+	return "[forest-sym] roads=%d mirror_agree=%d (%.1f%%) route_ratio=%.3f" % [roads, agree, 100.0 * agree / max(roads, 1), _route_ratio(open, a, b)]
