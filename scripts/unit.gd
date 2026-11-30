@@ -263,6 +263,8 @@ func start_harvest(c) -> void:
 # ---------------------------------------------------------------- behaviour
 
 func _can_see(t) -> bool:
+	if G.FAIR_UNITS:   # lab only: both teams lose a target the same way (own team's eyes, no fog-texture or omniscient AI)
+		return G.side_sees(team, t.position, t.radius)
 	if team != G.PLAYER:
 		return true
 	return t.seen if t.is_building else t.visible
