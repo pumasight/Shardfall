@@ -27,7 +27,7 @@ wait
 
 # One line per game (the glob skips all_summary.tsv itself; written to a temp file first).
 TMP="$OUT/.all.tmp"
-{ printf 'name\twinner\tgame_s\tfirst_loss_s\tlost_a\tlost_b\tbld_a\tbld_b\n'
+{ printf 'name\twinner\tgame_s\tfirst_loss_s\tlost_a\tlost_b\tbld_a\tbld_b\tgeneral_a\tgeneral_b\n'
   for f in "$OUT"/*_summary.tsv; do
     [[ "$(basename "$f")" == all_summary.tsv ]] && continue
     tail -n +2 "$f"

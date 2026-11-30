@@ -106,8 +106,9 @@ func _finish() -> void:
 	tl.store_string(KINDS_HEADER + "\n" + "\n".join(rows) + "\n")
 	tl.close()
 	var sm := FileAccess.open("%s/%s_summary.tsv" % [out_dir, name_], FileAccess.WRITE)
-	sm.store_string("name\twinner\tgame_s\tfirst_loss_s\tlost_a\tlost_b\tbld_a\tbld_b\n")
-	sm.store_string("%s\t%s\t%d\t%d\t%d\t%d\t%d\t%d\n" % [name_, winner, int(G.time),
-			int(first_loss_t), G.lost[0], G.lost[1], b0, b1])
+	sm.store_string("name\twinner\tgame_s\tfirst_loss_s\tlost_a\tlost_b\tbld_a\tbld_b\tgeneral_a\tgeneral_b\n")
+	sm.store_string("%s\t%s\t%d\t%d\t%d\t%d\t%d\t%d\t%s\t%s\n" % [name_, winner, int(G.time),
+			int(first_loss_t), G.lost[0], G.lost[1], b0, b1,
+			_env("AI_A_TYPE", "none"), _env("AI_B_TYPE", "none")])
 	sm.close()
 	print("AIVAI RESULT %s winner=%s game_s=%d lost=%s" % [name_, winner, int(G.time), str(G.lost)])
