@@ -7,6 +7,7 @@ extends RefCounted
 
 const VERSION := 1
 const CrystalScript = preload("res://scripts/crystal.gd")
+const WreckScript = preload("res://scripts/wreck.gd")
 const NEVER := 1.0e18   # JSON has no INF, so "never" is stored as this number
 static var dir := "user://saves/"
 
@@ -51,6 +52,9 @@ static func capture(main) -> Dictionary:
 		"units": _units_out(),
 		"buildings": _buildings_out(),
 		"crystals": _crystals_out(),
+		"wrecks": _wrecks_out(),
+		"ieds": _ieds_out(),
+		"explored": Marshalls.raw_to_base64(G.explored.to_byte_array()),
 	}
 	# A round trip through JSON turns ints into floats; do it here so capture() always equals a loaded file.
 	return JSON.parse_string(JSON.stringify(d))
@@ -73,6 +77,23 @@ static func _buildings_out() -> Array:
 		if is_instance_valid(b) and b.alive:
 			out.append({"kind": b.kind, "team": b.team, "cx": b.cell0.x, "cy": b.cell0.y, "hp": b.hp,
 				"built": b.built, "constructing": b.constructing, "seen": b.seen})
+	return out
+
+
+## Step 3: wrecks (burnt hulls), planted IEDs and the fog memory (G.explored, base64 of the float array).
+static func _wrecks_out() -> Array:
+	var out := []
+	for c in G.crystals:
+		if is_instance_valid(c) and c.is_wreck:
+			out.append({"x": c.position.x, "z": c.position.z, "amount": c.amount, "life": c._life})
+	return out
+
+
+static func _ieds_out() -> Array:
+	var out := []
+	for i in G.ieds:
+		if is_instance_valid(i) and not i.triggered:
+			out.append({"team": i.team, "x": i.position.x, "z": i.position.z, "rev": i.revealed_until.map(_num)})
 	return out
 
 
@@ -104,6 +125,10 @@ static func _clear_world() -> void:
 			c.queue_free()
 	G.crystals.clear()
 	G.crystal_cells.clear()
+	for i in G.ieds:
+		if is_instance_valid(i):
+			i.queue_free()
+	G.ieds.clear()
 	G.squads = [[], []]
 
 
@@ -135,6 +160,18 @@ static func _restore_world(d: Dictionary, main) -> void:
 		main.add_child(cr)
 		G.crystals.append(cr)
 		G.crystal_cells[G.cell_of(cr.position)] = true
+	for e in d.get("wrecks", []):
+		var w = WreckScript.make(null, float(e["amount"]), Vector3(float(e["x"]), 0.0, float(e["z"])))
+		w._life = float(e["life"])
+	for e in d.get("ieds", []):
+		var ied = G.IedScript.new()
+		ied.setup(int(e["team"]), Vector3(float(e["x"]), 0.0, float(e["z"])))
+		for k in 2:
+			ied.revealed_until[k] = _unnum(float(e["rev"][k]))
+		G.world.add_child(ied)
+		G.ieds.append(ied)
+	if d.has("explored"):
+		G.explored = Marshalls.base64_to_raw(str(d["explored"])).to_float32_array()
 
 
 static func _slots_out() -> Array:

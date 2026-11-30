@@ -875,6 +875,7 @@ func _physics_process(delta: float) -> void:
 	if not G.game_over and not G.paused:
 		G.tick(delta * G.sim_speed)
 		_level_hints()
+		_autosave_check()
 		fog_t -= delta
 		if fog_t <= 0.0:
 			fog_t = 0.2
@@ -1168,6 +1169,10 @@ func _key(ev) -> void:
 			hud.show_info("", Vector2.ZERO)
 	elif k == KEY_M:
 		hud.toggle_level_panel()
+	elif k == KEY_F5:
+		_quicksave("quick")
+	elif k == KEY_F8:
+		_quickload("quick")
 	elif k == KEY_F9:
 		var muted: bool = G.sfx.toggle_mute()
 		hud.message("Sound " + ("muted (F9)" if muted else "on (F9)"), Color(0.8, 0.85, 0.9))
@@ -1730,6 +1735,36 @@ var _sur := {}
 var pause_label: Label = null
 
 ## Space: freeze the simulation (units, AI, production, timers, projectiles). Camera, HUD and orders keep working.
+## F5 / F8 and the automatic save when the bunker phase changes (slot "auto"). Loading needs the same level.
+var _last_phase := -1
+
+
+func _autosave_check() -> void:
+	var ph: int = G.bunker_phase()
+	if _last_phase >= 0 and ph != _last_phase and G.time > 5.0:
+		_quicksave("auto")
+	_last_phase = ph
+
+
+func _quicksave(slot: String) -> void:
+	var SG = preload("res://scripts/savegame.gd")
+	var ok: bool = SG.write(SG.capture(self), slot)
+	G.hud.message(("Saved (%s)." if ok else "Save FAILED (%s).") % slot, Color(0.6, 1.0, 0.7) if ok else Color(1.0, 0.5, 0.4))
+
+
+func _quickload(slot: String) -> void:
+	var SG = preload("res://scripts/savegame.gd")
+	var d: Dictionary = SG.read(slot)
+	if d.is_empty():
+		G.hud.message("No save in slot '%s'." % slot, Color(1.0, 0.7, 0.4))
+	elif int(d["level_id"]) != int(level.get("id", 0)):
+		G.hud.message("That save is from level %d; start that level first." % int(d["level_id"]), Color(1.0, 0.7, 0.4))
+	else:
+		SG.apply(d, self)
+		_last_phase = G.bunker_phase()
+		G.hud.message("Loaded (%s)." % slot, Color(0.6, 1.0, 0.7))
+
+
 func _toggle_pause() -> void:
 	G.paused = not G.paused
 	if pause_label == null:
@@ -2720,6 +2755,17 @@ func _save_test() -> void:
 	tank.position = Vector3(40.0, 0.0, 150.0)
 	tank.hp = 77.0
 	G.crystals[0].amount = 123.0
+	G.explored.fill(-1.0)
+	G.explored[100] = 42.0
+	G.ieds.clear()
+	var w0 = preload("res://scripts/wreck.gd").make(null, 55.0, Vector3(70.0, 0.0, 70.0))
+	w0._life = 99.0
+	var ied0 = G.IedScript.new()   # planted directly: place_ied has cost and building rules
+	ied0.setup(G.PLAYER, Vector3(80.0, 0.0, 80.0))
+	G.world.add_child(ied0)
+	G.ieds.append(ied0)
+	var n_ied := G.ieds.size()
+	var n_wreck: int = G.crystals.filter(func(c): return c.is_wreck).size()
 	var n_units := G.units.size()
 	var n_bld := G.buildings.size()
 	var d1: Dictionary = SG.capture(self)
@@ -2746,6 +2792,10 @@ func _save_test() -> void:
 			back = u
 	ok["units"] = G.units.size() == n_units and back != null and back.position.distance_to(Vector3(40.0, 0.0, 150.0)) < 0.01
 	ok["buildings"] = G.buildings.size() == n_bld and G.buildings[0].hp > 1.5
+	ok["explored"] = G.explored.size() == G.XC * G.XC and G.explored[100] == 42.0 and G.explored[101] == -1.0
+	var wl: Array = G.crystals.filter(func(c): return c.is_wreck)
+	ok["wrecks"] = wl.size() == n_wreck and absf(wl[-1].amount - 55.0) < 0.01 and absf(wl[-1]._life - 99.0) < 0.01
+	ok["ieds"] = G.ieds.size() == n_ied
 	ok["crystal"] = absf(G.crystals[0].amount - 123.0) < 0.01
 	var bad: Dictionary = d1.duplicate()
 	bad["version"] = 999
