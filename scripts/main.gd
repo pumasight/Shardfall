@@ -99,13 +99,12 @@ func _ready() -> void:
 	_update_fog()
 	test_mode = OS.get_environment("SHARDFALL_TEST")
 	if test_mode == "aivai":
-		# AI-vs-AI lab (#32): a brain for the player's team too. The player's staff stays on (it builds
-		# the start-less player base; the enemy has a prebuilt base instead, see reports/aivai-findings.md).
+		# AI-vs-AI lab (#32): a brain for the player's team too.
 		aivai = preload("res://scripts/aivai.gd").new(self)
-		# Give team A the enemy's start shape (barracks, factory, power, refinery, 2 turrets) before its
-		# brain records its layout, so both sides begin with a base that can train.
-		for kind in ["power", "refinery", "barracks", "factory", "turret", "turret"]:
-			_auto_place(kind)
+		# Symmetric lab: team A has the enemy's start (see _spawn_mirrored_start), the same credits, and no
+		# Quartermaster staff (the enemy has none either).
+		G.money[G.PLAYER] = G.money[G.ENEMY]
+		G.staff[G.PLAYER].off = true
 		ai_player = AiScript.new()
 		ai_player.setup(G.PLAYER)
 		add_child(ai_player)
@@ -716,15 +715,18 @@ func _make_bases() -> void:
 		return
 	var p := G.PLAYER
 	var e := G.ENEMY
-	spawn_building("hq", p, Vector2i(14, 74), true)
-	spawn_building("power", p, Vector2i(20, 75), true)
-	var pref = spawn_building("refinery", p, Vector2i(13, 68), true)
-	spawn_unit("harvester", p, pref.dock_point())
-	for i in 2:
-		spawn_unit("tank", p, Vector3(50.0 + i * 4.0, 0.0, 146.0))
-	for i in 4:
-		spawn_unit("trooper", p, Vector3(46.0 + i * 2.0, 0.0, 139.0))
-	spawn_unit("buggy", p, Vector3(56.0, 0.0, 139.0))
+	if OS.get_environment("SHARDFALL_TEST") == "aivai":
+		_spawn_mirrored_start(p)   # lab only: both sides get the same start (reports/aivai-findings.md)
+	else:
+		spawn_building("hq", p, Vector2i(14, 74), true)
+		spawn_building("power", p, Vector2i(20, 75), true)
+		var pref = spawn_building("refinery", p, Vector2i(13, 68), true)
+		spawn_unit("harvester", p, pref.dock_point())
+		for i in 2:
+			spawn_unit("tank", p, Vector3(50.0 + i * 4.0, 0.0, 146.0))
+		for i in 4:
+			spawn_unit("trooper", p, Vector3(46.0 + i * 2.0, 0.0, 139.0))
+		spawn_unit("buggy", p, Vector3(56.0, 0.0, 139.0))
 
 	spawn_building("hq", e, Vector2i(78, 18), true)
 	spawn_building("power", e, Vector2i(73, 18), true)
@@ -740,6 +742,26 @@ func _make_bases() -> void:
 	for i in 3:
 		spawn_unit("trooper", e, Vector3(150.0 + i * 2.0, 0.0, 64.0))
 	_garrison_hill()
+
+
+## AI-vs-AI lab (#32): the enemy's start, point-mirrored onto the player's side. Cell mirror is
+## (92 - x, 92 - y) for a building's top-left cell (corrected for its size); world mirror is (194 - x, 192 - z).
+const ENEMY_START_BUILDINGS := [["hq", 78, 18], ["power", 73, 18], ["power", 88, 18], ["refinery", 79, 25],
+	["barracks", 72, 22], ["factory", 84, 22], ["turret", 74, 30], ["turret", 84, 30], ["popup", 79, 31]]
+
+func _spawn_mirrored_start(team: int) -> void:
+	var pref = null
+	for entry in ENEMY_START_BUILDINGS:
+		var kind: String = entry[0]
+		var s: Vector2i = G.BUILDINGS[kind]["size"]
+		var c := Vector2i(92 - entry[1] - (s.x - 1), 92 - entry[2] - (s.y - 1))
+		var b = spawn_building(kind, team, c, true)
+		if kind == "refinery":
+			pref = b
+	spawn_unit("harvester", team, pref.dock_point())
+	spawn_unit("tank", team, Vector3(194.0 - 156.0, 0.0, 192.0 - 66.0))
+	for i in 3:
+		spawn_unit("trooper", team, Vector3(194.0 - 150.0 - i * 2.0, 0.0, 192.0 - 64.0))
 
 
 ## Change #57 step 3b (only with plateaus, SHARDFALL_HILLS=1): two enemy troopers start on the plateau top

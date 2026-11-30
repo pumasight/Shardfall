@@ -193,7 +193,7 @@ var game_over := false
 var time := 0.0
 var _hash := {}
 var _alert_t := -100.0
-var _trickle := 0.0
+var _trickle := [0.0, 0.0]
 # Terrain level per cell (0 = flat). Units on a higher level than their attacker take less direct fire.
 var terrain_level := {}
 # Change #57 step 1: plateau plans placed at game start (scripts/hills.gd); empty unless SHARDFALL_HILLS=1.
@@ -678,11 +678,12 @@ func tick(delta: float) -> void:
 		d.think(delta)
 		if d.triggered:
 			ieds.erase(d)
-	# Small steady income for the player so losing a harvester is never a dead end.
-	_trickle += delta * 2.0
-	if _trickle >= 1.0:
-		money[PLAYER] += int(_trickle)
-		_trickle -= int(_trickle)
+	# Small steady income for EACH team so losing a harvester is never a dead end (team-neutral, #30 rule 3).
+	for team in 2:
+		_trickle[team] += delta * 2.0
+		if _trickle[team] >= 1.0:
+			money[team] += int(_trickle[team])
+			_trickle[team] -= int(_trickle[team])
 	for team in 2:
 		var spd := 1.0 if has_power(team) else 0.5
 		for kind in ["barracks", "factory"]:

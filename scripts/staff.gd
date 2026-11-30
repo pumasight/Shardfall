@@ -30,6 +30,7 @@ var risk := "normal"
 # Autopilot (Job change #37): the staff plays this seat using the player's own doctrine. It turns the
 # Quartermaster on and answers Operations' Hold proposals itself. Locked (player-controlled) squads are skipped.
 var autopilot := false
+var off := false  # set only by the AI-vs-AI lab
 var _qm_before := false
 var _qm_t := 0.0
 var _qm_msg_t := -100.0
@@ -148,6 +149,8 @@ func _assign_roles(delta: float) -> void:
 
 
 func think(delta: float) -> void:
+	if off:
+		return   # AI-vs-AI lab (#32): the lab's player brain runs without staff, like the enemy side
 	_quartermaster(delta)
 	if autopilot:
 		_assign_roles(delta)
