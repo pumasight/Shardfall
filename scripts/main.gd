@@ -120,6 +120,13 @@ func _ready() -> void:
 			for b in [ai, ai_player]:
 				var env_name := "AI_A" if b.T == G.PLAYER else "AI_B"
 				b.intel = clampi(int(OS.get_environment(env_name)), 1, 20)
+		# Job change #31 step 3: AI_A_TYPE / AI_B_TYPE pick the general (keys in ai.gd GENERALS). Unset = legacy.
+		for b in [ai, ai_player]:
+			var type_env := "AI_A_TYPE" if b.T == G.PLAYER else "AI_B_TYPE"
+			var gen_key := OS.get_environment(type_env)
+			if gen_key != "" and b.GENERALS.has(gen_key):
+				b.general = gen_key
+				print("[ai-general] team=%d %s (%s): \"%s\"" % [b.T, b.GENERALS[gen_key]["name"], gen_key, b.GENERALS[gen_key]["quote"]])
 	if OS.get_environment("SHARDFALL_TEST_LIMIT") != "":
 		test_limit = int(OS.get_environment("SHARDFALL_TEST_LIMIT"))
 	shot_path = OS.get_environment("SHARDFALL_SHOT")

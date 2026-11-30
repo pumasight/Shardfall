@@ -36,6 +36,32 @@ const SKILL := {
 }
 
 
+# Job change #31 step 3: general types (original names and quotes). Each type scales the legacy
+# numbers; "" = no general (legacy values, normal play unchanged). Flaws are real code paths:
+#   attack_mult  scales the hold-back ratio (above 1 = waits for a bigger edge before attacking)
+#   wait_mult    scales the time between waves (below 1 = attacks sooner)
+#   group_mult   scales the minimum wave size (above 1 = waits for a bigger army)
+#   hold_allowed false = never holds back (flaw: walks into the first big fort)
+const GENERALS := {
+	"cautious":     {"name": "General Harrow", "quote": "Hold until we are certain.", "attack_mult": 1.4, "wait_mult": 1.3, "group_mult": 1.0, "hold_allowed": true},
+	"brash":        {"name": "General Vance", "quote": "Hit them now, think later.", "attack_mult": 0.7, "wait_mult": 0.6, "group_mult": 0.6, "hold_allowed": true},
+	"suicidal":     {"name": "General Kade", "quote": "Forward. Never back.", "attack_mult": 1.0, "wait_mult": 0.7, "group_mult": 0.5, "hold_allowed": false},
+	"methodical":   {"name": "General Ostrand", "quote": "Every piece in its place.", "attack_mult": 1.1, "wait_mult": 1.2, "group_mult": 1.3, "hold_allowed": true},
+	"opportunist":  {"name": "General Fenn", "quote": "Wait for the mistake.", "attack_mult": 1.0, "wait_mult": 1.1, "group_mult": 1.0, "hold_allowed": true},
+	"trickster":    {"name": "General Lisle", "quote": "Let them look the wrong way.", "attack_mult": 0.9, "wait_mult": 1.0, "group_mult": 0.9, "hold_allowed": true},
+	"perfectionist": {"name": "General Mercer", "quote": "Not until it is perfect.", "attack_mult": 1.0, "wait_mult": 1.0, "group_mult": 1.8, "hold_allowed": true},
+	"gambler":      {"name": "General Dace", "quote": "All of it on one roll.", "attack_mult": 1.2, "wait_mult": 0.8, "group_mult": 0.8, "hold_allowed": true},
+	"turtle":       {"name": "General Oakes", "quote": "Walls first, always.", "attack_mult": 1.6, "wait_mult": 1.5, "group_mult": 1.2, "hold_allowed": true},
+}
+const NEUTRAL_GENERAL := {"name": "", "quote": "", "attack_mult": 1.0, "wait_mult": 1.0, "group_mult": 1.0, "hold_allowed": true}
+var general := ""   # key into GENERALS; "" = no general (legacy)
+
+
+## The general's numbers (neutral when none is set or the key is unknown).
+func _gen() -> Dictionary:
+	return GENERALS.get(general, NEUTRAL_GENERAL)
+
+
 ## Seconds until the next decision. Higher intelligence reacts faster.
 func think_gap() -> float:
 	if intel <= 0:
@@ -51,10 +77,11 @@ func _can_tactic(gate: int) -> bool:
 
 ## Fighters per attacker the AI needs before it holds back. Smarter AI is more cautious.
 func _hold_ratio() -> float:
-	if intel <= 0:
-		return SKILL["hold_ratio_legacy"]
-	var f := float(clampi(intel, INTEL_MIN, INTEL_MAX) - INTEL_MIN) / float(INTEL_MAX - INTEL_MIN)
-	return lerpf(SKILL["hold_ratio_low"], SKILL["hold_ratio_high"], f)
+	var base: float = SKILL["hold_ratio_legacy"]
+	if intel > 0:
+		var f := float(clampi(intel, INTEL_MIN, INTEL_MAX) - INTEL_MIN) / float(INTEL_MAX - INTEL_MIN)
+		base = lerpf(SKILL["hold_ratio_low"], SKILL["hold_ratio_high"], f)
+	return base / float(_gen()["attack_mult"])   # above 1 = wants a bigger edge, so holds back sooner
 
 
 ## One d20 roll from the game's seeded RNG (call only when the game is rolling intelligence).
@@ -345,7 +372,7 @@ func _attack() -> void:
 	idle.sort_custom(func(a, b): return a.position.distance_to(home) < b.position.distance_to(home))
 	var keep := 2 if idle.size() > 5 else 0
 	var group := idle.slice(keep)
-	if group.size() < mini(3 + wave_n * 2, 6):
+	if group.size() < maxi(1, roundi(mini(3 + wave_n * 2, 6) * float(_gen()["group_mult"]))):
 		wave_t = 10.0
 		return
 	var dest = _player_target(home)
@@ -357,16 +384,17 @@ func _attack() -> void:
 	for u in G.units:
 		if u.team == O and u.alive and u.kind != "harvester" and u.position.distance_to(dest) < 30.0:
 			defenders += 1
-	if defenders >= _hold_ratio() * group.size() and holds < 1:
+	if _gen()["hold_allowed"] and defenders >= _hold_ratio() * group.size() and holds < 1:
 		holds += 1
 		wave_t = 20.0
 		if G.hud != null:
 			G.hud.message("Enemy holds back: your army is too strong for wave %d." % (wave_n + 1), Color(0.7, 0.8, 1.0))
-		print("[ai-hold] wave=%d group=%d defenders=%d hold=%d" % [wave_n + 1, group.size(), defenders, holds])
+		print("[ai-hold] team=%d wave=%d group=%d defenders=%d hold=%d" % [T, wave_n + 1, group.size(), defenders, holds])
 		return
 	holds = 0
 	wave_n += 1
-	wave_t = maxf(55.0, 100.0 - wave_n * 6.0)
+	print("[ai-wave] team=%d n=%d t=%.0f group=%d general=%s" % [T, wave_n, G.time, group.size(), general])
+	wave_t = maxf(55.0, 100.0 - wave_n * 6.0) * float(_gen()["wait_mult"])
 	# From wave 2 on, a few units hunt the player's nearest harvester first, then join the main push.
 	# Sensors are hunted before harvesters: they expose the whole army (#13 cat and mouse).
 	var hv = null
