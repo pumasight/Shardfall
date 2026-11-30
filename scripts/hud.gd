@@ -445,7 +445,14 @@ func _button() -> Button:
 	b.custom_minimum_size = Vector2(112, 52)
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_font_size_override("font_size", 12)
+	# Every HUD button gives the same soft tick (the "click" cue was unused before).
+	b.pressed.connect(_button_click)
 	return b
+
+
+func _button_click() -> void:
+	if G.sfx != null:
+		G.sfx.play("click", null, -14.0)
 
 
 func _style(c: Color) -> StyleBoxFlat:
