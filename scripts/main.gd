@@ -790,14 +790,16 @@ func _spawn_mirrored_start(team: int) -> void:
 	for entry in ENEMY_START_BUILDINGS:
 		var kind: String = entry[0]
 		var s: Vector2i = G.BUILDINGS[kind]["size"]
-		var c := Vector2i(92 - entry[1] - (s.x - 1), 92 - entry[2] - (s.y - 1))
+		# Exact mirror of the enemy footprint (cell i -> N-1-i). The old constant 92 was 3 cells off.
+		var c := Vector2i(G.N - 1 - entry[1] - (s.x - 1), G.N - 1 - entry[2] - (s.y - 1))
 		var b = spawn_building(kind, team, c, true)
 		if kind == "refinery":
 			pref = b
 	spawn_unit("harvester", team, pref.dock_point())
-	spawn_unit("tank", team, Vector3(194.0 - 156.0, 0.0, 192.0 - 66.0))
+	# World mirror of a point is MAP - x (MAP = 192 m). The old 194 put units 2 m too far out.
+	spawn_unit("tank", team, Vector3(G.MAP - 156.0, 0.0, G.MAP - 66.0))
 	for i in 3:
-		spawn_unit("trooper", team, Vector3(194.0 - 150.0 - i * 2.0, 0.0, 192.0 - 64.0))
+		spawn_unit("trooper", team, Vector3(G.MAP - 150.0 - i * 2.0, 0.0, G.MAP - 64.0))
 
 
 ## Change #57 step 3b (only with plateaus, SHARDFALL_HILLS=1): two enemy troopers start on the plateau top
