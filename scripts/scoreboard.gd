@@ -101,6 +101,8 @@ static func text(d: Dictionary) -> String:
 		["Buildings lost", "bldgs_lost"], ["Destroyed", "kills"], ["Credits earned", "earned"], ["Credits left", "credits_left"]]
 	for r in rows:
 		L.append("%-18s %8d %8d" % [r[0], d["side"][0][r[1]], d["side"][1][r[1]]])
+	if d.has("roll"):
+		L.append(str(d["roll"]))
 	if d["features"].is_empty():
 		L.append("Features: none were used this game.")
 	for f in d["features"]:

@@ -46,6 +46,7 @@ var end_t := 1.0
 var rng := RandomNumberGenerator.new()
 var level := {}  # campaign level data; empty = skirmish map
 var hint_next := 0  # index of the next campaign hint to show
+var skirmish_roll := ""  # Job change #31 step 5: end-screen line about the enemy roll (skirmish only)
 
 # self-test / screenshot support (environment variables, used by the developer)
 var test_mode := ""
@@ -141,6 +142,7 @@ func _ready() -> void:
 		ai.general = AiScript.roll_general(rng)
 		var gen: Dictionary = ai.GENERALS[ai.general]
 		print("[ai-roll] intel=%d general=%s (%s) seed=%d" % [ai.intel, gen["name"], ai.general, rng.seed])
+		skirmish_roll = "Enemy intelligence was %d/20, %s" % [ai.intel, gen["name"]]
 		hud.message("%s: \"%s\"" % [gen["name"], gen["quote"]], Color(1.0, 0.8, 0.5))
 	if OS.get_environment("SHARDFALL_TEST_LIMIT") != "":
 		test_limit = int(OS.get_environment("SHARDFALL_TEST_LIMIT"))
@@ -1027,6 +1029,8 @@ func _end(win: bool) -> void:
 	if test_mode == "":
 		# Scoreboard (Job change #54): save bests, keep a text copy for the lab, show the screen.
 		var d: Dictionary = G.Scoreboard.collect(G, win, level)
+		if skirmish_roll != "":
+			d["roll"] = skirmish_roll
 		G.Scoreboard.save_best(d)
 		var f := FileAccess.open(G.Features.dir + "last-scoreboard.txt", FileAccess.WRITE)
 		if f != null:
