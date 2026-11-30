@@ -16,7 +16,7 @@ const Models = preload("res://scripts/models.gd")
 const LevelsScript = preload("res://scripts/levels.gd")
 
 const PLAYER_BASE := Vector2(34, 152)
-const ENEMY_BASE := Vector2(160, 40)
+const ENEMY_BASE := Vector2(157, 39)  # cell (78,19): exact cell mirror of PLAYER_BASE cell (17,76)
 
 var cam
 var hud
@@ -243,7 +243,7 @@ func _make_ground() -> void:
 
 
 func _make_map() -> void:
-	var fields: Array = [Vector2(64, 146), Vector2(40, 100), Vector2(112, 166)]
+	var fields: Array = [Vector2(65, 147), Vector2(41, 101), Vector2(113, 167)]
 	var all_fields: Array = [Vector2(96, 96)]
 	for f in fields:
 		all_fields.append(f)
@@ -658,7 +658,7 @@ func _river_test() -> void:
 	if G.water.has(pb) or G.water.has(eb):
 		problems.append("a base is in the water")
 	var fields_ok := 0
-	for f in [Vector2(96, 96), Vector2(64, 146), Vector2(40, 100), Vector2(112, 166)]:
+	for f in [Vector2(96, 96), Vector2(65, 147), Vector2(41, 101), Vector2(113, 167)]:
 		var fc := G.cell_of(Vector3(f.x, 0, f.y))
 		if not G.water.has(fc) and G.astar.get_id_path(pb, fc).size() > 1 or G.astar.get_id_path(eb, fc).size() > 1:
 			fields_ok += 1
@@ -2036,7 +2036,7 @@ func _forest_test() -> void:
 					row += "*" if on_path.has(Vector2i(x, y)) else ("." if forest_info["open"][y * G.N + x] == 1 else "#")
 				rows.append(row)
 			FileAccess.open("/tmp/forest_map.txt", FileAccess.WRITE).store_string("\n".join(rows))
-		for f in [Vector2(64, 146), Vector2(40, 100), Vector2(112, 166), Vector2(96, 96)]:
+		for f in [Vector2(65, 147), Vector2(41, 101), Vector2(113, 167), Vector2(96, 96)]:
 			var fc := G.cell_of(Vector3(f.x, 0, f.y))
 			if G.astar.get_id_path(pb, fc).size() < 2:
 				problems.append("field %s unreachable" % fc)
@@ -4023,7 +4023,7 @@ func _hills_static() -> Dictionary:
 		if top_ok and ramp_ok:
 			n_levels += 1
 	var fields: Array = []
-	for f in [Vector2(96, 96), Vector2(64, 146), Vector2(40, 100), Vector2(112, 166)]:
+	for f in [Vector2(96, 96), Vector2(65, 147), Vector2(41, 101), Vector2(113, 167)]:
 		fields.append(G.cell_of(Vector3(f.x, 0, f.y)))
 		fields.append(G.cell_of(Vector3(G.MAP - f.x, 0, G.MAP - f.y)))
 	var bases: Array = [G.cell_of(Vector3(PLAYER_BASE.x, 0, PLAYER_BASE.y))]
