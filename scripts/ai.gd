@@ -13,6 +13,28 @@ func setup(team: int) -> void:
 	T = team
 	O = 1 - team
 
+# Job change #31 (step 1): intelligence 1-20 rolled per game. 0 = not rolled (legacy 1 s tick, normal play
+# unchanged). Only the reaction speed is wired so far; the rest of the skill table comes next.
+const INTEL_MIN := 1
+const INTEL_MAX := 20
+const THINK_SLOW := 3.0   # seconds between decisions at intel 1
+const THINK_FAST := 0.5   # seconds between decisions at intel 20
+var intel := 0
+
+
+## Seconds until the next decision. Higher intelligence reacts faster.
+func think_gap() -> float:
+	if intel <= 0:
+		return 1.0
+	var f := float(clampi(intel, INTEL_MIN, INTEL_MAX) - INTEL_MIN) / float(INTEL_MAX - INTEL_MIN)
+	return lerpf(THINK_SLOW, THINK_FAST, f)
+
+
+## One d20 roll from the game's seeded RNG (call only when the game is rolling intelligence).
+static func roll_intel() -> int:
+	return randi_range(INTEL_MIN, INTEL_MAX)
+
+
 var t := 0.0
 var think := 2.0
 var income := 0.0
@@ -47,7 +69,7 @@ func _physics_process(delta: float) -> void:
 	think -= delta
 	if think > 0.0:
 		return
-	think = 1.0
+	think = think_gap()
 	if G.count_buildings(T, "hq", false) > 0:
 		_rebuild()
 	_produce()

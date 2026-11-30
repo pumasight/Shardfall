@@ -114,6 +114,12 @@ func _ready() -> void:
 		if OS.get_environment("SHARDFALL_AIVAI_SWAP") == "1":
 			ai.setup(G.PLAYER)
 			ai_player.setup(G.ENEMY)
+		# Job change #31 step 1: AI_INTEL=1 gives each brain the intelligence from AI_A (team A) / AI_B (team B).
+		# Off by default so older batch numbers stay comparable.
+		if OS.get_environment("AI_INTEL") == "1":
+			for b in [ai, ai_player]:
+				var env_name := "AI_A" if b.T == G.PLAYER else "AI_B"
+				b.intel = clampi(int(OS.get_environment(env_name)), 1, 20)
 	if OS.get_environment("SHARDFALL_TEST_LIMIT") != "":
 		test_limit = int(OS.get_environment("SHARDFALL_TEST_LIMIT"))
 	shot_path = OS.get_environment("SHARDFALL_SHOT")

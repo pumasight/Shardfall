@@ -5,7 +5,7 @@ extends RefCounted
 ##
 ## Environment (all optional):
 ##   SEED=n          seeds the global RNG (same seed, same game)
-##   AI_A / AI_B     intelligence labels 1-20 (recorded only; the d20 dice are change #31, not built yet)
+##   AI_A / AI_B     intelligence 1-20; applied to the brains only with AI_INTEL=1 (reaction speed so far, #31)
 ##   AI_A_TYPE / AI_B_TYPE  general type labels (recorded only, same reason)
 ##   MAX_TIME=s      game seconds before the game is called a draw (default 900)
 ##   AIVAI_OUT=dir   output folder (default user://aivai; a shell helper passes its own folder)
