@@ -108,6 +108,12 @@ func _ready() -> void:
 		ai_player = AiScript.new()
 		ai_player.setup(G.PLAYER)
 		add_child(ai_player)
+		# Swap test (reports/aivai-findings.md): the first brain (tree order) moves to team A and the
+		# second to team B, with the same starts. Bias that follows the brain flips the winner's side;
+		# bias that follows the side does not.
+		if OS.get_environment("SHARDFALL_AIVAI_SWAP") == "1":
+			ai.setup(G.PLAYER)
+			ai_player.setup(G.ENEMY)
 	if OS.get_environment("SHARDFALL_TEST_LIMIT") != "":
 		test_limit = int(OS.get_environment("SHARDFALL_TEST_LIMIT"))
 	shot_path = OS.get_environment("SHARDFALL_SHOT")
