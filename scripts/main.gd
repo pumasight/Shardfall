@@ -2716,6 +2716,12 @@ func _save_test() -> void:
 	G.Breakthrough.history = [1, 0]
 	G.Breakthrough.slot[0] = {"kind": "mortar", "end": 400.0, "mult": 0.8, "built": 1, "told": true}
 	ai.intel = 14
+	var tank = spawn_unit("tank", G.PLAYER, Vector3(40.0, 0.0, 150.0))
+	tank.position = Vector3(40.0, 0.0, 150.0)
+	tank.hp = 77.0
+	G.crystals[0].amount = 123.0
+	var n_units := G.units.size()
+	var n_bld := G.buildings.size()
 	var d1: Dictionary = SG.capture(self)
 	var ok := {"write": SG.write(d1, "t1")}
 	G.time = 5.0
@@ -2727,11 +2733,20 @@ func _save_test() -> void:
 	G.Breakthrough.history = []
 	G.Breakthrough.slot = [{}, {}]
 	ai.intel = 3
+	spawn_unit("tank", G.PLAYER, Vector3(60.0, 0.0, 150.0))   # extra unit that the load must remove
+	G.buildings[0].hp = 1.0
 	var loaded: Dictionary = SG.read("t1")
 	ok["read"] = not loaded.is_empty()
 	SG.apply(loaded, self)
 	ok["equal"] = SG.capture(self) == d1
 	ok["values"] = is_equal_approx(G.time, 321.5) and G.money == [1234, 567] and G.bunker_used[0][1] and G.spy_used[1] and ai.intel == 14 and G.Breakthrough.slot[0].get("kind") == "mortar"
+	var back = null
+	for u in G.units:
+		if u.kind == "tank" and absf(u.hp - 77.0) < 0.01:
+			back = u
+	ok["units"] = G.units.size() == n_units and back != null and back.position.distance_to(Vector3(40.0, 0.0, 150.0)) < 0.01
+	ok["buildings"] = G.buildings.size() == n_bld and G.buildings[0].hp > 1.5
+	ok["crystal"] = absf(G.crystals[0].amount - 123.0) < 0.01
 	var bad: Dictionary = d1.duplicate()
 	bad["version"] = 999
 	SG.write(bad, "t2")

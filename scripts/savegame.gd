@@ -6,6 +6,7 @@ extends RefCounted
 ## which G fields are part of a save; new saved state adds one line to each.
 
 const VERSION := 1
+const CrystalScript = preload("res://scripts/crystal.gd")
 const NEVER := 1.0e18   # JSON has no INF, so "never" is stored as this number
 static var dir := "user://saves/"
 
@@ -44,9 +45,96 @@ static func capture(main) -> Dictionary:
 			"rng_state": str(G.Breakthrough.rng.state),
 		},
 		"ai": {"intel": main.ai.intel, "general": main.ai.general},
+		"stats": G.stats.duplicate(true),
+		"queues": G.queues.duplicate(true),
+		"progress": G.progress.duplicate(true),
+		"units": _units_out(),
+		"buildings": _buildings_out(),
+		"crystals": _crystals_out(),
 	}
 	# A round trip through JSON turns ints into floats; do it here so capture() always equals a loaded file.
 	return JSON.parse_string(JSON.stringify(d))
+
+
+## Step 2: units, buildings and crystal fields. Orders are not saved (a loaded unit starts idle; harvesters
+## start working again). Squads are rebuilt from scratch on load. Wrecks, IEDs and fog memory come in step 3.
+static func _units_out() -> Array:
+	var out := []
+	for u in G.units:
+		if is_instance_valid(u) and u.alive:
+			out.append({"kind": u.kind, "team": u.team, "x": u.position.x, "y": u.position.y, "z": u.position.z,
+				"hp": u.hp, "cargo": u.cargo, "deployed": u.deployed})
+	return out
+
+
+static func _buildings_out() -> Array:
+	var out := []
+	for b in G.buildings:
+		if is_instance_valid(b) and b.alive:
+			out.append({"kind": b.kind, "team": b.team, "cx": b.cell0.x, "cy": b.cell0.y, "hp": b.hp,
+				"built": b.built, "constructing": b.constructing, "seen": b.seen})
+	return out
+
+
+static func _crystals_out() -> Array:
+	var out := []
+	for c in G.crystals:
+		if is_instance_valid(c) and not c.is_wreck:
+			out.append({"x": c.position.x, "z": c.position.z, "amount": c.amount})
+	return out
+
+
+## Remove everything a save describes, without death effects or score changes.
+static func _clear_world() -> void:
+	for u in G.units.duplicate():
+		if is_instance_valid(u):
+			if u.squad != null:
+				u.squad.remove(u)
+			u.alive = false
+			u.queue_free()
+	G.units.clear()
+	for b in G.buildings.duplicate():
+		if is_instance_valid(b):
+			G.set_solid(b.cell0, b.size, false)
+			b.alive = false
+			b.queue_free()
+	G.buildings.clear()
+	for c in G.crystals:
+		if is_instance_valid(c):
+			c.queue_free()
+	G.crystals.clear()
+	G.crystal_cells.clear()
+	G.squads = [[], []]
+
+
+static func _restore_world(d: Dictionary, main) -> void:
+	_clear_world()
+	for e in d["buildings"]:
+		var b = main.spawn_building(str(e["kind"]), int(e["team"]), Vector2i(int(e["cx"]), int(e["cy"])), true)
+		b.hp = float(e["hp"])
+		b.built = float(e["built"])
+		b.constructing = bool(e["constructing"])
+		b.seen = bool(e["seen"])
+		b.vis.scale.y = maxf(0.03, b.built)
+		if b.team == G.ENEMY:
+			b.visible = b.seen
+	for e in d["units"]:
+		var u = main.spawn_unit(str(e["kind"]), int(e["team"]), Vector3(float(e["x"]), 0.0, float(e["z"])))
+		u.position = Vector3(float(e["x"]), float(e["y"]), float(e["z"]))
+		u.hp = float(e["hp"])
+		u.cargo = float(e["cargo"])
+		u.deployed = bool(e["deployed"])
+	for e in d["crystals"]:
+		var cr = CrystalScript.new()
+		cr.position = Vector3(float(e["x"]), 0.0, float(e["z"]))
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash(Vector2(cr.position.x, cr.position.z))   # same look every load
+		cr.setup(rng)
+		cr.amount = float(e["amount"])
+		cr._refresh()
+		main.add_child(cr)
+		G.crystals.append(cr)
+		G.crystal_cells[G.cell_of(cr.position)] = true
 
 
 static func _slots_out() -> Array:
@@ -61,6 +149,10 @@ static func _slots_out() -> Array:
 
 ## Put the saved scalars back into the running game.
 static func apply(d: Dictionary, main) -> void:
+	_restore_world(d, main)   # first: spawning counts stats and bunker slots, the scalars below overwrite them
+	G.stats = d["stats"].duplicate(true)
+	G.queues = d["queues"].duplicate(true)
+	G.progress = d["progress"].duplicate(true)
 	G.time = float(d["time"])
 	G.money = _ints(d["money"])
 	G.earned = _ints(d["earned"])
