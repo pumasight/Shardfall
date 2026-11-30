@@ -1,8 +1,17 @@
 extends Node
 ## Enemy commander: mines, trains a mixed army, rebuilds its base, raids, and attacks in growing waves.
 
-const T := 1
 const Hills = preload("res://scripts/hills.gd")
+
+# This AI's team and the opponent's. Team-neutral: the same brain can command either side.
+var T := G.ENEMY
+var O := G.PLAYER
+
+
+## Call before add_child() to command another team (used by the AI-vs-AI lab).
+func setup(team: int) -> void:
+	T = team
+	O = 1 - team
 
 var t := 0.0
 var think := 2.0
@@ -91,7 +100,7 @@ func _bunker() -> void:
 	if G.money[T] < cost + 150:
 		return
 	var mine = G.nearest_building(T, "hq", Vector3.ZERO)
-	var theirs = G.nearest_building(G.PLAYER, "hq", Vector3.ZERO)
+	var theirs = G.nearest_building(O, "hq", Vector3.ZERO)
 	if mine == null or theirs == null:
 		return
 	var base: Vector2i = G.cell_of(mine.position.lerp(theirs.position, 0.4))
@@ -129,12 +138,12 @@ func _spy() -> void:
 		if G.bunker_phase() == G.Bunkers.PHASES - 1 and randf() < 0.05 and G.can_train(T, "spy"):
 			G.queue_unit(T, "spy")
 		return
-	if G.Spies.arrived(sp, G.PLAYER):
+	if G.Spies.arrived(sp, O):
 		sp.die()
 		G.lost[T] -= 1  # a spy spent on purpose is not a loss
 		return
 	if sp.order == "idle":
-		var hq = G.nearest_building(G.PLAYER, "hq", sp.position)
+		var hq = G.nearest_building(O, "hq", sp.position)
 		if hq != null:
 			G.issue(T, {"type": "move", "units": [sp], "pos": hq.position})
 
@@ -144,7 +153,7 @@ func _plant_ieds() -> void:
 	if not G.Features.on("ieds") or t < 300.0 or randf() > 0.5 or G.active_ieds(T) >= 3:
 		return
 	var mine = G.nearest_building(T, "hq", Vector3.ZERO)
-	var theirs = G.nearest_building(G.PLAYER, "hq", Vector3.ZERO)
+	var theirs = G.nearest_building(O, "hq", Vector3.ZERO)
 	if mine == null or theirs == null:
 		return
 	var p: Vector3 = mine.position.lerp(theirs.position, randf_range(0.25, 0.4))
@@ -239,14 +248,14 @@ func _player_target(from: Vector3):
 	var best = null
 	var bd := INF
 	for b in G.buildings:
-		if b.team == G.PLAYER:
+		if b.team == O:
 			var d := from.distance_squared_to(b.position)
 			if d < bd:
 				bd = d
 				best = b.position
 	if best == null:
 		for u in G.units:
-			if u.team == G.PLAYER:
+			if u.team == O:
 				var d := from.distance_squared_to(u.position)
 				if d < bd:
 					bd = d
@@ -272,7 +281,7 @@ func _attack() -> void:
 		var bugs := army.filter(func(u): return u.kind == "buggy" and u.order == "idle")
 		if bugs.size() >= 2:
 			harass_done = true
-			var h = G.nearest_unit_of(G.PLAYER, "harvester", home)
+			var h = G.nearest_unit_of(O, "harvester", home)
 			var dest = h.position if h != null else _player_target(home)
 			if dest != null:
 				for u in bugs.slice(0, 2):
@@ -294,7 +303,7 @@ func _attack() -> void:
 	# At most 1 hold in a row, so the AI always attacks eventually.
 	var defenders := 0
 	for u in G.units:
-		if u.team == G.PLAYER and u.alive and u.kind != "harvester" and u.position.distance_to(dest) < 30.0:
+		if u.team == O and u.alive and u.kind != "harvester" and u.position.distance_to(dest) < 30.0:
 			defenders += 1
 	if defenders >= 3 * group.size() and holds < 1:
 		holds += 1
@@ -310,9 +319,9 @@ func _attack() -> void:
 	# Sensors are hunted before harvesters: they expose the whole army (#13 cat and mouse).
 	var hv = null
 	if wave_n >= 2:
-		hv = G.nearest_unit_of(G.PLAYER, "sensor", home)
+		hv = G.nearest_unit_of(O, "sensor", home)
 		if hv == null:
-			hv = G.nearest_unit_of(G.PLAYER, "harvester", home)
+			hv = G.nearest_unit_of(O, "harvester", home)
 	var hunters := 2 + (1 if wave_n >= 4 else 0)
 	for i in group.size():
 		var u = group[i]
