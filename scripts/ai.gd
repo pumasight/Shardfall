@@ -21,6 +21,20 @@ const THINK_SLOW := 3.0   # seconds between decisions at intel 1
 const THINK_FAST := 0.5   # seconds between decisions at intel 20
 var intel := 0
 
+# Job change #31 step 2: the rest of the skill table, all in one place. intel 0 (not rolled) uses the
+# legacy values, so normal play is unchanged. Gates are the minimum intel before the AI builds that unit.
+const SKILL := {
+	"gate_bomber": 5,       # suicide bombers
+	"gate_sensor": 6,       # sensor drone (scouting)
+	"gate_sniper": 9,       # snipers
+	"gate_mortar": 11,      # mortars (artillery)
+	"hold_ratio_low": 4.0,  # low intel: holds back only when the player has 4x the fighters at the target
+	"hold_ratio_high": 2.5, # high intel: holds back at 2.5x, the cautious read of a strong army
+	"hold_ratio_legacy": 3.0,
+	"slip_max_intel": 5,    # intel at or below this: sometimes wastes a production decision
+	"slip_chance": 0.2,     # chance per decision of such a slip
+}
+
 
 ## Seconds until the next decision. Higher intelligence reacts faster.
 func think_gap() -> float:
@@ -28,6 +42,19 @@ func think_gap() -> float:
 		return 1.0
 	var f := float(clampi(intel, INTEL_MIN, INTEL_MAX) - INTEL_MIN) / float(INTEL_MAX - INTEL_MIN)
 	return lerpf(THINK_SLOW, THINK_FAST, f)
+
+
+## True if this intelligence may use a tactic with the given gate (intel 0 = legacy, always allowed).
+func _can_tactic(gate: int) -> bool:
+	return intel <= 0 or intel >= gate
+
+
+## Fighters per attacker the AI needs before it holds back. Smarter AI is more cautious.
+func _hold_ratio() -> float:
+	if intel <= 0:
+		return SKILL["hold_ratio_legacy"]
+	var f := float(clampi(intel, INTEL_MIN, INTEL_MAX) - INTEL_MIN) / float(INTEL_MAX - INTEL_MIN)
+	return lerpf(SKILL["hold_ratio_low"], SKILL["hold_ratio_high"], f)
 
 
 ## One d20 roll from the game's seeded RNG (call only when the game is rolling intelligence).
@@ -191,6 +218,9 @@ func _army() -> Array:
 
 
 func _produce() -> void:
+	# Low-intel slip: a human-like wasted decision (never a resource or vision cheat).
+	if intel > 0 and intel <= SKILL["slip_max_intel"] and randf() < SKILL["slip_chance"]:
+		return
 	var harvs := 0
 	for u in G.units:
 		if u.team == T and u.kind == "harvester":
@@ -211,21 +241,21 @@ func _produce() -> void:
 	# Scouting: keep one Sensor Drone alive after the opening (#13). Rare and
 	# capped at one, so it does not crowd out the army. Same rules as the player.
 	if t > 240.0 and randf() < 0.02 and G.queues[T]["factory"].count("sensor") == 0 \
-			and _sensors_alive() == 0 and G.can_train(T, "sensor"):
+			and _sensors_alive() == 0 and _can_tactic(SKILL["gate_sensor"]) and G.can_train(T, "sensor"):
 		G.queue_unit(T, "sensor")
 
 
 	# Change #42: suicide bombers in small numbers after a few minutes (the cap is in G.can_train).
 	if t > 240.0 and randf() < 0.02 and G.queues[T]["barracks"].count("bomber") == 0 \
-			and _count_kind("bomber") < 1 + wave_n / 2 and G.can_train(T, "bomber"):
+			and _count_kind("bomber") < 1 + wave_n / 2 and _can_tactic(SKILL["gate_bomber"]) and G.can_train(T, "bomber"):
 		G.queue_unit(T, "bomber")
 	# Change #44: a couple of snipers after 5 minutes (they fire only at what the AI's own units can see).
 	if t > 300.0 and randf() < 0.02 and G.queues[T]["barracks"].count("sniper") == 0 \
-			and _count_kind("sniper") < 1 + wave_n / 3 and _count_kind("sniper") < 2 and G.can_train(T, "sniper"):
+			and _count_kind("sniper") < 1 + wave_n / 3 and _count_kind("sniper") < 2 and _can_tactic(SKILL["gate_sniper"]) and G.can_train(T, "sniper"):
 		G.queue_unit(T, "sniper")
 	# Change #15: a few mortars late in the game; they only fire at what the AI's own units can see.
 	if t > 420.0 and randf() < 0.03 and G.queues[T]["factory"].count("mortar") == 0 \
-			and _count_kind("mortar") < 1 + wave_n / 3 and _count_kind("mortar") < 3 and G.can_train(T, "mortar"):
+			and _count_kind("mortar") < 1 + wave_n / 3 and _count_kind("mortar") < 3 and _can_tactic(SKILL["gate_mortar"]) and G.can_train(T, "mortar"):
 		G.queue_unit(T, "mortar")
 
 
@@ -327,7 +357,7 @@ func _attack() -> void:
 	for u in G.units:
 		if u.team == O and u.alive and u.kind != "harvester" and u.position.distance_to(dest) < 30.0:
 			defenders += 1
-	if defenders >= 3 * group.size() and holds < 1:
+	if defenders >= _hold_ratio() * group.size() and holds < 1:
 		holds += 1
 		wave_t = 20.0
 		if G.hud != null:
