@@ -307,6 +307,15 @@ func _build_level_panel() -> void:
 		G.Features.set_difficulty((G.Features.difficulty() + 1) % 3)
 		db.text = "Enemy difficulty: %s" % G.Features.DIFFICULTY_NAMES[G.Features.difficulty()])
 	box.add_child(db)
+	var ub := _button()   # UI scale (Job change #63): cycles 100/125/150/200 %, applied at once
+	ub.text = "UI size: %d%%" % roundi(G.Features.ui_scale() * 100)
+	ub.tooltip_text = "Makes all text and buttons larger. Saved for next time."
+	ub.pressed.connect(func():
+		var v: float = G.Features.next_ui_scale(G.Features.ui_scale())
+		G.Features.set_ui_scale(v)
+		get_window().content_scale_factor = v
+		ub.text = "UI size: %d%%" % roundi(v * 100))
+	box.add_child(ub)
 	var SG = preload("res://scripts/savegame.gd")
 	for slot in ["quick", "auto"]:   # Load buttons (Job change #59 step 4): only for slots that exist
 		if SG.exists(slot):

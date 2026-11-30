@@ -61,6 +61,7 @@ var shot_taken := false
 
 func _ready() -> void:
 	G.reset()
+	get_window().content_scale_factor = G.Features.ui_scale()   # #63 UI size setting
 	# Sandbox option: a hill on the normal map, to look at high ground. The default map stays flat.
 	if OS.get_environment("SHARDFALL_HILL") == "1":
 		G.set_level(Vector2i(40, 40), Vector2i(6, 6), 2)
@@ -1665,6 +1666,14 @@ func _test_tick(delta: float) -> void:
 		return
 	if test_mode == "difficulty":
 		_difficulty_test()
+		return
+	if test_mode == "uiscale":
+		var want: float = G.Features.ui_scale()
+		var got: float = get_window().content_scale_factor
+		var cyc: bool = G.Features.next_ui_scale(1.0) == 1.25 and G.Features.next_ui_scale(2.0) == 1.0
+		print("uiscale: setting %.2f window %.2f cycle ok %s" % [want, got, cyc])
+		print("uiscale: PASS" if absf(want - got) < 0.01 and cyc else "uiscale: FAIL")
+		get_tree().quit()
 		return
 	if test_mode == "general":
 		_general_test()

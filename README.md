@@ -71,6 +71,8 @@ SHARDFALL_TEST=play godot --headless --path . --fixed-fps 60
 SHARDFALL_TEST=saveloop SHARDFALL_TEST_LIMIT=300 godot --headless --path . --fixed-fps 60   # save at 60 s, load at 90 s, 30 s more
 ```
 
+`SHARDFALL_TEST=uiscale` checks the UI size setting (M menu "UI size", or `SHARDFALL_UI_SCALE=1.5`).
+
 `play` is the regular self-test: it runs a full game with no input and reports script errors
 and frame time. Other modes include `roads`, `roadbuild`, `hills`, `highground`, `bridge`,
 `river`, `ferry`, `forest`, `levels`, `pause`, `waypoints`, `survival`, `cover`, `sensor`,

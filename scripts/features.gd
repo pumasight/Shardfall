@@ -111,6 +111,31 @@ static func set_difficulty(v: int) -> void:
 	save_state(d)
 
 
+## UI scale (Job change #63 step 1): 1.0 / 1.25 / 1.5 / 2.0, stored in features.json, applied to the window at start.
+## SHARDFALL_UI_SCALE overrides. Larger text and buttons for small or high-resolution screens.
+const UI_SCALES := [1.0, 1.25, 1.5, 2.0]
+
+
+static func ui_scale() -> float:
+	var e := OS.get_environment("SHARDFALL_UI_SCALE")
+	if e != "":
+		return clampf(float(e), 0.75, 3.0)
+	return clampf(float(load_state().get("ui_scale", 1.0)), 0.75, 3.0)
+
+
+static func set_ui_scale(v: float) -> void:
+	var d := load_state()
+	d["ui_scale"] = v
+	save_state(d)
+
+
+static func next_ui_scale(cur: float) -> float:
+	for i in UI_SCALES.size():
+		if absf(UI_SCALES[i] - cur) < 0.01:
+			return UI_SCALES[(i + 1) % UI_SCALES.size()]
+	return 1.0
+
+
 static func state_of(id: String) -> String:
 	return load_state()["states"].get(id, "auto")
 
