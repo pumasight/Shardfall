@@ -136,6 +136,20 @@ static func next_ui_scale(cur: float) -> float:
 	return 1.0
 
 
+## Colourblind palette + minimap shapes (#63 step 2). Applies to units/buildings created after the change.
+static func colourblind() -> bool:
+	var e := OS.get_environment("SHARDFALL_COLOURBLIND")
+	if e != "":
+		return e == "1"
+	return bool(load_state().get("colourblind", false))
+
+
+static func set_colourblind(v: bool) -> void:
+	var d := load_state()
+	d["colourblind"] = v
+	save_state(d)
+
+
 static func state_of(id: String) -> String:
 	return load_state()["states"].get(id, "auto")
 

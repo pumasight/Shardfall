@@ -16,7 +16,10 @@ var FAIR_AI := OS.get_environment("SHARDFALL_AIVAI_FAIR_AI") == "1"
 # Lab only (SHARDFALL_AIVAI_FAIR_UNITS=1): AI units pick targets only from what their own team sees
 # (unit.gd auto-acquire). Without it, team B's units shoot through fog while team A's cannot (the team-B edge).
 var FAIR_UNITS := OS.get_environment("SHARDFALL_AIVAI_FAIR_UNITS") == "1"
-const TEAM_COLORS := [Color(0.22, 0.5, 1.0), Color(0.95, 0.24, 0.16)]
+const TEAM_COLORS_NORMAL := [Color(0.22, 0.5, 1.0), Color(0.95, 0.24, 0.16)]
+# Colourblind palette (#63): blue vs orange stays distinct for red-green colour blindness.
+const TEAM_COLORS_CB := [Color(0.1, 0.45, 0.95), Color(1.0, 0.65, 0.05)]
+var TEAM_COLORS: Array = TEAM_COLORS_NORMAL
 
 ## Share of a vehicle's price left in its wreck for harvesters to salvage.
 const SALVAGE := 0.4

@@ -40,10 +40,15 @@ func _draw() -> void:
 		if b.team == G.PLAYER or b.seen:
 			var r := Rect2(Vector2(b.cell0.x, b.cell0.y) * cs, Vector2(b.size.x, b.size.y) * cs)
 			draw_rect(r, G.TEAM_COLORS[b.team])
+			if G.Features.colourblind() and b.team != G.PLAYER:
+				draw_rect(r, Color.BLACK, false, 1.0)   # shape cue: enemy buildings outlined
 	for u in G.units:
 		if u.team == G.PLAYER or u.visible:
 			var p := Vector2(u.position.x, u.position.z) * k
-			draw_rect(Rect2(p - Vector2(1.5, 1.5), Vector2(3, 3)), G.TEAM_COLORS[u.team].lightened(0.3))
+			if G.Features.colourblind() and u.team != G.PLAYER:   # shape cue: enemy units are diamonds
+				draw_colored_polygon(PackedVector2Array([p + Vector2(0, -2.5), p + Vector2(2.5, 0), p + Vector2(0, 2.5), p + Vector2(-2.5, 0)]), G.TEAM_COLORS[u.team].lightened(0.3))
+			else:
+				draw_rect(Rect2(p - Vector2(1.5, 1.5), Vector2(3, 3)), G.TEAM_COLORS[u.team].lightened(0.3))
 	var cp := Vector2(main.cam.position.x, main.cam.position.z) * k
 	var half: float = main.cam.dist * 0.7 * k
 	draw_rect(Rect2(cp - Vector2(half, half * 0.6), Vector2(half * 2.0, half * 1.2)), Color(1, 1, 1, 0.8), false, 1.0)

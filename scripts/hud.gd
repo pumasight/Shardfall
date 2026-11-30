@@ -316,6 +316,15 @@ func _build_level_panel() -> void:
 		get_window().content_scale_factor = v
 		ub.text = "UI size: %d%%" % roundi(v * 100))
 	box.add_child(ub)
+	var cbb := _button()   # colourblind palette (#63 step 2): blue/orange + minimap shapes; units pick it up on the next game
+	cbb.text = "Colourblind palette: %s" % ("on" if G.Features.colourblind() else "off")
+	cbb.tooltip_text = "Blue vs orange teams and diamond-shaped enemies on the minimap. Applies to units built after the change; restart a level to recolour everything."
+	cbb.pressed.connect(func():
+		var v: bool = not G.Features.colourblind()
+		G.Features.set_colourblind(v)
+		G.TEAM_COLORS = G.TEAM_COLORS_CB if v else G.TEAM_COLORS_NORMAL
+		cbb.text = "Colourblind palette: %s" % ("on" if v else "off"))
+	box.add_child(cbb)
 	var SG = preload("res://scripts/savegame.gd")
 	for slot in ["quick", "auto"]:   # Load buttons (Job change #59 step 4): only for slots that exist
 		if SG.exists(slot):

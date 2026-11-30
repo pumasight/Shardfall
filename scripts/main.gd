@@ -62,6 +62,7 @@ var shot_taken := false
 func _ready() -> void:
 	G.reset()
 	get_window().content_scale_factor = G.Features.ui_scale()   # #63 UI size setting
+	G.TEAM_COLORS = G.TEAM_COLORS_CB if G.Features.colourblind() else G.TEAM_COLORS_NORMAL   # #63 palette
 	# Sandbox option: a hill on the normal map, to look at high ground. The default map stays flat.
 	if OS.get_environment("SHARDFALL_HILL") == "1":
 		G.set_level(Vector2i(40, 40), Vector2i(6, 6), 2)
@@ -1673,6 +1674,13 @@ func _test_tick(delta: float) -> void:
 		var cyc: bool = G.Features.next_ui_scale(1.0) == 1.25 and G.Features.next_ui_scale(2.0) == 1.0
 		print("uiscale: setting %.2f window %.2f cycle ok %s" % [want, got, cyc])
 		print("uiscale: PASS" if absf(want - got) < 0.01 and cyc else "uiscale: FAIL")
+		get_tree().quit()
+		return
+	if test_mode == "colourblind":
+		var cb: bool = G.Features.colourblind()
+		var ok: bool = (G.TEAM_COLORS[1] == G.TEAM_COLORS_CB[1]) == cb and G.TEAM_COLORS_CB[1] != G.TEAM_COLORS_NORMAL[1]
+		print("colourblind: setting %s enemy colour %s" % [cb, G.TEAM_COLORS[1]])
+		print("colourblind: PASS" if ok else "colourblind: FAIL")
 		get_tree().quit()
 		return
 	if test_mode == "general":
