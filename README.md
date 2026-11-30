@@ -41,6 +41,7 @@ Press **F1** in the game to show or hide the full controls list. The short versi
 | O | Autopilot on or off |
 | Enter | Take command of, or hand back, the selected squad |
 | Esc | Cancel autopilot |
+| F5 / F8 | Quicksave / quickload (same level only; an autosave is also written when the phase changes) |
 | L, then two clicks | Lay a road (units move faster on it) |
 | P / B / U | Doctrine priority / risk / quartermaster auto |
 | Y / N | Approve / reject a staff proposal |
