@@ -1565,6 +1565,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "pause":
 		_pause_test()
 		return
+	if test_mode == "save":
+		_save_test()
+		return
 	if test_mode == "truce":
 		_truce_test()
 		return
@@ -2697,6 +2700,47 @@ func _info_test() -> void:
 	var ok: bool = missing.is_empty() and mine_txt.contains("Battle Tank") and mine_txt.contains("HP ") \
 		and foe_txt.contains("(enemy)") and not foe_txt.contains("HP 7") and hidden_txt == "" and hq_txt.contains("Command Center")
 	print("INFO %s missing=%s mine=%d foe=%d hidden='%s' hq=%d" % ["PASS" if ok else "FAIL", missing, mine_txt.length(), foe_txt.length(), hidden_txt, hq_txt.length()])
+	get_tree().quit()
+
+
+## Job change #59 SHARDFALL_TEST=save: capture the scalar state, write it, scramble the game, read the file back,
+## apply it, and capture again. The two captures must be equal; a file with a wrong version must be refused.
+func _save_test() -> void:
+	var SG = preload("res://scripts/savegame.gd")
+	SG.dir = "user://save_test/"
+	G.time = 321.5
+	G.money = [1234, 567]
+	G.bunker_used[0][1] = true
+	G.spy_used[1] = true
+	G.Truce.count = 2
+	G.Breakthrough.history = [1, 0]
+	G.Breakthrough.slot[0] = {"kind": "mortar", "end": 400.0, "mult": 0.8, "built": 1, "told": true}
+	ai.intel = 14
+	var d1: Dictionary = SG.capture(self)
+	var ok := {"write": SG.write(d1, "t1")}
+	G.time = 5.0
+	G.money = [0, 0]
+	G.bunker_used = [[false, false, false], [false, false, false]]
+	G.spy_used = [false, false]
+	G.Truce.count = 0
+	G.Truce.next_start = 1.0
+	G.Breakthrough.history = []
+	G.Breakthrough.slot = [{}, {}]
+	ai.intel = 3
+	var loaded: Dictionary = SG.read("t1")
+	ok["read"] = not loaded.is_empty()
+	SG.apply(loaded, self)
+	ok["equal"] = SG.capture(self) == d1
+	ok["values"] = is_equal_approx(G.time, 321.5) and G.money == [1234, 567] and G.bunker_used[0][1] and G.spy_used[1] and ai.intel == 14 and G.Breakthrough.slot[0].get("kind") == "mortar"
+	var bad: Dictionary = d1.duplicate()
+	bad["version"] = 999
+	SG.write(bad, "t2")
+	ok["old_version_refused"] = SG.read("t2").is_empty()
+	ok["missing_refused"] = SG.read("nope").is_empty()
+	var all := true
+	for k in ok:
+		all = all and ok[k]
+	print("SAVE %s %s" % ["PASS" if all else "FAIL", ok])
 	get_tree().quit()
 
 
