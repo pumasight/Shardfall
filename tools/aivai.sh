@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Shardfall AI-vs-AI lab (Job change #32). Runs one headless game per seed, no player input.
 # Usage: tools/aivai.sh OUT_DIR "1 2 3" [AI_A] [AI_B]
-# Env: JOBS (games at once, default 2), MAX_TIME (game seconds, default 900).
+# Env: JOBS (games at once, default 2; use 6 on a 12-core box), GAME_TIMEOUT (wall seconds per game, default 1500), MAX_TIME (game seconds, default 900).
 # Writes OUT_DIR/<game>_timeline.tsv, <game>_summary.tsv, seed_<n>.log and all_summary.tsv.
 set -euo pipefail
 OUT="$1"
@@ -13,15 +13,15 @@ mkdir -p "$OUT"
 
 run_one() {
 	SHARDFALL_TEST=aivai SEED="$1" AI_A="$AI_A" AI_B="$AI_B" AIVAI_OUT="$OUT" \
-		MAX_TIME="${MAX_TIME:-900}" godot --headless --path "$PROJECT" --fixed-fps 60 \
+		MAX_TIME="${MAX_TIME:-900}" timeout "${GAME_TIMEOUT:-1500}" godot --headless --path "$PROJECT" --fixed-fps 60 \
 		> "$OUT/seed_$1.log" 2>&1
 }
 
-n=0
+# Rolling pool: start the next seed as soon as one game finishes (seeds stay fixed per game,
+# so results do not depend on finish order).
 for s in $SEEDS; do
+	while (( $(jobs -rp | wc -l) >= ${JOBS:-2} )); do wait -n || true; done
 	run_one "$s" &
-	n=$((n + 1))
-	if (( n % ${JOBS:-2} == 0 )); then wait; fi
 done
 wait
 
