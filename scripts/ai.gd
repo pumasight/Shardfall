@@ -443,7 +443,9 @@ func _attack() -> void:
 	idle.sort_custom(func(a, b): return a.position.distance_to(home) < b.position.distance_to(home))
 	var keep := 2 if idle.size() > 5 else 0
 	var group := idle.slice(keep)
-	if group.size() < maxi(1, roundi(mini(3 + wave_n * 2, 6) * float(_gen()["group_mult"]))):
+	# Waves cap at 6 units; after 8 min (a long stalemate) the cap rises to 9 so late waves can break a turret line.
+	var wave_cap := 6 if G.time < 480.0 else 9
+	if group.size() < maxi(1, roundi(mini(3 + wave_n * 2, wave_cap) * float(_gen()["group_mult"]))):
 		wave_t = 10.0
 		return
 	var dest = _player_target(home)
