@@ -63,6 +63,27 @@ func _draw() -> void:
 				draw_circle(sb, 4.0, Color(0.6, 0.85, 1.0, 0.9))
 				draw_string(font, sb + Vector2(6.0, -6.0), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.85, 0.95, 1.0))
 			prev = p
+	# Job change #82: the patrol route of each selected unit (points P1, P2, ...; a loop closes back to P1).
+	for e in main.selected:
+		var pts = e.get("patrol") if is_instance_valid(e) else null
+		if not (pts is Array) or pts.is_empty():
+			continue
+		var font := get_theme_default_font()
+		var n: int = pts.size()
+		for i in range(n):
+			if i + 1 >= n and not e.patrol_loop:
+				break
+			var pa: Vector3 = pts[i]
+			var pb: Vector3 = pts[(i + 1) % n]
+			if not cam.is_position_behind(pa) and not cam.is_position_behind(pb):
+				draw_line(cam.unproject_position(pa), cam.unproject_position(pb), Color(0.6, 1.0, 0.8, 0.6), 1.5)
+		for i in range(n):
+			var pp: Vector3 = pts[i]
+			if cam.is_position_behind(pp):
+				continue
+			var sp := cam.unproject_position(pp)
+			draw_circle(sp, 4.0, Color(0.6, 1.0, 0.8, 0.9))
+			draw_string(font, sp + Vector2(6.0, -6.0), "P%d" % (i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.8, 1.0, 0.9))
 	# Change #13 (sight ring): a selected sensor draws its sight range on the ground,
 	# so the player can see what it covers and when deploying (V) widens it.
 	for e in main.selected:

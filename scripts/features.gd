@@ -38,6 +38,7 @@ const REGISTRY := {
 	"groups_ui": {"name": "Group flags and bar (#72)", "kinds": []},
 	"truce_border": {"name": "Truce / war frame (#73)", "kinds": []},
 	"away": {"name": "Away mode (#75)", "kinds": []},
+	"patrol": {"name": "Patrol orders (#82)", "kinds": []},
 	"autorepair": {"name": "Auto-repair (#77)", "kinds": []},
 	"repeat": {"name": "Repeat production (#84)", "kinds": []},
 }

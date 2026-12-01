@@ -13,6 +13,7 @@ Left-click / drag ........ select units  (double-click: all of that type)
 Right-click .............. move, attack, or send harvesters to crystals
 Right-click during a mode (road, build, attack-move) cancels it AND gives the order
 Shift + right-click ...... queue a waypoint (hold Shift only while clicking)
+Comma ............. patrol: click points, right-click starts it (Comma again: loop / back and forth)
 Shot at while moving: a unit stops and fights back, then carries on (X clears the queue)
 Harvesters also salvage vehicle wrecks for credits (right-click a wreck)
 Damaged vehicles: park near your War Factory (or right-click it) to repair

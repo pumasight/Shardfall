@@ -29,6 +29,8 @@ var playtest_store = null  # Job change #79: playtest checklist results (created
 var playtest_nag_done := false  # Job change #79 part 3: the "N new things to test" toast shows once per game
 var ai_player = null  # AI-vs-AI lab only (SHARDFALL_TEST=aivai): a brain for the player's team
 var selected: Array = []
+var patrol_pts: Array = []     # Job change #82: points clicked in patrol mode
+var patrol_loop := true         # Job change #82: loop (true) or back-and-forth
 var _wp_hint_shown := false  # Job change #71: the "Shift + right-click adds a waypoint" hint is shown once
 var idle_watch = IdleWatch.new()   # Job change #74: idle reminder + auto-assign (idle_watch.gd)
 var groups := {}            # control groups: number -> Array of units (Job change #72, rules in group_tools.gd)
@@ -1172,6 +1174,11 @@ func _unhandled_input(ev) -> void:
 					_plant_ied_at(ground_at(ev.position))
 					mode = ""
 					return
+				if mode == "patrol":   # Job change #82: each click adds a patrol point
+					var pp := ground_at(ev.position)
+					patrol_pts.append(pp)
+					G.fx.marker(pp, Color(0.6, 1.0, 0.8))
+					return
 				if mode == "amove":
 					G.issue(G.PLAYER, {"type": "amove", "units": _sel_units(), "pos": ground_at(ev.position), "append": ev.shift_pressed})
 					G.fx.marker(ground_at(ev.position), Color(1.0, 0.4, 0.3))
@@ -1190,6 +1197,9 @@ func _unhandled_input(ev) -> void:
 					_click_select(ev.position, ev.shift_pressed, press_double)
 				dragging = false
 		elif ev.button_index == MOUSE_BUTTON_RIGHT and ev.pressed:
+			if mode == "patrol":   # Job change #82: right-click ends the point list and starts the patrol
+				_finish_patrol()
+				return
 			# Job change #70: right-click ends the mode AND still gives the order, so the click is never lost.
 			if mode != "":
 				_cancel_mode()
@@ -1287,6 +1297,12 @@ func _key(ev) -> void:
 				from = e.kind
 				break
 		G.hud.message(G.toggle_repeat(G.PLAYER, from), Color(0.7, 0.9, 1.0))
+	elif k == KEY_COMMA and G.Features.on("patrol"):   # Job change #82: patrol route (P is staff priority)
+		if mode == "patrol":
+			patrol_loop = not patrol_loop
+			hud.message("Patrol: %s" % ("loop" if patrol_loop else "back and forth"), Color(0.6, 1.0, 0.8))
+		else:
+			_start_patrol_mode()
 	elif k == KEY_O:
 		var st = G.staff[G.PLAYER]
 		st.set_autopilot(not st.autopilot)
@@ -1585,6 +1601,40 @@ func _plant_ied_at(p: Vector3) -> void:
 		G.hud.message("Cannot plant: needs a barracks, %d credits and a free slot" % G.IED_COST, Color(1.0, 0.5, 0.5))
 
 
+## Job change #82: patrol mode. Click the route points, then right-click to start the patrol.
+func _start_patrol_mode() -> void:
+	if _sel_units().filter(func(u): return u.can_patrol()).is_empty():
+		hud.message("Patrol: select combat units (harvesters and scouts do not patrol).", Color(1.0, 0.6, 0.4))
+		return
+	_cancel_mode()
+	mode = "patrol"
+	patrol_pts = []
+	hud.message("Patrol: click 2 or more points, right-click to start. Comma toggles loop / back and forth.", Color(0.6, 1.0, 0.8))
+
+
+func _finish_patrol() -> void:
+	var units: Array = _sel_units().filter(func(u): return u.can_patrol())
+	mode = ""
+	if units.is_empty() or patrol_pts.size() < 2:
+		hud.message("Patrol cancelled: it needs 2 points and combat units.", Color(0.8, 0.8, 0.8))
+		return
+	# Points with no ground route are dropped with a note; the rest of the route is kept.
+	var pts: Array = []
+	var prev: Vector3 = units[0].position
+	for p in patrol_pts:
+		if G.has_route(prev, p):
+			pts.append(p)
+			prev = p
+		else:
+			hud.message("Patrol: a point cannot be reached and was skipped", Color(1.0, 0.6, 0.4))
+	patrol_pts = []
+	if pts.size() < 2:
+		hud.message("Patrol cancelled: fewer than 2 reachable points.", Color(0.8, 0.8, 0.8))
+		return
+	G.issue(G.PLAYER, {"type": "patrol", "units": units, "points": pts, "loop": patrol_loop})
+	hud.message("Patrol set: %d units, %d points, %s" % [units.size(), pts.size(), "loop" if patrol_loop else "back and forth"], Color(0.6, 1.0, 0.8))
+
+
 func _cancel_mode() -> void:
 	mode = ""
 	if ghost != null:
@@ -1709,6 +1759,8 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "groups":
 		_groups_test()
 		return
+	if test_mode == "patrol":
+		_patrol_test()
 	if test_mode == "reactive":
 		_reactive_test()
 		return
@@ -3421,6 +3473,46 @@ func _reactive_test() -> void:
 	var ok: bool = reacted and held and restored and harvester_ok
 	print("REACTIVE %s reacted=%s held=%s resumed=%s restored=%s harvester_keeps_moving=%s order=%s" % [
 		"PASS" if ok else "FAIL", reacted, held, resumed, restored, harvester_ok, t.order])
+	get_tree().quit()
+
+
+## Job change #82, SHARDFALL_TEST=patrol: a trooper loops a 3-point route (visits 0,1,2,0,1,2,0), a contact
+## on the route makes it fight and then resume the patrol, a stop order ends it, a harvester refuses patrol.
+func _patrol_test() -> void:
+	for u in G.units:
+		if u.team == G.PLAYER or u.team == G.ENEMY:
+			u.cmd_stop()
+	var t = spawn_unit("trooper", G.PLAYER, Vector3(18.0, 0.0, 153.0))
+	G.rebuild_hash()
+	G.issue(G.PLAYER, {"type": "patrol", "units": [t], "points": [Vector3(24.0, 0.0, 153.0), Vector3(40.0, 0.0, 153.0), Vector3(40.0, 0.0, 140.0)], "loop": true})
+	var seq: Array = [t.patrol_i]
+	var steps := 0
+	while steps < 3000 and seq.size() < 7:
+		t._physics_process(0.1)
+		steps += 1
+		if t.patrol_i != seq.back():
+			seq.append(t.patrol_i)
+	var loop_ok: bool = seq.slice(0, 7) == [0, 1, 2, 0, 1, 2, 0]
+	# Contact mid-route: an enemy trooper shoots it; it fights, the enemy dies, the patrol resumes.
+	var e = spawn_unit("trooper", G.ENEMY, t.position + Vector3(3.0, 0.0, 0.0))
+	G.rebuild_hash()
+	t._on_damaged(e)
+	var reacted: bool = t.order == "react"
+	e.take_damage(9999.0, "", null)
+	var resumed := false
+	for i in 80:
+		t._physics_process(0.1)
+		if t.order == "move" and not t.patrol.is_empty():
+			resumed = true
+			break
+	# A stop order ends the patrol.
+	G.issue(G.PLAYER, {"type": "stop", "units": [t]})
+	var stop_ok: bool = t.patrol.is_empty() and t.order == "idle"
+	var h = spawn_unit("harvester", G.PLAYER, Vector3(18.0, 0.0, 170.0))
+	var refuses: bool = not h.can_patrol()
+	var ok: bool = loop_ok and reacted and resumed and stop_ok and refuses
+	print("PATROL %s loop_seq=%s reacted=%s resumed=%s stop_ends=%s harvester_refuses=%s" % [
+		"PASS" if ok else "FAIL", str(seq.slice(0, 7)), reacted, resumed, stop_ok, refuses])
 	get_tree().quit()
 
 

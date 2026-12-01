@@ -49,6 +49,10 @@ var moving := false
 var anim_t := 0.0
 var smoke_t := 0.0
 var dust_t := 0.0
+var patrol: Array = []         # Job change #82: patrol route points (empty = no patrol)
+var patrol_loop := true        # closed loop (true) or back-and-forth (false)
+var patrol_i := 0
+var patrol_dir := 1
 var waypoints: Array = []   # queued legs after the current move/attack-move: {"p": Vector3, "a": bool}
 
 # harvester state
@@ -71,6 +75,9 @@ var retreating := false      # true while a retreat leg is active (a player orde
 var last_order_t := -999.0   # game time of the last player order via G.issue (Job change #74 idle rules)
 # Reactive move (job change #71): a plain move that is shot at stops, fights the shooter, then resumes.
 # react_resume holds the interrupted leg {goal, wp}; order "react" is the fight state.
+# Job change #82: kinds that never patrol (harvesters have their own loop; the rest are not fighters).
+const PATROL_KINDS_OFF := ["harvester", "bomber", "spy", "lure", "sensor", "medic", "scout", "airscout"]
+
 const REACT_KINDS_OFF := ["harvester", "medic", "scout", "airscout", "spy", "bomber", "lure", "sensor"]
 const REACT_LEASH := 14.0    # m: stop chasing the attacker this far from where the fight began
 const REACT_CALM := 3.0      # s with no visible attacker before the move resumes
@@ -216,12 +223,55 @@ func _next_waypoint() -> void:
 			cover_resume = null
 			_begin(r, true)
 			return
+		# Job change #82: a patrol continues while the unit is fit; a hurt unit drops the patrol (survival first).
+		if not patrol.is_empty():
+			if hp >= max_hp * RETREAT_HP and _patrol_next():
+				return
+			patrol.clear()
 		order = "idle"
 		guard = position
 		htimer = 1.0
 		return
 	var w: Dictionary = waypoints.pop_front()
 	_begin(w["p"], w["a"])
+
+
+## Job change #82: a unit can take a patrol order if it can fight and is not a special unit.
+func can_patrol() -> bool:
+	return weapon != "" and not kind in PATROL_KINDS_OFF
+
+
+## Job change #82: starts a patrol over the points (at least 2). The unit walks them in order, then
+## either loops back to the first or turns around (back-and-forth). Legs are plain moves, so the
+## reactive-move rules (#71) handle contact and resume the leg afterwards.
+func cmd_patrol(pts: Array, loop: bool) -> void:
+	if deployed or pts.size() < 2:
+		return
+	patrol = pts.duplicate()
+	patrol_loop = loop
+	patrol_i = 0
+	patrol_dir = 1
+	scout_wait = 8.0
+	retreating = false
+	cover_resume = null
+	react_resume = null
+	waypoints.clear()
+	_begin(patrol[0], false)
+
+
+## Job change #82: moves to the next patrol point. Returns false when no patrol is active.
+func _patrol_next() -> bool:
+	var n := patrol.size()
+	if n < 2:
+		return false
+	if patrol_loop:
+		patrol_i = (patrol_i + 1) % n
+	else:
+		if patrol_i + patrol_dir >= n or patrol_i + patrol_dir < 0:
+			patrol_dir = -patrol_dir
+		patrol_i += patrol_dir
+	_begin(patrol[patrol_i], false)
+	return true
 
 
 ## Job change #71: the planned path as the player sees it: the current goal (if moving), then each
@@ -242,6 +292,7 @@ func clear_waypoints() -> void:
 
 func cmd_stop() -> void:
 	scout_wait = 8.0
+	patrol.clear()
 	retreating = false
 	cover_resume = null
 	react_resume = null
