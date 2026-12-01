@@ -17,6 +17,7 @@ const KEEP_GAMES := 20          # telemetry history length
 const REGISTRY := {
 	"popup_weapons": {"name": "Popup turret (#38)", "kinds": ["popup"]},
 	"air_scout": {"name": "Air scout (#40)", "kinds": ["airscout"]},
+	"news_delay": {"name": "Intel news delay (#66)", "kinds": []},
 	"squad_roles": {"name": "Squad roles (#41)", "kinds": []},
 	"suicide_bomber": {"name": "Suicide bomber (#42)", "kinds": ["bomber"]},
 	"artillery": {"name": "Mortar crawler (#15)", "kinds": ["mortar"]},

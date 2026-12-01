@@ -17,6 +17,10 @@ const LEN_MAX := 300.0
 const DISCOUNT_MIN := 0.75   # cost and build time multiplier during the window
 const DISCOUNT_MAX := 0.85
 const MAX_BUILT := 4
+const NEWS_MIN := 30.0        # Job change #66: intel report delay for the other side (s)
+const NEWS_MAX := 90.0
+const NEWS_EYES := 8.0       # delay when the other side has a sensor/scout/spy in play (s)
+const NEWS_UNCONFIRMED := 0.35
 
 static var force := false
 static var rng := RandomNumberGenerator.new()
@@ -119,6 +123,10 @@ static func start(team: int, kind: String, length: float) -> bool:
 		length = rng.randf_range(LEN_MIN, LEN_MAX)
 	slot[team] = {"kind": kind, "end": G.time + length, "mult": rng.randf_range(DISCOUNT_MIN, DISCOUNT_MAX), "built": 0,
 		"told": false, "seen": false}
+	if G.Features.on("news_delay") and 1 - team == G.PLAYER:
+		# Job change #66: the player hears about an AI window late; rolls drawn here, not at report time
+		slot[team]["report_at"] = G.time + rng.randf_range(NEWS_MIN, NEWS_MAX)
+		slot[team]["unconfirmed"] = rng.randf() < NEWS_UNCONFIRMED
 	history.append(team)
 	count += 1
 	next_start = G.time + length + rng.randf_range(GAP_MIN, GAP_MAX)
@@ -155,24 +163,43 @@ static func _end(team: int) -> void:
 		_say("Breakthrough over: %s is locked again until its normal tech time." % G.UNITS[k]["name"], Color(0.8, 0.8, 0.6))
 
 
-## The other side hears "unusual activity" once: if it owns a sensor/scout, or it sees one of the new units.
+## Job change #66 (news delay): the OTHER side (here: the player, when the AI has the window) hears about a
+## breakthrough only after a random NEWS_MIN..NEWS_MAX delay. A sensor/scout/airscout/spy shortens it to NEWS_EYES s.
+## With the feature switch "news_delay" off, the old rule applies: immediate with eyes (sensor/scout or a seen unit).
 static func _vague_warning() -> void:
-	for t in 2:
-		if not active(t) or bool(slot[t]["told"]) or t != G.ENEMY:
-			continue   # only the player is told (the AI needs no message)
-		var kind: String = slot[t]["kind"]
-		var eyes := false
-		for u in G.units:
-			if not u.alive:
-				continue
-			if u.team == G.PLAYER and u.kind in ["sensor", "scout", "airscout"]:
-				eyes = true
-			elif u.team == t and u.kind == kind and G.side_sees(G.PLAYER, u.position, u.radius):
-				eyes = true
-				break
+	var t: int = G.ENEMY   # only the player is told; the AI needs no message
+	if not active(t) or bool(slot[t]["told"]):
+		return
+	var kind: String = slot[t]["kind"]
+	var eyes := false
+	var seen := false
+	for u in G.units:
+		if not u.alive:
+			continue
+		if u.team == G.PLAYER and u.kind in ["sensor", "scout", "airscout", "spy"]:
+			eyes = true
+		elif u.team == t and u.kind == kind and G.side_sees(G.PLAYER, u.position, u.radius):
+			eyes = true
+			seen = true
+	if not slot[t].has("report_at"):   # news delay off: old behaviour
 		if eyes:
-			slot[t]["told"] = true
-			_say("Enemy intelligence reports unusual activity.", Color(1.0, 0.8, 0.4))
+			_report(t, seen)
+		return
+	if eyes and G.time + NEWS_EYES < float(slot[t]["report_at"]):
+		slot[t]["report_at"] = G.time + NEWS_EYES
+	if G.time >= float(slot[t]["report_at"]):
+		_report(t, seen)
+
+
+## Sends the player's intel report for the window in slot `t`. Unconfirmed reports are tagged (rolled at start).
+static func _report(t: int, seen: bool) -> void:
+	slot[t]["told"] = true
+	if not slot[t].has("report_at"):
+		_say("Enemy intelligence reports unusual activity.", Color(1.0, 0.8, 0.4))
+		return
+	var name: String = G.UNITS[slot[t]["kind"]]["name"]
+	var tag := " (unconfirmed)" if bool(slot[t].get("unconfirmed", false)) and not seen else ""
+	_say("Intel report: reports suggest the enemy has early %s%s." % [name, tag], Color(1.0, 0.8, 0.4))
 
 
 static func _say(text: String, c: Color) -> void:
