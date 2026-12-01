@@ -217,4 +217,4 @@ func _on_die() -> void:
 		if team == G.PLAYER:
 			G.hud.message("%s destroyed" % stats["name"], Color(1.0, 0.4, 0.3))
 		elif seen:
-			G.hud.message("Enemy %s destroyed!" % stats["name"], Color(0.6, 1.0, 0.6))
+			G.hud.alert("Enemy %s destroyed!" % stats["name"], Color(0.6, 1.0, 0.6))

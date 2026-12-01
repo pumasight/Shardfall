@@ -461,7 +461,7 @@ func _attack() -> void:
 		holds += 1
 		wave_t = 20.0
 		if G.hud != null:
-			G.hud.message("Enemy holds back: your army is too strong for wave %d." % (wave_n + 1), Color(0.7, 0.8, 1.0))
+			G.hud.alert("Enemy holds back: your army is too strong for wave %d." % (wave_n + 1), Color(0.7, 0.8, 1.0))
 		print("[ai-hold] team=%d wave=%d group=%d defenders=%d hold=%d" % [T, wave_n + 1, group.size(), defenders, holds])
 		return
 	holds = 0
@@ -483,7 +483,7 @@ func _attack() -> void:
 		else:
 			G.issue(T, {"type": "amove", "units": [u], "pos": dest + Vector3(randf_range(-5.0, 5.0), 0.0, randf_range(-5.0, 5.0))})
 	if G.hud != null:
-		G.hud.message("Enemy attack wave %d incoming from the %s!" % [wave_n, _compass(home - dest)], Color(1.0, 0.45, 0.35))
+		G.hud.alert("Enemy attack wave %d incoming from the %s!" % [wave_n, _compass(home - dest)], Color(1.0, 0.45, 0.35))
 		G.sfx.play("warn", null, -6.0)
 		G.hud.ping_minimap(home)
 

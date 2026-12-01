@@ -157,7 +157,7 @@ func _assign_roles(delta: float) -> void:
 		if sq.role == "none" and not sq.locked and not sq.living().is_empty():
 			var r: String = suggest_role(sq)
 			sq.set_role(r)
-			G.hud.message("Operations: %s takes the %s role." % [sq.name, sq.role_name()], Color(0.7, 0.9, 1.0))
+			G.hud.alert("Operations: %s takes the %s role." % [sq.name, sq.role_name()], Color(0.7, 0.9, 1.0))
 
 
 func think(delta: float) -> void:
@@ -174,7 +174,7 @@ func think(delta: float) -> void:
 	if autopilot and not pending.is_empty():
 		approve()
 	if not pending.is_empty() and G.time > pending["expires"]:
-		G.hud.message("Operations: proposal expired.", Color(0.7, 0.7, 0.7))
+		G.hud.alert("Operations: proposal expired.", Color(0.7, 0.7, 0.7))
 		pending = {}
 	if _t < THINK_EVERY or not pending.is_empty() or autonomy != "advise":
 		return
@@ -186,7 +186,7 @@ func think(delta: float) -> void:
 			continue
 		if _enemy_in_contact(sq):
 			pending = {"sq": sq, "pos": _centroid(sq), "expires": G.time + EXPIRE_AFTER}
-			G.hud.message("Operations: %s is in contact. Hold here? Y = yes, N = no" % sq.name, Color(1.0, 0.85, 0.4))
+			G.hud.alert("Operations: %s is in contact. Hold here? Y = yes, N = no" % sq.name, Color(1.0, 0.85, 0.4))
 			return
 	# Idle and without a role for a while (player team only): propose one.
 	if team != G.PLAYER:
@@ -204,7 +204,7 @@ func think(delta: float) -> void:
 			continue
 		var r: String = suggest_role(sq)
 		pending = {"sq": sq, "role": r, "expires": G.time + EXPIRE_AFTER}
-		G.hud.message("Operations: %s is idle, assign %s? Y = yes, N = no" % [sq.name, G.SquadScript.ROLE_NAMES[r]], Color(1.0, 0.85, 0.4))
+		G.hud.alert("Operations: %s is idle, assign %s? Y = yes, N = no" % [sq.name, G.SquadScript.ROLE_NAMES[r]], Color(1.0, 0.85, 0.4))
 		return
 
 
@@ -220,10 +220,10 @@ func approve() -> void:
 		return
 	if pending_role != "":
 		sq.set_role(pending_role)
-		G.hud.message("Operations: understood. %s is now %s." % [sq.name, sq.role_name()], Color(0.6, 1.0, 0.7))
+		G.hud.alert("Operations: understood. %s is now %s." % [sq.name, sq.role_name()], Color(0.6, 1.0, 0.7))
 		return
 	sq.hold(p)
-	G.hud.message("Operations: understood. %s holds here." % sq.name, Color(0.6, 1.0, 0.7))
+	G.hud.alert("Operations: understood. %s holds here." % sq.name, Color(0.6, 1.0, 0.7))
 
 
 ## N key: the player rejects it; this squad is not asked again for a while.
@@ -233,7 +233,7 @@ func reject() -> void:
 	var sq = pending["sq"]
 	_quiet_until[sq] = G.time + QUIET_AFTER_NO
 	pending = {}
-	G.hud.message("Operations: noted. %s keeps its own plan." % sq.name, Color(0.8, 0.8, 0.8))
+	G.hud.alert("Operations: noted. %s keeps its own plan." % sq.name, Color(0.8, 0.8, 0.8))
 
 
 func _enemy_in_contact(sq) -> bool:

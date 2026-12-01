@@ -76,7 +76,7 @@ func tick(dt: float, groups: Dictionary) -> void:
 		for u in remind:
 			if not warned.has(u):   # keep the first reminder time: the assign clock runs from it
 				warned[u] = now
-		G.hud.message("%d idle unit%s waiting for orders. Press . to find them." % [remind.size(), "" if remind.size() == 1 else "s"], Color(1.0, 0.85, 0.4))
+		G.hud.alert("%d idle unit%s waiting for orders. Press . to find them." % [remind.size(), "" if remind.size() == 1 else "s"], Color(1.0, 0.85, 0.4))
 	# Auto-assign: warned units still idle after ASSIGN_AFTER seconds.
 	var due: Array = []
 	for u in warned.keys():

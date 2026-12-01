@@ -28,6 +28,7 @@ Middle-drag .............. pan        H  base     Tab  selection  G  hold ground
 J  hold squad position     K  squad attack (click)     R  cycle squad role
 P  doctrine priority         B  doctrine risk     U  quartermaster auto
 Y / N  approve / reject staff proposal
+F12  alerts: calm list / quiet / old pop-ups   (click an alert = jump there, right-click = pin)
 L, then click start and end ... lay a road (units move faster on it)
 Barracks / Factory selected + right-click ground = rally point
 Units: right-click a button to cancel one
@@ -44,6 +45,12 @@ var credits_lbl: Label
 var power_lbl: Label
 var sel_lbl: Label
 var msgs: VBoxContainer
+# Job change #76: non-urgent alerts. Mode 0 = calm list, 1 = quiet (urgent only), 2 = old pop-up messages.
+const DIGEST_LIFE := 20.0   # seconds before an unpinned alert fades out
+const DIGEST_MAX := 6
+var digest_mode := 0
+var digest_box: VBoxContainer
+var digest_items: Array = []   # each: {btn, t, pinned, at, text, n}
 var minimap
 var help_panel: PanelContainer
 var info_panel: PanelContainer   # change #58: hover info box (key I)
@@ -139,6 +146,15 @@ func _ready() -> void:
 	msgs.position = Vector2(14, 10)
 	msgs.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(msgs)
+	# Job change #76: calm alerts list, left of the sidebar (see alert()).
+	digest_box = VBoxContainer.new()
+	digest_box.anchor_left = 1.0
+	digest_box.anchor_right = 1.0
+	digest_box.offset_left = -SIDEBAR_W - 360.0
+	digest_box.offset_right = -SIDEBAR_W - 10.0
+	digest_box.offset_top = 10.0
+	digest_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(digest_box)
 
 	help_panel = PanelContainer.new()
 	help_panel.position = Vector2(14, 150)
@@ -170,6 +186,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_update_objective(delta)
+	digest_tick(delta)
 	var m: int = G.money[0]
 	shown_money = move_toward(shown_money, m, maxf(300.0, absf(m - shown_money) * 4.0) * delta)
 	credits_lbl.text = "$ %d" % int(shown_money)
@@ -284,6 +301,90 @@ func message(text: String, col: Color = Color.WHITE) -> void:
 		G.sfx.play("blip", null, -12.0)
 	if msgs.get_child_count() > 6:
 		msgs.get_child(0).queue_free()
+
+
+## Job change #76: non-urgent news (waves, truces, sightings, idle reminders, staff notes) goes into the
+## calm list instead of covering the screen. Urgent news keeps using message(). `at` = where to jump on click.
+func alert(text: String, col: Color = Color.WHITE, at: Vector3 = Vector3.INF) -> void:
+	if digest_mode == 2:
+		message(text, col)
+		return
+	if digest_mode == 1:
+		return   # quiet: only urgent messages show
+	for it in digest_items:   # same news again: count it on the existing line
+		if it["text"] == text:
+			it["n"] += 1
+			it["t"] = DIGEST_LIFE
+			it["btn"].text = _digest_text(it)
+			return
+	var b := Button.new()
+	b.flat = true
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.add_theme_font_size_override("font_size", 16)
+	b.add_theme_color_override("font_color", col)
+	b.add_theme_color_override("font_outline_color", Color.BLACK)
+	b.add_theme_constant_override("outline_size", 4)
+	var it := {"btn": b, "t": DIGEST_LIFE, "pinned": false, "at": at, "text": text, "n": 1}
+	b.gui_input.connect(_digest_input.bind(it))
+	b.text = text
+	digest_box.add_child(b)
+	digest_box.move_child(b, 0)   # newest on top
+	digest_items.append(it)
+	while digest_items.size() > DIGEST_MAX:
+		digest_remove(digest_items[0])
+
+
+func _digest_text(it: Dictionary) -> String:
+	var t: String = it["text"]
+	if it["n"] > 1:
+		t += "  x%d" % it["n"]
+	if it["pinned"]:
+		t += "  [pinned]"
+	return t
+
+
+func _digest_input(ev, it: Dictionary) -> void:
+	if not (ev is InputEventMouseButton and ev.pressed):
+		return
+	if ev.button_index == MOUSE_BUTTON_LEFT:
+		digest_jump(it)
+	elif ev.button_index == MOUSE_BUTTON_RIGHT:
+		it["pinned"] = not it["pinned"]
+		it["btn"].text = _digest_text(it)
+		it["btn"].modulate.a = 1.0
+
+
+## Click on an alert: move the camera to where it happened (no-op if it has no place).
+func digest_jump(it: Dictionary) -> void:
+	var at: Vector3 = it["at"]
+	if at == Vector3.INF or G.cam == null:
+		return
+	G.cam.position = Vector3(at.x, G.cam.position.y, at.z)
+
+
+func digest_remove(it: Dictionary) -> void:
+	digest_items.erase(it)
+	if is_instance_valid(it["btn"]):
+		it["btn"].queue_free()
+
+
+## Fade and expire calm alerts. Pinned ones stay until right-clicked again.
+func digest_tick(delta: float) -> void:
+	for it in digest_items.duplicate():
+		if not it["pinned"]:
+			it["t"] -= delta
+			if it["t"] <= 0.0:
+				digest_remove(it)
+				continue
+			it["btn"].modulate.a = clampf(it["t"] / 3.0, 0.0, 1.0)
+
+
+## F12: calm list -> quiet (urgent only) -> old pop-ups -> calm list.
+func cycle_digest_mode() -> String:
+	digest_mode = (digest_mode + 1) % 3
+	var names := ["Alerts: calm list", "Alerts: quiet (urgent only)", "Alerts: old pop-up messages"]
+	message(names[digest_mode])
+	return names[digest_mode]
 
 
 ## Change #58: show the hover info box near the mouse; empty text hides it.

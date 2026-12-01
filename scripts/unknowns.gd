@@ -209,7 +209,7 @@ static func _strike(t: Dictionary) -> void:
 		for i in 3:
 			G.fx.puff(best.position + Vector3(randf_range(-1, 1), 0.5, randf_range(-1, 1)), 1.6, Color(0.05, 0.05, 0.05, 0.7), WARN_TIME)
 		if best.team == G.PLAYER and G.hud != null:
-			G.hud.message("The trees rustle... get out!", Color(1.0, 0.7, 0.3))
+			G.hud.alert("The trees rustle... get out!", Color(1.0, 0.7, 0.3))
 
 
 ## Mark a territory as known to a team: path costs rise, the player sees the red patch.
@@ -222,7 +222,7 @@ static func _reveal(t: Dictionary, team: int) -> void:
 		t["mesh"].visible = true
 		G.sfx.play("rustle", t["mesh"].position, -4.0)
 		if G.hud != null:
-			G.hud.message("Unknowns located: marked in red.", Color(1.0, 0.5, 0.4))
+			G.hud.alert("Unknowns located: marked in red.", Color(1.0, 0.5, 0.4))
 
 
 static func _set_weights(t: Dictionary, w: float) -> void:
@@ -244,6 +244,6 @@ static func hit_at(p: Vector3, dmg: float) -> bool:
 				if t["mesh"] != null:
 					t["mesh"].visible = false
 				if G.hud != null:
-					G.hud.message("An Unknown was destroyed.", Color(0.6, 1.0, 0.6))
+					G.hud.alert("An Unknown was destroyed.", Color(0.6, 1.0, 0.6))
 			return true
 	return false
