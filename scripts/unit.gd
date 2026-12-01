@@ -95,6 +95,9 @@ var scout_msg_t := 0.0
 var flying := false          # change #40: air units ignore terrain, units and buildings on the ground
 var scout_fled := 0          # flee legs made (tests / debug)
 var cover_resume = null      # amove goal to resume after a cover move (null = none)
+var guard_of = null          # Job change #83: friendly unit or building this unit guards (null = none)
+var guard_pt := Vector3.ZERO # Job change #83: fixed post next to a guarded building
+var guard_moving := false    # Job change #83: true while walking to follow a guarded unit
 
 
 func init(k: String, t: int) -> void:
@@ -274,6 +277,78 @@ func _patrol_next() -> bool:
 	return true
 
 
+## Job change #83: kinds that never guard (harvesters run their own loop; the rest are not fighters or are special).
+const GUARD_KINDS_OFF := ["harvester", "bomber", "spy", "lure", "sensor", "scout", "airscout"]
+const GUARD_HOLD_UNIT := 4.0       # m: a guard this close to the unit it guards stays put
+const GUARD_HOLD_BLDG := 5.0       # m: post next to a guarded building
+
+
+## Job change #83: a unit can take a guard order if it can fight and is not a special unit.
+func can_guard() -> bool:
+	return weapon != "" and not deployed and not kind in GUARD_KINDS_OFF
+
+
+## Job change #83: guard a friendly unit (follows it, fights anything near it) or a friendly building
+## (stands at a post beside it). Orders win: any other order clears the guard (G.issue).
+func cmd_guard(e) -> void:
+	if not can_guard() or e == null or not is_instance_valid(e) or not e.alive or e.team != team or e == self:
+		return
+	guard_of = e
+	if e.is_building:
+		var away: Vector3 = position - e.position
+		away.y = 0.0
+		guard_pt = e.position + (away.normalized() if away.length() > 0.1 else Vector3.BACK) * GUARD_HOLD_BLDG
+	patrol.clear()
+	retreating = false
+	cover_resume = null
+	react_resume = null
+	waypoints.clear()
+	target = null
+	guard_moving = false
+	order = "idle"
+
+
+## Job change #83: where a guard should stand: beside a building, or on top of the unit it guards.
+func _guard_anchor() -> Vector3:
+	return guard_pt if guard_of.is_building else guard_of.position
+
+
+## Job change #83: keeps the guard post. Runs at the end of _think, so a fight picked this tick wins.
+## A guard that is not fighting walks back to its post or follows the guarded unit; a fight pulls it
+## only as far as the normal idle leash (guard = anchor). A dead or lost guarded thing ends the guard.
+func _guard_think() -> void:
+	if guard_of == null:
+		return
+	if not is_instance_valid(guard_of) or not guard_of.alive or guard_of.team != team:
+		_guard_end()
+		return
+	if retreating or cover_resume != null or react_resume != null or target != null or G.Truce.active:
+		return
+	if order != "idle" and not (order == "move" and guard_moving):
+		return
+	var anchor := _guard_anchor()
+	guard = anchor
+	var hold: float = GUARD_HOLD_BLDG if guard_of.is_building else GUARD_HOLD_UNIT
+	var d := position.distance_to(anchor)
+	if order == "idle":
+		guard_moving = false
+		if d <= hold:
+			return
+		guard_moving = true
+		_begin(anchor, false)
+	elif goal.distance_to(anchor) > 3.0 and d > hold:
+		_begin(anchor, false)
+
+
+## Job change #83: the guarded thing died or changed side: the guard goes idle where it stands.
+func _guard_end() -> void:
+	guard_of = null
+	guard_moving = false
+	if order == "move" or order == "idle":
+		order = "idle"
+		guard = position
+
+
 ## Job change #71: the planned path as the player sees it: the current goal (if moving), then each
 ## queued leg. The overlay draws these as numbered dots, so the test checks the same list.
 func path_points() -> Array:
@@ -293,6 +368,7 @@ func clear_waypoints() -> void:
 func cmd_stop() -> void:
 	scout_wait = 8.0
 	patrol.clear()
+	guard_of = null
 	retreating = false
 	cover_resume = null
 	react_resume = null
@@ -446,6 +522,7 @@ func _think() -> void:
 				target = null
 		else:
 			target = G.find_enemy(team, position, reach, team == G.PLAYER or G.FAIR_UNITS)
+	_guard_think()   # Job change #83: last, so a fight picked above wins over the follow
 
 
 ## Change #20 auto-scout. Never fights. Hurt: goes home and heals. Enemy near: runs away (out of sight,

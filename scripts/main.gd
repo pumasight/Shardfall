@@ -1174,6 +1174,17 @@ func _unhandled_input(ev) -> void:
 					_plant_ied_at(ground_at(ev.position))
 					mode = ""
 					return
+				if mode == "guard":   # Job change #83: click a friendly unit or building to guard it
+					var ge = pick(ev.position)
+					var gunits: Array = _sel_units().filter(func(u): return u.can_guard() and u != ge)
+					if ge == null or ge.team != G.PLAYER or gunits.is_empty():
+						hud.message("Guard: pick a friendly unit or building (the guard needs a combat unit).", Color(1.0, 0.6, 0.4))
+						return
+					G.issue(G.PLAYER, {"type": "guard", "units": gunits, "target": ge})
+					G.fx.marker(ge.position, Color(0.6, 0.9, 1.0))
+					hud.message("Guarding with %d units" % gunits.size(), Color(0.6, 0.9, 1.0))
+					mode = ""
+					return
 				if mode == "patrol":   # Job change #82: each click adds a patrol point
 					var pp := ground_at(ev.position)
 					patrol_pts.append(pp)
@@ -1297,6 +1308,14 @@ func _key(ev) -> void:
 				from = e.kind
 				break
 		G.hud.message(G.toggle_repeat(G.PLAYER, from), Color(0.7, 0.9, 1.0))
+	elif k == KEY_A and G.Features.on("guard"):   # Job change #83: guard a friendly unit or building
+		var gunits: Array = _sel_units().filter(func(u): return u.can_guard())
+		if gunits.is_empty():
+			hud.message("Guard: select combat units (harvesters and scouts do not guard).", Color(1.0, 0.6, 0.4))
+		else:
+			_cancel_mode()
+			mode = "guard"
+			hud.message("Guard: click a friendly unit or building. Esc cancels.", Color(0.6, 0.9, 1.0))
 	elif k == KEY_COMMA and G.Features.on("patrol"):   # Job change #82: patrol route (P is staff priority)
 		if mode == "patrol":
 			patrol_loop = not patrol_loop
@@ -1761,6 +1780,9 @@ func _test_tick(delta: float) -> void:
 		return
 	if test_mode == "patrol":
 		_patrol_test()
+	if test_mode == "guard":
+		_guard_test()
+		return
 	if test_mode == "reactive":
 		_reactive_test()
 		return
@@ -3513,6 +3535,62 @@ func _patrol_test() -> void:
 	var ok: bool = loop_ok and reacted and resumed and stop_ok and refuses
 	print("PATROL %s loop_seq=%s reacted=%s resumed=%s stop_ends=%s harvester_refuses=%s" % [
 		"PASS" if ok else "FAIL", str(seq.slice(0, 7)), reacted, resumed, stop_ok, refuses])
+	get_tree().quit()
+
+
+## Job change #83, SHARDFALL_TEST=guard: a trooper follows a harvester for 90 s of sim time (never more than
+## 10 m away after it catches up); the harvester dying ends the guard (trooper goes idle); a trooper guarding
+## the HQ kills an enemy that walks up to the HQ and goes back to its post beside it.
+func _guard_test() -> void:
+	for u in G.units:
+		if u.team == G.PLAYER or u.team == G.ENEMY:
+			u.cmd_stop()
+	var h = spawn_unit("harvester", G.PLAYER, Vector3(18.0, 0.0, 170.0))
+	var t = spawn_unit("trooper", G.PLAYER, Vector3(22.0, 0.0, 170.0))
+	G.rebuild_hash()
+	h.start_harvest(null)
+	var h0: Vector3 = h.position
+	G.issue(G.PLAYER, {"type": "guard", "units": [t], "target": h})
+	var max_d := 0.0
+	var moved := false
+	var states := {}
+	for i in 900:
+		h._physics_process(0.1)
+		t._physics_process(0.1)
+		states[h.hstate] = true
+		if h.position.distance_to(h0) > 3.0:
+			moved = true
+		if i > 50:
+			max_d = maxf(max_d, t.position.distance_to(h.position))
+	var stays: bool = moved and max_d <= 10.0 and t.guard_of == h
+	# The guarded harvester dies: the trooper drops the guard and goes idle.
+	h.take_damage(9999.0, "", null)
+	for i in 8:
+		t._physics_process(0.1)
+	var dropped: bool = t.guard_of == null and t.order == "idle"
+	# Guard the HQ: an enemy trooper walks up to it and the guard kills it, then the guard returns to its post.
+	var hq = null
+	for b in G.buildings:
+		if b.team == G.PLAYER and b.kind == "hq":
+			hq = b
+	var g2 = spawn_unit("trooper", G.PLAYER, hq.position + Vector3(6.0, 0.0, 0.0))
+	G.rebuild_hash()
+	G.issue(G.PLAYER, {"type": "guard", "units": [g2], "target": hq})
+	var e = spawn_unit("trooper", G.ENEMY, hq.position + Vector3(12.0, 0.0, 0.0))
+	G.rebuild_hash()
+	e.visible = true   # the fog pass is not run in this headless loop; mark the enemy as seen by the player
+	var killed := false
+	for i in 1500:
+		g2._physics_process(0.1)
+		if not e.alive:
+			killed = true
+			break
+	for i in 60:
+		g2._physics_process(0.1)
+	var post_ok: bool = g2.position.distance_to(hq.position) <= 10.0 and g2.guard_of == hq
+	var ok: bool = stays and dropped and killed and post_ok
+	print("GUARD %s follow_max=%.1f moved=%s states=%s dropped=%s hq_guard_kill=%s back_at_post=%s" % [
+		"PASS" if ok else "FAIL", max_d, moved, str(states.keys()), dropped, killed, post_ok])
 	get_tree().quit()
 
 

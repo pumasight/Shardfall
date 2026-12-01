@@ -820,6 +820,10 @@ func issue(team: int, cmd: Dictionary) -> void:
 	if cmd.get("type", "") != "patrol" and cmd.get("type", "") != "clear_waypoints":
 		for u in list:
 			u.patrol.clear()
+	# Job change #83: any order except guard or clear_waypoints ends the guard of those units.
+	if cmd.get("type", "") != "guard" and cmd.get("type", "") != "clear_waypoints":
+		for u in list:
+			u.guard_of = null
 	# Job change #74: the player's own orders are stamped; auto-assign orders ("auto") are not.
 	if not cmd.get("auto", false):
 		for u in list:
@@ -853,6 +857,9 @@ func issue(team: int, cmd: Dictionary) -> void:
 		"patrol":   # Job change #82
 			for u in list:
 				u.cmd_patrol(cmd.points, cmd.get("loop", true))
+		"guard":   # Job change #83
+			for u in list:
+				u.cmd_guard(cmd.target)
 		_:
 			push_warning("G.issue: unknown order type '%s'" % str(cmd.get("type", "")))
 
