@@ -42,6 +42,9 @@ func _env(k: String, d: String) -> String:
 
 ## Called every physics tick. Returns true when the game is over (or out of time) and files are written.
 func tick(_delta: float) -> bool:
+	if G.time > 1.0 and not _sym_done:
+		_sym_done = true
+		_symmetry_report()
 	if G.time >= t_next:
 		t_next = G.time + SAMPLE_EVERY
 		rows.append(_row())
@@ -53,6 +56,28 @@ func tick(_delta: float) -> bool:
 		_finish()
 		return true
 	return false
+
+
+var _sym_done := false
+
+
+## Lab diagnostic: how mirror-symmetric is the map? Prints mismatch counts (blocked cells, terrain levels, crystal cells, buildings).
+func _symmetry_report() -> void:
+	var solid := 0
+	var lvl := 0
+	for x in G.N:
+		for y in G.N:
+			var c := Vector2i(x, y)
+			var m := Vector2i(G.N - 1 - x, G.N - 1 - y)
+			if G.is_open(c) != G.is_open(m):
+				solid += 1
+			if int(G.terrain_level.get(c, 0)) != int(G.terrain_level.get(m, 0)):
+				lvl += 1
+	var cr := 0
+	for c in G.crystal_cells:
+		if not G.crystal_cells.has(Vector2i(G.N - 1 - c.x, G.N - 1 - c.y)):
+			cr += 1
+	print("SYMMETRY open_mismatch=%d level_mismatch=%d crystal_mismatch=%d" % [solid, lvl, cr])
 
 
 func _row() -> String:

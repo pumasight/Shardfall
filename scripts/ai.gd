@@ -413,7 +413,11 @@ func _attack() -> void:
 			for b in G.buildings:
 				if b.team == O:
 					_mem.append(b.position)
-	var hq = G.nearest_building(T, "", Vector3(G.MAP, 0.0, 0.0))
+	# Team-neutral home: our own HQ. (It used to be the building nearest the top-right corner, which is
+	# our base only for team B; for team A it picked an arbitrary building and mis-sent idle units.)
+	var hq = G.nearest_building(T, "hq", Vector3.ZERO)
+	if hq == null:
+		hq = G.nearest_building(T, "", Vector3.ZERO)
 	var home: Vector3 = hq.position if hq != null else Vector3(G.MAP * 0.8, 0.0, G.MAP * 0.2)
 	var army := _army()
 	# Units that pushed into the player's side keep going to the next target.

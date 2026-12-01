@@ -354,7 +354,7 @@ func _think() -> void:
 	if weapon != "" and target == null and (order == "idle" or order == "amove"):
 		# Change #13 shared vision: player units also pick up enemies that any friendly eye sees, out to SHARED_REACH.
 		var reach := sight_now()
-		if team == G.PLAYER:
+		if team == G.PLAYER or G.FAIR_UNITS:   # FAIR_UNITS (lab): shared reach is team-neutral
 			reach = maxf(reach, G.SHARED_REACH)
 		if min_reach > 0.0:
 			# Artillery picks anything its team can see out to full range (player: fog; AI: a friendly unit's eyes).

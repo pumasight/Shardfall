@@ -1,0 +1,91 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+SYMMETRY open_mismatch=0 level_mismatch=0 crystal_mismatch=10
+[ai-wave] team=0 n=1 t=121 group=7 general=
+[ai-wave] team=1 n=1 t=151 group=4 general=
+[ai-wave] team=0 n=2 t=215 group=12 general=
+[ai-wave] team=1 n=2 t=265 group=6 general=
+[harvest-stall] team 0 to_ref at (59,145) dock_open=true, re-routing
+[harvest-stall] team 0 to_ref at (60,144) dock_open=true, re-routing
+[ai-wave] team=0 n=3 t=323 group=9 general=
+[ai-wave] team=1 n=3 t=353 group=8 general=
+[harvest-stall] team 1 to_field at (155,61) dock_open=true, re-routing
+[harvest-stall] team 1 to_field at (158,58) dock_open=true, re-routing
+[harvest-stall] team 1 to_field at (160,57) dock_open=true, re-routing
+[harvest-stall] team 1 to_field at (162,57) dock_open=true, re-routing
+[harvest-stall] team 1 to_field at (164,57) dock_open=true, re-routing
+[ai-wave] team=1 n=4 t=435 group=6 general=
+[ai-wave] team=0 n=4 t=435 group=6 general=
+[harvest-stall] team 1 to_ref at (155,91) dock_open=true, re-routing
+[ai] road ordered cells=15
+[ai-wave] team=1 n=5 t=511 group=21 general=
+[ai-wave] team=0 n=5 t=522 group=14 general=
+[harvest-stall] team 1 to_ref at (129,46) dock_open=true, re-routing
+[harvest-stall] team 0 to_ref at (42,149) dock_open=true, re-routing
+[ai] road ordered cells=2
+[ai] road ordered cells=1
+[ai-wave] team=1 n=6 t=581 group=13 general=
+[ai] road ordered cells=15
+[harvest-stall] team 1 to_field at (164,62) dock_open=true, re-routing
+[ai] road ordered cells=2
+[ai] road ordered cells=1
+[harvest-stall] team 1 to_field at (150,71) dock_open=true, re-routing
+[harvest-stall] team 1 to_field at (151,68) dock_open=true, re-routing
+[harvest-stall] team 0 to_field at (34,144) dock_open=true, re-routing
+[harvest-stall] team 1 to_field at (152,65) dock_open=true, re-routing
+[harvest-stall] team 0 to_field at (31,143) dock_open=true, re-routing
+[harvest-stall] team 1 to_field at (154,62) dock_open=true, re-routing
+[harvest-stall] team 1 to_field at (164,62) dock_open=true, re-routing
+[ai-wave] team=1 n=7 t=645 group=16 general=
+[harvest-stall] team 1 to_field at (165,63) dock_open=true, re-routing
+[harvest-stall] team 0 to_ref at (63,144) dock_open=true, re-routing
+[ai-wave] team=0 n=6 t=702 group=6 general=
+[ai-wave] team=1 n=8 t=703 group=11 general=
+[harvest-stall] team 0 to_field at (38,146) dock_open=true, re-routing
+[harvest-stall] team 0 to_ref at (41,149) dock_open=true, re-routing
+[harvest-stall] team 0 to_field at (38,146) dock_open=true, re-routing
+[harvest-stall] team 0 to_field at (37,145) dock_open=true, re-routing
+[harvest-stall] team 1 to_field at (165,64) dock_open=true, re-routing
+[ai-wave] team=1 n=9 t=758 group=17 general=
+[ai-wave] team=0 n=7 t=766 group=13 general=
+[harvest-stall] team 1 to_ref at (154,63) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (154,64) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (154,64) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (155,64) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (154,64) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (150,67) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (154,63) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (150,68) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (152,64) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (150,69) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (153,66) dock_open=true, re-routing
+[harvest-stall] team 0 to_field at (38,146) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (150,69) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (153,66) dock_open=true, re-routing
+[ai-wave] team=0 n=8 t=824 group=6 general=
+[harvest-stall] team 1 to_ref at (150,68) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (154,66) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (150,68) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (154,66) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (153,70) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (153,65) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (153,70) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (153,65) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (153,70) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (153,65) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (153,70) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (153,65) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (153,70) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (153,65) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (153,70) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (153,65) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (153,70) dock_open=true, re-routing
+[ai-wave] team=0 n=9 t=879 group=8 general=
+[harvest-stall] team 1 to_ref at (153,65) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (153,70) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (153,65) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (153,70) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (153,65) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (153,70) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (153,65) dock_open=true, re-routing
+AIVAI RESULT A10-none_B10-none_s219 winner=draw game_s=900 lost=[80, 91]

@@ -103,13 +103,20 @@ func _popup(delta: float) -> void:
 		target = null
 
 
+## Lab only (SHARDFALL_TEST=aivai): team A's start is a point mirror of team B's, so its dock and exit
+## offsets are mirrored too (otherwise they face the map edge, away from its crystal fields).
+func _mirror_sign() -> float:
+	return -1.0 if G.LAB_MIRROR and team == G.PLAYER else 1.0
+
+
 func exit_point() -> Vector3:
-	var p := position + Vector3(0.0, 0.0, size.y * G.CELL * 0.5 + 1.5)
+	var p := position + Vector3(0.0, 0.0, _mirror_sign() * (size.y * G.CELL * 0.5 + 1.5))
 	return G.cell_center(G.nearest_open(G.cell_of(p)))
 
 
 func dock_point() -> Vector3:
-	return position + Vector3(G.CELL, 0.0, size.y * G.CELL * 0.5 + 1.2)
+	var m := _mirror_sign()
+	return position + Vector3(m * G.CELL, 0.0, m * (size.y * G.CELL * 0.5 + 1.2))
 
 
 func _process(delta: float) -> void:

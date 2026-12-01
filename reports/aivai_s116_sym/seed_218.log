@@ -1,0 +1,34 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+SYMMETRY open_mismatch=0 level_mismatch=0 crystal_mismatch=10
+[ai-wave] team=1 n=1 t=121 group=8 general=
+[ai-wave] team=0 n=1 t=121 group=7 general=
+[ai-wave] team=1 n=2 t=215 group=11 general=
+[ai-wave] team=0 n=2 t=215 group=8 general=
+[ai-wave] team=1 n=3 t=303 group=12 general=
+[ai-wave] team=0 n=3 t=303 group=7 general=
+[harvest-stall] team 1 to_ref at (160,73) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (158,76) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (157,79) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (155,82) dock_open=true, re-routing
+[harvest-stall] team 0 to_ref at (58,150) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (154,85) dock_open=true, re-routing
+[ai-wave] team=0 n=4 t=395 group=7 general=
+[harvest-stall] team 0 to_ref at (61,149) dock_open=true, re-routing
+[harvest-stall] team 0 to_ref at (65,149) dock_open=true, re-routing
+[harvest-stall] team 0 to_ref at (65,149) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (156,80) dock_open=true, re-routing
+[ai-wave] team=0 n=5 t=471 group=8 general=
+[ai-wave] team=1 n=4 t=477 group=6 general=
+[ai] road ordered cells=15
+[ai-wave] team=1 n=5 t=553 group=13 general=
+[harvest-stall] team 0 to_ref at (61,146) dock_open=true, re-routing
+[ai-wave] team=1 n=6 t=653 group=6 general=
+[ai] road ordered cells=15
+[ai] road ordered cells=2
+[ai] road ordered cells=1
+[ai-wave] team=1 n=7 t=717 group=7 general=
+[ai-wave] team=0 n=6 t=741 group=7 general=
+[ai-wave] team=1 n=8 t=825 group=6 general=
+[ai-wave] team=0 n=7 t=835 group=6 general=
+AIVAI RESULT A10-none_B10-none_s218 winner=draw game_s=900 lost=[64, 55]

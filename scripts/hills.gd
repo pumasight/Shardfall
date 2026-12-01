@@ -20,18 +20,52 @@ const DIRS4 := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)
 ## Places one plateau per field (fields and bases are cell coordinates). Returns the plans that fitted.
 static func make(fields: Array, bases: Array, rng: RandomNumberGenerator) -> Array:
 	var made: Array = []
-	for f in fields:
+	# Fairness (team-neutral map): fields come as [centre, f1, mirror f1, f2, mirror f2, ...]. Each pair gets a
+	# plateau and its exact point mirror, so both sides have the same hills. The centre field gets none.
+	for i in range(1, fields.size() - 1, 2):
 		var start := rng.randi() % 8
 		for k in 8:
-			var p := plan(f, (start + k) % 8, bases)
+			var p := plan(fields[i], (start + k) % 8, bases)
 			if p.is_empty():
 				continue
+			var q := mirror_plan(p, fields[i + 1])
+			if _overlaps(p, q):
+				continue
 			var changes := apply(p)
-			if single_ramp(p) and connected(bases, fields):
+			changes.append_array(apply(q))
+			if single_ramp(p) and single_ramp(q) and connected(bases, fields):
 				made.append(p)
+				made.append(q)
 				break
 			revert(changes)
 	return made
+
+
+## Point mirror of a plateau plan through the map centre (cell i -> N-1-i).
+static func mirror_plan(p: Dictionary, field: Vector2i) -> Dictionary:
+	var q := {"field": field, "hill": _mir(p["hill"])}
+	for key in ["top", "ramp", "ring"]:
+		var cells: Array = []
+		for c in p[key]:
+			cells.append(_mir(c))
+		q[key] = cells
+	return q
+
+
+static func _mir(c: Vector2i) -> Vector2i:
+	return Vector2i(G.N - 1 - c.x, G.N - 1 - c.y)
+
+
+static func _overlaps(p: Dictionary, q: Dictionary) -> bool:
+	var seen := {}
+	for key in ["top", "ramp", "ring"]:
+		for c in p[key]:
+			seen[c] = true
+	for key in ["top", "ramp", "ring"]:
+		for c in q[key]:
+			if seen.has(c):
+				return true
+	return false
 
 
 ## One candidate plateau for a field, placed in one of 8 directions (dir 0..7). {} if it does not fit.

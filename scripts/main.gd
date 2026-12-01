@@ -274,8 +274,11 @@ func _make_map() -> void:
 		_cluster(G.cell_of(Vector3(p.x, 0, p.y)), shape, is_rock, false)
 		_cluster(G.cell_of(Vector3(G.MAP - p.x, 0, G.MAP - p.y)), shape, is_rock, true)
 		placed += 1
-	for f in all_fields:
-		_field(f, 18 if f == Vector2(96, 96) else 12)
+	# Mirrored pairs get the exact same crystal layout (cell-for-cell) so income is team-neutral.
+	_field(all_fields[0], 18)
+	for i in range(1, all_fields.size() - 1, 2):
+		var layout: Array = _field(all_fields[i], 12)
+		_field(all_fields[i + 1], 12, layout)
 	# Change #57 step 1: one high-ground plateau with a single ramp per harvest area.
 	# On by default (feature "highground"); SHARDFALL_HILLS=0 turns the plateaus off for a run.
 	if G.Features.on("highground") and OS.get_environment("SHARDFALL_HILLS") != "0":
@@ -721,7 +724,7 @@ func _cluster(origin: Vector2i, shape: Array, is_rock: bool, mirrored: bool) -> 
 				Models.cyl(tree, 0.85, 1.9, Vector3(0, 3.5, 0), leaf_m, Vector3.ZERO, 0.0)
 
 
-func _field(center: Vector2, n: int) -> void:
+func _field(center: Vector2, n: int, mirror_of: Array = []) -> Array:
 	var patch := MeshInstance3D.new()
 	var cm := CylinderMesh.new()
 	cm.top_radius = 10.0
@@ -734,6 +737,17 @@ func _field(center: Vector2, n: int) -> void:
 	patch.material_override = pmat
 	patch.position = Vector3(center.x, 0.015, center.y)
 	add_child(patch)
+	var layout: Array = []   # [cell, jitter] per crystal, so the mirrored field can copy it
+	if not mirror_of.is_empty():
+		for item in mirror_of:
+			var mc := Vector2i(G.N - 1 - item[0].x, G.N - 1 - item[0].y)
+			var mcr = CrystalScript.new()
+			mcr.position = G.cell_center(mc) - Vector3(item[1].x, 0.0, item[1].y)
+			mcr.setup(rng)
+			add_child(mcr)
+			G.crystals.append(mcr)
+			G.crystal_cells[mc] = true
+		return mirror_of
 	var made := 0
 	var tries := 0
 	while made < n and tries < 200:
@@ -745,12 +759,15 @@ func _field(center: Vector2, n: int) -> void:
 		if not G.is_open(c) or G.crystal_cells.has(c):
 			continue
 		var cr = CrystalScript.new()
-		cr.position = G.cell_center(c) + Vector3(rng.randf_range(-0.4, 0.4), 0.0, rng.randf_range(-0.4, 0.4))
+		var jit := Vector2(rng.randf_range(-0.4, 0.4), rng.randf_range(-0.4, 0.4))
+		cr.position = G.cell_center(c) + Vector3(jit.x, 0.0, jit.y)
 		cr.setup(rng)
 		add_child(cr)
 		G.crystals.append(cr)
 		G.crystal_cells[c] = true
+		layout.append([c, jit])
 		made += 1
+	return layout
 
 
 func _make_bases() -> void:
@@ -3990,7 +4007,12 @@ func _hills_test() -> void:
 				g_on += 1
 		_hl["garrison"] = g_on
 		_hl["garrison_n"] = _garrison.size()
+		# Use the plateau whose field is nearest the map centre: the centre field has none now, and a field
+		# near a base would get the test trooper shot before it climbs.
 		var p: Dictionary = G.hills[0]
+		for hp in G.hills:
+			if Vector2(hp["field"]).distance_to(Vector2(G.N / 2, G.N / 2)) < Vector2(p["field"]).distance_to(Vector2(G.N / 2, G.N / 2)):
+				p = hp
 		var u = spawn_unit("trooper", G.ENEMY, G.cell_center(p["field"]))
 		_hl["unit"] = u
 		_hl["spawned"] = true
@@ -4007,7 +4029,7 @@ func _hills_test() -> void:
 	var st: Dictionary = _hl["static"]
 	var g_ok: bool = OS.get_environment("SHARDFALL_GARRISON") != "1" or (_hl.get("garrison_n", 0) == 2 and _hl.get("garrison", 0) == 2)
 	var ok: bool = st["ok"] and _hl["reached"] and g_ok
-	print("HILLS %s hills=%d/7 single_ramp=%d levels_ok=%d bases_connected=%s ai_climb=%s in=%.1fs garrison=%d/%d" % ["PASS" if ok else "FAIL", st["n"], st["single"], st["levels"], str(st["conn"]), str(_hl["reached"]), _hl["path_t"], _hl.get("garrison", 0), _hl.get("garrison_n", 0)])
+	print("HILLS %s hills=%d/6 single_ramp=%d levels_ok=%d bases_connected=%s ai_climb=%s in=%.1fs garrison=%d/%d" % ["PASS" if ok else "FAIL", st["n"], st["single"], st["levels"], str(st["conn"]), str(_hl["reached"]), _hl["path_t"], _hl.get("garrison", 0), _hl.get("garrison_n", 0)])
 	get_tree().quit()
 
 
@@ -4030,7 +4052,7 @@ func _hills_static() -> Dictionary:
 	# Fields only: the enemy base cell is solid (its building is placed after the map), so the base check is
 	# done when the plateau is placed (Hills.make). Every field must still be reachable from the player base.
 	var conn: bool = Hills.connected([bases[0]], fields)
-	var ok: bool = plans.size() == 7 and n_single == plans.size() and n_levels == plans.size() and conn
+	var ok: bool = plans.size() == 6 and n_single == plans.size() and n_levels == plans.size() and conn
 	return {"ok": ok, "n": plans.size(), "single": n_single, "levels": n_levels, "conn": conn}
 
 

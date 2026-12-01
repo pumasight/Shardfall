@@ -1,0 +1,22 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+SYMMETRY open_mismatch=0 level_mismatch=0 crystal_mismatch=10
+[ai-wave] team=1 n=1 t=121 group=8 general=
+[ai-wave] team=0 n=1 t=121 group=7 general=
+[ai-wave] team=1 n=2 t=215 group=13 general=
+[ai-wave] team=0 n=2 t=215 group=5 general=
+[ai-wave] team=1 n=3 t=303 group=16 general=
+[ai-wave] team=0 n=3 t=303 group=11 general=
+[ai-wave] team=1 n=4 t=385 group=11 general=
+[harvest-stall] team 0 to_ref at (54,150) dock_open=true, re-routing
+[harvest-stall] team 0 to_ref at (57,150) dock_open=true, re-routing
+[ai-wave] team=0 n=4 t=435 group=7 general=
+[ai-wave] team=1 n=5 t=471 group=6 general=
+[ai-wave] team=0 n=5 t=511 group=8 general=
+[ai-wave] team=0 n=6 t=621 group=6 general=
+[ai-wave] team=0 n=7 t=715 group=6 general=
+[ai-wave] team=1 n=6 t=739 group=12 general=
+[ai-wave] team=0 n=8 t=793 group=6 general=
+[ai-wave] team=1 n=7 t=815 group=12 general=
+[ai-wave] team=0 n=9 t=858 group=8 general=
+AIVAI RESULT A10-none_B10-none_s205 winner=draw game_s=900 lost=[66, 55]

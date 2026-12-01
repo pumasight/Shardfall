@@ -16,6 +16,8 @@ var FAIR_AI := OS.get_environment("SHARDFALL_AIVAI_FAIR_AI") == "1"
 # Lab only (SHARDFALL_AIVAI_FAIR_UNITS=1): AI units pick targets only from what their own team sees
 # (unit.gd auto-acquire). Without it, team B's units shoot through fog while team A's cannot (the team-B edge).
 var FAIR_UNITS := OS.get_environment("SHARDFALL_AIVAI_FAIR_UNITS") == "1"
+# Lab only: the AI-vs-AI test mirrors team A's buildings, so their dock/exit sides mirror too (building.gd).
+var LAB_MIRROR := OS.get_environment("SHARDFALL_TEST") == "aivai"
 const TEAM_COLORS_NORMAL := [Color(0.22, 0.5, 1.0), Color(0.95, 0.24, 0.16)]
 # Colourblind palette (#63): blue vs orange stays distinct for red-green colour blindness.
 const TEAM_COLORS_CB := [Color(0.1, 0.45, 0.95), Color(1.0, 0.65, 0.05)]
@@ -464,7 +466,7 @@ func find_enemy(team: int, p: Vector3, r: float, need_seen: bool):
 		if u.team == team or not u.alive:
 			continue
 		# Team-aware fog: the player checks the player's vision; other teams check their own units/buildings.
-		if need_seen and not (u.visible if team == PLAYER else side_sees(team, u.position, u.radius)):
+		if need_seen and not (u.visible if team == PLAYER and not FAIR_UNITS else side_sees(team, u.position, u.radius)):
 			continue
 		var d: float = u.edge_dist(p)
 		if u.kind == "scout" and d > SCOUT_STEALTH:
@@ -477,7 +479,7 @@ func find_enemy(team: int, p: Vector3, r: float, need_seen: bool):
 	for b in buildings:
 		if b.team == team or not b.alive or b.concealed():
 			continue
-		if need_seen and not (b.seen if team == PLAYER else side_sees(team, b.position, b.radius)):
+		if need_seen and not (b.seen if team == PLAYER and not FAIR_UNITS else side_sees(team, b.position, b.radius)):
 			continue
 		var d: float = b.edge_dist(p)
 		if d <= r and d < bd:

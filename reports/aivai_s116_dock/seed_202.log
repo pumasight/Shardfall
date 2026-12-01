@@ -1,0 +1,50 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+SYMMETRY open_mismatch=0 level_mismatch=0 crystal_mismatch=10
+[ai-wave] team=1 n=1 t=121 group=8 general=
+[ai-wave] team=0 n=1 t=121 group=8 general=
+[ai-wave] team=1 n=2 t=215 group=12 general=
+[ai-wave] team=0 n=2 t=215 group=13 general=
+[harvest-stall] team 0 to_field at (28,133) dock_open=true, re-routing
+[ai-wave] team=1 n=3 t=303 group=17 general=
+[ai-wave] team=0 n=3 t=303 group=16 general=
+[harvest-stall] team 1 to_ref at (156,94) dock_open=true, re-routing
+[harvest-stall] team 1 to_field at (158,91) dock_open=true, re-routing
+[harvest-stall] team 0 to_field at (30,134) dock_open=true, re-routing
+[ai-wave] team=0 n=4 t=405 group=6 general=
+[harvest-stall] team 0 to_field at (36,102) dock_open=true, re-routing
+[harvest-stall] team 0 to_ref at (44,98) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (161,71) dock_open=true, re-routing
+[ai-wave] team=0 n=5 t=481 group=15 general=
+[harvest-stall] team 0 to_field at (31,134) dock_open=true, re-routing
+[harvest-stall] team 0 to_field at (27,134) dock_open=true, re-routing
+[harvest-stall] team 0 to_field at (29,131) dock_open=true, re-routing
+[harvest-stall] team 1 to_field at (161,59) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (149,89) dock_open=true, re-routing
+[ai-wave] team=0 n=6 t=551 group=13 general=
+[harvest-stall] team 1 to_ref at (146,92) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (144,95) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (143,98) dock_open=true, re-routing
+[harvest-stall] team 0 to_ref at (61,146) dock_open=true, re-routing
+[ai] road ordered cells=15
+[ai] road ordered cells=15
+[ai] road ordered cells=2
+[ai] road ordered cells=1
+[ai] road ordered cells=2
+[ai-wave] team=0 n=7 t=615 group=12 general=
+[harvest-stall] team 0 to_ref at (43,102) dock_open=true, re-routing
+[ai-wave] team=0 n=8 t=673 group=15 general=
+[harvest-stall] team 1 to_ref at (149,91) dock_open=true, re-routing
+[ai] road ordered cells=1
+[harvest-stall] team 0 to_field at (31,134) dock_open=true, re-routing
+[harvest-stall] team 0 to_field at (28,131) dock_open=true, re-routing
+[harvest-stall] team 0 to_field at (28,135) dock_open=true, re-routing
+[ai-wave] team=0 n=9 t=728 group=11 general=
+[harvest-stall] team 0 to_field at (28,133) dock_open=true, re-routing
+[harvest-stall] team 0 to_field at (28,130) dock_open=true, re-routing
+[harvest-stall] team 0 to_field at (25,133) dock_open=true, re-routing
+[ai-wave] team=0 n=10 t=783 group=13 general=
+[ai-wave] team=0 n=11 t=838 group=12 general=
+AIVAI RESULT A10-none_B10-none_s202 winner=A game_s=849 lost=[71, 84]
+WARNING: 2 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
