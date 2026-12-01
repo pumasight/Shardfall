@@ -24,6 +24,7 @@ var ai
 var aivai = null  # AI-vs-AI lab runner (SHARDFALL_TEST=aivai)
 var ai_player = null  # AI-vs-AI lab only (SHARDFALL_TEST=aivai): a brain for the player's team
 var selected: Array = []
+var _wp_hint_shown := false  # Job change #71: the "Shift + right-click adds a waypoint" hint is shown once
 var groups := {}
 var obstacle_cells: Array = []
 var forest_info := {}  # result of Forest.generate when SHARDFALL_MAP=forest
@@ -1187,6 +1188,12 @@ func _key(ev) -> void:
 			_cancel_mode()
 		else:
 			_clear_sel()
+	elif k == KEY_X and mode == "":
+		# Job change #71: X clears the queued waypoints of the selected units (the current leg keeps going).
+		var with_queue := _sel_units().filter(func(u): return not u.waypoints.is_empty())
+		if not with_queue.is_empty():
+			G.issue(G.PLAYER, {"type": "clear_waypoints", "units": with_queue})
+			hud.message("Waypoints cleared.", Color(0.8, 0.9, 1.0))
 	elif k == KEY_F:
 		if not _sel_units().is_empty():
 			_cancel_mode()
@@ -1395,6 +1402,10 @@ func _right_click(sp: Vector2) -> void:
 		last_order_note = "ok" if reachable else "unreachable"
 		if not reachable:
 			hud.message("Can't reach that spot: moving to the nearest reachable point", Color(1.0, 0.6, 0.4))
+		# Job change #71: a one-time tip so players find the waypoint queue.
+		if not _wp_hint_shown and not _shift_held():
+			_wp_hint_shown = true
+			hud.message("Tip: Shift + right-click adds a waypoint. X clears the queue.", Color(0.6, 0.85, 1.0))
 		G.issue(G.PLAYER, {"type": "move", "units": movers, "pos": gp, "append": _shift_held()})
 		G.fx.marker(gp, Color(0.4, 1.0, 0.5) if reachable else Color(1.0, 0.25, 0.2))
 		return
@@ -1635,6 +1646,9 @@ func _test_tick(delta: float) -> void:
 		return
 	if test_mode == "waypoints":
 		_waypoint_test()
+		return
+	if test_mode == "waypoints71":
+		_waypoint71_test()
 		return
 	if test_mode == "pause":
 		_pause_test()
@@ -3098,6 +3112,27 @@ func _waypoint_test() -> void:
 	elif test_t - _wp["t0"] > 90.0:
 		print("WAYPOINTS FAIL timeout seen=%d order=%s queue=%d pos=(%.1f,%.1f)" % [seen.size(), u.order, u.waypoints.size(), u.position.x, u.position.z])
 		get_tree().quit()
+
+
+## SHARDFALL_TEST=waypoints71: the planned path lists the current goal plus each queued leg (what the
+## overlay draws as numbered dots), and X (the same G.issue path) clears the queue but keeps the current leg.
+func _waypoint71_test() -> void:
+	for u in G.units:
+		if u.team == G.PLAYER:
+			u.cmd_stop()
+	var t = spawn_unit("tank", G.PLAYER, Vector3(18.0, 0.0, 153.0))
+	G.issue(G.PLAYER, {"type": "move", "units": [t], "pos": Vector3(30.0, 0.0, 153.0)})
+	G.issue(G.PLAYER, {"type": "move", "units": [t], "pos": Vector3(52.0, 0.0, 153.0), "append": true})
+	G.issue(G.PLAYER, {"type": "amove", "units": [t], "pos": Vector3(52.0, 0.0, 140.0), "append": true})
+	var before: int = t.path_points().size()
+	var queued_before: int = t.waypoints.size()
+	var squad_before = t.squad
+	G.issue(G.PLAYER, {"type": "clear_waypoints", "units": [t]})
+	var after: int = t.path_points().size()
+	var still_moving: bool = t.order == "move" or t.order == "amove"
+	var ok: bool = before == 3 and queued_before == 2 and after == 1 and t.waypoints.is_empty() and still_moving and t.squad == squad_before
+	print("WAYPOINTS71 %s points_before=%d points_after=%d queued_before=%d order=%s" % ["PASS" if ok else "FAIL", before, after, queued_before, t.order])
+	get_tree().quit()
 
 
 func _steer_test() -> void:

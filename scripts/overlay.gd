@@ -48,16 +48,18 @@ func _draw() -> void:
 		var wps = e.get("waypoints") if is_instance_valid(e) else null
 		if not (wps is Array) or wps.is_empty():
 			continue
+		# Job change #71: numbered dots, one per leg, so the player can read the planned route.
 		var prev: Vector3 = e.position
-		var pts: Array = [e.goal] if e.order == "move" or e.order == "amove" else []
-		for w in wps:
-			pts.append(w["p"])
-		for p in pts:
+		var font := get_theme_default_font()
+		var pts: Array = e.path_points()
+		for i in range(pts.size()):
+			var p: Vector3 = pts[i]
 			if not cam.is_position_behind(prev) and not cam.is_position_behind(p):
 				var sa := cam.unproject_position(prev)
 				var sb := cam.unproject_position(p)
 				draw_line(sa, sb, Color(0.6, 0.85, 1.0, 0.7), 1.5)
 				draw_circle(sb, 4.0, Color(0.6, 0.85, 1.0, 0.9))
+				draw_string(font, sb + Vector2(6.0, -6.0), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.85, 0.95, 1.0))
 			prev = p
 	# Change #13 (sight ring): a selected sensor draws its sight range on the ground,
 	# so the player can see what it covers and when deploying (V) widens it.

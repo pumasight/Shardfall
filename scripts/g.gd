@@ -773,7 +773,8 @@ func issue(team: int, cmd: Dictionary) -> void:
 		return
 	var append: bool = cmd.get("append", false)
 	# A direct order (not from a squad's own hold logic) takes the unit out of its squad (Job change #35).
-	if not cmd.get("from_squad", false):
+	# Clearing a queue does not change squad membership (Job change #71).
+	if not cmd.get("from_squad", false) and cmd.get("type", "") != "clear_waypoints":
 		for u in list:
 			if u.squad != null and not u.squad.locked:
 				u.squad.remove(u)
@@ -794,6 +795,9 @@ func issue(team: int, cmd: Dictionary) -> void:
 		"harvest":
 			for u in list:
 				u.start_harvest(cmd.target)
+		"clear_waypoints":
+			for u in list:
+				u.clear_waypoints()
 		_:
 			push_warning("G.issue: unknown order type '%s'" % str(cmd.get("type", "")))
 

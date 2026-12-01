@@ -212,6 +212,22 @@ func _next_waypoint() -> void:
 	_begin(w["p"], w["a"])
 
 
+## Job change #71: the planned path as the player sees it: the current goal (if moving), then each
+## queued leg. The overlay draws these as numbered dots, so the test checks the same list.
+func path_points() -> Array:
+	var pts: Array = []
+	if order == "move" or order == "amove":
+		pts.append(goal)
+	for w in waypoints:
+		pts.append(w["p"])
+	return pts
+
+
+## Job change #71: X clears the queued legs. The current leg keeps going.
+func clear_waypoints() -> void:
+	waypoints.clear()
+
+
 func cmd_stop() -> void:
 	scout_wait = 8.0
 	retreating = false
