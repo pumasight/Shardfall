@@ -29,6 +29,7 @@ const REGISTRY := {
 	"spies": {"name": "Spies (#56)", "kinds": ["spy"]},
 	"truce": {"name": "Truces (#51)", "kinds": []},
 	"idle_assign": {"name": "Idle units: remind, then assign (#74)", "kinds": []},
+	"playtest": {"name": "Playtest checklist (#79)", "kinds": []},
 	"breakthrough": {"name": "Tech breakthroughs (#52)", "kinds": []},
 	"unknowns": {"name": "Forest Unknowns (#50)", "kinds": []},
 	"roads": {"name": "Buildable roads (#49)", "kinds": []},

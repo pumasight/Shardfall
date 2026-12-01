@@ -4,6 +4,7 @@ extends Node3D
 const UnitScript = preload("res://scripts/unit.gd")
 const GroupTools = preload("res://scripts/group_tools.gd")
 const IdleWatch = preload("res://scripts/idle_watch.gd")   # Job change #74
+const Playtest = preload("res://scripts/playtest.gd")       # Job change #79: playtest checklist table + export
 const BuildingScript = preload("res://scripts/building.gd")
 const CrystalScript = preload("res://scripts/crystal.gd")
 const Forest = preload("res://scripts/forest.gd")
@@ -1689,6 +1690,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "truceborder":
 		_truce_border_test()
 		return
+	if test_mode == "playtest":
+		_playtest_test()
+		return
 	if test_mode == "sound":
 		_sound_test()
 		return
@@ -3204,6 +3208,28 @@ func _waypoint71_test() -> void:
 	print("WAYPOINTS71 %s points_before=%d points_after=%d queued_before=%d order=%s" % ["PASS" if ok else "FAIL", before, after, queued_before, t.order])
 	get_tree().quit()
 
+
+## SHARDFALL_TEST=playtest (job change #79): the checklist table is valid, a result survives a save/load round trip
+## (in a test folder), and the export file lists a broken item with its note.
+func _playtest_test() -> void:
+	var p = Playtest.new()
+	p.dir = "user://playtest_test"
+	p.results = {}
+	var problems: Array = p.validate()
+	var table_ok: bool = problems.is_empty() and Playtest.ITEMS.size() > 0 and Playtest.ITEMS.size() <= 60
+	p.mark_tried("idle74")
+	p.set_result("truce73", "broken", "frame stays red in truce")
+	p.save_results()
+	var q = Playtest.new()
+	q.dir = "user://playtest_test"
+	q.load_results()
+	var trip_ok: bool = q.results.get("truce73", {}).get("result", "") == "broken" and q.results.get("idle74", {}).get("tried", false)
+	var path: String = p.export_md("user://playtest_test")
+	var text: String = FileAccess.get_file_as_string(path) if path != "" else ""
+	var export_ok: bool = text.contains("truce73") and text.contains("frame stays red in truce") and text.contains("## Untested")
+	var ok: bool = table_ok and trip_ok and export_ok
+	print("PLAYTEST79 %s items=%d table=%s roundtrip=%s export=%s %s" % ["PASS" if ok else "FAIL", Playtest.ITEMS.size(), table_ok, trip_ok, export_ok, "; ".join(problems)])
+	get_tree().quit(0 if ok else 1)
 
 ## SHARDFALL_TEST=idleassign (job change #74): an idle trooper gets a reminder at 45 s and is sent to defend the
 ## base at 105 s; a held trooper, a trooper with a queued waypoint and a bomber are never assigned; a player order
