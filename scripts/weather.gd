@@ -94,6 +94,19 @@ static func tick(hud = null) -> void:
 		forecast_done = false
 		if hud != null:
 			hud.alert(MESSAGES[state], Color(0.75, 0.85, 1.0))
+		_play_cue(state)
+
+
+## Step 4 (#81): a short sound cue when the weather turns. Visual/audio only, never read by the sim.
+## Skipped when there is no sound system (headless runs).
+static func _play_cue(s: int) -> void:
+	if G.sfx == null:
+		return
+	if s == RAIN:
+		G.sfx.play("rustle", null, -6.0)
+	elif s == STORM:
+		G.sfx.play("rustle", null, -2.0)
+		G.sfx.play("boom", null, -14.0)
 
 
 static func state_name() -> String:

@@ -117,6 +117,9 @@ func _ready() -> void:
 	cam.position = Vector3(PLAYER_BASE.x + 14.0, 0.0, PLAYER_BASE.y - 12.0)
 	_update_fog()
 	test_mode = OS.get_environment("SHARDFALL_TEST")
+	# Test runs with SHARDFALL_SEED set use one fixed global RNG seed, so the same seed repeats the same game.
+	if test_mode != "" and OS.get_environment("SHARDFALL_SEED") != "":
+		seed(int(OS.get_environment("SHARDFALL_SEED")))
 	if test_mode == "aivai":
 		# AI-vs-AI lab (#32): a brain for the player's team too.
 		aivai = preload("res://scripts/aivai.gd").new(self)
