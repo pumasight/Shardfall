@@ -68,6 +68,14 @@ var squad = null             # squad.gd object this unit belongs to (Job change 
 var hold_ground := false     # G key: never retreat
 var garrison := false        # Change #57 step 3b: fixed hill guard; AI waves and squads never move it
 var retreating := false      # true while a retreat leg is active (a player order clears it)
+# Reactive move (job change #71): a plain move that is shot at stops, fights the shooter, then resumes.
+# react_resume holds the interrupted leg {goal, wp}; order "react" is the fight state.
+const REACT_KINDS_OFF := ["harvester", "medic", "scout", "airscout", "spy", "bomber", "lure", "sensor"]
+const REACT_LEASH := 14.0    # m: stop chasing the attacker this far from where the fight began
+const REACT_CALM := 3.0      # s with no visible attacker before the move resumes
+var react_resume = null
+var react_anchor := Vector3.ZERO
+var react_t := 0.0
 var hurt_t := 0.0            # seconds since the last hit (counts down in _think)
 var threat = null            # last unit that hit us (change #11 cover)
 var cover_t := 0.0           # cooldown after a cover move (counts down in _think)
@@ -136,6 +144,8 @@ func _physics_process(delta: float) -> void:
 			_do_attack(delta)
 		"amove":
 			_do_amove(delta)
+		"react":
+			_do_react(delta)
 		"harvest":
 			_do_harvest(delta)
 		_:
@@ -152,6 +162,7 @@ func cmd_move(p: Vector3, append := false) -> void:
 	scout_wait = 8.0
 	retreating = false
 	cover_resume = null
+	react_resume = null
 	if append and order in ["move", "amove"]:
 		waypoints.append({"p": p, "a": false})
 		return
@@ -232,6 +243,7 @@ func cmd_stop() -> void:
 	scout_wait = 8.0
 	retreating = false
 	cover_resume = null
+	react_resume = null
 	waypoints.clear()
 	order = "idle"
 	target = null
@@ -620,6 +632,67 @@ func _on_damaged(attacker) -> void:
 	threat = attacker
 	if not G.Truce.active and weapon != "" and target == null and (order == "idle" or order == "amove") and attacker.alive:
 		target = attacker
+	_maybe_react(attacker)
+
+
+## Reactive move (job change #71). A combat unit on a plain move that is shot at by an enemy its team can
+## see stops, fights that attacker, and resumes the move once the attacker is gone. Harvesters, medics,
+## scouts and the like keep moving as before. Works the same for both teams (team-neutral rule).
+func _maybe_react(attacker) -> void:
+	if (order != "move" and order != "react") or retreating or not G.Features.on("reactive_move"):
+		return
+	if G.Truce.active or weapon == "" or kind in REACT_KINDS_OFF or hold_ground or deployed:
+		return
+	if hp < max_hp * RETREAT_HP:   # hurt: the survival rules (retreat, cover) decide instead
+		return
+	if attacker == null or not is_instance_valid(attacker) or not attacker.alive or attacker.team == team:
+		return
+	if not G.team_sees(team, attacker.position):   # an unseen shooter (mortar, far sniper) does not stop us
+		return
+	if order == "move":
+		react_resume = {"goal": goal, "wp": waypoints.duplicate()}
+		react_anchor = position
+		order = "react"
+		path = PackedVector3Array()
+		path_i = 0
+	target = attacker
+	react_t = REACT_CALM
+
+
+## Fight state of a reactive move: shoot or chase the attacker while it is visible and near the fight spot,
+## otherwise wait REACT_CALM seconds and resume the interrupted move.
+func _do_react(delta: float) -> void:
+	if react_resume == null or G.Truce.active or hp < max_hp * RETREAT_HP:
+		_end_react(false)   # hurt or truce: drop the move, the normal survival rules take over
+		return
+	var seen: bool = target != null and is_instance_valid(target) and target.alive and _can_see(target) \
+		and target.position.distance_to(react_anchor) <= REACT_LEASH
+	if seen:
+		react_t = REACT_CALM
+		if in_reach(target):
+			_fire_at(delta)
+		else:
+			_chase(delta)
+		return
+	target = null
+	react_t -= delta
+	if react_t <= 0.0:
+		_end_react(true)
+
+
+## Leaves the fight state. resume = true puts the interrupted move and its waypoint queue back.
+func _end_react(resume: bool) -> void:
+	var r = react_resume
+	react_resume = null
+	target = null
+	chasing = false
+	if resume and r != null:
+		waypoints = r["wp"]
+		_begin(r["goal"], false)
+	else:
+		waypoints.clear()
+		order = "idle"
+		guard = position
 
 
 ## Hurt, not told what to do, and not on hold ground: go back to repair (see _retreat).

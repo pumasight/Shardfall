@@ -32,6 +32,7 @@ const REGISTRY := {
 	"unknowns": {"name": "Forest Unknowns (#50)", "kinds": []},
 	"roads": {"name": "Buildable roads (#49)", "kinds": []},
 	"highground": {"name": "High-ground plateaus (#57)", "kinds": []},
+	"reactive_move": {"name": "Reactive move (#71)", "kinds": []},
 }
 
 ## Where the files live. Tests point this at a scratch folder.
