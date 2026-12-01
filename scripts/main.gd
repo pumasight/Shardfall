@@ -1843,6 +1843,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "newsdelay":
 		_newsdelay_test()
 		return
+	if test_mode == "fatigue":
+		_fatigue_test()
+		return
 	if test_mode == "info":
 		_info_test()
 		return
@@ -3241,6 +3244,54 @@ func _newsdelay_test() -> void:
 	print("NEWSDELAY %s %s (report at %.1f s, sensor case %.1f s)" % ["PASS" if good else "FAIL", ok, rep, rep2])
 	B.force = false
 	B.reset()
+	get_tree().quit()
+
+
+## SHARDFALL_TEST=fatigue (Job change #67): no fatigue before the midgame, about 1% a minute after it, capped at 15%,
+## a loser drifts a bit faster, a truce recovers, and the income multiplier keeps fractional credits.
+func _fatigue_test() -> void:
+	var F = G.Fatigue
+	var ok := {}
+	G.Truce.force = false
+	G.Truce.active = false
+	F.reset()
+	G.lost = [0, 0]
+	G.time = 200.0
+	F.tick(60.0)
+	ok["no_fatigue_before_mid"] = F.level[0] == 0.0 and F.level[1] == 0.0
+	G.time = F.MID_START
+	F.tick(60.0)
+	ok["one_percent_a_min"] = absf(F.level[0] - 0.01) < 0.0005 and absf(F.level[1] - 0.01) < 0.0005
+	F.reset()
+	G.lost = [10, 0]
+	G.time = F.MID_START
+	F.tick(60.0)
+	ok["loser_drifts_faster"] = absf(F.level[0] - 0.015) < 0.0005 and absf(F.level[1] - 0.01) < 0.0005
+	F.reset()
+	G.lost = [0, 0]
+	G.time = F.MID_START
+	for i in 40:
+		G.time += 60.0
+		F.tick(60.0)
+	ok["capped"] = is_equal_approx(F.level[0], F.CAP) and is_equal_approx(F.level[1], F.CAP)
+	G.Truce.active = true
+	F.tick(60.0)
+	ok["truce_recovers"] = absf(F.level[0] - (F.CAP - F.RECOVER_PER_MIN)) < 0.0005
+	G.Truce.active = false
+	F.reset()
+	F.level[0] = 0.5
+	var got := 0
+	for i in 10:
+		got += F.income(0, 1.0)
+	ok["income_scaled_whole"] = got == 5 and F.income(1, 3.0) == 3
+	ok["hud_percent"] = F.percent(0) == 50
+	F.reset()
+	var good := true
+	for k in ok:
+		if not ok[k]:
+			good = false
+	print("FATIGUE %s %s (cap %.2f)" % ["PASS" if good else "FAIL", ok, F.CAP])
+	F.reset()
 	get_tree().quit()
 
 

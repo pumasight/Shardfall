@@ -65,6 +65,7 @@ SHARDFALL_TEST=truce godot --headless --path .
 SHARDFALL_TEST=trucerules godot --headless --path .
 SHARDFALL_TEST=breakthrough godot --headless --path .
 SHARDFALL_TEST=newsdelay godot --headless --path .   # #66: intel report delay (30-90 s), sensor shortens it
+SHARDFALL_TEST=fatigue godot --headless --path .      # #67: war fatigue after the midgame, capped at 15%, truce recovers
 SHARDFALL_TEST=difficulty godot --headless --path .   # Easy/Normal/Hard roll ranges (SHARDFALL_DIFFICULTY=0-2 sets it for a game)
 # info box (key I in the game):
 SHARDFALL_TEST=info godot --headless --path .

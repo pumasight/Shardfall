@@ -204,6 +204,8 @@ func _process(delta: float) -> void:
 	else:
 		power_lbl.text = "Power %d / %d" % [used, made]
 		power_lbl.modulate = Color(0.75, 1.0, 0.75)
+	if G.Fatigue.percent(0) > 0:
+		power_lbl.text += "   War fatigue %d%%" % G.Fatigue.percent(0)
 	for k in build_btns:
 		var b: Button = build_btns[k]
 		var s: Dictionary = G.BUILDINGS[k]

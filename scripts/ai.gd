@@ -151,7 +151,7 @@ func _physics_process(delta: float) -> void:
 		return
 	t += delta
 	# Income rises with living harvesters (floor 2/s, +1.5/s each; 2 harvesters = the old 5/s).
-	income += delta * (2.0 + 1.5 * harv_alive)
+	income += delta * (2.0 + 1.5 * harv_alive) * G.Fatigue.factor(T)
 	if income >= 1.0:
 		G.money[T] += int(income)
 		income -= int(income)

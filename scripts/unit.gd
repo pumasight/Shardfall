@@ -1292,7 +1292,7 @@ func _do_harvest(delta: float) -> void:
 				htimer = 0.15
 				var amt := minf(40.0, cargo)
 				cargo -= amt
-				G.money[team] += int(amt)
+				G.money[team] += G.Fatigue.income(team, amt)
 				G.earned[team] += int(amt)
 				if cargo <= 0.5:
 					cargo = 0.0

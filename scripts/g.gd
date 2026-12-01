@@ -187,6 +187,7 @@ const Daynight = preload("res://scripts/daynight.gd")
 const Weather = preload("res://scripts/weather.gd")
 const Phantom = preload("res://scripts/phantom.gd")
 const Breakthrough = preload("res://scripts/breakthrough.gd")
+const Fatigue = preload("res://scripts/fatigue.gd")
 const Info = preload("res://scripts/info.gd")
 const Bunkers = preload("res://scripts/bunkers.gd")
 const LevelsData = preload("res://scripts/levels.gd")
@@ -244,6 +245,7 @@ func reset() -> void:
 	hills.clear()
 	unknowns.clear()
 	Truce.reset()
+	Fatigue.reset()
 	Breakthrough.reset()
 	Weather.reset()
 	Phantom.reset()
@@ -764,6 +766,7 @@ func tick(delta: float) -> void:
 		b.sim_step(delta)
 	Unknowns.tick(delta)
 	Truce.tick(delta)
+	Fatigue.tick(delta)
 	Daynight.tick(hud)
 	Weather.tick(hud)
 	Weather.mud_tick(delta, hud)
@@ -782,7 +785,7 @@ func tick(delta: float) -> void:
 			ieds.erase(d)
 	# Small steady income for EACH team so losing a harvester is never a dead end (team-neutral, #30 rule 3).
 	for team in 2:
-		_trickle[team] += delta * 2.0
+		_trickle[team] += delta * 2.0 * Fatigue.factor(team)
 		if _trickle[team] >= 1.0:
 			money[team] += int(_trickle[team])
 			_trickle[team] -= int(_trickle[team])
