@@ -438,7 +438,7 @@ func in_reach(t) -> bool:
 
 ## Sight, extended on raised ground (any level above 0).
 func sight_now() -> float:
-	var s := sight * (G.SENSOR_DEPLOY_SIGHT if deployed else 1.0) * G.Daynight.sight_mult(kind)  # #81 night
+	var s := sight * (G.SENSOR_DEPLOY_SIGHT if deployed else 1.0) * G.Daynight.sight_mult(kind) * G.Weather.sight_mult(kind)  # #81 night, weather
 	return s * G.HIGH_GROUND_SIGHT if G.level_at(position) > 0 else s
 
 ## Change #13: a deployed sensor stands still and sees farther. Moving orders are refused while deployed.
@@ -570,6 +570,8 @@ func _scout_think() -> void:
 ## within BOMB_TRIGGER of it. A player walk order clears `target`, so the bomber then just walks.
 ## Note: _begin() clears `target`, so the target is set AFTER calling it.
 func _bomber_think() -> void:
+	if G.Weather.bombers_grounded():   # #81 weather: rain and storm keep bombers on the ground
+		return
 	if is_instance_valid(target) and target.alive:
 		if target.edge_dist(position) <= G.BOMB_TRIGGER:
 			die()

@@ -1786,6 +1786,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "daynight":
 		_daynight_test()
 		return
+	if test_mode == "weather":
+		_weather_test()
+		return
 	if test_mode == "reactive":
 		_reactive_test()
 		return
@@ -3578,6 +3581,79 @@ func _daynight_test() -> void:
 	ok = ok and same
 	print("DAYNIGHT %s trooper_day=%.2f night=%.2f ratio=%.2f sensor_ratio=%.2f dusk=%.2f feature_off_exact=%s enemy_same=%s" % [
 		"PASS" if ok else "FAIL", day_t, night_t, ratio_t, ratio_s, dusk_t, off_ok, same])
+	get_tree().quit()
+
+
+## Job change #81 step 2 SHARDFALL_TEST=weather: sight multipliers per state (ground, air, sensor unchanged),
+## bombers grounded in rain, same rule for the enemy, feature switch gives exact old sight, the weather
+## sequence is the same for the same seed, and a forecast fires 20-40 s before each change.
+func _weather_test() -> void:
+	for u in G.units:
+		if u.team == G.PLAYER or u.team == G.ENEMY:
+			u.cmd_stop()
+	var t = spawn_unit("trooper", G.PLAYER, Vector3(22.0, 0.0, 170.0))
+	var a = spawn_unit("airscout", G.PLAYER, Vector3(26.0, 0.0, 170.0))
+	var s = spawn_unit("sensor", G.PLAYER, Vector3(30.0, 0.0, 170.0))
+	var e = spawn_unit("trooper", G.ENEMY, Vector3(60.0, 0.0, 170.0))
+	G.time = 0.0
+	var W = G.Weather
+	W.state = W.CLEAR
+	var day_t: float = t.sight_now()
+	var day_a: float = a.sight_now()
+	var day_s: float = s.sight_now()
+	W.state = W.RAIN
+	var rain_t: float = t.sight_now() / day_t
+	var rain_bomb: bool = W.bombers_grounded()
+	W.state = W.HEAVY_FOG
+	var fog_t: float = t.sight_now() / day_t
+	var fog_a: float = a.sight_now() / day_a
+	var fog_s: float = s.sight_now() / day_s
+	var fog_same: bool = absf(e.sight_now() / t.sight_now() - 1.0) < 0.001
+	W.state = W.CLEAR
+	var clear_bomb: bool = not W.bombers_grounded()
+	G.Features.FORCED_OFF = PackedStringArray(["weather"])
+	W.state = W.HEAVY_FOG
+	var off_ok: bool = absf(t.sight_now() - day_t) < 0.001 and absf(a.sight_now() - day_a) < 0.001
+	G.Features.FORCED_OFF = PackedStringArray()
+	W.state = W.CLEAR
+	# Determinism and forecast timing over 25 game minutes, one seed.
+	W.reset(5)
+	var seq1 := []
+	var lead_ok := true
+	var fired := 0
+	var last_fc := 0
+	var t_sim := 0.0
+	while t_sim < 1500.0:
+		G.time = t_sim
+		W.tick(null)
+		if W.forecasts != last_fc:
+			last_fc = W.forecasts
+			fired += 1
+			if W.last_lead < 19.5 or W.last_lead > 40.5:
+				lead_ok = false
+		if seq1.is_empty() or seq1[seq1.size() - 1] != W.state:
+			seq1.append(W.state)
+		t_sim += 0.5
+	G.time = 0.0
+	W.reset(5)
+	var seq2 := []
+	t_sim = 0.0
+	while t_sim < 1500.0:
+		G.time = t_sim
+		W.tick(null)
+		if seq2.is_empty() or seq2[seq2.size() - 1] != W.state:
+			seq2.append(W.state)
+		t_sim += 0.5
+	var same_seed: bool = seq1 == seq2
+	var changes := seq1.size() - 1
+	G.time = 0.0
+	W.state = W.CLEAR
+	W.reset(-1)
+	var ok: bool = absf(rain_t - 0.85) < 0.01 and absf(fog_t - 0.4) < 0.01 and absf(fog_a - 0.2) < 0.01 \
+		and absf(fog_s - 1.0) < 0.001 and fog_same and rain_bomb and clear_bomb and off_ok \
+		and same_seed and changes >= 3 and fired >= 3 and lead_ok
+	print("WEATHER %s rain_ground=%.2f fog_ground=%.2f fog_air=%.2f fog_sensor=%.2f enemy_same=%s bombers_rain=%s bombers_clear=%s feature_off_exact=%s same_seed=%s changes=%d forecasts=%d lead_ok=%s" % [
+		"PASS" if ok else "FAIL", rain_t, fog_t, fog_a, fog_s, fog_same, rain_bomb, clear_bomb, off_ok, same_seed, changes, fired, lead_ok])
 	get_tree().quit()
 
 
