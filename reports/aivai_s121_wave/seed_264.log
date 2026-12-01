@@ -1,0 +1,23 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+SYMMETRY open_mismatch=0 level_mismatch=0 crystal_mismatch=10
+[ai-wave] team=1 n=1 t=121 group=9 general=
+[ai-wave] team=0 n=1 t=121 group=8 general=
+[ai-wave] team=1 n=2 t=215 group=12 general=
+[ai-wave] team=0 n=2 t=215 group=13 general=
+[ai-wave] team=1 n=3 t=303 group=12 general=
+[ai-wave] team=0 n=3 t=303 group=16 general=
+[harvest-stall] team 1 to_field at (135,72) dock_open=true, re-routing
+[harvest-stall] team 0 to_ref at (42,102) dock_open=true, re-routing
+[ai-wave] team=0 n=4 t=425 group=8 general=
+[ai-wave] team=0 n=5 t=501 group=17 general=
+[harvest-stall] team 0 to_field at (60,100) dock_open=true, re-routing
+[ai-wave] team=0 n=6 t=571 group=15 general=
+[ai] road ordered cells=15
+[ai] road ordered cells=2
+[ai] road ordered cells=1
+[ai-wave] team=0 n=7 t=635 group=16 general=
+[ai-wave] team=0 n=8 t=693 group=14 general=
+AIVAI RESULT A10-none_B10-none_s264 winner=A game_s=702 lost=[50, 55]
+WARNING: 2 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)

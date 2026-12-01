@@ -438,7 +438,7 @@ func in_reach(t) -> bool:
 
 ## Sight, extended on raised ground (any level above 0).
 func sight_now() -> float:
-	var s := sight * (G.SENSOR_DEPLOY_SIGHT if deployed else 1.0)
+	var s := sight * (G.SENSOR_DEPLOY_SIGHT if deployed else 1.0) * G.Daynight.sight_mult(kind)  # #81 night
 	return s * G.HIGH_GROUND_SIGHT if G.level_at(position) > 0 else s
 
 ## Change #13: a deployed sensor stands still and sees farther. Moving orders are refused while deployed.

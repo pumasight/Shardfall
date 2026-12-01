@@ -42,6 +42,7 @@ const REGISTRY := {
 	"guard": {"name": "Guard orders (#83)", "kinds": []},
 	"autorepair": {"name": "Auto-repair (#77)", "kinds": []},
 	"repeat": {"name": "Repeat production (#84)", "kinds": []},
+	"daynight": {"name": "Day and night sight (#81)", "kinds": []},
 }
 
 ## Where the files live. Tests point this at a scratch folder.

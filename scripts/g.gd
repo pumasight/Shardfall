@@ -176,6 +176,7 @@ const SquadScript = preload("res://scripts/squad.gd")
 const Features = preload("res://scripts/features.gd")
 const Unknowns = preload("res://scripts/unknowns.gd")
 const Truce = preload("res://scripts/truce.gd")
+const Daynight = preload("res://scripts/daynight.gd")
 const Breakthrough = preload("res://scripts/breakthrough.gd")
 const Info = preload("res://scripts/info.gd")
 const Bunkers = preload("res://scripts/bunkers.gd")
@@ -748,6 +749,7 @@ func tick(delta: float) -> void:
 	time += delta
 	Unknowns.tick(delta)
 	Truce.tick(delta)
+	Daynight.tick(hud)
 	Breakthrough.tick(delta)
 	if not road_jobs.is_empty():
 		RoadBuild.tick(delta)

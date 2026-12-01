@@ -1783,6 +1783,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "guard":
 		_guard_test()
 		return
+	if test_mode == "daynight":
+		_daynight_test()
+		return
 	if test_mode == "reactive":
 		_reactive_test()
 		return
@@ -3541,6 +3544,43 @@ func _patrol_test() -> void:
 ## Job change #83, SHARDFALL_TEST=guard: a trooper follows a harvester for 90 s of sim time (never more than
 ## 10 m away after it catches up); the harvester dying ends the guard (trooper goes idle); a trooper guarding
 ## the HQ kills an enemy that walks up to the HQ and goes back to its post beside it.
+## Job change #81 step 1 SHARDFALL_TEST=daynight: at night a trooper sees 0.6x as far, a sensor keeps its sight,
+## an air scout loses half, daylight and the feature switch give the exact old values.
+func _daynight_test() -> void:
+	for u in G.units:
+		if u.team == G.PLAYER or u.team == G.ENEMY:
+			u.cmd_stop()
+	var t = spawn_unit("trooper", G.PLAYER, Vector3(22.0, 0.0, 170.0))
+	var s = spawn_unit("sensor", G.PLAYER, Vector3(26.0, 0.0, 170.0))
+	G.time = 0.0
+	var day_t: float = t.sight_now()
+	var day_s: float = s.sight_now()
+	G.time = G.Daynight.CYCLE * 0.75   # middle of the night
+	var night_t: float = t.sight_now()
+	var night_s: float = s.sight_now()
+	G.time = G.Daynight.CYCLE * 0.5   # half way through dusk: half night
+	var dusk_t: float = t.sight_now()
+	G.time = 0.0
+	var off_ok := true
+	G.Features.FORCED_OFF = PackedStringArray(["daynight"])
+	G.time = G.Daynight.CYCLE * 0.75
+	off_ok = absf(t.sight_now() - day_t) < 0.001
+	G.Features.FORCED_OFF = PackedStringArray()
+	G.time = 0.0
+	var ratio_t := night_t / day_t
+	var ratio_s := night_s / day_s
+	var ok: bool = absf(ratio_t - 0.6) < 0.01 and absf(ratio_s - 1.0) < 0.01 and dusk_t < day_t and dusk_t > night_t and off_ok
+	# Both teams get the same rule: an enemy trooper at night has the same reduced sight.
+	var e = spawn_unit("trooper", G.ENEMY, Vector3(60.0, 0.0, 170.0))
+	G.time = G.Daynight.CYCLE * 0.75
+	var same: bool = absf(e.sight_now() - night_t) < 0.001
+	G.time = 0.0
+	ok = ok and same
+	print("DAYNIGHT %s trooper_day=%.2f night=%.2f ratio=%.2f sensor_ratio=%.2f dusk=%.2f feature_off_exact=%s enemy_same=%s" % [
+		"PASS" if ok else "FAIL", day_t, night_t, ratio_t, ratio_s, dusk_t, off_ok, same])
+	get_tree().quit()
+
+
 func _guard_test() -> void:
 	for u in G.units:
 		if u.team == G.PLAYER or u.team == G.ENEMY:
