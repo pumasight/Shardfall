@@ -207,7 +207,7 @@ static func _strike(t: Dictionary) -> void:
 		t["warn"] = G.time + WARN_TIME
 		G.sfx.play("boom", best.position, -14.0)
 		for i in 3:
-			G.fx.puff(best.position + Vector3(randf_range(-1, 1), 0.5, randf_range(-1, 1)), 1.6, Color(0.05, 0.05, 0.05, 0.7), WARN_TIME)
+			G.fx.puff(best.position + Vector3(G.vis_rng.randf_range(-1, 1), 0.5, G.vis_rng.randf_range(-1, 1)), 1.6, Color(0.05, 0.05, 0.05, 0.7), WARN_TIME)
 		if best.team == G.PLAYER and G.hud != null:
 			G.hud.alert("The trees rustle... get out!", Color(1.0, 0.7, 0.3))
 

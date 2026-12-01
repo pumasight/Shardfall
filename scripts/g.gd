@@ -18,6 +18,13 @@ var FAIR_AI := OS.get_environment("SHARDFALL_AIVAI_FAIR_AI") == "1"
 var FAIR_UNITS := OS.get_environment("SHARDFALL_AIVAI_FAIR_UNITS") == "1"
 # Lab only: the AI-vs-AI test mirrors team A's buildings, so their dock/exit sides mirror too (building.gd).
 var LAB_MIRROR := OS.get_environment("SHARDFALL_TEST") == "aivai"
+# Visual-only random draws (puffs, shake, sounds, wreck smoke) use this RNG, so they never
+# shift the seeded gameplay stream (global randf). Same seed then gives the same game.
+var vis_rng := _new_vis_rng()
+static func _new_vis_rng() -> RandomNumberGenerator:
+	var r := RandomNumberGenerator.new()
+	r.randomize()
+	return r
 const TEAM_COLORS_NORMAL := [Color(0.22, 0.5, 1.0), Color(0.95, 0.24, 0.16)]
 # Colourblind palette (#63): blue vs orange stays distinct for red-green colour blindness.
 const TEAM_COLORS_CB := [Color(0.1, 0.45, 0.95), Color(1.0, 0.65, 0.05)]

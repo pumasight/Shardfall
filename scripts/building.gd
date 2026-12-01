@@ -142,7 +142,7 @@ func _process(delta: float) -> void:
 		smoke_t -= delta
 		if smoke_t <= 0.0:
 			smoke_t = 0.35 if hp > max_hp * 0.25 else 0.15
-			var off := Vector3(randf_range(-1.5, 1.5), 3.0, randf_range(-1.5, 1.5))
+			var off := Vector3(G.vis_rng.randf_range(-1.5, 1.5), 3.0, G.vis_rng.randf_range(-1.5, 1.5))
 			G.fx.puff(position + off, 0.7, Color(0.12, 0.12, 0.12, 0.6), 1.8)
 	if stats.has("popup"):
 		_popup(delta)
@@ -231,7 +231,7 @@ func _on_die() -> void:
 	G.buildings.erase(self)
 	if visible:
 		for i in 3:
-			var off := Vector3(randf_range(-radius, radius) * 0.6, 1.5, randf_range(-radius, radius) * 0.6)
+			var off := Vector3(G.vis_rng.randf_range(-radius, radius) * 0.6, 1.5, G.vis_rng.randf_range(-radius, radius) * 0.6)
 			G.fx.explosion(position + off, 1.6, true)
 		G.fx.scorch(position, radius * 1.2)
 	if G.hud != null:

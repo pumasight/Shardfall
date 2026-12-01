@@ -50,7 +50,7 @@ func _make(dur: float, decay: float, lp: float, f0: float, f1: float, gain: floa
 		var env := exp(-t * decay)
 		if swell:
 			env = sin(PI * t / dur) * 0.9
-		y += lp * (randf_range(-1.0, 1.0) - y)
+		y += lp * (G.vis_rng.randf_range(-1.0, 1.0) - y)
 		var s := y * 2.2
 		if f0 > 0.0:
 			var f := lerpf(f0, f1, t / dur)
@@ -113,6 +113,6 @@ func play(name: String, pos = null, vol_db: float = 0.0) -> void:
 	_next = (_next + 1) % VOICES
 	p.stream = _streams[name]
 	p.volume_db = db
-	p.pitch_scale = randf_range(0.88, 1.12)
+	p.pitch_scale = G.vis_rng.randf_range(0.88, 1.12)
 	p.play()
 	last_played = name

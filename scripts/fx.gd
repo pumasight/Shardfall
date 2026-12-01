@@ -82,7 +82,7 @@ func fire(weapon: String, from: Vector3, target, dmg: float, shooter) -> void:
 	if target == null or not is_instance_valid(target) or not target.alive:
 		return
 	var team: int = shooter.team if is_instance_valid(shooter) else -1
-	var aim: Vector3 = target.center() + Vector3(randf_range(-0.3, 0.3), randf_range(-0.2, 0.2), randf_range(-0.3, 0.3))
+	var aim: Vector3 = target.center() + Vector3(G.vis_rng.randf_range(-0.3, 0.3), G.vis_rng.randf_range(-0.2, 0.2), G.vis_rng.randf_range(-0.3, 0.3))
 	match weapon:
 		"bullet", "sniper":
 			_flash(from, 0.35)
@@ -98,7 +98,7 @@ func fire(weapon: String, from: Vector3, target, dmg: float, shooter) -> void:
 			_flash(from, 0.8)
 			G.sfx.play("mortar", from, -4.0)
 			puff(from, 0.7, Color(0.6, 0.6, 0.6, 0.5), 0.8)
-			var land: Vector3 = target.position + Vector3(randf_range(-1.5, 1.5), 0.0, randf_range(-1.5, 1.5))
+			var land: Vector3 = target.position + Vector3(G.vis_rng.randf_range(-1.5, 1.5), 0.0, G.vis_rng.randf_range(-1.5, 1.5))
 			_projectile(from, target, land, 0.0, dmg, weapon, shooter, team, false)
 		"rocket":
 			_flash(from, 0.5)
@@ -160,7 +160,7 @@ func puff(pos: Vector3, size: float, col: Color, life: float) -> void:
 	var mi := _mesh(_sphere, pos, m, size)
 	var tw := create_tween().set_parallel(true)
 	tw.tween_property(mi, "scale", Vector3.ONE * size * 2.6, life)
-	tw.tween_property(mi, "position", pos + Vector3(randf_range(-0.5, 0.5), 1.6, randf_range(-0.5, 0.5)), life)
+	tw.tween_property(mi, "position", pos + Vector3(G.vis_rng.randf_range(-0.5, 0.5), 1.6, G.vis_rng.randf_range(-0.5, 0.5)), life)
 	tw.tween_property(m, "albedo_color:a", 0.0, life)
 	tw.chain().tween_callback(mi.queue_free)
 
@@ -174,8 +174,8 @@ func explosion(pos: Vector3, s: float, big: bool) -> void:
 	tw.chain().tween_callback(mi.queue_free)
 	_light(pos + Vector3.UP, Color(1.0, 0.6, 0.25), 6.0 * s, 6.0 + 6.0 * s, 0.5)
 	for i in int(2 + 3 * s):
-		var off := Vector3(randf_range(-1, 1), randf_range(0, 1), randf_range(-1, 1)) * s
-		puff(pos + off, 0.6 * s, Color(0.2, 0.19, 0.18, 0.7), 1.2 + randf())
+		var off := Vector3(G.vis_rng.randf_range(-1, 1), G.vis_rng.randf_range(0, 1), G.vis_rng.randf_range(-1, 1)) * s
+		puff(pos + off, 0.6 * s, Color(0.2, 0.19, 0.18, 0.7), 1.2 + G.vis_rng.randf())
 	G.sfx.play("boom" if big else "thud", pos, 0.0 if big else -5.0)
 	if big:
 		_debris(pos, s)
@@ -221,7 +221,7 @@ func scorch(pos: Vector3, r: float) -> void:
 
 func sparkle(pos: Vector3) -> void:
 	var m := _fade_mat(Color(0.4, 1.0, 0.9, 0.9), 3.0)
-	var start := pos + Vector3(randf_range(-0.6, 0.6), 0.8, randf_range(-0.6, 0.6))
+	var start := pos + Vector3(G.vis_rng.randf_range(-0.6, 0.6), 0.8, G.vis_rng.randf_range(-0.6, 0.6))
 	var mi := _mesh(_box, start, m, 0.18)
 	var tw := create_tween().set_parallel(true)
 	tw.tween_property(mi, "position", start + Vector3(0, 1.5, 0), 0.5)
@@ -231,10 +231,10 @@ func sparkle(pos: Vector3) -> void:
 
 func repair_spark(pos: Vector3) -> void:
 	var m := _fade_mat(Color(1.0, 0.85, 0.3, 0.95), 4.0)
-	var start := pos + Vector3(randf_range(-0.8, 0.8), randf_range(0.0, 0.6), randf_range(-0.8, 0.8))
+	var start := pos + Vector3(G.vis_rng.randf_range(-0.8, 0.8), G.vis_rng.randf_range(0.0, 0.6), G.vis_rng.randf_range(-0.8, 0.8))
 	var mi := _mesh(_box, start, m, 0.12)
 	var tw := create_tween().set_parallel(true)
-	tw.tween_property(mi, "position", start + Vector3(randf_range(-0.6, 0.6), 0.8, randf_range(-0.6, 0.6)), 0.35)
+	tw.tween_property(mi, "position", start + Vector3(G.vis_rng.randf_range(-0.6, 0.6), 0.8, G.vis_rng.randf_range(-0.6, 0.6)), 0.35)
 	tw.tween_property(m, "albedo_color:a", 0.0, 0.35)
 	tw.chain().tween_callback(mi.queue_free)
 

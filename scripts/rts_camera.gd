@@ -70,8 +70,8 @@ func _apply() -> void:
 	rotation = Vector3(0.0, yaw, 0.0)
 	cam.position = Vector3(0.0, sin(pitch) * dist, cos(pitch) * dist)
 	cam.rotation = Vector3(-pitch, 0.0, 0.0)
-	cam.h_offset = randf_range(-1.0, 1.0) * shake * 0.6
-	cam.v_offset = randf_range(-1.0, 1.0) * shake * 0.6
+	cam.h_offset = G.vis_rng.randf_range(-1.0, 1.0) * shake * 0.6
+	cam.v_offset = G.vis_rng.randf_range(-1.0, 1.0) * shake * 0.6
 
 
 func _unhandled_input(ev) -> void:
