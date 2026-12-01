@@ -76,6 +76,10 @@ var shot_taken := false
 
 
 func _ready() -> void:
+	# Seed BEFORE any map or base is built: _make_bases spawns units with randf offsets.
+	# Test runs with SHARDFALL_SEED set use one fixed global RNG seed, so the same seed repeats the same game.
+	if OS.get_environment("SHARDFALL_TEST") != "" and OS.get_environment("SHARDFALL_SEED") != "":
+		seed(int(OS.get_environment("SHARDFALL_SEED")))
 	G.reset()
 	get_window().content_scale_factor = G.Features.ui_scale()   # #63 UI size setting
 	G.TEAM_COLORS = G.TEAM_COLORS_CB if G.Features.colourblind() else G.TEAM_COLORS_NORMAL   # #63 palette
@@ -117,9 +121,6 @@ func _ready() -> void:
 	cam.position = Vector3(PLAYER_BASE.x + 14.0, 0.0, PLAYER_BASE.y - 12.0)
 	_update_fog()
 	test_mode = OS.get_environment("SHARDFALL_TEST")
-	# Test runs with SHARDFALL_SEED set use one fixed global RNG seed, so the same seed repeats the same game.
-	if test_mode != "" and OS.get_environment("SHARDFALL_SEED") != "":
-		seed(int(OS.get_environment("SHARDFALL_SEED")))
 	if test_mode == "aivai":
 		# AI-vs-AI lab (#32): a brain for the player's team too.
 		aivai = preload("res://scripts/aivai.gd").new(self)
