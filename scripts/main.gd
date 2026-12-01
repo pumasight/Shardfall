@@ -2,6 +2,7 @@ extends Node3D
 ## Builds the level, handles the player's mouse and keyboard, fog of war, and win/lose.
 
 const UnitScript = preload("res://scripts/unit.gd")
+const GroupTools = preload("res://scripts/group_tools.gd")
 const BuildingScript = preload("res://scripts/building.gd")
 const CrystalScript = preload("res://scripts/crystal.gd")
 const Forest = preload("res://scripts/forest.gd")
@@ -25,7 +26,8 @@ var aivai = null  # AI-vs-AI lab runner (SHARDFALL_TEST=aivai)
 var ai_player = null  # AI-vs-AI lab only (SHARDFALL_TEST=aivai): a brain for the player's team
 var selected: Array = []
 var _wp_hint_shown := false  # Job change #71: the "Shift + right-click adds a waypoint" hint is shown once
-var groups := {}
+var groups := {}            # control groups: number -> Array of units (Job change #72, rules in group_tools.gd)
+var group_flags := true     # C toggles the group number flags over units (Job change #72)
 var obstacle_cells: Array = []
 var forest_info := {}  # result of Forest.generate when SHARDFALL_MAP=forest
 var mode := ""
@@ -1284,11 +1286,13 @@ func _key(ev) -> void:
 		hud.toggle_objective()
 	elif k == KEY_F4:
 		hud.toggle_features_panel()
+	elif k == KEY_C:
+		group_flags = not group_flags
+		hud.message("Group flags %s" % ("on" if group_flags else "off"))
 	elif k >= KEY_1 and k <= KEY_9:
 		var n := k - KEY_1 + 1
-		if ev.ctrl_pressed:
-			groups[n] = _sel_units()
-			hud.message("Group %d set" % n)
+		if ev.ctrl_pressed or ev.shift_pressed:   # Ctrl: replace the group, Shift: add to it
+			hud.message(GroupTools.assign(groups, n, _sel_units(), ev.shift_pressed and not ev.ctrl_pressed))
 		elif groups.has(n):
 			_clear_sel()
 			for u in groups[n]:
@@ -1649,6 +1653,9 @@ func _test_tick(delta: float) -> void:
 		return
 	if test_mode == "waypoints71":
 		_waypoint71_test()
+		return
+	if test_mode == "groups":
+		_groups_test()
 		return
 	if test_mode == "reactive":
 		_reactive_test()
@@ -3135,6 +3142,34 @@ func _waypoint71_test() -> void:
 	var still_moving: bool = t.order == "move" or t.order == "amove"
 	var ok: bool = before == 3 and queued_before == 2 and after == 1 and t.waypoints.is_empty() and still_moving and t.squad == squad_before
 	print("WAYPOINTS71 %s points_before=%d points_after=%d queued_before=%d order=%s" % ["PASS" if ok else "FAIL", before, after, queued_before, t.order])
+	get_tree().quit()
+
+
+## SHARDFALL_TEST=groups (job change #72): a unit is in one group at a time, Shift adds, a dead unit leaves its
+## group, the task text follows the leader's order, and the feature switch is on.
+func _groups_test() -> void:
+	for u in G.units:
+		if u.team == G.PLAYER:
+			u.cmd_stop()
+	groups.clear()
+	var ts: Array = []
+	for i in 3:
+		ts.append(spawn_unit("trooper", G.PLAYER, Vector3(18.0 + 2.0 * i, 0.0, 153.0)))
+	var r1: String = GroupTools.assign(groups, 1, ts, false)
+	var set_ok: bool = groups.has(1) and groups[1].size() == 3 and r1 == "Group 1 set (3 units)"
+	GroupTools.assign(groups, 2, [ts[0]], false)          # moves unit 0 out of group 1
+	var moved_ok: bool = groups[1].size() == 2 and groups[2].size() == 1 and not groups[1].has(ts[0])
+	GroupTools.assign(groups, 2, [ts[1]], true)           # Shift: add unit 1 to group 2
+	var add_ok: bool = groups[2].size() == 2 and groups[1].size() == 1
+	ts[1].cmd_move(Vector3(40.0, 0.0, 153.0))
+	var label_ok: bool = GroupTools.label([ts[1]]).begins_with("moving")
+	var mixed_ok: bool = GroupTools.label(groups[2]) == "mixed orders"
+	var feature_ok: bool = G.Features.on("groups_ui")
+	ts[2].take_damage(9999.0, "", null)                   # dead unit drops out, its group empties
+	GroupTools.prune(groups)
+	var dead_ok: bool = not groups.get(1, []).has(ts[2]) and not groups.has(1)
+	var ok: bool = set_ok and moved_ok and add_ok and label_ok and mixed_ok and feature_ok and dead_ok
+	print("GROUPS72 %s set=%s moved=%s add=%s label=%s mixed=%s feature=%s dead=%s" % ["PASS" if ok else "FAIL", set_ok, moved_ok, add_ok, label_ok, mixed_ok, feature_ok, dead_ok])
 	get_tree().quit()
 
 

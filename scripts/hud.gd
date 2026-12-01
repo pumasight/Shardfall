@@ -19,6 +19,7 @@ O  autopilot on/off      Enter  take or hand back selected squad   Esc  cancel a
 F, then left-click ....... attack-move (fight anything on the way)
 X ........................ stop
 Ctrl+1-9 / 1-9 ........... set / select a group
+Shift+1-9 ................. add selection to a group (C: group flags on/off)
 WASD, arrows, edges ...... scroll     Q / E  rotate     Wheel  zoom
 I  info box on hover (toggle)      Z  plant a hidden IED
 Middle-drag .............. pan        H  base     Tab  selection  G  hold ground

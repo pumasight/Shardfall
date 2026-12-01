@@ -1,4 +1,5 @@
 extends Control
+const GroupTools = preload("res://scripts/group_tools.gd")
 ## Screen-space drawing: health bars, build progress, harvester cargo, rally lines, drag box, mode hints.
 
 var main
@@ -12,6 +13,7 @@ func _draw() -> void:
 	if main == null or main.cam == null:
 		return
 	var cam: Camera3D = main.cam.cam
+	_draw_groups(cam)
 	for e in G.units + G.buildings:
 		if not is_instance_valid(e) or not e.alive or not e.visible:
 			continue
@@ -86,3 +88,31 @@ func _draw() -> void:
 		draw_string(font, mp + Vector2(18, -6), "ATTACK-MOVE", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1.0, 0.4, 0.3))
 	elif main.mode == "place":
 		draw_string(font, mp + Vector2(18, -6), "Click to place   (Shift: place more, right-click: cancel)", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)
+
+
+## Control groups (Job change #72): a numbered flag over each grouped unit (C toggles), and a bar listing
+## each group with its unit count and task text. Switch "groups_ui" turns both off; the groups still work.
+func _draw_groups(cam: Camera3D) -> void:
+	if not main.group_flags or not G.Features.on("groups_ui"):
+		return
+	var font := ThemeDB.fallback_font
+	var bar := 0
+	for n in range(1, 10):
+		if not main.groups.has(n):
+			continue
+		var alive: Array = main.groups[n].filter(func(u): return is_instance_valid(u) and u.alive)
+		if alive.is_empty():
+			continue
+		var col := Color.from_hsv(float(n - 1) / 9.0, 0.55, 1.0)
+		for u in alive:
+			if not u.visible:
+				continue
+			var wp: Vector3 = u.position + Vector3(0.0, u.height + 1.6, 0.0)
+			if cam.is_position_behind(wp):
+				continue
+			var sp := cam.unproject_position(wp)
+			draw_rect(Rect2(sp.x - 9.0, sp.y - 9.0, 18.0, 16.0), Color(0, 0, 0, 0.6))
+			draw_string(font, Vector2(sp.x - 7.0, sp.y + 4.0), str(n), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, col)
+		var line := "[%d] %d unit%s: %s" % [n, alive.size(), "" if alive.size() == 1 else "s", GroupTools.label(alive)]
+		draw_string(font, Vector2(14.0, size.y - 60.0 - 22.0 * bar), line, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, col)
+		bar += 1
