@@ -70,6 +70,7 @@ var hwatch_pi := 0
 # Survival (change #10): a hurt unit with no attack order pulls back to base.
 var squad = null             # squad.gd object this unit belongs to (Job change #35), null if none
 var hold_ground := false     # G key: never retreat
+var phantom_stop := 0.0      # Job change #81 step 6: a night false alarm freezes the unit for a few seconds
 var garrison := false        # Change #57 step 3b: fixed hill guard; AI waves and squads never move it
 var retreating := false      # true while a retreat leg is active (a player order clears it)
 var last_order_t := -999.0   # game time of the last player order via G.issue (Job change #74 idle rules)
@@ -136,6 +137,9 @@ func _physics_process(delta: float) -> void:
 	if not alive or G.game_over:
 		return
 	if riding != null:   # aboard a ferry: the raft moves us
+		return
+	if phantom_stop > 0.0:   # frozen by a phantom sound: order is kept, then resumes
+		phantom_stop -= delta
 		return
 	cooldown -= delta
 	# Change #44: a sniper that moved this frame must stand still for a second before it fires.
