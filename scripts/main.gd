@@ -28,6 +28,8 @@ var groups := {}
 var obstacle_cells: Array = []
 var forest_info := {}  # result of Forest.generate when SHARDFALL_MAP=forest
 var mode := ""
+var last_order_note := ""  # Job change #70: "ok" or "unreachable" for the last ground move (test hook)
+var _last_input_ms := 0    # Job change #70: last input time, for the stuck-Shift guard (UI only)
 var place_kind := ""
 var place_c0 := Vector2i.ZERO
 var place_ok := false
@@ -1114,6 +1116,8 @@ func pick(sp: Vector2):
 
 
 func _unhandled_input(ev) -> void:
+	if ev is InputEventMouseButton or ev is InputEventKey:
+		_last_input_ms = Time.get_ticks_msec()
 	if G.game_over:
 		if ev is InputEventKey and ev.pressed and ev.keycode == KEY_R:
 			get_tree().reload_current_scene()
@@ -1162,10 +1166,11 @@ func _unhandled_input(ev) -> void:
 					_click_select(ev.position, ev.shift_pressed, press_double)
 				dragging = false
 		elif ev.button_index == MOUSE_BUTTON_RIGHT and ev.pressed:
+			# Job change #70: right-click ends the mode AND still gives the order, so the click is never lost.
 			if mode != "":
 				_cancel_mode()
-			else:
-				_right_click(ev.position)
+				hud.message("Mode cancelled", Color(0.8, 0.8, 0.8))
+			_right_click(ev.position)
 	elif ev is InputEventMouseMotion:
 		if mouse_down and ev.position.distance_to(drag_start) > 8.0:
 			dragging = true
@@ -1384,8 +1389,43 @@ func _right_click(sp: Vector2) -> void:
 		else:
 			movers.append(u)
 	if not movers.is_empty():
-		G.issue(G.PLAYER, {"type": "move", "units": movers, "pos": gp, "append": Input.is_key_pressed(KEY_SHIFT)})
+		# Job change #70: a destination with no ground route still gets the move (units stop at the
+		# nearest reachable point), but the player is told and sees a red marker, not a silent no-op.
+		var reachable := G.has_route(movers[0].position, gp)
+		last_order_note = "ok" if reachable else "unreachable"
+		if not reachable:
+			hud.message("Can't reach that spot: moving to the nearest reachable point", Color(1.0, 0.6, 0.4))
+		G.issue(G.PLAYER, {"type": "move", "units": movers, "pos": gp, "append": _shift_held()})
+		G.fx.marker(gp, Color(0.4, 1.0, 0.5) if reachable else Color(1.0, 0.25, 0.2))
+		return
 	G.fx.marker(gp, Color(0.4, 1.0, 0.5))
+
+
+## Job change #70: Shift counts as held only if there was recent input. A stuck Shift
+## (missed key-up) must not turn every click into a queued waypoint.
+func _shift_held() -> bool:
+	return Input.is_key_pressed(KEY_SHIFT) and Time.get_ticks_msec() - _last_input_ms < 10000
+
+
+const MODE_BANNERS := {
+	"place": "BUILD: click to place, right-click cancels",
+	"squad_attack": "ATTACK SQUAD: click the target (Shift keeps the mode)",
+	"squad_defend": "DEFEND: click the building or area to guard",
+	"road_a": "ROAD MODE: click the first point. Esc/right-click cancels",
+	"road_b": "ROAD MODE: click the second point. Esc/right-click cancels",
+	"ied": "MINE: click where to plant it",
+	"amove": "ATTACK-MOVE: click the ground (Shift queues)",
+}
+
+
+## Job change #70: a visible banner while a click-mode is active.
+func mode_banner() -> String:
+	if mode == "":
+		return ""
+	var t: String = MODE_BANNERS.get(mode, "MODE: " + mode)
+	if _shift_held():
+		t += "  [Shift: queue]"
+	return "[ %s ]   " % t
 
 
 func order_move_to(p: Vector3) -> void:
@@ -1395,6 +1435,10 @@ func order_move_to(p: Vector3) -> void:
 
 
 func selection_text() -> String:
+	return mode_banner() + _selection_base_text()
+
+
+func _selection_base_text() -> String:
 	selected = selected.filter(func(e): return is_instance_valid(e) and e.alive)
 	if selected.is_empty():
 		return "Drag to select units.  Right-click to move or attack.  F1 = help"
@@ -1664,6 +1708,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "sensor":
 		_sensor_test()
 		return
+	if test_mode == "orderfeedback":
+		_orderfeedback_test()
+		return
 	if test_mode == "popup":
 		_popup_test()
 		return
@@ -1901,6 +1948,71 @@ func _sensor_test() -> void:
 ## away is inside its minimum range (in_reach false). A deployed sensor spots the far trooper, so the mortar must hit it.
 ## SHARDFALL_TEST=popup: a player popup turret is hidden and untargetable; an enemy trooper outside its range
 ## changes nothing; inside the range it pops up, becomes targetable and shoots; after the enemy is gone it retracts.
+## Job change #70: right-click in a click-mode cancels it AND orders; unreachable = message + red marker.
+func _orderfeedback_test() -> void:
+	if not _scn.is_empty():
+		return
+	_scn = {"done": true}
+	var u = null
+	for x in G.units:
+		if x.team == G.PLAYER and x.alive and x.kind != "harvester":
+			u = x
+			break
+	if u == null:
+		print("ORDERFEEDBACK FAIL no player unit")
+		get_tree().quit(1)
+		return
+	selected = [u]
+	# A cell with no ground route from the unit (pocket, plateau or island), if this map has one.
+	var a0: Vector2i = G.nearest_open(G.cell_of(u.position))
+	var sealed := Vector3.INF
+	for cx in range(2, G.N - 2, 2):
+		for cy in range(2, G.N - 2, 2):
+			var c := Vector2i(cx, cy)
+			if sealed == Vector3.INF and G.is_open(c) and c != a0 and G.astar.get_id_path(a0, c).size() <= 1:
+				sealed = G.cell_center(c)
+	# No natural pocket: wall off a test cell in the search grid (restored below).
+	var walled: Array = []
+	if sealed == Vector3.INF:
+		var pc: Vector2i = G.nearest_open(G.cell_of(u.position + Vector3(20.0, 0.0, 20.0)))
+		for dx in [-1, 0, 1]:
+			for dy in [-1, 0, 1]:
+				var n := pc + Vector2i(dx, dy)
+				if n != pc and not G.astar.is_point_solid(n):
+					G.astar.set_point_solid(n, true)
+					walled.append(n)
+		sealed = G.cell_center(pc)
+	# 1) right-click while a road mode is active: mode ends and the move is still given.
+	mode = "road_a"
+	var banner_ok := mode_banner().contains("ROAD MODE")
+	u.order = ""
+	var fx_before: int = G.fx.get_child_count()
+	_click_right_at(u.position + Vector3(6.0, 0.0, 0.0))
+	var cancel_ok: bool = mode == "" and u.order == "move"
+	var marker_ok: bool = G.fx.get_child_count() > fx_before
+	# 2) a reachable ground move gives note "ok".
+	_click_right_at(u.position + Vector3(-6.0, 0.0, 0.0))
+	var ok_note: bool = last_order_note == "ok"
+	# 3) an unreachable spot gives note "unreachable" (message + red marker), and the unit still moves.
+	var unreach_ok := false
+	if sealed != Vector3.INF:
+		_click_right_at(sealed)
+		unreach_ok = last_order_note == "unreachable" and u.order == "move"
+	for n in walled:
+		G.astar.set_point_solid(n, false)
+	var ok: bool = banner_ok and cancel_ok and marker_ok and ok_note and unreach_ok
+	print("ORDERFEEDBACK %s banner=%s cancel_then_move=%s marker=%s reachable_note=%s unreachable_note=%s (walled test pocket: %d cells)" % ["PASS" if ok else "FAIL", banner_ok, cancel_ok, marker_ok, ok_note, unreach_ok, walled.size()])
+	get_tree().quit(0 if ok else 1)
+
+
+func _click_right_at(p: Vector3) -> void:
+	var ev := InputEventMouseButton.new()
+	ev.button_index = MOUSE_BUTTON_RIGHT
+	ev.pressed = true
+	ev.position = cam.cam.unproject_position(p)
+	_unhandled_input(ev)
+
+
 func _popup_test() -> void:
 	if _scn.is_empty():
 		# A quiet corner, far from every other unit, so nothing else kills the dummy enemy.
