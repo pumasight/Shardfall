@@ -5,6 +5,7 @@ const MinimapScript = preload("res://scripts/minimap.gd")
 const LevelsScript = preload("res://scripts/levels.gd")
 const OverlayScript = preload("res://scripts/overlay.gd")
 const ObjectiveScript = preload("res://scripts/objective.gd")
+const TruceBorderScript = preload("res://scripts/truce_border.gd")
 const SIDEBAR_W := 250
 
 const HELP := """CONTROLS
@@ -31,6 +32,7 @@ Barracks / Factory selected + right-click ground = rally point
 Units: right-click a button to cancel one
 
 F2 (or click the box) ..... collapse / expand the objective box
+Screen frame: green dashed = truce, red solid = war (blue / orange in the colourblind palette)
 
 GOAL: see the objective box (top centre).     F1 shows / hides this."""
 
@@ -57,6 +59,7 @@ var obj_intro_t := 7.0   # seconds the big centred intro shows at level start
 var chip: Label   # control-mode chip: STRATEGIC / AUTOPILOT / DIRECT: <squad>
 var end_panel: PanelContainer
 var end_lbl: Label
+var truce_border   # #73 truce / war frame (truce_border.gd)
 var build_btns := {}
 var unit_btns := {}
 var shown_money := 0.0
@@ -68,6 +71,10 @@ func _ready() -> void:
 	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(overlay)
+	# Truce / war frame (#73): above the game view, under the menu panels built below.
+	truce_border = TruceBorderScript.new()
+	truce_border.hud_ref = self
+	add_child(truce_border)
 
 	var side := PanelContainer.new()
 	side.anchor_left = 1.0
