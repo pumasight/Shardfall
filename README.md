@@ -61,6 +61,8 @@ SHARDFALL_TEST=roads godot --headless --path .
 SHARDFALL_TEST=unknowns SHARDFALL_MAP=forest godot --headless --path .
 # truces (random short peace, F7 breaks one; tests have none unless SHARDFALL_TRUCE=1):
 SHARDFALL_TEST=truce godot --headless --path .
+# truce no-go rules (#65: no attacks in a truce, a combat move into the enemy half breaks it):
+SHARDFALL_TEST=trucerules godot --headless --path .
 SHARDFALL_TEST=breakthrough godot --headless --path .
 SHARDFALL_TEST=difficulty godot --headless --path .   # Easy/Normal/Hard roll ranges (SHARDFALL_DIFFICULTY=0-2 sets it for a game)
 # info box (key I in the game):
