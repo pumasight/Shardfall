@@ -26,6 +26,7 @@ var hud
 var ai
 var aivai = null  # AI-vs-AI lab runner (SHARDFALL_TEST=aivai)
 var playtest_store = null  # Job change #79: playtest checklist results (created on first use)
+var playtest_nag_done := false  # Job change #79 part 3: the "N new things to test" toast shows once per game
 var ai_player = null  # AI-vs-AI lab only (SHARDFALL_TEST=aivai): a brain for the player's team
 var selected: Array = []
 var _wp_hint_shown := false  # Job change #71: the "Shift + right-click adds a waypoint" hint is shown once
@@ -908,6 +909,7 @@ func _physics_process(delta: float) -> void:
 		G.tick(delta * G.sim_speed)
 		idle_watch.tick(delta * G.sim_speed, groups)
 		_level_hints()
+		_playtest_nag()
 		_autosave_check()
 		fog_t -= delta
 		if fog_t <= 0.0:
@@ -1023,6 +1025,19 @@ func _spotted(eyes: Array, p: Vector3, extra: float) -> bool:
 
 
 ## Campaign hints: one pop-up at 0 s, 60 s and 120 s of game time. Uses sim time, so pause holds them.
+## Job change #79 part 3: once per game, a toast says how many checklist items are untested (F10 opens them).
+## Tutorial levels 1-3 are skipped so the first lessons stay clean.
+func _playtest_nag() -> void:
+	if playtest_nag_done or G.time < 5.0:
+		return
+	playtest_nag_done = true
+	if not level.is_empty() and int(level.get("id", 0)) <= 3:
+		return
+	var n: int = playtest_list().untested_ids().size()
+	if n > 0:
+		hud.message("%d new things to test: press F10" % n, Color(1.0, 0.95, 0.7))
+
+
 func _level_hints() -> void:
 	var hints: Array = level.get("hints", [])
 	if hint_next < hints.size() and G.time >= hint_next * 60.0:
