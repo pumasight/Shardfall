@@ -37,6 +37,7 @@ const REGISTRY := {
 	"reactive_move": {"name": "Reactive move (#71)", "kinds": []},
 	"groups_ui": {"name": "Group flags and bar (#72)", "kinds": []},
 	"truce_border": {"name": "Truce / war frame (#73)", "kinds": []},
+	"truce_rules": {"name": "Truce no-go zone rules (#65)", "kinds": []},
 	"away": {"name": "Away mode (#75)", "kinds": []},
 	"patrol": {"name": "Patrol orders (#82)", "kinds": []},
 	"guard": {"name": "Guard orders (#83)", "kinds": []},

@@ -8,6 +8,12 @@ var T := G.ENEMY
 var O := G.PLAYER
 
 
+## Job change #65: the AI honours the truce rules itself (no attacks, no crossing into our half during a truce).
+func _issue(team: int, cmd: Dictionary) -> void:
+	if G.Truce.ai_allows(team, cmd):
+		G.issue(team, cmd)
+
+
 ## Call before add_child() to command another team (used by the AI-vs-AI lab).
 func setup(team: int) -> void:
 	T = team
@@ -251,7 +257,7 @@ func _spy() -> void:
 	if sp.order == "idle":
 		var hq = G.nearest_building(O, "hq", sp.position)
 		if hq != null:
-			G.issue(T, {"type": "move", "units": [sp], "pos": hq.position})
+			_issue(T, {"type": "move", "units": [sp], "pos": hq.position})
 
 
 ## Change #43: after 5 minutes the enemy plants a few hidden IEDs on the route between the two bases.
@@ -425,7 +431,7 @@ func _attack() -> void:
 		if u.order == "idle" and u.position.distance_to(home) > 55.0:
 			var tgt = _player_target(u.position)
 			if tgt != null:
-				G.issue(T, {"type": "amove", "units": [u], "pos": tgt})
+				_issue(T, {"type": "amove", "units": [u], "pos": tgt})
 	# An early raid on the player's harvester.
 	if t > 70.0 and not harass_done:
 		var bugs := army.filter(func(u): return u.kind == "buggy" and u.order == "idle")
@@ -435,7 +441,7 @@ func _attack() -> void:
 			var dest = h.position if h != null else _player_target(home)
 			if dest != null:
 				for u in bugs.slice(0, 2):
-					G.issue(T, {"type": "amove", "units": [u], "pos": dest})
+					_issue(T, {"type": "amove", "units": [u], "pos": dest})
 	wave_t -= 1.0
 	if wave_t > 0.0:
 		return
@@ -479,9 +485,9 @@ func _attack() -> void:
 	for i in group.size():
 		var u = group[i]
 		if hv != null and i < hunters:
-			G.issue(T, {"type": "amove", "units": [u], "pos": hv.position})
+			_issue(T, {"type": "amove", "units": [u], "pos": hv.position})
 		else:
-			G.issue(T, {"type": "amove", "units": [u], "pos": dest + Vector3(randf_range(-5.0, 5.0), 0.0, randf_range(-5.0, 5.0))})
+			_issue(T, {"type": "amove", "units": [u], "pos": dest + Vector3(randf_range(-5.0, 5.0), 0.0, randf_range(-5.0, 5.0))})
 	if G.hud != null:
 		G.hud.alert("Enemy attack wave %d incoming from the %s!" % [wave_n, _compass(home - dest)], Color(1.0, 0.45, 0.35))
 		G.sfx.play("warn", null, -6.0)
@@ -510,4 +516,4 @@ func on_attacked(victim, attacker) -> void:
 		dest = p
 	for u in _army():
 		if u.order == "idle" and u.position.distance_to(p) < 45.0:
-			G.issue(T, {"type": "amove", "units": [u], "pos": dest})
+			_issue(T, {"type": "amove", "units": [u], "pos": dest})

@@ -832,6 +832,14 @@ func issue(team: int, cmd: Dictionary) -> void:
 			list.append(u)
 	if list.is_empty():
 		return
+	# Job change #65: during a truce, attacks are refused and a combat move into the no-go zone breaks it.
+	if Truce.rules_on():
+		if cmd.get("type", "") == "attack":
+			if team == PLAYER:
+				Truce.refuse()
+			return
+		if cmd.get("type", "") in ["move", "amove"] and Truce.move_breaks(team, list, cmd.pos):
+			Truce.stop(team, "Truce broken by you: units moved into the no-go zone." if team == PLAYER else "Truce broken by the enemy!")
 	# Job change #75: a player order takes its squad back from away mode (staff orders carry from_squad).
 	if team == PLAYER and not cmd.get("from_squad", false) and staff[PLAYER] != null:
 		staff[PLAYER].away.player_order(list)

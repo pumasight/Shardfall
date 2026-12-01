@@ -104,6 +104,58 @@ static func stop(by: int, text: String) -> void:
 	_say(text, Color(1.0, 0.5, 0.4))
 
 
+## Job change #65 truce rules (feature "truce_rules", default on). During a truce no attack order is taken,
+## and a combat unit may not enter the other side's half (past the mid-line) or come near its HQ. Such a move
+## breaks the truce at once. The rule is the same for every team; the AI checks it before it gives an order.
+const NO_GO_HQ := 12.0   # metres around the enemy HQ that count as the no-go zone
+const NON_COMBAT := ["harvester", "medic", "scout", "airscout", "spy", "lure", "sensor"]
+
+
+static func rules_on() -> bool:
+	return active and G.Features.on("truce_rules")
+
+
+## True if point p is in the no-go zone for `team`: the other side's half of the map or next to its HQ.
+static func in_no_go(team: int, p: Vector3) -> bool:
+	var foe := G.ENEMY if team == G.PLAYER else G.PLAYER
+	var own = G.nearest_building(team, "hq", Vector3.ZERO)
+	var far = G.nearest_building(foe, "hq", Vector3.ZERO)
+	if own == null or far == null:
+		return false
+	if p.distance_to(far.position) <= NO_GO_HQ:
+		return true
+	var mid: Vector3 = (own.position + far.position) * 0.5
+	return (p - mid).dot(far.position - own.position) > 0.0
+
+
+## True if a move order would put a combat unit into the no-go zone during a truce.
+static func move_breaks(team: int, units: Array, dest: Vector3) -> bool:
+	if not rules_on() or not in_no_go(team, dest):
+		return false
+	for u in units:
+		if u.kind not in NON_COMBAT:
+			return true
+	return false
+
+
+## The AI's own check before it gives an order: no attacks and no zone crossings during a truce.
+static func ai_allows(team: int, cmd: Dictionary) -> bool:
+	if not rules_on():
+		return true
+	match cmd.get("type", ""):
+		"attack":
+			return false
+		"move", "amove":
+			return not move_breaks(team, cmd.get("units", []), cmd.get("pos", Vector3.ZERO))
+	return true
+
+
+## Refused attack order during a truce: say why (the player can still press F7).
+static func refuse() -> void:
+	if G.hud != null:
+		G.hud.alert("No attacks during a truce. F7 breaks it.", Color(1.0, 0.8, 0.4))
+
+
 ## The player's explicit "Break truce" (F7) or an attack order.
 static func break_by(team: int) -> void:
 	if active:
