@@ -36,6 +36,9 @@ const REGISTRY := {
 
 ## Where the files live. Tests point this at a scratch folder.
 static var dir := "user://"
+## Lab only: SHARDFALL_FEATURES_OFF=spies,bunkers forces those ids off for one run without
+## touching the player's features.json. Empty in normal play.
+static var FORCED_OFF: PackedStringArray = OS.get_environment("SHARDFALL_FEATURES_OFF").split(",", false)
 ## States and disables as they were when the current game started (never changes mid-game).
 static var _snap := {}
 static var _snap_loaded := false
@@ -52,6 +55,8 @@ static func feature_of(kind: String) -> String:
 static func on(id: String) -> bool:
 	if not REGISTRY.has(id):
 		return true
+	if id in FORCED_OFF:
+		return false
 	if not _snap_loaded:
 		snapshot()
 	var st: String = _snap.get("states", {}).get(id, "auto")

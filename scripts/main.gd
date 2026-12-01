@@ -1268,6 +1268,8 @@ func _key(ev) -> void:
 		G.Truce.break_by(G.PLAYER)
 	elif k == KEY_F1:
 		hud.toggle_help()
+	elif k == KEY_F2:
+		hud.toggle_objective()
 	elif k == KEY_F4:
 		hud.toggle_features_panel()
 	elif k >= KEY_1 and k <= KEY_9:
@@ -1692,6 +1694,9 @@ func _test_tick(delta: float) -> void:
 		print("uiscale: setting %.2f window %.2f cycle ok %s" % [want, got, cyc])
 		print("uiscale: PASS" if absf(want - got) < 0.01 and cyc else "uiscale: FAIL")
 		get_tree().quit()
+		return
+	if test_mode == "objective":
+		_objective_test()
 		return
 	if test_mode == "colourblind":
 		var cb: bool = G.Features.colourblind()
@@ -4155,3 +4160,30 @@ func _road_in(t: Dictionary, k: int) -> Vector3:
 					cells.append(c)
 		r += 1
 	return G.cell_center(cells[mini(k * 5, cells.size() - 1)])
+
+
+## SHARDFALL_TEST=objective (#69): every level + skirmish gets text, progress changes, collapse toggles.
+func _objective_test() -> void:
+	var Obj = load("res://scripts/objective.gd")
+	var ok := true
+	var ids: Array = [0] + LevelsScript.ids()
+	for id in ids:
+		var lv: Dictionary = {} if id == 0 else LevelsScript.get_level(id)
+		var d: Dictionary = Obj.describe(lv, G)
+		var bad: bool = d["goal"] == "Complete the mission" or d["lose"] == "Do not lose everything" or d["title"] == ""
+		if bad:
+			ok = false
+		print("objective: level %d | %s | %s | %s %s" % [id, d["title"], d["goal"], d["lose"], "BAD" if bad else ""])
+	var lv1: Dictionary = LevelsScript.get_level(1)
+	var a: String = Obj.win_text(lv1.win, G)
+	G.earned[0] += 100
+	var b: String = Obj.win_text(lv1.win, G)
+	G.earned[0] -= 100
+	var changed: bool = a != b
+	var was: bool = hud.obj_collapsed
+	hud.toggle_objective()
+	var toggled: bool = hud.obj_collapsed != was
+	hud.toggle_objective()
+	print("objective: progress changes %s, collapse toggles %s" % [changed, toggled])
+	print("objective: PASS" if ok and changed and toggled else "objective: FAIL")
+	get_tree().quit()

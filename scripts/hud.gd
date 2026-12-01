@@ -4,6 +4,7 @@ extends CanvasLayer
 const MinimapScript = preload("res://scripts/minimap.gd")
 const LevelsScript = preload("res://scripts/levels.gd")
 const OverlayScript = preload("res://scripts/overlay.gd")
+const ObjectiveScript = preload("res://scripts/objective.gd")
 const SIDEBAR_W := 250
 
 const HELP := """CONTROLS
@@ -25,7 +26,9 @@ L, then click start and end ... lay a road (units move faster on it)
 Barracks / Factory selected + right-click ground = rally point
 Units: right-click a button to cancel one
 
-GOAL: destroy every enemy structure.     F1 shows / hides this."""
+F2 (or click the box) ..... collapse / expand the objective box
+
+GOAL: see the objective box (top centre).     F1 shows / hides this."""
 
 var main
 var credits_lbl: Label
@@ -42,6 +45,11 @@ var help_t := 25.0
 var hint_panel: PanelContainer   # campaign hint pop-up, created on first use
 var hint_lbl: Label
 var hint_t := 0.0
+var obj_panel: PanelContainer   # #69 always-visible objective box
+var obj_lbl: Label
+var obj_lose_lbl: Label
+var obj_collapsed := false
+var obj_intro_t := 7.0   # seconds the big centred intro shows at level start
 var chip: Label   # control-mode chip: STRATEGIC / AUTOPILOT / DIRECT: <squad>
 var end_panel: PanelContainer
 var end_lbl: Label
@@ -145,6 +153,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	_update_objective(delta)
 	var m: int = G.money[0]
 	shown_money = move_toward(shown_money, m, maxf(300.0, absf(m - shown_money) * 4.0) * delta)
 	credits_lbl.text = "$ %d" % int(shown_money)
@@ -273,6 +282,53 @@ func show_hint(text: String) -> void:
 	hint_lbl.text = "Hint: " + text
 	hint_panel.visible = true
 	hint_t = 20.0
+
+
+## #69: objective box. Big and centred for a few seconds at the start, then a small box top-centre.
+func _update_objective(delta: float) -> void:
+	if obj_panel == null:
+		obj_panel = PanelContainer.new()
+		obj_panel.anchor_left = 0.5
+		obj_panel.anchor_right = 0.5
+		obj_panel.add_theme_stylebox_override("panel", _style(Color(0.08, 0.1, 0.14, 0.85)))
+		var vb := VBoxContainer.new()
+		obj_lbl = _label("", 15, Color(0.9, 1.0, 0.85))
+		obj_lose_lbl = _label("", 11, Color(1.0, 0.7, 0.65))
+		vb.add_child(obj_lbl)
+		vb.add_child(obj_lose_lbl)
+		obj_panel.add_child(vb)
+		obj_panel.gui_input.connect(func(ev):
+			if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+				toggle_objective())
+		add_child(obj_panel)
+	if obj_intro_t > 0.0:
+		obj_intro_t -= delta
+	obj_text_refresh()
+	obj_panel.visible = not G.game_over
+	var big := obj_intro_t > 0.0
+	obj_lbl.add_theme_font_size_override("font_size", 24 if big else 15)
+	obj_lose_lbl.visible = big or not obj_collapsed
+	obj_panel.offset_left = -330 if big else -170
+	obj_panel.offset_right = 330 if big else 170
+	obj_panel.offset_top = 150 if big else 4
+
+
+## Rebuilds the box text from the live game state.
+func obj_text_refresh() -> void:
+	var d: Dictionary = ObjectiveScript.describe(main.level, G)
+	var lesson: String = str(main.level.get("lesson", ""))
+	if obj_intro_t > 0.0 and lesson != "":
+		obj_lbl.text = "%s\n%s\n%s" % [d["title"], d["goal"], lesson]
+	elif obj_collapsed:
+		obj_lbl.text = d["goal"]
+	else:
+		obj_lbl.text = "%s\n%s" % [d["title"], d["goal"]]
+	obj_lose_lbl.text = d["lose"]
+
+
+func toggle_objective() -> void:
+	obj_collapsed = not obj_collapsed
+	obj_intro_t = 0.0
 
 
 func _on_hint_input(ev: InputEvent) -> void:
