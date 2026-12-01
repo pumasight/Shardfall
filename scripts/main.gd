@@ -63,6 +63,10 @@ var skirmish_roll := ""  # Job change #31 step 5: end-screen line about the enem
 # self-test / screenshot support (environment variables, used by the developer)
 var test_mode := ""
 var test_t := 0.0
+const SkyView = preload("res://scripts/skyview.gd")
+var sky_env: Environment = null       # Job change #81 step 3: sky/light visuals (scripts/skyview.gd)
+var sky_sun: DirectionalLight3D = null
+var sky_t := 0.0
 var test_last := -1
 var test_limit := 900
 var test_done := {}
@@ -194,6 +198,7 @@ func _make_environment() -> void:
 	env.glow_intensity = 0.9
 	env.glow_bloom = 0.08
 	env.ssao_enabled = true
+	sky_env = env
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -204,6 +209,7 @@ func _make_environment() -> void:
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 170.0
 	add_child(sun)
+	sky_sun = sun
 
 
 func _make_ground() -> void:
@@ -929,6 +935,12 @@ func _physics_process(delta: float) -> void:
 var info_on := false   # change #58: key I toggles the hover info box
 
 func _process(_delta: float) -> void:
+	# Visuals only: the sim never reads these, and headless test runs skip them.
+	if sky_env != null and test_mode == "":
+		sky_t -= _delta
+		if sky_t <= 0.0:
+			sky_t = 0.5
+			SkyView.update(sky_env, sky_sun)
 	if info_on:
 		var mp := get_viewport().get_mouse_position()
 		hud.show_info(G.Info.text_for(pick(mp)), mp)
