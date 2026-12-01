@@ -195,6 +195,9 @@ var feat_loss := {}
 var stats := Scoreboard.new_stats()
 var earned: Array = [0, 0]  # credits brought in by harvesters (level win checks)
 var queues: Array = []
+## Job change #84: per team and producer ('barracks'/'factory'), the unit kind kept queued ("" = off).
+var repeat_kind: Array = []
+var repeat_waiting: Array = []   # true while repeat waits for credits (one HUD note)
 var progress: Array = []
 var astar: AStarGrid2D
 var world
@@ -243,6 +246,8 @@ func reset() -> void:
 	Features.snapshot()
 	earned = [0, 0]
 	queues = [{"barracks": [], "factory": []}, {"barracks": [], "factory": []}]
+	repeat_kind = [{"barracks": "", "factory": ""}, {"barracks": "", "factory": ""}]
+	repeat_waiting = [{"barracks": false, "factory": false}, {"barracks": false, "factory": false}]
 	bunker_used = [[false, false, false], [false, false, false]]
 	spy_used = [false, false]
 	progress = [{"barracks": 0.0, "factory": 0.0}, {"barracks": 0.0, "factory": 0.0}]
@@ -701,7 +706,42 @@ func cancel_unit(team: int, kind: String) -> bool:
 		spy_used[team] = false
 	if i == 0:
 		progress[team][from] = 0.0
+	if repeat_kind[team][from] == kind:   # Job change #84: cancelling the repeated unit stops the repeat
+		repeat_kind[team][from] = ""
 	return true
+
+
+## Job change #84: REPEAT production. Turns repeat on for a producer, using the LAST queued unit kind.
+## Returns a short message for the log. Team-neutral: the player's UI calls it; the AI never does.
+func toggle_repeat(team: int, from: String) -> String:
+	if not Features.on("repeat"):
+		return "Repeat is switched off in the feature list"
+	if repeat_kind[team][from] != "":
+		repeat_kind[team][from] = ""
+		repeat_waiting[team][from] = false
+		return "Repeat off"
+	var q: Array = queues[team][from]
+	if q.is_empty():
+		return "Queue a unit first, then press ] to repeat it"
+	repeat_kind[team][from] = q.back()
+	return "Repeat on: %s" % UNITS[q.back()]["name"]
+
+
+## Keeps one copy of the repeated unit queued, as soon as the credits allow. Waits quietly otherwise.
+func _repeat_tick(team: int) -> void:
+	for from in ["barracks", "factory"]:
+		var rk: String = repeat_kind[team][from]
+		if rk == "" or queues[team][from].has(rk):
+			repeat_waiting[team][from] = false
+			continue
+		if not can_train(team, rk):
+			continue   # producer lost or tech-locked: wait
+		if queue_unit(team, rk):
+			repeat_waiting[team][from] = false
+		elif not repeat_waiting[team][from]:
+			repeat_waiting[team][from] = true
+			if team == PLAYER and hud != null:
+				hud.message("%s repeat paused: no credits" % UNITS[rk]["name"], Color(1.0, 0.8, 0.4))
 
 
 func tick(delta: float) -> void:
@@ -727,6 +767,7 @@ func tick(delta: float) -> void:
 			money[team] += int(_trickle[team])
 			_trickle[team] -= int(_trickle[team])
 	for team in 2:
+		_repeat_tick(team)
 		var spd := 1.0 if has_power(team) else 0.5
 		for kind in ["barracks", "factory"]:
 			var q: Array = queues[team][kind]

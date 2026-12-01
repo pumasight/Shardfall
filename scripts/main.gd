@@ -1280,6 +1280,13 @@ func _key(ev) -> void:
 		_cancel_mode()
 		mode = "ied"
 		G.hud.message("Plant IED: click open ground (%d credits, %d max active)" % [G.IED_COST, G.IED_MAX], Color(1.0, 0.7, 0.4))
+	elif k == KEY_BRACKETRIGHT:   # Job change #84: repeat production for the selected producer
+		var from := "barracks" if G.queues[G.PLAYER]["barracks"].size() > 0 or G.queues[G.PLAYER]["factory"].is_empty() else "factory"
+		for e in selected:
+			if e.is_building and e.team == G.PLAYER and e.kind in ["barracks", "factory"]:
+				from = e.kind
+				break
+		G.hud.message(G.toggle_repeat(G.PLAYER, from), Color(0.7, 0.9, 1.0))
 	elif k == KEY_O:
 		var st = G.staff[G.PLAYER]
 		st.set_autopilot(not st.autopilot)
@@ -1871,6 +1878,9 @@ func _test_tick(delta: float) -> void:
 		return
 	if test_mode == "away":
 		_away_test()
+		return
+	if test_mode == "repeat":
+		_repeat_test()
 		return
 	if test_mode == "autorepair":
 		_autorepair_test()
@@ -4806,3 +4816,75 @@ func _objective_test() -> void:
 	print("objective: progress changes %s, collapse toggles %s" % [changed, toggled])
 	print("objective: PASS" if ok and changed and toggled else "objective: FAIL")
 	get_tree().quit()
+
+
+## Job change #84 SHARDFALL_TEST=repeat: a barracks keeps one trooper queued while repeat is on, waits without
+## credits (money never negative), resumes when credits return, stops when switched off, and cancelling clears it.
+var _rp := {}
+
+func _repeat_test() -> void:
+	var P: int = G.PLAYER
+	if _rp.is_empty():
+		var hq = G.nearest_building(P, "hq", Vector3.ZERO)
+		if hq == null:
+			print("REPEAT FAIL no HQ")
+			get_tree().quit()
+			return
+		var bs: Vector2i = G.BUILDINGS["barracks"]["size"]
+		for off in [Vector2i(-9, 0), Vector2i(9, 0), Vector2i(0, -9), Vector2i(0, 9), Vector2i(-12, 4)]:
+			var c: Vector2i = hq.cell0 + off
+			if G.area_free(c - Vector2i.ONE, bs + Vector2i(2, 2)):
+				spawn_building("barracks", P, c, true)
+				break
+		G.money[P] = 2000
+		G.queue_unit(P, "trooper")
+		_rp = {"ph": 0, "t": test_t, "log": [], "bad": []}
+		return
+	var ph: int = _rp["ph"]
+	var el: float = test_t - _rp["t"]
+	var q: Array = G.queues[P]["barracks"]
+	var bad: Array = _rp["bad"]
+	if ph == 0 and el > 0.5:
+		_rp["log"].append(G.toggle_repeat(P, "barracks"))
+		if G.repeat_kind[P]["barracks"] != "trooper":
+			bad.append("toggle did not store trooper")
+		q.clear()   # pretend the trooper finished
+		_rp["ph"] = 1
+		_rp["t"] = test_t
+	elif ph == 1 and el > 0.5:
+		if not q.has("trooper"):
+			bad.append("repeat did not requeue after finish")
+		G.money[P] = 0
+		q.clear()
+		_rp["ph"] = 2
+		_rp["t"] = test_t
+	elif ph == 2 and el > 1.5:
+		if q.has("trooper"):
+			bad.append("queued without credits")
+		if G.money[P] < 0:
+			bad.append("money went negative")
+		if not G.repeat_waiting[P]["barracks"]:
+			bad.append("not marked waiting for credits")
+		G.money[P] = 1000
+		_rp["ph"] = 3
+		_rp["t"] = test_t
+	elif ph == 3 and el > 0.5:
+		if not q.has("trooper"):
+			bad.append("did not resume when credits returned")
+		_rp["log"].append(G.toggle_repeat(P, "barracks"))
+		q.clear()
+		_rp["ph"] = 4
+		_rp["t"] = test_t
+	elif ph == 4 and el > 0.8:
+		if q.has("trooper"):
+			bad.append("repeat still on after switch off")
+		G.queue_unit(P, "trooper")
+		_rp["log"].append(G.toggle_repeat(P, "barracks"))
+		G.cancel_unit(P, "trooper")
+		if G.repeat_kind[P]["barracks"] != "":
+			bad.append("cancel did not clear repeat")
+		_rp["ph"] = 5
+		_rp["t"] = test_t
+	elif ph == 5 and el > 0.3:
+		print("REPEAT %s log=%s" % ["PASS" if bad.is_empty() else "FAIL " + str(bad), str(_rp["log"])])
+		get_tree().quit()

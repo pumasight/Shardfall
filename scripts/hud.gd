@@ -36,6 +36,7 @@ Units: right-click a button to cancel one
 F2 (or click the box) ..... collapse / expand the objective box
 F10 ....................... playtest checklist (Works / Broken per feature)
 F6 ........................ away mode: the staff holds the base (F6 again = summary)
+] ........................ repeat: keep the last queued unit in the selected barracks/factory (again = off)
 Screen frame: green dashed = truce, red solid = war (blue / orange in the colourblind palette)
 
 GOAL: see the objective box (top centre).     F1 shows / hides this."""
@@ -233,6 +234,8 @@ func _process(delta: float) -> void:
 				var pr: float = clampf(G.progress[0][s["from"]], 0.0, 1.0)
 				var filled := int(round(pr * 6.0))
 				extra += "\n[%s%s] %d%%" % ["#".repeat(filled), "-".repeat(6 - filled), int(pr * 100.0)]
+		if G.repeat_kind[0][s["from"]] == k:
+			extra += "  (repeat)"   # Job change #84
 		b.text = "%s\n$%d%s" % [s["name"], G.unit_cost(0, k), extra]
 		b.modulate = Color.WHITE if ok and m >= int(s["cost"]) else Color(0.6, 0.6, 0.6)
 		b.tooltip_text = _counter_hint(k) + ("" if ok else ("\nNot yet available (tech)" if G.Breakthrough.locked(0, k) else "\nRequires %s" % G.BUILDINGS[s["from"]]["name"])) + "\nBreakthrough: the other side may field new units early; scout and expect surprises."

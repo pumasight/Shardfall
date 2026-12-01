@@ -39,6 +39,7 @@ const REGISTRY := {
 	"truce_border": {"name": "Truce / war frame (#73)", "kinds": []},
 	"away": {"name": "Away mode (#75)", "kinds": []},
 	"autorepair": {"name": "Auto-repair (#77)", "kinds": []},
+	"repeat": {"name": "Repeat production (#84)", "kinds": []},
 }
 
 ## Where the files live. Tests point this at a scratch folder.
