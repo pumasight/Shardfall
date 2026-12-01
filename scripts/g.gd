@@ -760,6 +760,8 @@ func tick(delta: float) -> void:
 	time += delta
 	for c in get_tree().get_nodes_in_group("crystals"):
 		c.sim_step(delta)
+	for b in buildings.duplicate():   # duplicate: a building can die (erase itself) mid-loop
+		b.sim_step(delta)
 	Unknowns.tick(delta)
 	Truce.tick(delta)
 	Daynight.tick(hud)

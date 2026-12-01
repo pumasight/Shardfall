@@ -119,10 +119,27 @@ func dock_point() -> Vector3:
 	return position + Vector3(m * G.CELL, 0.0, m * (size.y * G.CELL * 0.5 + 1.2))
 
 
+## Visuals only (spin, smoke, construction scale). All state changes live in sim_step().
 func _process(delta: float) -> void:
-	if G.paused:
+	if G.paused or not alive or G.game_over:
+		return
+	if constructing:
+		vis.scale.y = maxf(0.03, built)
 		return
 	delta *= G.sim_speed
+	if parts.has("spin"):
+		parts["spin"].rotation.y += delta * 1.3
+	if hp < max_hp * 0.5 and visible:
+		smoke_t -= delta
+		if smoke_t <= 0.0:
+			smoke_t = 0.35 if hp > max_hp * 0.25 else 0.15
+			var off := Vector3(G.vis_rng.randf_range(-1.5, 1.5), 3.0, G.vis_rng.randf_range(-1.5, 1.5))
+			G.fx.puff(position + off, 0.7, Color(0.12, 0.12, 0.12, 0.6), 1.8)
+
+
+## Determinism: construction, turrets, repair, popup and auto-mend run in the fixed sim tick
+## (G.tick calls this for every building), not in _process, so frame timing cannot change them.
+func sim_step(delta: float) -> void:
 	if not alive or G.game_over:
 		return
 	if constructing:
@@ -136,14 +153,6 @@ func _process(delta: float) -> void:
 			_complete()
 		vis.scale.y = maxf(0.03, built)
 		return
-	if parts.has("spin"):
-		parts["spin"].rotation.y += delta * 1.3
-	if hp < max_hp * 0.5 and visible:
-		smoke_t -= delta
-		if smoke_t <= 0.0:
-			smoke_t = 0.35 if hp > max_hp * 0.25 else 0.15
-			var off := Vector3(G.vis_rng.randf_range(-1.5, 1.5), 3.0, G.vis_rng.randf_range(-1.5, 1.5))
-			G.fx.puff(position + off, 0.7, Color(0.12, 0.12, 0.12, 0.6), 1.8)
 	if stats.has("popup"):
 		_popup(delta)
 		if up_t >= 1.0:
