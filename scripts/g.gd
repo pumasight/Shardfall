@@ -753,6 +753,7 @@ func tick(delta: float) -> void:
 	Truce.tick(delta)
 	Daynight.tick(hud)
 	Weather.tick(hud)
+	Weather.mud_tick(delta, hud)
 	Breakthrough.tick(delta)
 	if not road_jobs.is_empty():
 		RoadBuild.tick(delta)

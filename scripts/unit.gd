@@ -997,7 +997,7 @@ func _follow(delta: float) -> bool:
 		return path_i >= path.size()
 	var dir := to / d
 	var want := atan2(dir.x, dir.z)
-	var step := speed * delta * (G.RoadBuild.SPEED_BONUS if G.RoadBuild.on_road(position) else 1.0)
+	var step := speed * delta * G.RoadBuild.speed_mult(position, armor != "infantry")
 	if armor == "infantry" or d < 2.5:
 		# People (and any unit doing its final small adjustment) walk straight at the point.
 		rotation.y = lerp_angle(rotation.y, want, minf(1.0, turn_rate * delta))

@@ -37,10 +37,17 @@ static var forecasts := 0         # how many forecasts fired (tests read this)
 static var last_lead := 0.0       # change_at minus the time the last forecast fired
 static var rng := RandomNumberGenerator.new()
 
+## Step 5 (#81): mud. Rain and storm soak the ground, clear days dry it. One map-wide level (0..1) for now:
+## roads get slower when it is high (see RoadBuild.speed_mult). Per-cell mud is a later refinement.
+const MUD_RATE := [-1.0 / 120.0, 1.0 / 60.0, -1.0 / 180.0, 1.0 / 30.0]   # per second, indexed by weather state
+const MUD_WARN := 0.6              # roads start to slow (and the player is told) at this level
+static var mud := 0.0
+
 
 ## Seeded like Breakthrough: SHARDFALL_SEED gives a fixed sequence (offset so it differs from other rolls).
 static func reset(seed: int = -1) -> void:
 	state = CLEAR
+	mud = 0.0
 	forecast_done = false
 	forecasts = 0
 	if seed < 0 and OS.get_environment("SHARDFALL_SEED") != "":
@@ -119,6 +126,26 @@ static func sight_mult(kind: String) -> float:
 		return 1.0
 	var table = AERIAL_SIGHT if AERIAL_KINDS.has(kind) else GROUND_SIGHT
 	return float(table[state])
+
+
+## Step 5 (#81): mud rises in rain and storm, falls otherwise. Called every sim tick from g.gd.
+static func mud_tick(delta: float, hud = null) -> void:
+	if not mud_on():
+		mud = 0.0
+		return
+	var before := mud
+	mud = clampf(mud + MUD_RATE[state] * delta, 0.0, 1.0)
+	if hud != null and before < MUD_WARN and mud >= MUD_WARN:
+		hud.alert("Roads are turning muddy.", Color(0.85, 0.75, 0.55))
+
+
+static func mud_on() -> bool:
+	return on() and G.Features.on("mud")
+
+
+## Mud level as the rules see it (0 when the feature is off).
+static func mud_now() -> float:
+	return mud if mud_on() else 0.0
 
 
 ## Bombers cannot take off (their suicide run stops) in rain or storm.

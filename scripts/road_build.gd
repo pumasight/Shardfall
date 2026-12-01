@@ -73,6 +73,25 @@ static func tick(delta: float) -> void:
 static func on_road(p: Vector3) -> bool:
 	return not G.road_cells.is_empty() and G.road_cells.has(G.cell_of(p))
 
+## Mud (#81 step 5): at MUD_START the road bonus starts to fall; at full mud a dirt road is slower than open ground.
+## Heavy units (not infantry) are also stuck-slow on a fully muddy road. Both teams use this same rule.
+const MUD_START := 0.6
+const MUD_ROAD_FLOOR := 0.8     # road speed multiplier at full mud (open ground is 1.0)
+const MUD_HEAVY_FLOOR := 0.75   # extra multiplier for heavy units at full mud
+
+## Speed multiplier for a unit at p. 1.0 = open ground. Exactly SPEED_BONUS on a dry road (old behaviour).
+static func speed_mult(p: Vector3, heavy: bool) -> float:
+	if not on_road(p):
+		return 1.0
+	var m: float = G.Weather.mud_now()
+	if m < MUD_START:
+		return SPEED_BONUS
+	var k := (m - MUD_START) / (1.0 - MUD_START)
+	var mult := lerpf(SPEED_BONUS, MUD_ROAD_FLOOR, k)
+	if heavy:
+		mult *= lerpf(1.0, MUD_HEAVY_FLOOR, k)
+	return mult
+
 static var _quad: QuadMesh
 static var _mat: StandardMaterial3D
 
