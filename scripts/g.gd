@@ -758,6 +758,8 @@ func _repeat_tick(team: int) -> void:
 
 func tick(delta: float) -> void:
 	time += delta
+	for c in get_tree().get_nodes_in_group("crystals"):
+		c.sim_step(delta)
 	Unknowns.tick(delta)
 	Truce.tick(delta)
 	Daynight.tick(hud)

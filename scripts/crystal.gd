@@ -12,6 +12,7 @@ static var _mesh: BoxMesh
 
 
 func setup(rng: RandomNumberGenerator) -> void:
+	add_to_group("crystals")
 	if _mat == null:
 		_mat = StandardMaterial3D.new()
 		_mat.albedo_color = Color(0.15, 0.8, 0.75)
@@ -40,10 +41,9 @@ func take(a: float) -> void:
 	_refresh()
 
 
-func _process(delta: float) -> void:
-	if G.paused:
-		return
-	delta *= G.sim_speed
+## Regrowth runs in the fixed sim tick (G.tick calls sim_step), not in _process.
+## Frame timing must not change how much ore a harvester finds (determinism).
+func sim_step(delta: float) -> void:
 	_t += delta
 	if _t < 1.0:
 		return
