@@ -152,9 +152,30 @@ func _process(delta: float) -> void:
 		_turret(delta)
 	if kind == "factory":
 		_repair(delta)
+	_mend(delta)
 
 
 var _repair_t := 0.0
+var _mend_t := 0.0
+const MEND_RATE := 0.01   # Job change #77: share of max HP per second for a quiet building (credits paid)
+
+
+## Job change #77 auto-repair: a building not hit for 10 s, with no enemy within 30 m, slowly mends itself
+## and pays for it. Any hit stops it at once.
+func _mend(delta: float) -> void:
+	hit_quiet = maxf(0.0, hit_quiet - delta)
+	_mend_t -= delta
+	if _mend_t > 0.0 or constructing or hit_quiet > 0.0 or hp >= max_hp:
+		return
+	_mend_t = 1.0
+	if not G.Features.on("autorepair") or G.find_enemy(team, position, 30.0, false) != null:
+		return
+	var amt := minf(max_hp * MEND_RATE, max_hp - hp)
+	var cost := int(ceil(amt * G.REPAIR_COST))
+	if G.money[team] < cost:
+		return
+	G.money[team] -= cost
+	hp += amt
 
 
 ## Fixes up damaged vehicles parked near the War Factory, for a few credits.

@@ -9,6 +9,7 @@ var max_hp := 100.0
 var radius := 1.0
 var height := 2.0
 var alive := true
+var hit_quiet := 0.0   # Job change #77: seconds left before a quiet building may mend itself again
 var is_building := false
 var constructing := false
 var armor := "vehicle"
@@ -55,6 +56,7 @@ func edge_dist(p: Vector3) -> float:
 func take_damage(amount: float, weapon: String, attacker) -> void:
 	if not alive:
 		return
+	hit_quiet = 10.0
 	var mult := 1.0
 	if G.DAMAGE.has(weapon):
 		mult = G.DAMAGE[weapon].get(armor, 1.0)

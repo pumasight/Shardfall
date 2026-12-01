@@ -1872,6 +1872,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "away":
 		_away_test()
 		return
+	if test_mode == "autorepair":
+		_autorepair_test()
+		return
 	if test_mode == "alerts":
 		_alerts_test()
 		return
@@ -3900,6 +3903,70 @@ func _alerts_test() -> void:
 	h.digest_items.clear()
 	print("ALERTS %s %s (items after tests=%d)" % ["PASS" if problems.is_empty() else "FAIL", "; ".join(problems), h.digest_items.size()])
 	get_tree().quit()
+
+
+var _ar := {}   # Job change #77 autorepair test state
+
+
+## Job change #77 test: an idle damaged tank drives to the War Factory and goes back; a trooper under
+## fire stays put; a quiet HQ mends itself for credits; a hit HQ does not.
+func _autorepair_test() -> void:
+	if _ar.is_empty():
+		var hq = G.nearest_building(G.PLAYER, "hq", Vector3.ZERO)
+		if hq == null:
+			print("AUTOREPAIR FAIL no HQ")
+			get_tree().quit()
+			return
+		# A skirmish test start has no War Factory yet: place one instantly near the HQ.
+		var fs: Vector2i = G.BUILDINGS["factory"]["size"]
+		for off in [Vector2i(-9, 0), Vector2i(9, 0), Vector2i(0, -9), Vector2i(0, 9), Vector2i(-12, 4)]:
+			var c: Vector2i = hq.cell0 + off
+			if G.area_free(c - Vector2i.ONE, fs + Vector2i(2, 2)):
+				spawn_building("factory", G.PLAYER, c, true)
+				break
+		var f = G.nearest_building(G.PLAYER, "factory", Vector3.ZERO)
+		if f == null:
+			print("AUTOREPAIR FAIL no factory")
+			get_tree().quit()
+			return
+		G.money[G.PLAYER] = 5000
+		var tank = spawn_unit("tank", G.PLAYER, f.position + Vector3(14.0, 0.0, 0.0))
+		var tr = spawn_unit("trooper", G.PLAYER, hq.position + Vector3(8.0, 0.0, 6.0))
+		tank.hp = tank.max_hp * 0.5
+		tr.hp = tr.max_hp * 0.5
+		hq.hp = hq.max_hp * 0.6
+		hq.hit_quiet = 0.0
+		_ar = {"tank": tank, "tr": tr, "hq": hq, "f": f, "p0": tank.position, "tp0": tr.position,
+			"hq0": hq.hp, "ph": 0, "t0": test_t}
+		return
+	var t: float = test_t - _ar["t0"]
+	var tank = _ar["tank"]
+	var tr = _ar["tr"]
+	var hq = _ar["hq"]
+	var f = _ar["f"]
+	if is_instance_valid(tr) and tr.alive:
+		tr.hurt_t = 3.0   # keeps the trooper "under fire" for the whole test
+	if _ar["ph"] == 0 and t > 8.0:
+		_ar["near"] = tank.position.distance_to(f.position) <= 12.0
+		_ar["tr_still"] = tr.position.distance_to(_ar["tp0"]) < 2.0
+		_ar["ph"] = 1
+	elif _ar["ph"] == 1 and t > 60.0:
+		var healed: bool = tank.hp >= tank.max_hp * 0.98
+		var back: bool = tank.position.distance_to(_ar["p0"]) <= 4.0
+		_ar["tank_ok"] = healed and back
+		_ar["tank_hp"] = snappedf(tank.hp / tank.max_hp, 0.01)
+		_ar["hq_mended"] = hq.hp > _ar["hq0"] + 1.0
+		hq.hp = hq.max_hp * 0.5
+		hq.hit_quiet = 10.0   # a hit just happened: the HQ must NOT mend
+		_ar["hq_b"] = hq.hp
+		_ar["ph"] = 2
+	elif _ar["ph"] == 2 and t > 66.0:
+		_ar["hit_ok"] = hq.hp <= _ar["hq_b"] + 0.5
+		var ok: bool = _ar["near"] and _ar["tank_ok"] and _ar["tr_still"] and _ar["hq_mended"] and _ar["hit_ok"]
+		print("AUTOREPAIR %s near_factory=%s tank_back_healed=%s(hp %.2f) trooper_stayed=%s hq_quiet_mended=%s hq_hit_no_mend=%s" % [
+			"PASS" if ok else "FAIL", _ar["near"], _ar["tank_ok"], _ar["tank_hp"], _ar["tr_still"],
+			_ar["hq_mended"], _ar["hit_ok"]])
+		get_tree().quit()
 
 
 func _away_test() -> void:

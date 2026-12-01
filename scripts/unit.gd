@@ -355,6 +355,8 @@ func _think() -> void:
 	if _should_retreat():
 		_retreat()
 		return
+	if _auto_repair():
+		return
 	cover_t -= 0.25
 	if cover_t <= 0.0 and hurt_t > 0.0 and weapon != "" and alive and not retreating \
 			and (order == "idle" or order == "amove"):
@@ -722,6 +724,45 @@ func _retreat() -> void:
 	target = null
 	retreating = true
 	_begin(base.position + away.normalized() * 6.0, false)
+
+
+## Job change #77 auto-repair: an idle unit below AUTO_FIX_HP that is not under fire walks to the nearest
+## War Factory (its repair point) and, once healed, goes back to where it stood. Any order or a hit cancels it.
+const AUTO_FIX_HP := 0.7
+const AUTO_FIX_TIME := 120.0   # give up after this long (the walk may be blocked)
+var auto_fixing := false
+var auto_fix_home := Vector3.ZERO
+var auto_fix_t := 0.0
+
+
+func _auto_repair() -> bool:
+	if not alive or weapon == "" or not G.Features.on("autorepair"):
+		return false
+	if auto_fixing:
+		auto_fix_t -= 0.25
+		# A player order (not a retreat leg), a hit, or the time limit ends the run; normal rules take over.
+		if hurt_t > 0.0 or auto_fix_t <= 0.0 or (order != "idle" and not retreating):
+			auto_fixing = false
+			return false
+		if retreating or hp < max_hp * 0.98:
+			return true   # walking there, or parked at the base where the factory and self-heal work
+		auto_fixing = false
+		if auto_fix_home.distance_to(position) > 2.0:
+			cmd_move(auto_fix_home)
+		return true
+	if hold_ground or order != "idle" or retreating or hurt_t > 0.0 or hp >= max_hp * AUTO_FIX_HP:
+		return false
+	var hb = _home_base()
+	if hb == null or position.distance_to(hb.position) <= 9.0:
+		return false
+	auto_fixing = true
+	auto_fix_home = position
+	auto_fix_t = AUTO_FIX_TIME
+	_retreat()
+	if not retreating:
+		auto_fixing = false
+		return false
+	return true
 
 
 ## Change #11 cover. A hurt unit with nothing between it and its attacker steps to the far side of the
