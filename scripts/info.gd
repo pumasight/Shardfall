@@ -30,7 +30,20 @@ const TABLE := {
 	"turret": "Gun Turret: fixed defence. Strong against vehicles, out-ranged by mortars.",
 	"bunker": "Bunker: sturdy gun on a road, one per phase per side. Weak to mortars and bombers.",
 	"popup": "Popup Turret: hidden until enemies are close, then fires. Great against rushes; sensors can spot it.",
+	# weather and day/night: not units, shown on the HUD line under the idle count (see env_text)
+	"sky_clear": "Clear sky: normal sight for everyone.",
+	"sky_rain": "Rain: ground sight is a little shorter and bombers are grounded.",
+	"sky_heavy_fog": "Heavy fog: ground units see far less; sensor drones keep full sight.",
+	"sky_storm": "Storm: rain rules apply and bombers stay grounded.",
+	"day": "Day: full sight for every unit.",
+	"dusk": "Dusk: ground sight shrinks for a while; sensor drones are not affected.",
+	"night": "Night: ground units see about 60% as far; sensor drones keep full sight.",
+	"dawn": "Dawn: sight returns to normal over the next minutes.",
 }
+
+## Text for a weather/day-night key (TABLE key, not a unit or building), or "" if unknown.
+static func env_text(key: String) -> String:
+	return TABLE.get(key, "")
 
 static func has_entry(kind: String) -> bool:
 	return TABLE.has(kind)

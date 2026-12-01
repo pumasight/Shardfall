@@ -85,7 +85,7 @@ static func tick(hud = null) -> void:
 		forecasts += 1
 		last_lead = change_at - t
 		if hud != null:
-			hud.message("Forecast: %s in %d s." % [NAMES[next_state].to_lower(), int(change_at - t)], Color(0.8, 0.9, 1.0))
+			hud.alert("Forecast: %s in %d s." % [NAMES[next_state].to_lower(), int(change_at - t)], Color(0.8, 0.9, 1.0))
 	if t >= change_at:
 		state = next_state
 		change_at = t + rng.randf_range(STATE_MIN, STATE_MAX)
@@ -93,7 +93,7 @@ static func tick(hud = null) -> void:
 		next_state = _roll(state)
 		forecast_done = false
 		if hud != null:
-			hud.message(MESSAGES[state], Color(0.75, 0.85, 1.0))
+			hud.alert(MESSAGES[state], Color(0.75, 0.85, 1.0))
 
 
 static func state_name() -> String:

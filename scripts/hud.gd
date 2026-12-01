@@ -298,6 +298,7 @@ func _update_env_label() -> void:
 	if env_lbl == null:
 		env_lbl = _label("", 14, Color(0.8, 0.9, 1.0))
 		env_lbl.position = Vector2(get_viewport().get_visible_rect().size.x * 0.5 - 60.0, 118.0)
+		env_lbl.mouse_filter = Control.MOUSE_FILTER_PASS   # hover shows the explanation, clicks pass through
 		add_child(env_lbl)
 	var parts: Array = []
 	if day_on:
@@ -306,6 +307,12 @@ func _update_env_label() -> void:
 		parts.append(Weather.state_name())
 	env_lbl.text = " - ".join(parts)
 	env_lbl.visible = true
+	var tips: Array = []
+	if day_on:
+		tips.append(G.Info.env_text(Daynight.phase_name().to_lower()))
+	if wx_on:
+		tips.append(G.Info.env_text("sky_" + Weather.state_name().to_lower().replace(" ", "_")))
+	env_lbl.tooltip_text = "\n".join(tips)
 
 
 var playtest_badge: Label = null   # Job change #79 part 3b: "N to test [F10]" under the idle count

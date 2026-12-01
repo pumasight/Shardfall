@@ -70,6 +70,6 @@ static func tick(hud) -> void:
 	if first or hud == null:
 		return
 	if p == "Dusk":
-		hud.message("Dusk: ground sight is shorter for a while.", Color(1.0, 0.8, 0.5))
+		hud.alert("Dusk: ground sight is shorter for a while.", Color(1.0, 0.8, 0.5))
 	elif p == "Dawn":
-		hud.message("Dawn: sight is back to normal.", Color(0.8, 0.9, 1.0))
+		hud.alert("Dawn: sight is back to normal.", Color(0.8, 0.9, 1.0))
