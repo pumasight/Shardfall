@@ -39,6 +39,7 @@ const TABLE := {
 	"dusk": "Dusk: ground sight shrinks for a while; sensor drones are not affected.",
 	"night": "Night: ground units see about 60% as far; sensor drones keep full sight.",
 	"dawn": "Dawn: sight returns to normal over the next minutes.",
+	"phantom": "Night: units may hear things and freeze for a few seconds. Harmless.",
 }
 
 ## Text for a weather/day-night key (TABLE key, not a unit or building), or "" if unknown.
