@@ -19,6 +19,7 @@ const REGISTRY := {
 	"air_scout": {"name": "Air scout (#40)", "kinds": ["airscout"]},
 	"news_delay": {"name": "Intel news delay (#66)", "kinds": []},
 	"fatigue": {"name": "War fatigue (#67)", "kinds": []},
+"bldpanel": {"name": "Building command panels (#68)", "kinds": []},
 	"squad_roles": {"name": "Squad roles (#41)", "kinds": []},
 	"suicide_bomber": {"name": "Suicide bomber (#42)", "kinds": ["bomber"]},
 	"artillery": {"name": "Mortar crawler (#15)", "kinds": ["mortar"]},

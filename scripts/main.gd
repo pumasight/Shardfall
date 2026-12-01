@@ -1208,6 +1208,10 @@ func _unhandled_input(ev) -> void:
 					patrol_pts.append(pp)
 					G.fx.marker(pp, Color(0.6, 1.0, 0.8))
 					return
+				if mode == "rally":   # Job change #68: "Set rally point" on the building panel
+					set_rally_at(ground_at(ev.position))
+					mode = ""
+					return
 				if mode == "amove":
 					G.issue(G.PLAYER, {"type": "amove", "units": _sel_units(), "pos": ground_at(ev.position), "append": ev.shift_pressed})
 					G.fx.marker(ground_at(ev.position), Color(1.0, 0.4, 0.3))
@@ -1436,6 +1440,12 @@ func _click_select(sp: Vector2, add: bool, dbl: bool) -> void:
 		if not add:
 			_clear_sel()
 		return
+	if dbl and e.is_building:   # Job change #68: double-click a building = select all your buildings of that kind
+		_clear_sel()
+		for b in G.buildings:
+			if b.team == G.PLAYER and b.kind == e.kind and b.alive:
+				_add_sel(b)
+		return
 	if dbl and not e.is_building:
 		_clear_sel()
 		var vr := get_viewport().get_visible_rect()
@@ -1476,14 +1486,19 @@ func _crystal_at(p: Vector3):
 	return best
 
 
+## Job change #68: sets the selected barracks/factory rally point (right-click ground and the building panel use it).
+func set_rally_at(gp: Vector3) -> void:
+	var b = _sel_building()
+	if b != null and (b.kind == "barracks" or b.kind == "factory"):
+		b.rally = gp
+		G.fx.marker(gp, Color(0.4, 1.0, 0.5))
+
+
 func _right_click(sp: Vector2) -> void:
 	var units := _sel_units()
 	var gp := ground_at(sp)
 	if units.is_empty():
-		var b = _sel_building()
-		if b != null and (b.kind == "barracks" or b.kind == "factory"):
-			b.rally = gp
-			G.fx.marker(gp, Color(0.4, 1.0, 0.5))
+		set_rally_at(gp)
 		return
 	var e = pick(sp)
 	if e != null and e.team != G.PLAYER:
@@ -1527,6 +1542,7 @@ func _shift_held() -> bool:
 
 const MODE_BANNERS := {
 	"place": "BUILD: click to place, right-click cancels",
+	"rally": "RALLY POINT: click the ground",
 	"squad_attack": "ATTACK SQUAD: click the target (Shift keeps the mode)",
 	"squad_defend": "DEFEND: click the building or area to guard",
 	"road_a": "ROAD MODE: click the first point. Esc/right-click cancels",
@@ -1845,6 +1861,9 @@ func _test_tick(delta: float) -> void:
 		return
 	if test_mode == "fatigue":
 		_fatigue_test()
+		return
+	if test_mode == "bldpanel":
+		_bldpanel_test()
 		return
 	if test_mode == "info":
 		_info_test()
@@ -3293,6 +3312,68 @@ func _fatigue_test() -> void:
 	print("FATIGUE %s %s (cap %.2f)" % ["PASS" if good else "FAIL", ok, F.CAP])
 	F.reset()
 	get_tree().quit()
+
+
+## SHARDFALL_TEST=bldpanel (Job change #68): a panel for each of your building kinds, the cancel / rally /
+## repeat buttons work (they go through G.cancel_unit, G.toggle_repeat and set_rally_at), an enemy building gets no panel.
+func _bldpanel_test() -> void:
+	var P = hud.bld_panel
+	var ok := {}
+	var cells := {"power": Vector2i(30, 70), "barracks": Vector2i(34, 70), "factory": Vector2i(38, 70), "bunker": Vector2i(44, 70)}
+	var made := {}
+	for k in ["hq", "power", "refinery", "barracks", "factory", "bunker"]:
+		var b = G.nearest_building(G.PLAYER, k, Vector3(18.0, 0.0, 153.0))
+		if b == null and cells.has(k):
+			b = spawn_building(k, G.PLAYER, cells[k], true)
+		made[k] = b
+		selected = [b]
+		P.show_for(b)
+		ok["panel_%s" % k] = b != null and P.visible and P._box.get_child_count() > 0
+	var bar = made["barracks"]
+	G.money[G.PLAYER] = 5000
+	ok["queued"] = G.queue_unit(G.PLAYER, "trooper")
+	P.show_for(bar)
+	var cb = _find_btn(P._box, "Cancel ")
+	ok["cancel_button"] = cb != null
+	if cb != null:
+		cb.pressed.emit()
+	ok["cancel_works"] = not G.queues[G.PLAYER]["barracks"].has("trooper")
+	var ex: Vector3 = bar.exit_point()
+	selected = [bar]
+	mode = "rally"
+	set_rally_at(ex + Vector3(9.0, 0.0, 0.0))
+	ok["rally_set"] = bar.rally.distance_to(ex + Vector3(9.0, 0.0, 0.0)) < 0.01
+	P.show_for(bar)
+	_find_btn(P._box, "Reset rally").pressed.emit()
+	ok["rally_reset"] = bar.rally.distance_to(ex) < 0.01
+	G.queue_unit(G.PLAYER, "trooper")
+	P.show_for(bar)
+	_find_btn(P._box, "Repeat:").pressed.emit()
+	ok["repeat_on"] = G.repeat_kind[G.PLAYER]["barracks"] == "trooper"
+	P.show_for(bar)
+	_find_btn(P._box, "Repeat:").pressed.emit()
+	ok["repeat_off"] = G.repeat_kind[G.PLAYER]["barracks"] == ""
+	var eb = spawn_building("barracks", G.ENEMY, Vector2i(60, 90), true)
+	selected = [eb]
+	P.show_for(eb)
+	ok["enemy_no_panel"] = not P.visible
+	selected = []
+	var good := true
+	for k in ok:
+		if not ok[k]:
+			good = false
+	print("BLDPANEL %s %s" % ["PASS" if good else "FAIL", ok])
+	get_tree().quit()
+
+
+func _find_btn(root: Node, prefix: String):
+	for c in root.get_children():
+		if c is Button and c.text.begins_with(prefix):
+			return c
+		var f = _find_btn(c, prefix)
+		if f != null:
+			return f
+	return null
 
 
 ## SHARDFALL_TEST=info (change #58): every unit/building kind has an info entry, the text builds for visible things,
