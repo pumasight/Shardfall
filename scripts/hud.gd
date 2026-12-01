@@ -21,6 +21,7 @@ F, then left-click ....... attack-move (fight anything on the way)
 X ........................ stop
 Ctrl+1-9 / 1-9 ........... set / select a group
 Shift+1-9 ................. add selection to a group (C: group flags on/off)
+.  find idle units   Backspace  undo the last auto-assign (idle 45 s: reminder; 60 s later: assigned)
 WASD, arrows, edges ...... scroll     Q / E  rotate     Wheel  zoom
 I  info box on hover (toggle)      Z  plant a hidden IED
 Middle-drag .............. pan        H  base     Tab  selection  G  hold ground
@@ -239,6 +240,20 @@ func set_chip(text: String) -> void:
 func ping_minimap(pos: Vector3) -> void:
 	if minimap != null:
 		minimap.ping(pos)
+
+
+var idle_lbl: Label = null   # Job change #74: amber "N idle" count under the objective box
+
+## Job change #74: shows how many idle units are waiting for orders (0 hides it).
+func set_idle_count(n: int) -> void:
+	if idle_lbl == null:
+		if n <= 0:
+			return
+		idle_lbl = _label("", 16, Color(1.0, 0.85, 0.4))
+		idle_lbl.position = Vector2(get_viewport().get_visible_rect().size.x * 0.5 - 60.0, 96.0)
+		add_child(idle_lbl)
+	idle_lbl.text = "%d idle  [.]" % n
+	idle_lbl.visible = n > 0
 
 
 func message(text: String, col: Color = Color.WHITE) -> void:

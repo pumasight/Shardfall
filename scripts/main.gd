@@ -3,6 +3,7 @@ extends Node3D
 
 const UnitScript = preload("res://scripts/unit.gd")
 const GroupTools = preload("res://scripts/group_tools.gd")
+const IdleWatch = preload("res://scripts/idle_watch.gd")   # Job change #74
 const BuildingScript = preload("res://scripts/building.gd")
 const CrystalScript = preload("res://scripts/crystal.gd")
 const Forest = preload("res://scripts/forest.gd")
@@ -26,6 +27,7 @@ var aivai = null  # AI-vs-AI lab runner (SHARDFALL_TEST=aivai)
 var ai_player = null  # AI-vs-AI lab only (SHARDFALL_TEST=aivai): a brain for the player's team
 var selected: Array = []
 var _wp_hint_shown := false  # Job change #71: the "Shift + right-click adds a waypoint" hint is shown once
+var idle_watch = IdleWatch.new()   # Job change #74: idle reminder + auto-assign (idle_watch.gd)
 var groups := {}            # control groups: number -> Array of units (Job change #72, rules in group_tools.gd)
 var group_flags := true     # C toggles the group number flags over units (Job change #72)
 var obstacle_cells: Array = []
@@ -902,6 +904,7 @@ func _physics_process(delta: float) -> void:
 		_quickload(slot)
 	if not G.game_over and not G.paused:
 		G.tick(delta * G.sim_speed)
+		idle_watch.tick(delta * G.sim_speed, groups)
 		_level_hints()
 		_autosave_check()
 		fog_t -= delta
@@ -1286,6 +1289,18 @@ func _key(ev) -> void:
 		hud.toggle_objective()
 	elif k == KEY_F4:
 		hud.toggle_features_panel()
+	elif k == KEY_PERIOD:   # Job change #74: select the idle units and centre the camera on them
+		var idle_list: Array = idle_watch.find_idle()
+		if idle_list.is_empty():
+			hud.message("No idle units.")
+		else:
+			selected = idle_list
+			var c := Vector3.ZERO
+			for u in idle_list:
+				c += u.position
+			cam.position = c / idle_list.size()
+	elif k == KEY_BACKSPACE:   # Job change #74: give back the last auto-assign
+		hud.message(idle_watch.undo(groups))
 	elif k == KEY_C:
 		group_flags = not group_flags
 		hud.message("Group flags %s" % ("on" if group_flags else "off"))
@@ -1654,6 +1669,8 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "waypoints71":
 		_waypoint71_test()
 		return
+	if test_mode == "idleassign":
+		_idleassign_test()
 	if test_mode == "groups":
 		_groups_test()
 		return
@@ -3185,6 +3202,58 @@ func _waypoint71_test() -> void:
 	var still_moving: bool = t.order == "move" or t.order == "amove"
 	var ok: bool = before == 3 and queued_before == 2 and after == 1 and t.waypoints.is_empty() and still_moving and t.squad == squad_before
 	print("WAYPOINTS71 %s points_before=%d points_after=%d queued_before=%d order=%s" % ["PASS" if ok else "FAIL", before, after, queued_before, t.order])
+	get_tree().quit()
+
+
+## SHARDFALL_TEST=idleassign (job change #74): an idle trooper gets a reminder at 45 s and is sent to defend the
+## base at 105 s; a held trooper, a trooper with a queued waypoint and a bomber are never assigned; a player order
+## takes a unit back from auto-assign; Backspace gives the batch back and it is not re-assigned for 2 minutes.
+func _idleassign_test() -> void:
+	for u in G.units:
+		if u.team == G.PLAYER:
+			u.cmd_stop()
+	groups.clear()
+	idle_watch.start_after = 0.0
+	var hq = G.nearest_building(G.PLAYER, "hq", Vector3.ZERO)
+	var base: Vector3 = hq.position if hq != null else Vector3(18.0, 0.0, 153.0)
+	var t_a = spawn_unit("trooper", G.PLAYER, base + Vector3(6.0, 0.0, 6.0))
+	var t_hold = spawn_unit("trooper", G.PLAYER, base + Vector3(8.0, 0.0, 6.0))
+	t_hold.hold_ground = true
+	var t_wp = spawn_unit("trooper", G.PLAYER, base + Vector3(10.0, 0.0, 6.0))
+	t_wp.cmd_move(base + Vector3(60.0, 0.0, 6.0))
+	t_wp.cmd_move(base + Vector3(60.0, 0.0, -20.0), true)
+	var bomber = spawn_unit("bomber", G.PLAYER, base + Vector3(12.0, 0.0, 6.0))
+	var h = spawn_unit("harvester", G.PLAYER, base + Vector3(14.0, 0.0, 6.0))
+	for i in 450:   # 45 s: reminder only
+		G.tick(0.1)
+		idle_watch.tick(0.1, groups)
+	var reminded_ok: bool = idle_watch.reminders >= 1 and not idle_watch.assigned.has(t_a)
+	for i in 700:   # 115 s: t_a assigned (reminder at ~45 s + 60 s; a little slack for float steps)
+		G.tick(0.1)
+		idle_watch.tick(0.1, groups)
+	var a_ok: bool = idle_watch.assigned.has(t_a) and t_a.order != "idle"
+	var hold_ok: bool = not idle_watch.assigned.has(t_hold) and t_hold.order == "idle"
+	var wp_ok: bool = not idle_watch.assigned.has(t_wp)
+	var bomber_ok: bool = not idle_watch.assigned.has(bomber) and bomber.order == "idle"
+	var harvest_ok: bool = h.order == "harvest" or idle_watch.assigned.has(h)
+	var group_ok: bool = groups.values().any(func(a): return a.has(t_a))
+	G.issue(G.PLAYER, {"type": "move", "units": [t_a], "pos": base + Vector3(-20.0, 0.0, 0.0)})
+	G.tick(0.1)
+	idle_watch.tick(0.1, groups)
+	var override_ok: bool = not idle_watch.assigned.has(t_a)
+	var t_b = spawn_unit("trooper", G.PLAYER, base + Vector3(4.0, 0.0, -6.0))
+	for i in 1650:   # t_b: idle 45 s (reminder), assigned 60 s later
+		G.tick(0.1)
+		idle_watch.tick(0.1, groups)
+	var b_ok: bool = idle_watch.assigned.has(t_b)
+	var msg: String = idle_watch.undo(groups)
+	var undo_ok: bool = not idle_watch.assigned.has(t_b) and t_b.order == "idle" and msg.begins_with("Auto-assign undone")
+	for i in 300:   # 30 s later: still no auto-assign (2 minute block)
+		G.tick(0.1)
+		idle_watch.tick(0.1, groups)
+	var block_ok: bool = not idle_watch.assigned.has(t_b) and t_b.order == "idle"
+	var ok: bool = reminded_ok and a_ok and hold_ok and wp_ok and bomber_ok and harvest_ok and group_ok and override_ok and b_ok and undo_ok and block_ok
+	print("IDLE74 %s reminded=%s assigned=%s hold=%s waypoint=%s bomber=%s harvest=%s group=%s override=%s t_b=%s undo=%s blocked=%s" % ["PASS" if ok else "FAIL", reminded_ok, a_ok, hold_ok, wp_ok, bomber_ok, harvest_ok, group_ok, override_ok, b_ok, undo_ok, block_ok])
 	get_tree().quit()
 
 

@@ -772,6 +772,10 @@ func issue(team: int, cmd: Dictionary) -> void:
 	if list.is_empty():
 		return
 	var append: bool = cmd.get("append", false)
+	# Job change #74: the player's own orders are stamped; auto-assign orders ("auto") are not.
+	if not cmd.get("auto", false):
+		for u in list:
+			u.last_order_t = time
 	# A direct order (not from a squad's own hold logic) takes the unit out of its squad (Job change #35).
 	# Clearing a queue does not change squad membership (Job change #71).
 	if not cmd.get("from_squad", false) and cmd.get("type", "") != "clear_waypoints":

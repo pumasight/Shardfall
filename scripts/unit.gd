@@ -68,6 +68,7 @@ var squad = null             # squad.gd object this unit belongs to (Job change 
 var hold_ground := false     # G key: never retreat
 var garrison := false        # Change #57 step 3b: fixed hill guard; AI waves and squads never move it
 var retreating := false      # true while a retreat leg is active (a player order clears it)
+var last_order_t := -999.0   # game time of the last player order via G.issue (Job change #74 idle rules)
 # Reactive move (job change #71): a plain move that is shot at stops, fights the shooter, then resumes.
 # react_resume holds the interrupted leg {goal, wp}; order "react" is the fight state.
 const REACT_KINDS_OFF := ["harvester", "medic", "scout", "airscout", "spy", "bomber", "lure", "sensor"]
