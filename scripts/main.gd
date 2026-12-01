@@ -1204,6 +1204,10 @@ func _unhandled_input(ev) -> void:
 
 func _key(ev) -> void:
 	var k: int = ev.keycode
+	# Job change #79 part 3c: while the playtest panel is open, Up/Down/1/2 act on its focused item.
+	if hud.playtest_panel != null and not ev.ctrl_pressed and not ev.shift_pressed and (k == KEY_UP or k == KEY_DOWN or k == KEY_1 or k == KEY_2):
+		hud.playtest_key(playtest_list(), k)
+		return
 	if k == KEY_ESCAPE:
 		if mode == "" and G.staff[G.PLAYER].autopilot:
 			G.staff[G.PLAYER].set_autopilot(false)
@@ -3260,6 +3264,14 @@ func _playtest_test() -> void:
 	if hud != null:
 		hud.toggle_playtest_panel(p)
 		panel_ok = hud.playtest_panel != null
+		# Keys: Down moves the focus to item 2, key 2 marks it broken, Up goes back; key 1 marks item 1 works.
+		hud.playtest_key(p, KEY_DOWN)
+		hud.playtest_key(p, KEY_2)
+		var keys_ok: bool = p.results.get(Playtest.ITEMS[1].id, {}).get("result", "") == "broken" and hud.playtest_focus == 1
+		hud.playtest_key(p, KEY_UP)
+		hud.playtest_key(p, KEY_1)
+		keys_ok = keys_ok and p.results.get(Playtest.ITEMS[0].id, {}).get("result", "") == "works" and hud.playtest_focus == 0
+		panel_ok = panel_ok and keys_ok
 		hud.toggle_playtest_panel(p)
 		panel_ok = panel_ok and hud.playtest_panel == null
 	ok = ok and panel_ok

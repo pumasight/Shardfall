@@ -48,6 +48,7 @@ var info_panel: PanelContainer   # change #58: hover info box (key I)
 var info_lbl: Label
 var features_panel: PanelContainer
 var playtest_panel: PanelContainer   # Job change #79
+var playtest_focus := 0   # Job change #79 part 3c: index of the item marked ">" in the F10 panel
 var level_panel: PanelContainer   # level select, see _build_level_panel()
 var help_t := 25.0
 var hint_panel: PanelContainer   # campaign hint pop-up, created on first use
@@ -505,12 +506,14 @@ func toggle_playtest_panel(pt) -> void:
 	var box := VBoxContainer.new()
 	box.custom_minimum_size = Vector2(700, 0)
 	scroll.add_child(box)
-	for it in pt.ITEMS:
+	for i in pt.ITEMS.size():
+		var it = pt.ITEMS[i]
 		var r: Dictionary = pt.results.get(it.id, {})
 		var res: String = r.get("result", "")
 		var status := "BROKEN" if res == "broken" else ("WORKS" if res == "works" else ("tried" if r.get("tried", false) else "untested"))
 		var col := Color(1.0, 0.5, 0.45) if res == "broken" else (Color(0.6, 1.0, 0.6) if res == "works" else Color(0.85, 0.85, 0.9))
-		box.add_child(_label("[%s] %s (%s)" % [status, it.title, it.commit], 14, col))
+		var mark := "> " if i == playtest_focus else "  "
+		box.add_child(_label("%s[%s] %s (%s)" % [mark, status, it.title, it.commit], 14, col))
 		box.add_child(_label("Try: " + it.how, 12, Color(0.75, 0.85, 0.95)))
 		box.add_child(_label("Expect: " + it.expect, 12, Color(0.6, 0.7, 0.8)))
 		var row := HBoxContainer.new()
@@ -527,6 +530,20 @@ func toggle_playtest_panel(pt) -> void:
 	foot.add_child(ex)
 	outer.add_child(foot)
 	add_child(playtest_panel)
+
+
+## Keys while the panel is open (called from main.gd): Up/Down move the focus, 1 = Works, 2 = Broken.
+func playtest_key(pt, k: int) -> void:
+	var n: int = pt.ITEMS.size()
+	if k == KEY_UP:
+		playtest_focus = maxi(0, playtest_focus - 1)
+	elif k == KEY_DOWN:
+		playtest_focus = mini(n - 1, playtest_focus + 1)
+	elif k == KEY_1 or k == KEY_2:
+		_playtest_set(pt, pt.ITEMS[playtest_focus].id, "works" if k == KEY_1 else "broken")
+		return
+	toggle_playtest_panel(pt)
+	toggle_playtest_panel(pt)
 
 
 func _playtest_set(pt, id: String, res: String) -> void:
