@@ -25,6 +25,7 @@ var cam
 var hud
 var ai
 var aivai = null  # AI-vs-AI lab runner (SHARDFALL_TEST=aivai)
+var playtest_store = null  # Job change #79: playtest checklist results (created on first use)
 var ai_player = null  # AI-vs-AI lab only (SHARDFALL_TEST=aivai): a brain for the player's team
 var selected: Array = []
 var _wp_hint_shown := false  # Job change #71: the "Shift + right-click adds a waypoint" hint is shown once
@@ -1290,6 +1291,8 @@ func _key(ev) -> void:
 		hud.toggle_objective()
 	elif k == KEY_F4:
 		hud.toggle_features_panel()
+	elif k == KEY_F10:   # Job change #79: playtest checklist (F9 is sound mute)
+		hud.toggle_playtest_panel(playtest_list())
 	elif k == KEY_PERIOD:   # Job change #74: select the idle units and centre the camera on them
 		var idle_list: Array = idle_watch.find_idle()
 		if idle_list.is_empty():
@@ -3209,6 +3212,14 @@ func _waypoint71_test() -> void:
 	get_tree().quit()
 
 
+## The playtest checklist object, loaded from user:// the first time it is needed.
+func playtest_list():
+	if playtest_store == null:
+		playtest_store = Playtest.new()
+		playtest_store.load_results()
+	return playtest_store
+
+
 ## SHARDFALL_TEST=playtest (job change #79): the checklist table is valid, a result survives a save/load round trip
 ## (in a test folder), and the export file lists a broken item with its note.
 func _playtest_test() -> void:
@@ -3228,7 +3239,15 @@ func _playtest_test() -> void:
 	var text: String = FileAccess.get_file_as_string(path) if path != "" else ""
 	var export_ok: bool = text.contains("truce73") and text.contains("frame stays red in truce") and text.contains("## Untested")
 	var ok: bool = table_ok and trip_ok and export_ok
-	print("PLAYTEST79 %s items=%d table=%s roundtrip=%s export=%s %s" % ["PASS" if ok else "FAIL", Playtest.ITEMS.size(), table_ok, trip_ok, export_ok, "; ".join(problems)])
+	# The F10 panel must build and close without errors (it only runs when the test has a HUD).
+	var panel_ok := true
+	if hud != null:
+		hud.toggle_playtest_panel(p)
+		panel_ok = hud.playtest_panel != null
+		hud.toggle_playtest_panel(p)
+		panel_ok = panel_ok and hud.playtest_panel == null
+	ok = ok and panel_ok
+	print("PLAYTEST79 %s panel=%s items=%d table=%s roundtrip=%s export=%s %s" % ["PASS" if ok else "FAIL", panel_ok, Playtest.ITEMS.size(), table_ok, trip_ok, export_ok, "; ".join(problems)])
 	get_tree().quit(0 if ok else 1)
 
 ## SHARDFALL_TEST=idleassign (job change #74): an idle trooper gets a reminder at 45 s and is sent to defend the

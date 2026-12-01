@@ -47,6 +47,7 @@ var help_panel: PanelContainer
 var info_panel: PanelContainer   # change #58: hover info box (key I)
 var info_lbl: Label
 var features_panel: PanelContainer
+var playtest_panel: PanelContainer   # Job change #79
 var level_panel: PanelContainer   # level select, see _build_level_panel()
 var help_t := 25.0
 var hint_panel: PanelContainer   # campaign hint pop-up, created on first use
@@ -464,6 +465,66 @@ func _set_feature(id: String, st: String) -> void:
 	G.Features.set_state(id, st)
 	toggle_features_panel()
 	toggle_features_panel()
+
+
+## Playtest checklist panel (F10, job change #79). Works / Broken / Clear per item, saved to user://,
+## and Export writes reports/playtest-<date>.md. Keys 1/2 and notes are not built yet.
+func toggle_playtest_panel(pt) -> void:
+	if playtest_panel != null:
+		playtest_panel.queue_free()
+		playtest_panel = null
+		return
+	playtest_panel = PanelContainer.new()
+	playtest_panel.anchor_left = 0.5
+	playtest_panel.anchor_right = 0.5
+	playtest_panel.offset_left = -370
+	playtest_panel.offset_right = 370
+	playtest_panel.offset_top = 50
+	playtest_panel.offset_bottom = 650
+	playtest_panel.add_theme_stylebox_override("panel", _style(Color(0.08, 0.1, 0.14, 0.96)))
+	var outer := VBoxContainer.new()
+	playtest_panel.add_child(outer)
+	outer.add_child(_label("Playtest checklist (F10 closes). Try each item, then press Works or Broken.", 16, Color(1.0, 0.95, 0.7)))
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(720, 520)
+	outer.add_child(scroll)
+	var box := VBoxContainer.new()
+	box.custom_minimum_size = Vector2(700, 0)
+	scroll.add_child(box)
+	for it in pt.ITEMS:
+		var r: Dictionary = pt.results.get(it.id, {})
+		var res: String = r.get("result", "")
+		var status := "BROKEN" if res == "broken" else ("WORKS" if res == "works" else ("tried" if r.get("tried", false) else "untested"))
+		var col := Color(1.0, 0.5, 0.45) if res == "broken" else (Color(0.6, 1.0, 0.6) if res == "works" else Color(0.85, 0.85, 0.9))
+		box.add_child(_label("[%s] %s (%s)" % [status, it.title, it.commit], 14, col))
+		box.add_child(_label("Try: " + it.how, 12, Color(0.75, 0.85, 0.95)))
+		box.add_child(_label("Expect: " + it.expect, 12, Color(0.6, 0.7, 0.8)))
+		var row := HBoxContainer.new()
+		for choice in [["works", "Works"], ["broken", "Broken"], ["", "Clear"]]:
+			var b := _button()
+			b.text = choice[1]
+			b.pressed.connect(_playtest_set.bind(pt, it.id, choice[0]))
+			row.add_child(b)
+		box.add_child(row)
+	var foot := HBoxContainer.new()
+	var ex := _button()
+	ex.text = "Export report"
+	ex.pressed.connect(_playtest_export.bind(pt))
+	foot.add_child(ex)
+	outer.add_child(foot)
+	add_child(playtest_panel)
+
+
+func _playtest_set(pt, id: String, res: String) -> void:
+	pt.set_result(id, res)
+	pt.save_results()
+	toggle_playtest_panel(pt)
+	toggle_playtest_panel(pt)
+
+
+func _playtest_export(pt) -> void:
+	var path: String = pt.export_md()
+	message("Playtest report written: " + path, Color(0.8, 0.95, 0.8))
 
 
 func toggle_level_panel() -> void:
