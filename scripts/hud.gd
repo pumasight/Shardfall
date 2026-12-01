@@ -575,6 +575,7 @@ func _build_level_panel() -> void:
 			box.add_child(lb)
 	for e in entries:
 		var b := _button()
+		b.set_meta("level_entry", true)   # the self-test counts these only
 		b.text = e[1]
 		b.tooltip_text = e[2]
 		b.custom_minimum_size = Vector2(360, 34)

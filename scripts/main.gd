@@ -78,8 +78,10 @@ var shot_taken := false
 func _ready() -> void:
 	# Seed BEFORE any map or base is built: _make_bases spawns units with randf offsets.
 	# Test runs with SHARDFALL_SEED set use one fixed global RNG seed, so the same seed repeats the same game.
-	if OS.get_environment("SHARDFALL_TEST") != "" and OS.get_environment("SHARDFALL_SEED") != "":
-		seed(int(OS.get_environment("SHARDFALL_SEED")))
+	# Test runs always use a fixed seed (default 1) so a failing test fails the same way every time.
+	if OS.get_environment("SHARDFALL_TEST") != "":
+		var test_seed := OS.get_environment("SHARDFALL_SEED")
+		seed(int(test_seed) if test_seed != "" else 1)
 	G.reset()
 	get_window().content_scale_factor = G.Features.ui_scale()   # #63 UI size setting
 	G.TEAM_COLORS = G.TEAM_COLORS_CB if G.Features.colourblind() else G.TEAM_COLORS_NORMAL   # #63 palette
@@ -2617,8 +2619,13 @@ func _cover_test() -> void:
 		var rk = spawn_unit("rocket", G.PLAYER, bp + Vector3(30.0, 0.0, 0.0))
 		var tk = spawn_unit("tank", G.PLAYER, bp + Vector3(30.0, 0.0, 3.0))
 		var e = spawn_unit("tank", G.ENEMY, bp + Vector3(44.0, 0.0, 0.0))
+		# spawn_unit jitters and snaps positions; the tank must sit off the rocket-enemy line and closer to the enemy.
+		rk.position = bp + Vector3(30.0, 0.0, 0.0)
+		tk.position = bp + Vector3(36.0, 0.0, 3.0)
+		e.position = bp + Vector3(44.0, 0.0, 0.0)
 		e.weapon = ""
 		e.cmd_stop()
+		tk.cmd_stop()   # the shield must stay put; an idle tank would chase the enemy out of the line
 		rk.take_damage(0.001, "", e)
 		_cov = {"rk": rk, "tk": tk, "e": e, "t0": test_t}
 		print("COVER start rocket=(%.1f,%.1f) tank=(%.1f,%.1f) enemy=(%.1f,%.1f)" % [rk.position.x, rk.position.z, tk.position.x, tk.position.z, e.position.x, e.position.z])
@@ -4128,9 +4135,9 @@ func _levelselect_test() -> void:
 	if panel == null:
 		problems.append("no level panel")
 	else:
-		var buttons := 0
+		var buttons := 0   # only level entries; the panel also has settings buttons (difficulty, UI size...)
 		for c in panel.get_children():
-			buttons += _count_buttons(c)
+			buttons += _count_buttons(c, true)
 		if buttons != LevelsScript.ids().size() + 1:
 			problems.append("buttons %d" % buttons)
 		var before: bool = panel.visible
@@ -4145,10 +4152,10 @@ func _levelselect_test() -> void:
 	get_tree().quit()
 
 
-func _count_buttons(node: Node) -> int:
-	var n := 1 if node is Button else 0
+func _count_buttons(node: Node, level_only := false) -> int:
+	var n := 1 if (node is Button and (not level_only or node.has_meta("level_entry"))) else 0
 	for c in node.get_children():
-		n += _count_buttons(c)
+		n += _count_buttons(c, level_only)
 	return n
 
 
@@ -4161,6 +4168,9 @@ func _highground_test() -> void:
 	# Real enemy troopers as the shooters (the damage code reads .alive on attackers). Quit in the same frame.
 	var atk = spawn_unit("trooper", G.ENEMY, Vector3(78.0, 0.0, 85.0))  # just below the hill
 	var shooter2 = spawn_unit("trooper", G.ENEMY, Vector3(28.0, 0.0, 20.0))  # same distance to the flat trooper
+	# spawn_unit snaps to grid cell centres, which can move a unit ~1 m; the reach check needs exact spots.
+	for pair in [[hill, Vector3(85.0, 0.0, 85.0)], [flat, Vector3(20.0, 0.0, 20.0)], [atk, Vector3(78.0, 0.0, 85.0)], [shooter2, Vector3(28.0, 0.0, 20.0)]]:
+		pair[0].position = pair[1]
 	var h0: float = hill.hp
 	var f0: float = flat.hp
 	hill.take_damage(20.0, "bullet", atk)
@@ -4171,6 +4181,8 @@ func _highground_test() -> void:
 	# Range: the hill trooper reaches a foe 13 m away (normal reach 11 m, x1.25 = 13.75 m on the hill); a flat one cannot.
 	var far_hill = spawn_unit("trooper", G.ENEMY, Vector3(72.0, 0.0, 85.0))
 	var far_flat = spawn_unit("trooper", G.ENEMY, Vector3(33.0, 0.0, 20.0))
+	far_hill.position = Vector3(72.0, 0.0, 85.0)
+	far_flat.position = Vector3(33.0, 0.0, 20.0)
 	var hill_reach: bool = hill.in_reach(far_hill)
 	var flat_reach: bool = flat.in_reach(far_flat)
 	var ok: bool = G.level_at(hill.position) == 2 and G.level_at(atk.position) == 0 and absf(ratio - G.HIGH_GROUND_DAMAGE) < 0.01 \

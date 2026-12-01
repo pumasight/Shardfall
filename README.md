@@ -53,7 +53,7 @@ Barracks and factories: select, then right-click the ground to set a rally point
 ## Tests
 
 The game has headless self-tests. They are selected with the `SHARDFALL_TEST` environment
-variable and print `PASS` or `FAIL`. For example:
+variable and print `PASS` or `FAIL`. Test runs use a fixed random seed (default 1; set `SHARDFALL_SEED=n` to try another), so a result repeats. Some modes need a map or level set too (`SHARDFALL_MAP=forest`, `SHARDFALL_LEVEL=1`). For example:
 
 ```
 SHARDFALL_TEST=roads godot --headless --path .
