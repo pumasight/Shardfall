@@ -1034,6 +1034,7 @@ func _playtest_nag() -> void:
 	if not level.is_empty() and int(level.get("id", 0)) <= 3:
 		return
 	var n: int = playtest_list().untested_ids().size()
+	hud.set_playtest_badge(n)
 	if n > 0:
 		hud.message("%d new things to test: press F10" % n, Color(1.0, 0.95, 0.7))
 

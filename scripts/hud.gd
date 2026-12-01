@@ -257,6 +257,20 @@ func set_idle_count(n: int) -> void:
 	idle_lbl.visible = n > 0
 
 
+var playtest_badge: Label = null   # Job change #79 part 3b: "N to test [F10]" under the idle count
+
+## Job change #79 part 3b: small badge with the number of untested checklist items (0 hides it).
+func set_playtest_badge(n: int) -> void:
+	if playtest_badge == null:
+		if n <= 0:
+			return
+		playtest_badge = _label("", 15, Color(0.7, 0.9, 1.0))
+		playtest_badge.position = Vector2(get_viewport().get_visible_rect().size.x * 0.5 - 60.0, 120.0)
+		add_child(playtest_badge)
+	playtest_badge.text = "%d to test  [F10]" % n
+	playtest_badge.visible = n > 0
+
+
 func message(text: String, col: Color = Color.WHITE) -> void:
 	var l := _label(text, 19, col)
 	l.add_theme_color_override("font_outline_color", Color.BLACK)
@@ -518,6 +532,7 @@ func toggle_playtest_panel(pt) -> void:
 func _playtest_set(pt, id: String, res: String) -> void:
 	pt.set_result(id, res)
 	pt.save_results()
+	set_playtest_badge(pt.untested_ids().size())
 	toggle_playtest_panel(pt)
 	toggle_playtest_panel(pt)
 
