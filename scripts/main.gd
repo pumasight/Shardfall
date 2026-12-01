@@ -2761,7 +2761,47 @@ func _officer_test() -> void:
 	var sq = G.squads[G.PLAYER][0]
 	var named: bool = sq.officer.split(" ").size() == 2
 	print("OFFICER %s unique=%d sample=%s squad_officer=%s" % ["PASS" if unique and named else "FAIL", seen.size(), G.SquadScript.officer_name(0), sq.officer])
+	_officer_record_test()
 	get_tree().quit()
+
+
+## Job change #36 part 2: records, feedback rules, leadership value. Pure data, no game time needed.
+func _officer_record_test() -> void:
+	var Off = G.OfficerScript
+	# Good praise lifts trust and confidence; undeserved praise lowers trust and marks complacency.
+	var a: Dictionary = Off.make(0)
+	Off.praise(a, true)
+	var good: bool = a["trust"] > 50.0 and a["confidence"] > 50.0
+	var again: Dictionary = Off.praise(a, true)
+	var cooled: bool = not again["ok"] and a["trust"] > 50.0   # cooldown blocks a second praise
+	var b: Dictionary = Off.make(1)
+	Off.praise(b, false)
+	var undeserved: bool = b["trust"] < 50.0 and b["complacent"]
+	# Proud officer (n=4 starts with Proud): a public, undeserved reprimand costs trust and he resents it.
+	var p: Dictionary = Off.make(4)
+	var proud: bool = Off.has(p, "Proud")
+	Off.reprimand(p, false, true, 10.0)
+	var resent: bool = proud and p["trust"] < 50.0 - 5.0 and p["resent"]
+	# Three rebukes inside the window = transfer request.
+	var c: Dictionary = Off.make(0)
+	for t in [100.0, 150.0, 200.0]:
+		Off.tick(c, Off.COOLDOWN + 1.0)
+		Off.reprimand(c, true, false, t)
+	var transfer: bool = c["transfer_request"]
+	# Leadership: a senior, trusted officer is Excellent; a green one who has lost units is Poor.
+	var hi: Dictionary = Off.make(2)
+	hi["confidence"] = 90.0
+	hi["trust"] = 90.0
+	var lo: Dictionary = Off.make(3)
+	lo["confidence"] = 10.0
+	lo["trust"] = 10.0
+	lo["lost"] = 5
+	var lead_hi: float = Off.leadership(hi, 3)
+	var lead_lo: float = Off.leadership(lo, 0)
+	var labels: bool = Off.label(lead_hi) == "Excellent" and Off.label(lead_lo) == "Poor"
+	var ok: bool = good and cooled and undeserved and resent and transfer and labels
+	print("OFFICER_RECORD %s good=%s cooled=%s undeserved=%s resent=%s transfer=%s leadership=%.0f/%.0f card=%s" % [
+		"PASS" if ok else "FAIL", good, cooled, undeserved, resent, transfer, lead_hi, lead_lo, Off.card_line(hi)])
 
 
 ## SHARDFALL_TEST=hierarchy: 4 troopers join one squad, Hold a point, stay near it for 20 s;

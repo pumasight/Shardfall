@@ -180,6 +180,7 @@ var ieds: Array = []   # change #43: planted IEDs (armed, not yet triggered)
 ## Squads per team (Job change #35). Each entry is a squad.gd object.
 const RoadBuild = preload("res://scripts/road_build.gd")
 const SquadScript = preload("res://scripts/squad.gd")
+const OfficerScript = preload("res://scripts/officer.gd")
 const Features = preload("res://scripts/features.gd")
 const Unknowns = preload("res://scripts/unknowns.gd")
 const Truce = preload("res://scripts/truce.gd")
@@ -912,6 +913,7 @@ func join_squad(u) -> void:
 			nm += " %d" % (n / SquadScript.NAMES.size() + 1)
 		sq = SquadScript.new(u.team, nm)
 		sq.officer = SquadScript.officer_name(n)
+		sq.rec = OfficerScript.make(n)   # traits, confidence, trust, work record (Job change #36 part 2)
 		list.append(sq)
 	sq.add(u)
 

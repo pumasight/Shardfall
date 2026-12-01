@@ -15,6 +15,7 @@ const OFFICER_SURNAME := ["Varga", "Ashby", "Corle", "Fenn", "Quill", "Brandt", 
 var team: int
 var name := ""
 var officer := ""            # the named squad leader, e.g. "Wren Varga" (Job change #36)
+var rec: Dictionary = {}     # the officer record: traits, confidence, trust, work (officer.gd)
 var members: Array = []
 var leader = null            # first living member for now; the highest rank once #34 exists
 var holding := false
