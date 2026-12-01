@@ -34,6 +34,7 @@ Units: right-click a button to cancel one
 
 F2 (or click the box) ..... collapse / expand the objective box
 F10 ....................... playtest checklist (Works / Broken per feature)
+F6 ........................ away mode: the staff holds the base (F6 again = summary)
 Screen frame: green dashed = truce, red solid = war (blue / orange in the colourblind palette)
 
 GOAL: see the objective box (top centre).     F1 shows / hides this."""

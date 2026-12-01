@@ -1311,6 +1311,8 @@ func _key(ev) -> void:
 		hud.toggle_objective()
 	elif k == KEY_F4:
 		hud.toggle_features_panel()
+	elif k == KEY_F6:   # Job change #75: away mode (Backspace is taken by #74 undo)
+		G.staff[G.PLAYER].toggle_away()   # the return summary goes to the message log
 	elif k == KEY_F10:   # Job change #79: playtest checklist (F9 is sound mute)
 		hud.toggle_playtest_panel(playtest_list())
 	elif k == KEY_PERIOD:   # Job change #74: select the idle units and centre the camera on them
@@ -1864,6 +1866,9 @@ func _test_tick(delta: float) -> void:
 		return
 	if test_mode == "autopilot":
 		_autopilot_test()
+		return
+	if test_mode == "away":
+		_away_test()
 		return
 	if test_mode == "saveloop":
 		_saveloop_check()
@@ -2707,7 +2712,10 @@ func _update_chip() -> void:
 			var t: String = "%s: %s" % [u.squad.name, u.squad.role_name()]
 			if not roles.has(t):
 				roles.append(t)
-	if not roles.is_empty():
+	if G.staff[G.PLAYER].away.on:
+		if not G.staff[G.PLAYER].away.trouble:
+			G.hud.set_chip("AWAY MODE - staff in command")
+	elif not roles.is_empty():
 		G.hud.set_chip("ROLE  " + ", ".join(roles))
 	elif not taken.is_empty():
 		G.hud.set_chip("DIRECT: " + ", ".join(taken) + ("  (autopilot on)" if G.staff[G.PLAYER].autopilot else ""))
@@ -3821,6 +3829,72 @@ func _autopilot_test() -> void:
 
 
 var _ap := {}
+var _aw := {}
+
+
+## Job change #75 SHARDFALL_TEST=away: F6 hands the base to the staff. Four troopers at the HQ stay within
+## RANGE of it, a player order takes one squad back, a low HQ raises the alarm and pauses, and leaving restores.
+func _away_test() -> void:
+	var st = G.staff[G.PLAYER]
+	if _aw.is_empty():
+		var hq = st.away.hq()
+		if hq == null:
+			print("AWAY FAIL no HQ")
+			get_tree().quit()
+			return
+		var c: Vector3 = hq.position
+		var us: Array = []
+		for i in 4:
+			us.append(spawn_unit("trooper", G.PLAYER, c + Vector3(5.0 + i, 0.0, 3.0)))
+		var sq = us[0].squad
+		if sq == null:
+			print("AWAY FAIL no squad")
+			get_tree().quit()
+			return
+		for u in us:
+			sq.add(u)
+		spawn_unit("trooper", 1 - G.PLAYER, c + Vector3(30.0, 0.0, 0.0))
+		_aw = {"us": us, "sq": sq, "hq": hq, "ph": 0, "qm0": st.qm_auto, "t0": test_t}
+		return
+	var us2: Array = _aw["us"]
+	var sq2 = _aw["sq"]
+	var h = _aw["hq"]
+	var ph: int = _aw["ph"]
+	if ph == 0 and test_t - _aw["t0"] > 3.0:
+		st.toggle_away()
+		_aw["ph"] = 1
+		_aw["on"] = st.away.on
+	elif ph == 1 and test_t - _aw["t0"] > 35.0:
+		var far := 0.0
+		for u in us2:
+			if is_instance_valid(u) and u.alive:
+				far = maxf(far, u.position.distance_to(h.position))
+		_aw["range_ok"] = far <= st.away.RANGE + 6.0
+		_aw["far"] = far
+		_aw["ph"] = 2
+	elif ph == 2 and test_t - _aw["t0"] > 40.0:
+		var lead = us2[0]
+		_aw["p0"] = lead.position
+		G.issue(G.PLAYER, {"type": "move", "units": [lead], "pos": h.position + Vector3(60.0, 0.0, 0.0)})
+		_aw["ph"] = 3
+	elif ph == 3 and test_t - _aw["t0"] > 46.0:
+		var lead2 = us2[0]
+		var moved: bool = lead2.position.distance_to(_aw["p0"]) > 3.0
+		_aw["cancel_ok"] = sq2.locked and (lead2.order == "move" or moved)
+		h.hp = h.max_hp * 0.3
+		_aw["ph"] = 4
+	elif ph == 4 and test_t - _aw["t0"] > 54.0:
+		_aw["trouble_ok"] = st.away.trouble and G.paused
+		if G.paused and G.hud.main != null:
+			G.hud.main._toggle_pause()
+		h.hp = h.max_hp
+		st.toggle_away()
+		var restored: bool = st.qm_auto == _aw["qm0"] and not sq2.locked and not st.away.on
+		var ok: bool = _aw["on"] and _aw["range_ok"] and _aw["cancel_ok"] and _aw["trouble_ok"] and restored
+		print("AWAY %s on=%s range=%s(far %.1f) cancel=%s trouble_pause=%s restore=%s" % [
+			"PASS" if ok else "FAIL", _aw["on"], _aw["range_ok"], _aw["far"], _aw["cancel_ok"],
+			_aw["trouble_ok"], restored])
+		get_tree().quit()
 
 
 func _qm_total() -> int:

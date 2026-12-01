@@ -771,6 +771,9 @@ func issue(team: int, cmd: Dictionary) -> void:
 			list.append(u)
 	if list.is_empty():
 		return
+	# Job change #75: a player order takes its squad back from away mode (staff orders carry from_squad).
+	if team == PLAYER and not cmd.get("from_squad", false) and staff[PLAYER] != null:
+		staff[PLAYER].away.player_order(list)
 	var append: bool = cmd.get("append", false)
 	# Job change #74: the player's own orders are stamped; auto-assign orders ("auto") are not.
 	if not cmd.get("auto", false):

@@ -47,8 +47,12 @@ var _idle_since: Dictionary = {}
 var _role_t := 0.0
 
 
+var away = null   # Job change #75: away mode (F6), see away.gd
+
+
 func _init(t: int) -> void:
 	team = t
+	away = preload("res://scripts/away.gd").new(t)
 
 
 ## Q key: switch the Quartermaster between AUTO and off.
@@ -77,6 +81,14 @@ func set_autopilot(on: bool) -> void:
 	else:
 		qm_auto = _qm_before
 		G.hud.message("Autopilot OFF: you command again.", Color(0.7, 0.9, 1.0))
+
+
+## F6 (Job change #75): away mode on or off. Returns the summary lines when it ends.
+func toggle_away() -> Array:
+	if away.on:
+		return away.leave(self)
+	away.enter(self)
+	return []
 
 
 func toggle_quartermaster() -> void:
@@ -151,6 +163,8 @@ func _assign_roles(delta: float) -> void:
 func think(delta: float) -> void:
 	if off:
 		return   # AI-vs-AI lab (#32): the lab's player brain runs without staff, like the enemy side
+	if away.on:
+		away.think(delta, self)
 	_quartermaster(delta)
 	if autopilot:
 		_assign_roles(delta)
