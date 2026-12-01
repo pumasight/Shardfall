@@ -5,6 +5,9 @@ const MinimapScript = preload("res://scripts/minimap.gd")
 const LevelsScript = preload("res://scripts/levels.gd")
 const OverlayScript = preload("res://scripts/overlay.gd")
 const ObjectiveScript = preload("res://scripts/objective.gd")
+const Features = preload("res://scripts/features.gd")
+const Daynight = preload("res://scripts/daynight.gd")
+const Weather = preload("res://scripts/weather.gd")
 const TruceBorderScript = preload("res://scripts/truce_border.gd")
 const SIDEBAR_W := 250
 
@@ -282,6 +285,29 @@ func set_idle_count(n: int) -> void:
 	idle_lbl.visible = n > 0
 
 
+var env_lbl: Label = null   # Job change #81 step 2b: "Night - Rain" line under the idle count
+
+## Job change #81 step 2b: time of day and weather in one small line (hidden when both features are off).
+func _update_env_label() -> void:
+	var day_on: bool = Features.on("daynight")
+	var wx_on: bool = Features.on("weather")
+	if not day_on and not wx_on:
+		if env_lbl != null:
+			env_lbl.visible = false
+		return
+	if env_lbl == null:
+		env_lbl = _label("", 14, Color(0.8, 0.9, 1.0))
+		env_lbl.position = Vector2(get_viewport().get_visible_rect().size.x * 0.5 - 60.0, 118.0)
+		add_child(env_lbl)
+	var parts: Array = []
+	if day_on:
+		parts.append(Daynight.phase_name())
+	if wx_on:
+		parts.append(Weather.state_name())
+	env_lbl.text = " - ".join(parts)
+	env_lbl.visible = true
+
+
 var playtest_badge: Label = null   # Job change #79 part 3b: "N to test [F10]" under the idle count
 
 ## Job change #79 part 3b: small badge with the number of untested checklist items (0 hides it).
@@ -454,6 +480,7 @@ func _update_objective(delta: float) -> void:
 	if obj_intro_t > 0.0:
 		obj_intro_t -= delta
 	obj_text_refresh()
+	_update_env_label()
 	obj_panel.visible = not G.game_over
 	var big := obj_intro_t > 0.0
 	obj_lbl.add_theme_font_size_override("font_size", 24 if big else 15)
