@@ -7,6 +7,8 @@ extends RefCounted
 ## Own seeded RNG (like Breakthrough), so games without events keep their old random stream.
 ## Off in tests unless SHARDFALL_EVENTS is set; SHARDFALL_EVENTS=0 turns it off, low/normal/high set intensity.
 
+const SupplyDrop = preload("res://scripts/supply_drop.gd")
+
 const FIRST_MIN := 180.0      # no events in the first three minutes
 const GAP_MIN := 60.0         # at most one event per minute
 const BASE_PER_SEC := 1.0 / 300.0
@@ -35,6 +37,7 @@ static func reset(seed: int = -1) -> void:
 		rng.seed = seed
 	else:
 		rng.randomize()
+	SupplyDrop.reset(seed + 12 if seed >= 0 else -1)   # supply drop slice (#85 slice 2)
 	count = 0
 	history = []
 	active = []
@@ -69,6 +72,7 @@ static func current_rate(stale: bool) -> float:
 
 static func tick(delta: float) -> void:
 	_restore_expired()
+	SupplyDrop.tick(delta, intensity())
 	if intensity() <= 0.0 or not G.Features.on("events"):
 		return
 	var total: int = G.lost[0] + G.lost[1]
