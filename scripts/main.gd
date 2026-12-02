@@ -758,6 +758,7 @@ func _cluster(origin: Vector2i, shape: Array, is_rock: bool, mirrored: bool) -> 
 			continue
 		G.set_solid(c, Vector2i.ONE, true)
 		obstacle_cells.append(c)
+		scenery_kind[c] = "rock" if is_rock else "tree"
 		var base := G.cell_center(c)
 		var holder := Node3D.new()
 		holder.position = base
@@ -980,6 +981,10 @@ func _physics_process(delta: float) -> void:
 
 
 var info_on := false   # change #58: key I toggles the hover info box
+var scenery_kind := {}   # #104: obstacle cell -> "tree" or "rock" (filled by _cluster)
+var hover_pos := Vector2(-99999.0, -99999.0)
+var hover_t := 0.0
+var hover_shown := false
 
 func _process(_delta: float) -> void:
 	# Visuals only: the sim never reads these, and headless test runs skip them.
@@ -991,9 +996,11 @@ func _process(_delta: float) -> void:
 		if sky_t <= 0.0:
 			sky_t = 0.5
 			SkyView.update(sky_env, sky_sun)
+	var mp := get_viewport().get_mouse_position()
 	if info_on:
-		var mp := get_viewport().get_mouse_position()
-		hud.show_info(G.Info.text_for(pick(mp)), mp)
+		hud.show_info(_info_text_at(mp, false), mp)
+	elif test_mode == "" and G.Info.HOVER_ON:
+		_hover_tick(_delta, mp)
 	if mode == "place" and ghost != null:
 		var s: Vector2i = G.BUILDINGS[place_kind]["size"]
 		var gp := ground_at(get_viewport().get_mouse_position())
@@ -1181,6 +1188,62 @@ func ground_at(sp: Vector2) -> Vector3:
 		return o
 	return o + d * (-o.y / d.y)
 
+
+## #104 hover tag: after the mouse rests HOVER_DWELL seconds, show a two-line tag. Off while placing or dragging.
+func _hover_tick(dt: float, mp: Vector2) -> void:
+	if mode != "" or mouse_down or mp.distance_to(hover_pos) > 2.0:
+		hover_pos = mp
+		hover_t = 0.0
+		if hover_shown:
+			hud.show_info("", mp)
+			hover_shown = false
+		return
+	hover_t += dt
+	if not hover_shown and hover_t >= G.Info.HOVER_DWELL:
+		var txt := _info_text_at(mp, true)
+		if txt != "":
+			hud.show_info(txt, mp)
+			hover_shown = true
+
+## Info text for whatever is under the mouse: a unit or building first, then scenery. `tag` = the short form.
+func _info_text_at(sp: Vector2, tag: bool) -> String:
+	var e = pick(sp)
+	if e != null:
+		var full: String = G.Info.text_for(e)
+		return G.Info.tag_text(full) if tag else full
+	var hit := scenery_hit(sp)
+	if hit.is_empty():
+		return ""
+	var full2 := G.Info.scenery_text(hit["kind"], float(hit.get("amount", -1.0)))
+	return G.Info.tag_text(full2) if tag else full2
+
+## Scenery under the screen point (#104): checks the ground point and a point at tree-crown height.
+func scenery_hit(sp: Vector2) -> Dictionary:
+	var c: Camera3D = cam.cam
+	var o := c.project_ray_origin(sp)
+	var d := c.project_ray_normal(sp)
+	if absf(d.y) < 0.0001:
+		return {}
+	for h in [0.0, 2.0]:
+		var t: float = (h - o.y) / d.y
+		if t < 0.0:
+			continue
+		var hit := scenery_at_world(o + d * t)
+		if not hit.is_empty():
+			return hit
+	return {}
+
+## What scenery sits at a world point: {kind, amount?} or {}. Crystal and wreck nodes first, then tree/rock cells.
+func scenery_at_world(p: Vector3) -> Dictionary:
+	for cr in G.crystals:
+		if not is_instance_valid(cr) or cr.amount <= 0.0:
+			continue
+		if Vector2(cr.position.x - p.x, cr.position.z - p.z).length() < 1.2:
+			return {"kind": "wreck" if cr.is_wreck else "crystal", "amount": cr.amount}
+	var cell := G.cell_of(p)
+	if scenery_kind.has(cell):
+		return {"kind": scenery_kind[cell]}
+	return {}
 
 func pick(sp: Vector2):
 	var c: Camera3D = cam.cam
@@ -2098,6 +2161,9 @@ func _test_tick(delta: float) -> void:
 		return
 	if test_mode == "info":
 		_info_test()
+		return
+	if test_mode == "hoverinfo":
+		_hoverinfo_test()
 		return
 	if test_mode == "survival":
 		_survival_test()
@@ -4577,6 +4643,36 @@ func _info_test() -> void:
 	var ok: bool = missing.is_empty() and mine_txt.contains("Battle Tank") and mine_txt.contains("HP ") \
 		and foe_txt.contains("(enemy)") and not foe_txt.contains("HP 7") and hidden_txt == "" and hq_txt.contains("Command Center")
 	print("INFO %s missing=%s mine=%d foe=%d hidden='%s' hq=%d" % ["PASS" if ok else "FAIL", missing, mine_txt.length(), foe_txt.length(), hidden_txt, hq_txt.length()])
+	get_tree().quit()
+
+## #104 hover test: scenery kinds are found and named, the tag is two lines, enemy-only hidden things say nothing.
+func _hoverinfo_test() -> void:
+	var tree_ok := false
+	var rock_ok := false
+	for cell in scenery_kind:
+		var kind: String = scenery_kind[cell]
+		var got: String = scenery_at_world(G.cell_center(cell)).get("kind", "")
+		if kind == "tree" and got == "tree":
+			tree_ok = true
+		if kind == "rock" and got == "rock":
+			rock_ok = true
+	var crystal_ok := false
+	var crystal_tag := ""
+	if not G.crystals.is_empty():
+		var cr = G.crystals[0]
+		crystal_ok = scenery_at_world(cr.position).get("kind", "") == "crystal"
+		crystal_tag = G.Info.tag_text(G.Info.scenery_text("crystal", cr.amount))
+	var empty_ok := scenery_at_world(Vector3(-500.0, 0.0, -500.0)).is_empty()
+	var foe = spawn_unit("trooper", G.ENEMY, Vector3(30.0, 0.0, 153.0))
+	foe.visible = false
+	var hidden_ok: bool = G.Info.tag_text(G.Info.text_for(foe)) == ""
+	foe.visible = true
+	var foe_tag: String = G.Info.tag_text(G.Info.text_for(foe))
+	var tag_ok: bool = foe_tag.split("\n").size() == 2 and not foe_tag.contains("HP") and foe_tag.contains("(enemy)")
+	var tag_lines_ok: bool = crystal_tag.split("\n").size() == 2 and crystal_tag.begins_with("Shard crystals")
+	var ok: bool = tree_ok and rock_ok and crystal_ok and empty_ok and hidden_ok and tag_ok and tag_lines_ok
+	print("hoverinfo: trees %s rocks %s crystal %s empty %s hidden %s tag %s" % [tree_ok, rock_ok, crystal_ok, empty_ok, hidden_ok, tag_ok and tag_lines_ok])
+	print("hoverinfo: PASS" if ok else "hoverinfo: FAIL")
 	get_tree().quit()
 
 

@@ -44,7 +44,18 @@ const TABLE := {
 	"night": "Night: ground units see about 60% as far; sensor drones keep full sight.",
 	"dawn": "Dawn: sight returns to normal over the next minutes.",
 	"phantom": "Night: units may hear things and freeze for a few seconds. Harmless.",
+	# scenery (#104): terrain objects, named on hover. Keys match main.gd scenery_kind and crystal nodes.
+	"tree": "Tree: an obstacle that blocks movement. Units path around the woods.",
+	"rock": "Rock: an obstacle that blocks movement. Units path around it.",
+	"crystal": "Shard crystals: harvesters mine them for credits. They slowly grow back.",
+	"wreck": "Scrap wreck: a destroyed vehicle. Harvesters salvage part of its cost.",
 }
+
+## Hover tag (#104): the mouse rests this long before a tag shows (no key needed).
+const HOVER_DWELL := 0.4
+## Feature switch for the hover tag. A real "tag / off" option is not built yet; this constant is the switch.
+const HOVER_ON := true
+const SCENERY_NAMES := {"tree": "Tree", "rock": "Rock", "crystal": "Shard crystals", "wreck": "Scrap wreck"}
 
 ## Text for a weather/day-night key (TABLE key, not a unit or building), or "" if unknown.
 static func env_text(key: String) -> String:
@@ -52,6 +63,33 @@ static func env_text(key: String) -> String:
 
 static func has_entry(kind: String) -> bool:
 	return TABLE.has(kind)
+
+## Text for a scenery object (tree, rock, crystal, wreck), or "" if the kind is unknown.
+## `amount` < 0 means "no amount line" (trees and rocks have none).
+static func scenery_text(kind: String, amount: float = -1.0) -> String:
+	if not TABLE.has(kind) or not SCENERY_NAMES.has(kind):
+		return ""
+	var lines: Array = [SCENERY_NAMES[kind], TABLE[kind]]
+	if amount >= 0.0:
+		lines.append("About %d crystals left" % int(amount))
+	var out := ""
+	for i in lines.size():
+		out += ("" if i == 0 else "\n") + str(lines[i])
+	return out
+
+## Short hover tag from a full info text: the name line plus the first sentence of the next line.
+## Keeps the tag to two lines so it does not cover the map.
+static func tag_text(full: String) -> String:
+	if full == "":
+		return ""
+	var lines := full.split("\n")
+	if lines.size() < 2:
+		return lines[0]
+	var s: String = lines[1]
+	var cut := s.find(". ")
+	if cut >= 0:
+		s = s.substr(0, cut + 1)
+	return lines[0] + "\n" + s
 
 ## Text for the thing under the mouse, or "" if nothing may be shown.
 static func text_for(e) -> String:
