@@ -8,6 +8,7 @@ extends RefCounted
 const VERSION := 1
 const CrystalScript = preload("res://scripts/crystal.gd")
 const WreckScript = preload("res://scripts/wreck.gd")
+const SaveUnits = preload("res://scripts/savegame_units.gd")
 const NEVER := 1.0e18   # JSON has no INF, so "never" is stored as this number
 static var dir := "user://saves/"
 
@@ -50,6 +51,7 @@ static func capture(main) -> Dictionary:
 		"queues": G.queues.duplicate(true),
 		"progress": G.progress.duplicate(true),
 		"units": _units_out(),
+		"unit_state": SaveUnits.out(),
 		"buildings": _buildings_out(),
 		"crystals": _crystals_out(),
 		"wrecks": _wrecks_out(),
@@ -222,6 +224,7 @@ static func apply(d: Dictionary, main) -> void:
 	main.ai.intel = int(d["ai"]["intel"])
 	main.ai.general = str(d["ai"]["general"])
 	_systems_in(d.get("systems", {}), main)
+	SaveUnits.restore(d.get("unit_state", []))   # Job change #96: orders, paths, timers (after units exist)
 
 
 ## Job change #96: the "systems" block (events, surprise feints, recap ledger, war fatigue, illness, weather,
