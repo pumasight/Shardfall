@@ -599,10 +599,55 @@ func _check_wounded(delta: float) -> void:
 	if _medic_t < 1.0 or members.is_empty():
 		return
 	_medic_t = 0.0
+	var hurt_person := false
+	var hurt_vehicle := false
 	for m in members:
-		if is_instance_valid(m) and m.alive and m.hp < m.max_hp * WOUNDED_FRACTION:
-			request_medic()
-			return
+		if not (is_instance_valid(m) and m.alive):
+			continue
+		if m.hp < m.max_hp * WOUNDED_FRACTION:
+			if m.armor == "vehicle":
+				hurt_vehicle = true
+			else:
+				hurt_person = true
+	if hurt_person:
+		request_medic()
+	if hurt_vehicle:
+		request_repair()
+
+
+## Job change #78 repair request: a squad with a badly damaged vehicle sends that vehicle to our War Factory
+## (the same drive-in the player does with a right-click). No War Factory standing = refused, with the reason.
+const VEHICLE_HURT := 0.5
+
+
+func request_repair() -> bool:
+	if not G.Features.on("squad_leaders") or members.is_empty():
+		return false
+	if G.time < float(_support_quiet.get("repair", -INF)):
+		return false
+	_support_quiet["repair"] = G.time + SUPPORT_COOLDOWN
+	var c := _centre()
+	var factory = null
+	for b in G.buildings:
+		if is_instance_valid(b) and b.alive and b.team == team and b.kind == "factory":
+			factory = b
+			break
+	var vehicles: Array = []
+	for m in members:
+		if is_instance_valid(m) and m.alive and m.armor == "vehicle" and m.hp < m.max_hp * VEHICLE_HURT:
+			vehicles.append(m)
+	var sent := factory != null and not vehicles.is_empty()
+	if sent:
+		G.issue(team, {"type": "move", "units": vehicles, "pos": factory.exit_point()})
+		last_decision = "repair: %d vehicle(s) sent to the War Factory" % vehicles.size()
+	else:
+		last_decision = "repair refused: %s" % ("no War Factory standing" if factory == null else "no vehicle is badly hurt")
+	if team == G.PLAYER and G.hud != null:
+		var who := officer if officer != "" else "Squad " + name
+		G.hud.alert("%s (Squad %s): damaged vehicle, requests repair - %s" % [who, name,
+			"sending it to the War Factory" if sent else last_decision.trim_prefix("repair refused: ")],
+			Color(1.0, 0.8, 0.4), c)
+	return sent
 
 
 func request_medic() -> bool:

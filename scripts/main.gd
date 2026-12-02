@@ -2854,7 +2854,17 @@ func _leaders_test() -> void:
 	hurt_m.hp = hp_was
 	var medic_ok: bool = medic_refused and medic_cooled
 	print("MEDIC_REQUEST %s refused=%s cooldown_held=%s" % ["PASS" if medic_ok else "FAIL", medic_refused, medic_cooled])
-	var ok: bool = sent_ok and cooled and sq._support_quiet.has("reinforcements") and cautious_ok and fell_back and wrap_ok and decided and goto_ok and countered and traits_ok and medic_ok
+	# Job change #78 repair request: a squad with no badly hurt vehicle (or no War Factory) is refused with a
+	# reason, and a second request inside the cooldown is ignored.
+	sq._support_quiet.erase("repair")
+	var rep_first: bool = sq.request_repair()
+	var repair_refused: bool = not rep_first and sq.last_decision.find("repair refused") >= 0
+	var repair_t1: float = float(sq._support_quiet.get("repair", 0.0))
+	var rep_second: bool = sq.request_repair()
+	var repair_cooled: bool = not rep_second and float(sq._support_quiet.get("repair", 0.0)) == repair_t1
+	var repair_ok: bool = repair_refused and repair_cooled
+	print("REPAIR_REQUEST %s refused=%s cooldown_held=%s decision=%s" % ["PASS" if repair_ok else "FAIL", repair_refused, repair_cooled, sq.last_decision])
+	var ok: bool = sent_ok and cooled and sq._support_quiet.has("reinforcements") and cautious_ok and fell_back and wrap_ok and decided and goto_ok and countered and traits_ok and medic_ok and repair_ok
 	print("LEADERS %s sent_ok=%s cooldown_refused=%s reserve_orders=%s,%s cautious_withdraws=%s cautious_cooldown=%.0f balanced_cooldown=%.0f authority_wrap=%s decision=%s goto=%s countered=%s" % ["PASS" if ok else "FAIL", sent_ok, cooled, reserve[0].order, reserve[1].order, cautious_ok, caut_quiet, bal_quiet, wrap_ok, sq.last_decision, goto_ok, countered])
 	get_tree().quit()
 
