@@ -31,6 +31,13 @@ static func enabled() -> bool:
 		return false
 	if force_on:
 		return true
+	# Lab flag (#85 amendment): SHARDFALL_AIVAI_SURPRISE=1 turns surprises on in AI-vs-AI runs,
+	# =0 forces them off. Unset = the default for test runs (off unless SHARDFALL_SURPRISE=1).
+	var lab := OS.get_environment("SHARDFALL_AIVAI_SURPRISE")
+	if lab == "0":
+		return false
+	if lab == "1":
+		return true
 	return OS.get_environment("SHARDFALL_TEST") == "" or OS.get_environment("SHARDFALL_SURPRISE") == "1"
 
 
