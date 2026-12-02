@@ -551,7 +551,8 @@ func _check_surrender(foes: int, foe_c: Vector3, roll := -1.0) -> bool:
 	if not Prisoners.can_surrender(fit.size(), foes, _hp_fraction(), friends):
 		return false
 	var r := roll if roll >= 0.0 else G.grng.randf()
-	if not Prisoners.surrenders(authority, r):
+	# Slice 3: the policy of the side we would surrender to (the other team) sets how willing we are.
+	if not Prisoners.surrenders(authority, r, Prisoners.surrender_scale(1 - team)):
 		return false
 	for u in fit:
 		remove(u)

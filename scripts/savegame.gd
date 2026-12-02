@@ -293,7 +293,7 @@ static func _systems_out(main) -> Dictionary:
 			"last": [_t_out(IllnessScript._last[0]), _t_out(IllnessScript._last[1])], "acc": IllnessScript._acc,
 			"spread_left": IllnessScript._spread_left.duplicate(), "spread_count": IllnessScript.spread_count.duplicate(),
 			"rng": str(IllnessScript.rng.state)},
-		"prisoners": {"held": PrisonersScript.held.duplicate(), "owed": PrisonersScript.upkeep_owed.duplicate()},
+		"prisoners": {"held": PrisonersScript.held.duplicate(), "owed": PrisonersScript.upkeep_owed.duplicate(), "policy": PrisonersScript.policy.duplicate()},
 		"weather": {"state": WeatherScript.state, "next_state": WeatherScript.next_state,
 			"change_at": _t_out(WeatherScript.change_at), "lead": WeatherScript.lead,
 			"forecast_done": WeatherScript.forecast_done, "forecasts": WeatherScript.forecasts,
@@ -580,6 +580,8 @@ static func _systems_in(s: Dictionary, main) -> void:
 	if not pr.is_empty():
 		PrisonersScript.held = [int(pr["held"][0]), int(pr["held"][1])]
 		PrisonersScript.upkeep_owed = [float(pr["owed"][0]), float(pr["owed"][1])]
+		if pr.has("policy"):   # slice 3; older saves keep the Fair default
+			PrisonersScript.policy = [String(pr["policy"][0]), String(pr["policy"][1])]
 	IllnessScript._spread_left = _ints(il["spread_left"])
 	IllnessScript.spread_count = _ints(il["spread_count"])
 	IllnessScript.rng.state = int(il["rng"])

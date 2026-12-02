@@ -7007,6 +7007,17 @@ func _prisoners_test() -> void:
 	ok["roll_cautious"] = P.surrenders(0, 0.2) and not P.surrenders(0, 0.5)
 	ok["roll_bold_rare"] = not P.surrenders(2, 0.1) and P.surrenders(2, 0.01)
 	ok["spy_bomber_never"] = not P.kind_may_surrender("spy") and not P.kind_may_surrender("bomber")
+	# Job change #90 slice 3: treatment policy. Fair is the default; Good costs more upkeep and makes the other side give up more easily.
+	ok["policy_default_fair"] = P.policy == ["fair", "fair"] and not P.set_policy(G.PLAYER, "nope")
+	ok["policy_set"] = P.set_policy(G.PLAYER, "good") and is_equal_approx(P.surrender_scale(G.PLAYER), 1.4) and is_equal_approx(P.upkeep_scale(G.PLAYER), 1.6)
+	P.held = [3, 0]
+	P.upkeep_owed = [0.0, 0.0]
+	ok["policy_upkeep_good"] = P.upkeep_tick(G.PLAYER, 20.0) == 9   # 3 x 0.1 x 1.6 x 20 = 9.6, whole credits
+	P.upkeep_owed = [0.0, 0.0]
+	P.set_policy(G.PLAYER, "poor")
+	ok["policy_upkeep_poor"] = P.upkeep_tick(G.PLAYER, 20.0) == 3   # 3 x 0.1 x 0.5 x 20 = 3.0
+	ok["policy_surrender_scale"] = P.surrenders(0, 0.3) and not P.surrenders(0, 0.3, P.surrender_scale(G.PLAYER)) and P.surrenders(0, 0.3, 1.4)
+	P.reset()
 	var mine: Array = []
 	for i in 3:
 		var u = spawn_unit("trooper", G.PLAYER, Vector3(float(i) * 2.0, 0.0, 0.0))

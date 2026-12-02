@@ -3,6 +3,7 @@
 ## Pure functions (no scene access) so the rules can be tested without a battle.
 ## A squad surrenders only when it is outnumbered, badly hurt and has no friends close by.
 ## The chance per check depends on the leader's authority (0 = most cautious, 2 = Bold).
+## Job change #90 slice 3: the treatment policy (poor / fair / good) of the side that holds prisoners.
 ## Surrender is automatic (no prompt): the amendment of #90 says the player makes no call here.
 extends RefCounted
 
@@ -25,8 +26,10 @@ static func can_surrender(members: int, foes: int, hp_share: float, friends_near
 
 
 ## The seeded roll: r is a random number in [0, 1) from the game RNG.
-static func surrenders(authority: int, r: float) -> bool:
-	return r < SURRENDER_CHANCE[clampi(authority, 0, SURRENDER_CHANCE.size() - 1)]
+## `scale` is the treatment policy effect of the side the squad would surrender to (1.0 = Fair).
+static func surrenders(authority: int, r: float, scale := 1.0) -> bool:
+	var chance: float = SURRENDER_CHANCE[clampi(authority, 0, SURRENDER_CHANCE.size() - 1)] * scale
+	return r < chance
 
 
 ## True when this unit kind may never surrender.
@@ -41,10 +44,33 @@ const UPKEEP_PER_SEC := 0.1      # credits per held prisoner per second (food an
 static var held := [0, 0]        # prisoners held per team
 static var upkeep_owed := [0.0, 0.0]   # fractional upkeep carried between ticks
 
+## Job change #90 slice 3: how a side treats the prisoners it holds. One choice per side, Fair by default.
+## upkeep: multiplier on upkeep. surrender: multiplier on how willing the OTHER side is to surrender to it.
+const POLICY_EFFECTS := {
+	"poor": {"upkeep": 0.5, "surrender": 0.7},   # cheap and harsh: enemies fight harder
+	"fair": {"upkeep": 1.0, "surrender": 1.0},   # by the rules (baseline)
+	"good": {"upkeep": 1.6, "surrender": 1.4},   # humane and costly: enemies give up more easily
+}
+static var policy := ["fair", "fair"]   # treatment policy per team
+
 
 static func reset() -> void:
 	held = [0, 0]
 	upkeep_owed = [0.0, 0.0]
+	policy = ["fair", "fair"]
+
+
+## Sets a team's treatment policy. False (and no change) for an unknown name.
+static func set_policy(team: int, name: String) -> bool:
+	if not POLICY_EFFECTS.has(name):
+		return false
+	policy[team] = name
+	return true
+
+
+## Surrender willingness multiplier for squads of the OTHER side, set by `holder`'s policy.
+static func surrender_scale(holder: int) -> float:
+	return float(POLICY_EFFECTS[policy[holder]]["surrender"])
 
 
 ## Free places left in a holding capacity, never negative.
@@ -54,7 +80,12 @@ static func room(capacity: int, already: int) -> int:
 
 ## Credits this team pays for its held prisoners over `delta` seconds (whole credits; the rest is kept).
 static func upkeep_tick(team: int, delta: float) -> int:
-	upkeep_owed[team] += float(held[team]) * UPKEEP_PER_SEC * delta
+	upkeep_owed[team] += float(held[team]) * UPKEEP_PER_SEC * upkeep_scale(team) * delta
 	var due := int(upkeep_owed[team])
 	upkeep_owed[team] -= float(due)
 	return due
+
+
+## Upkeep multiplier for a team's treatment policy.
+static func upkeep_scale(team: int) -> float:
+	return float(POLICY_EFFECTS[policy[team]]["upkeep"])

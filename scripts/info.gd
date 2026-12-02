@@ -75,8 +75,9 @@ static func text_for(e) -> String:
 	# Job change #90 slice 2b: holding buildings show how many prisoners they keep and what that costs.
 	if own and Prisoners.HOLD_CAPACITY.has(k):
 		var held: int = Prisoners.held[e.team]
-		var per_min := int(round(float(held) * Prisoners.UPKEEP_PER_SEC * 60.0))
+		var per_min := int(round(float(held) * Prisoners.UPKEEP_PER_SEC * Prisoners.upkeep_scale(e.team) * 60.0))
 		lines.append("Prisoners held: %d of %d, upkeep %d credits/min" % [held, G.prisoner_capacity(e.team), per_min])
+		lines.append("Treatment: %s (how you treat prisoners)" % String(Prisoners.policy[e.team]).capitalize())
 	var out := ""
 	for i in lines.size():
 		out += ("" if i == 0 else "\n") + str(lines[i])
