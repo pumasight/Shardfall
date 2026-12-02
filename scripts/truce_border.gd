@@ -18,12 +18,24 @@ var flash := 0.0       # 1.0 right after a change, fades to 0
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	# Job change #99: anchors do not reliably follow the window under a CanvasLayer, so the frame
+	# sizes itself from the viewport every frame (see fit_to_viewport) instead of using FULL_RECT.
+	set_anchors_preset(Control.PRESET_TOP_LEFT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
 func _process(delta: float) -> void:
+	fit_to_viewport()
 	step(delta)
+
+
+## Cover the whole visible window (Tim saw it cover only the top-left part on a large window).
+func fit_to_viewport() -> void:
+	var vr := get_viewport().get_visible_rect().size
+	if position != Vector2.ZERO:
+		position = Vector2.ZERO
+	if size != vr:
+		size = vr
 
 
 ## One frame: work out the state, flash on a change, redraw. Tests call it directly.

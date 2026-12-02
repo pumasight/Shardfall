@@ -4056,6 +4056,13 @@ func _truce_border_test() -> void:
 		problems.append("colourblind palette is not blue/orange")
 	if b.mouse_filter != Control.MOUSE_FILTER_IGNORE:
 		problems.append("frame takes mouse input")
+	# Job change #99: the frame must cover the whole window, whatever size it was left at.
+	b.size = Vector2(100, 100)
+	b.position = Vector2(40, 40)
+	b._process(0.0)
+	var vr: Vector2 = G.hud.get_viewport().get_visible_rect().size
+	if b.size != vr or b.position != Vector2.ZERO:
+		problems.append("frame does not cover the window (size %s vs %s)" % [b.size, vr])
 	G.hud.level_panel.visible = true
 	b.step(0.0)
 	if b.state != "":
