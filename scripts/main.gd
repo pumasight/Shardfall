@@ -2838,7 +2838,23 @@ func _leaders_test() -> void:
 	var steady_ok: bool = sq._counter_slack() == 0 and not sq._pulls_back_early()
 	var traits_ok: bool = bold_slack == 1 and not bold_early and careful_early and careful_slack == 0 and steady_ok
 	print("LEADER_TRAITS %s bold_slack=%d careful_early=%s steady_neutral=%s" % ["PASS" if traits_ok else "FAIL", bold_slack, careful_early, steady_ok])
-	var ok: bool = sent_ok and cooled and sq._support_quiet.has("reinforcements") and cautious_ok and fell_back and wrap_ok and decided and goto_ok and countered and traits_ok
+	# Job change #78 medic request: a squad with a badly wounded trooper asks for a medic; with none in the
+	# army the staff refuses (the decision says so), and a second request inside the cooldown is ignored.
+	sq._support_quiet.erase("medic")
+	var hurt_m = sq.members[0]
+	var hp_was: float = hurt_m.hp
+	hurt_m.hp = hurt_m.max_hp * 0.1
+	sq._medic_t = 1.0
+	sq._check_wounded(0.0)
+	var medic_refused: bool = sq.last_decision.find("medic refused") >= 0 and sq._support_quiet.has("medic")
+	var medic_t1: float = float(sq._support_quiet.get("medic", 0.0))
+	sq._medic_t = 1.0
+	sq._check_wounded(0.0)
+	var medic_cooled: bool = float(sq._support_quiet.get("medic", 0.0)) == medic_t1
+	hurt_m.hp = hp_was
+	var medic_ok: bool = medic_refused and medic_cooled
+	print("MEDIC_REQUEST %s refused=%s cooldown_held=%s" % ["PASS" if medic_ok else "FAIL", medic_refused, medic_cooled])
+	var ok: bool = sent_ok and cooled and sq._support_quiet.has("reinforcements") and cautious_ok and fell_back and wrap_ok and decided and goto_ok and countered and traits_ok and medic_ok
 	print("LEADERS %s sent_ok=%s cooldown_refused=%s reserve_orders=%s,%s cautious_withdraws=%s cautious_cooldown=%.0f balanced_cooldown=%.0f authority_wrap=%s decision=%s goto=%s countered=%s" % ["PASS" if ok else "FAIL", sent_ok, cooled, reserve[0].order, reserve[1].order, cautious_ok, caut_quiet, bal_quiet, wrap_ok, sq.last_decision, goto_ok, countered])
 	get_tree().quit()
 

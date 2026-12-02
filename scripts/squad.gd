@@ -425,6 +425,7 @@ func think(delta: float) -> void:
 	_role_think(delta)
 	_defend_think(delta)
 	_check_outnumbered(delta)
+	_check_wounded(delta)
 	if not holding or members.is_empty():
 		return
 	_t += delta
@@ -584,6 +585,46 @@ func request_support(kind: String, foes: int = 0) -> int:
 		G.hud.alert("%s (Squad %s): outnumbered %d to %d, requests %s, %d sent from reserve" % [who, name, foes, members.size(), kind, sent.size()],
 			Color(1.0, 0.8, 0.4), c)
 	return sent.size()
+
+
+## Job change #78 medic request: a squad with a badly wounded member asks for a medic (checked once a second).
+## A medic unit does not exist yet (#27 is queued). If one is alive it is sent; otherwise the staff refuses and
+## says so, so the request is visible and nothing is faked.
+const WOUNDED_FRACTION := 0.35
+var _medic_t := 0.0
+
+
+func _check_wounded(delta: float) -> void:
+	_medic_t += delta
+	if _medic_t < 1.0 or members.is_empty():
+		return
+	_medic_t = 0.0
+	for m in members:
+		if is_instance_valid(m) and m.alive and m.hp < m.max_hp * WOUNDED_FRACTION:
+			request_medic()
+			return
+
+
+func request_medic() -> bool:
+	if not G.Features.on("squad_leaders") or members.is_empty():
+		return false
+	if G.time < float(_support_quiet.get("medic", -INF)):
+		return false
+	_support_quiet["medic"] = G.time + SUPPORT_COOLDOWN
+	var c := _centre()
+	var medic = null
+	for u in G.units:
+		if u.team == team and u.alive and u.kind == "medic" and u.squad == null:
+			medic = u
+			break
+	if medic != null:
+		G.issue(team, {"type": "amove", "units": [medic], "pos": c})
+	last_decision = "medic sent to the wounded" if medic != null else "medic refused: none in the army yet"
+	if team == G.PLAYER and G.hud != null:
+		var who := officer if officer != "" else "Squad " + name
+		G.hud.alert("%s (Squad %s): wounded, requests a medic - %s" % [who, name, "sending one" if medic != null else "none in the army yet"],
+			Color(1.0, 0.8, 0.4), c)
+	return medic != null
 
 
 func _pick_leader() -> void:
