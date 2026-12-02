@@ -555,6 +555,20 @@ func _think() -> void:
 ## Change #20 auto-scout. Never fights. Hurt: goes home and heals. Enemy near: runs away (out of sight,
 ## remembers the spot and avoids it for a while). Otherwise: walks to the longest-unseen part of the map.
 ## Any player order pauses this for a few seconds (orders win).
+## Nearest enemy UNIT with a weapon within r (edge distance). Used by air scouts, which ignore unarmed units.
+func _nearest_armed_foe(r: float):
+	var best = null
+	var bd := INF
+	for u in G.units_near(position, r + 2.0):
+		if u.team == team or not u.alive or u.get("weapon") in [null, ""]:
+			continue
+		var d: float = u.edge_dist(position)
+		if d <= r and d < bd:
+			bd = d
+			best = u
+	return best
+
+
 func _scout_think() -> void:
 	scout_wait -= 0.25
 	scout_msg_t -= 0.25
@@ -572,9 +586,9 @@ func _scout_think() -> void:
 	_scout_report()
 	if scout_wait > 0.0:
 		return
-	var foe = G.find_enemy(team, position, SCOUT_FEAR, false)
-	if foe != null and flying and foe.get("weapon") in [null, ""]:
-		foe = null   # the air scout only fears armed units (unarmed ones and buildings are ignored)
+	# An air scout fears only ARMED units. find_enemy returns the nearest unit only, so an unarmed harvester
+	# standing closer used to hide an armed trooper behind it (airscout test, seed 1): search for armed foes instead.
+	var foe = _nearest_armed_foe(SCOUT_FEAR) if flying else G.find_enemy(team, position, SCOUT_FEAR, false)
 	if foe != null:
 		scout_threats.append({"p": foe.position, "t": G.time})
 		if scout_threats.size() > 8:
