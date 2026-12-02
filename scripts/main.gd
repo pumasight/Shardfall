@@ -1813,6 +1813,11 @@ func _guard_click(ge) -> bool:
 	if gunits.is_empty():
 		_mode_fail("No combat unit can guard that: pick another unit, or select combat units first.")
 		return false
+	# Change modefeedback 2: refuse targets no selected unit can walk to, so the player is told why.
+	gunits = gunits.filter(func(u): return G.has_route(u.position, ge.position))
+	if gunits.is_empty():
+		_mode_fail("Target is too far or unreachable: pick a closer friendly (Esc cancels).")
+		return false
 	G.issue(G.PLAYER, {"type": "guard", "units": gunits, "target": ge})
 	G.fx.marker(ge.position, Color(0.6, 0.9, 1.0))
 	for u in gunits:
@@ -2667,6 +2672,9 @@ func _modefeedback_test() -> void:
 	ok["banner_shows_reason"] = hud.mode_banner.text.contains("Not a friendly")
 	ok["bad_click_enemy"] = not _guard_click(en) and mode == "guard"
 	ok["good_click"] = _guard_click(t2) and mode == "" and hud.mode_feedback.text.begins_with("Guarding")
+	# Change modefeedback 2: the info box has the guard steps for units that can guard.
+	const IB := preload("res://scripts/info.gd")
+	ok["info_has_guard_steps"] = IB.text_for(tank).contains("Press A") and not IB.text_for(en).contains("Press A")
 	_refresh_mode_banner()
 	ok["banner_cleared"] = not hud.mode_banner.visible and mode_reason == ""
 	var OV := preload("res://scripts/overlay.gd")   # guard feedback: shield on the target, group names it

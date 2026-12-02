@@ -6,6 +6,9 @@ extends RefCounted
 
 const Features = preload("res://scripts/features.gd")
 
+## Guard steps shown in the info box of units that can guard (#83).
+const GUARD_HINT := "Guard: 1 Select units. 2 Press A. 3 Click a friendly unit or building."
+
 const TABLE := {
 	# units
 	"trooper": "Cheap rifle infantry. Good against other infantry, weak against vehicles and rockets. Keep behind tanks.",
@@ -61,6 +64,9 @@ static func text_for(e) -> String:
 	var lines: Array = ["%s%s" % [spec["name"], "" if own else " (enemy)"], TABLE[k]]
 	if own:
 		lines.append("HP %d / %d" % [int(e.hp), int(e.max_hp)])
+		# Change modefeedback 2: the guard steps, shown for units that can guard (#83).
+		if e.has_method("can_guard") and e.can_guard():
+			lines.append(GUARD_HINT)
 	else:
 		lines.append("HP: %s" % ("damaged" if e.hp < e.max_hp * 0.5 else "healthy"))
 	if spec.has("range") and float(spec["range"]) > 0.0:
