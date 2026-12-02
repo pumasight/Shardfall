@@ -70,6 +70,9 @@ func take_damage(amount: float, weapon: String, attacker) -> void:
 	if hp <= 0.0:
 		if is_instance_valid(attacker) and "kind" in attacker:
 			G.feat_kill(attacker.kind)
+		# Job change #36 kill feed: a squad member's kill counts as good work for its officer.
+		if is_instance_valid(attacker) and "squad" in attacker and attacker.squad != null:
+			attacker.squad.record_kill()
 		die()
 
 

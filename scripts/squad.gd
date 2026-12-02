@@ -447,6 +447,13 @@ func give_back() -> void:
 	hold(c / float(list.size()))
 
 
+## Job change #36 kill feed: one kill by a member of this squad. Called from entity.gd take_damage.
+func record_kill() -> void:
+	if rec.is_empty():
+		return
+	rec["kills"] = int(rec.get("kills", 0)) + 1
+
+
 ## Job change #36 part 3: the officer's work record is fed here, in one place.
 ## A drop in living members = "lost". A held position with no loss for WORK_HOLD_TIME = one "held".
 func _record_work(delta: float) -> void:
