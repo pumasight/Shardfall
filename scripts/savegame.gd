@@ -283,7 +283,8 @@ static func _systems_out(main) -> Dictionary:
 		"surprise": {"count": _pair_out(SurpriseScript.count, 0), "decoys": _pair_out(SurpriseScript.decoys, 0),
 			"probes": _pair_out(SurpriseScript.probes, 0), "baits": _pair_out(SurpriseScript.baits, 0),
 			"last_t": _pair_out(SurpriseScript._last_t, -INF), "decoy_last_t": _pair_out(SurpriseScript._decoy_last_t, -INF),
-			"probe_last_t": _pair_out(SurpriseScript._probe_last_t, -INF), "bait_last_t": _pair_out(SurpriseScript._bait_last_t, -INF)},
+			"probe_last_t": _pair_out(SurpriseScript._probe_last_t, -INF), "bait_last_t": _pair_out(SurpriseScript._bait_last_t, -INF),
+			"rngs": SurpriseScript.rng_states_out()},
 		"recap": {"seed_label": RecapScript.seed_label, "entries": RecapScript.entries.duplicate(true),
 			"last_text": RecapScript.last_text},
 		"fatigue": {"level": FatigueScript.level.duplicate(), "carry": FatigueScript.carry.duplicate()},
@@ -297,7 +298,8 @@ static func _systems_out(main) -> Dictionary:
 			"last_lead": WeatherScript.last_lead, "mud": WeatherScript.mud, "rng": str(WeatherScript.rng.state)},
 		"supply_drop": {"drops": SupplyScript.drops, "collected": SupplyScript.collected.duplicate(),
 			"history": SupplyScript.history.duplicate(), "next_t": _t_out(SupplyScript._next_t), "k": SupplyScript._k,
-			"spawned_at": SupplyScript._spawned_at, "rng": str(SupplyScript.rng.state)},
+			"spawned_at": SupplyScript._spawned_at, "rng": str(SupplyScript.rng.state),
+			"crate": SupplyScript.crate_pos_out()},
 		"squads": _squads_out(),
 		"staff": _staff_out(),
 		"away": _away_out(),
@@ -559,6 +561,7 @@ static func _systems_in(s: Dictionary, main) -> void:
 	SurpriseScript._decoy_last_t = _pair_in(sr["decoy_last_t"])
 	SurpriseScript._probe_last_t = _pair_in(sr["probe_last_t"])
 	SurpriseScript._bait_last_t = _pair_in(sr["bait_last_t"])
+	SurpriseScript.rng_states_in(sr.get("rngs", {}))
 	var r: Dictionary = s["recap"]
 	RecapScript.seed_label = str(r["seed_label"])
 	RecapScript.entries = r["entries"].duplicate(true)
@@ -592,6 +595,7 @@ static func _systems_in(s: Dictionary, main) -> void:
 	SupplyScript._k = float(sd["k"])
 	SupplyScript._spawned_at = float(sd["spawned_at"])
 	SupplyScript.rng.state = int(sd["rng"])
+	SupplyScript.crate_restore(sd.get("crate", null))
 	# Squads first: staff and away refer to squads by index, idle watch to units.
 	_squads_in(s.get("squads", [[], []]))
 	_staff_in(s.get("staff", []))

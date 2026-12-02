@@ -46,6 +46,30 @@ static func reset(seed: int = -1) -> void:
 	baits.clear()
 
 
+## Job change #96b: the feint RNG positions go into the save. The RNGs are created lazily from the seed, so
+## without this a loaded game would restart each stream and drift from the uninterrupted run.
+static func rng_states_out() -> Dictionary:
+	var maps := {"main": _rng_by_team, "decoy": _decoy_rng_by_team, "probe": _probe_rng_by_team, "bait": _bait_rng_by_team}
+	var o := {}
+	for k in maps:
+		var part := {}
+		for team in maps[k]:
+			part[str(team)] = str(maps[k][team].state)
+		o[k] = part
+	return o
+
+
+static func rng_states_in(d: Dictionary) -> void:
+	for team_s in d.get("main", {}):
+		_rng(int(team_s)).state = int(str(d["main"][team_s]))
+	for team_s in d.get("decoy", {}):
+		_decoy_rng(int(team_s)).state = int(str(d["decoy"][team_s]))
+	for team_s in d.get("probe", {}):
+		_probe_rng(int(team_s)).state = int(str(d["probe"][team_s]))
+	for team_s in d.get("bait", {}):
+		_bait_rng(int(team_s)).state = int(str(d["bait"][team_s]))
+
+
 ## On in normal play; in test runs only when a test asks for it.
 static func enabled() -> bool:
 	if not G.Features.on("surprise"):

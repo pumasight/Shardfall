@@ -61,6 +61,29 @@ static func _drop() -> void:
 	if pos == null:
 		_next_t = G.time + EVERY / _k   # no open spot this time; try again later
 		return
+	crate = _make_crate(pos)
+	_spawned_at = G.time
+	drops += 1
+	history.append("t=%d drop" % int(G.time))
+
+
+## Job change #96c: a crate in flight is saved as its position and rebuilt on load (it used to vanish).
+static func crate_pos_out() -> Variant:
+	if crate == null or not is_instance_valid(crate):
+		return null
+	var p: Vector3 = crate.position
+	return [p.x, p.y, p.z]
+
+
+static func crate_restore(p: Variant) -> void:
+	if crate != null and is_instance_valid(crate):
+		crate.queue_free()
+	crate = null
+	if p is Array and p.size() == 3:
+		crate = _make_crate(Vector3(float(p[0]), float(p[1]), float(p[2])))
+
+
+static func _make_crate(pos: Vector3) -> Node3D:
 	var node := Node3D.new()
 	node.position = pos
 	var mi := MeshInstance3D.new()
@@ -76,10 +99,7 @@ static func _drop() -> void:
 	mi.material_override = mat
 	node.add_child(mi)
 	G.world.add_child(node)
-	crate = node
-	_spawned_at = G.time
-	drops += 1
-	history.append("t=%d drop" % int(G.time))
+	return node
 	if G.hud != null:
 		G.hud.message("Supply drop: a crate with %d credits has landed in the middle of the map." % AMOUNT, Color(1.0, 0.9, 0.5))
 	G.sfx.play("chime", pos, -8.0)
