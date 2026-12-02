@@ -63,6 +63,7 @@ SHARDFALL_TEST=unknowns SHARDFALL_MAP=forest godot --headless --path .
 SHARDFALL_TEST=truce godot --headless --path .
 # truce no-go rules (#65: no attacks in a truce, a combat move into the enemy half breaks it):
 SHARDFALL_TEST=trucerules godot --headless --path .
+SHARDFALL_TEST=leaders godot --headless --path .
 SHARDFALL_TEST=breakthrough godot --headless --path .
 SHARDFALL_TEST=newsdelay godot --headless --path .   # #66: intel report delay (30-90 s), sensor shortens it
 SHARDFALL_TEST=fatigue godot --headless --path .      # #67: war fatigue after the midgame, capped at 15%, truce recovers
