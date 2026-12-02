@@ -2797,7 +2797,8 @@ func _leaders_test() -> void:
 	sq._check_outnumbered(1.0)
 	var caut_quiet: float = float(sq._support_quiet.get("pullback", 0.0)) - G.time
 	var cautious_ok: bool = caut_quiet > 85.0 and sq.hold_pos.distance_to(foe_c) > before_d + 5.0
-	var sent_ok: bool = reserve[0].order != "idle" and reserve[1].order != "idle"
+	# Job change #78 Y/N: the outnumbered squad now ASKS (reserves stay idle until Y or doctrine decides).
+	var sent_ok: bool = reserve[0].order == "idle" and reserve[1].order == "idle" and G.staff[G.PLAYER].pending.get("kind", "") == "reinforce"
 	var cooled: bool = sq.request_support("reinforcements") == 0
 	sq._support_quiet.erase("pullback")
 	sq.authority = 1
@@ -2874,7 +2875,23 @@ func _leaders_test() -> void:
 	var artillery_cooled: bool = not art_second and float(sq._support_quiet.get("artillery", 0.0)) == art_t1
 	var artillery_ok: bool = artillery_refused and artillery_cooled
 	print("ARTILLERY_REQUEST %s refused=%s cooldown_held=%s decision=%s" % ["PASS" if artillery_ok else "FAIL", artillery_refused, artillery_cooled, sq.last_decision])
-	var ok: bool = sent_ok and cooled and sq._support_quiet.has("reinforcements") and cautious_ok and fell_back and wrap_ok and decided and goto_ok and countered and traits_ok and medic_ok and repair_ok and artillery_ok
+	# Job change #78 Y/N: N refuses the reserves; a timeout hands the call to doctrine (Balanced = send).
+	var yn_staff = G.staff[G.PLAYER]
+	sq._support_quiet.erase("reinforcements")
+	yn_staff.pending = {}
+	var yn_ret: int = sq.request_support("reinforcements", 4)
+	var yn_asked: bool = yn_ret == 0 and yn_staff.pending.get("kind", "") == "reinforce" and reserve[0].order == "idle"
+	yn_staff.reject()
+	var yn_rejected: bool = yn_staff.pending.is_empty() and reserve[0].order == "idle" and sq.last_decision.find("refused") >= 0
+	sq._support_quiet.erase("reinforcements")
+	yn_staff.pending = {}
+	sq.request_support("reinforcements", 4)
+	yn_staff.pending["doctrine_at"] = G.time - 1.0
+	yn_staff.think(0.0)
+	var yn_timeout: bool = yn_staff.pending.is_empty() and reserve[0].order != "idle" and sq.last_decision.find("doctrine") >= 0
+	var yn_ok: bool = yn_asked and yn_rejected and yn_timeout
+	print("YN_PROMPT %s asked=%s rejected=%s doctrine_timeout=%s decision=%s" % ["PASS" if yn_ok else "FAIL", yn_asked, yn_rejected, yn_timeout, sq.last_decision])
+	var ok: bool = sent_ok and cooled and sq._support_quiet.has("reinforcements") and cautious_ok and fell_back and wrap_ok and decided and goto_ok and countered and traits_ok and medic_ok and repair_ok and artillery_ok and yn_ok
 	print("LEADERS %s sent_ok=%s cooldown_refused=%s reserve_orders=%s,%s cautious_withdraws=%s cautious_cooldown=%.0f balanced_cooldown=%.0f authority_wrap=%s decision=%s goto=%s countered=%s" % ["PASS" if ok else "FAIL", sent_ok, cooled, reserve[0].order, reserve[1].order, cautious_ok, caut_quiet, bal_quiet, wrap_ok, sq.last_decision, goto_ok, countered])
 	get_tree().quit()
 

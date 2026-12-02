@@ -9,6 +9,7 @@ const THINK_EVERY := 2.0       # seconds between proposal checks
 const CONTACT_RANGE := 20.0    # metres from a member to an enemy unit that counts as contact
 const EXPIRE_AFTER := 30.0     # a proposal not answered in this many seconds is dropped
 const QUIET_AFTER_NO := 120.0  # after a rejection, do not re-propose for this squad
+const ASK_WAIT := 20.0         # Job change #78: a reserves question waits this long for Y/N, then doctrine decides
 
 var team: int
 var autonomy := "advise"       # only ADVISE is built; "auto" and "manual" come with the Quartermaster
@@ -173,6 +174,11 @@ func think(delta: float) -> void:
 		pending = {}   # the player took that squad
 	if autopilot and not pending.is_empty():
 		approve()
+	# Job change #78 Y/N: nobody answered the reserves question in time, so doctrine decides.
+	if not pending.is_empty() and pending.has("doctrine_at") and G.time > pending["doctrine_at"]:
+		var asked: Dictionary = pending
+		pending = {}
+		asked["sq"].send_reinforcements(asked["pos"], asked["foes"], doctrine_sends(), " (doctrine decided)")
 	if not pending.is_empty() and G.time > pending["expires"]:
 		G.hud.alert("Operations: proposal expired.", Color(0.7, 0.7, 0.7))
 		pending = {}
@@ -212,6 +218,11 @@ func think(delta: float) -> void:
 func approve() -> void:
 	if pending.is_empty():
 		return
+	if pending.get("kind", "") == "reinforce":
+		var yes: Dictionary = pending
+		pending = {}
+		yes["sq"].send_reinforcements(yes["pos"], yes["foes"], true, "")
+		return
 	var sq = pending["sq"]
 	var pending_role: String = pending.get("role", "")
 	var p: Vector3 = pending.get("pos", Vector3.ZERO)
@@ -229,6 +240,11 @@ func approve() -> void:
 ## N key: the player rejects it; this squad is not asked again for a while.
 func reject() -> void:
 	if pending.is_empty():
+		return
+	if pending.get("kind", "") == "reinforce":
+		var no: Dictionary = pending
+		pending = {}
+		no["sq"].send_reinforcements(no["pos"], no["foes"], false, "")
 		return
 	var sq = pending["sq"]
 	_quiet_until[sq] = G.time + QUIET_AFTER_NO
@@ -253,3 +269,18 @@ func _centroid(sq) -> Vector3:
 	for m in list:
 		c += m.position
 	return c / float(maxi(list.size(), 1))
+
+
+## Job change #78 Y/N: a squad outnumbered on the player's team asks for its reserves. Y sends them, N refuses,
+## and if nobody answers within ASK_WAIT seconds the doctrine decides (see doctrine_sends).
+func ask_reinforce(sq, pos: Vector3, foes: int) -> void:
+	pending = {"sq": sq, "kind": "reinforce", "pos": pos, "foes": foes,
+		"expires": G.time + EXPIRE_AFTER, "doctrine_at": G.time + ASK_WAIT}
+	if G.hud != null:
+		G.hud.alert("Operations: %s is outnumbered %d to %d. Send reserves? Y = yes, N = no (doctrine decides in %d s)"
+			% [sq.name, foes, sq.members.size(), int(ASK_WAIT)], Color(1.0, 0.85, 0.4))
+
+
+## Doctrine's answer when nobody replies: a Cautious doctrine keeps the reserves at home, the others send them.
+func doctrine_sends() -> bool:
+	return risk != "cautious"

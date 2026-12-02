@@ -573,19 +573,50 @@ func request_support(kind: String, foes: int = 0) -> int:
 		return 0
 	_support_quiet[kind] = G.time + SUPPORT_COOLDOWN
 	var c := _centre()
-	var sent: Array = []
+	# Job change #78 Y/N: on the player's team the reserves wait for Y/N from Operations (staff.ask_reinforce),
+	# which answers by doctrine if nobody does in time. Only when someone is there to send and Operations
+	# is in ADVISE mode with no other question open; otherwise the reserves go at once, as before.
+	if kind == "reinforcements" and team == G.PLAYER and G.staff.size() > team and G.staff[team] != null:
+		var st = G.staff[team]
+		if st.autonomy == "advise" and st.pending.is_empty() and not _reserves_near(c).is_empty():
+			st.ask_reinforce(self, c, foes)
+			return 0
+	return _send_reserves(c, foes, kind, "")
+
+
+## Units in reserve (not in a squad, idle) close enough to answer a request, at most SUPPORT_MAX.
+func _reserves_near(c: Vector3) -> Array:
+	var out: Array = []
 	for u in G.units_near(c, SUPPORT_RANGE):
-		if sent.size() >= SUPPORT_MAX:
+		if out.size() >= SUPPORT_MAX:
 			break
 		if u.team == team and u.alive and u.squad == null and u.order == "idle":
-			sent.append(u)
+			out.append(u)
+	return out
+
+
+func _send_reserves(c: Vector3, foes: int, kind: String, by: String) -> int:
+	var sent := _reserves_near(c)
 	if not sent.is_empty():
 		G.issue(team, {"type": "amove", "units": sent, "pos": c})
 	if team == G.PLAYER and G.hud != null:
 		var who := officer if officer != "" else "Squad " + name
-		G.hud.alert("%s (Squad %s): outnumbered %d to %d, requests %s, %d sent from reserve" % [who, name, foes, members.size(), kind, sent.size()],
+		G.hud.alert("%s (Squad %s): outnumbered %d to %d, requests %s, %d sent from reserve%s" % [who, name, foes, members.size(), kind, sent.size(), by],
 			Color(1.0, 0.8, 0.4), c)
 	return sent.size()
+
+
+## Job change #78 Y/N: Operations' answer to a reserves question. approved = send them; false = refuse.
+## `by` is "" for a player's answer, or " (doctrine decided)" when the wait ran out.
+func send_reinforcements(c: Vector3, foes: int, approved: bool, by: String) -> int:
+	if not approved:
+		last_decision = "reinforcements refused by Operations"
+		if G.hud != null:
+			G.hud.alert("Operations: reserves stay where they are.", Color(0.8, 0.8, 0.8))
+		return 0
+	var n := _send_reserves(c, foes, "reinforcements", by)
+	last_decision = "reinforcements: %d sent from reserve%s" % [n, by]
+	return n
 
 
 ## Job change #78 medic request: a squad with a badly wounded member asks for a medic (checked once a second).
