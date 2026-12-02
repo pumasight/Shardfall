@@ -16,6 +16,17 @@ const ITEMS := [
 	["quit_game", "Quit game"],   # fix: quit game; main.gd asks first if progress is unsaved
 ]
 
+## Side panel buttons (request 1): the same actions as the menu, shared through main._menu_action.
+## Row: action key, button label, tooltip (with the hotkey). main.gd checks every key is handled (sidepanel test).
+const SIDE_ITEMS := [
+	["new_game", "New game", "M: choose a mission. Asks first if progress is unsaved."],
+	["save", "Save", "F5: quick save (slot 'quick')."],
+	["load", "Load", "F8: quick load (slot 'quick')."],
+	["options", "Options", "Switches and UI size are on the level panel (M)."],
+	["controls", "Controls", "F1: the controls list."],
+	["quit_game", "Quit game", "Ctrl+Q: leave Shardfall. Asks first if progress is unsaved."],
+]
+
 var panel: PanelContainer
 # Whether the sim was already paused before the menu opened, so Resume puts that state back.
 var was_paused := false

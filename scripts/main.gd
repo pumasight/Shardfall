@@ -1921,6 +1921,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "quit":   # fix: quit game (menu button, confirm rule, exit code 0)
 		_quit_test()
 		return
+	if test_mode == "sidepanel":   # request 1: side panel buttons share the menu actions
+		_sidepanel_test()
+		return
 	if test_mode == "saveloadcont":   # Job change #96: continuation (see _cont_test)
 		_cont_test()
 		return
@@ -2256,6 +2259,50 @@ func _quit_test() -> void:
 	_quit_now()
 
 
+## SHARDFALL_TEST=sidepanel: the side panel has every SIDE_ITEMS button (with a tooltip), every menu key is handled
+## by _menu_action, and New game asks only when a game is running and unsaved.
+func _sidepanel_test() -> void:
+	var PM = preload("res://scripts/pause_menu.gd")
+	var ok := {}
+	var side := {}
+	for b in G.hud.find_children("*", "Button", true, false):
+		if b.has_meta("side_action"):
+			side[b.get_meta("side_action")] = b
+	var all_present := true
+	var tips := true
+	for item in PM.SIDE_ITEMS:
+		all_present = all_present and side.has(item[0])
+		tips = tips and side.has(item[0]) and side[item[0]].tooltip_text != ""
+	ok["side_buttons"] = all_present and side.size() == PM.SIDE_ITEMS.size()
+	ok["tooltips"] = tips
+	var handled := true
+	for item in PM.ITEMS + PM.SIDE_ITEMS:
+		handled = handled and item[0] in MENU_KEYS
+	ok["keys_handled"] = handled
+	# New game: asks only for unsaved progress in a running game.
+	G.hud.level_panel.visible = false
+	G.game_over = false
+	G.time = 5.0
+	_last_save_t = -1.0
+	ok["asks_unsaved"] = _needs_quit_confirm()
+	side["new_game"].pressed.emit()
+	ok["dialog_shown"] = _new_dialog != null and _new_dialog.visible and not G.hud.level_panel.visible
+	_new_dialog.hide()
+	_last_save_t = G.time
+	G.hud.level_panel.visible = false
+	side["new_game"].pressed.emit()
+	ok["no_ask_saved"] = G.hud.level_panel.visible and not _new_dialog.visible
+	var all_ok := true
+	for k in ok:
+		all_ok = all_ok and ok[k]
+	print("SIDEPANEL %s %s" % ["PASS" if all_ok else "FAIL", str(ok)])
+	_quit_now()
+
+
+## One table for the Esc menu (pause_menu.gd ITEMS) and the side panel (SIDE_ITEMS). The sidepanel test checks both lists.
+const MENU_KEYS := ["resume", "save", "load", "options", "controls", "quit", "quit_game", "new_game"]
+
+
 func _menu_action(act: String) -> void:
 	match act:
 		"resume":
@@ -2263,7 +2310,8 @@ func _menu_action(act: String) -> void:
 		"save":
 			_quicksave("quick")
 		"load":
-			if _quickload("quick"):
+			# The side panel can load with the Esc menu never opened, so only close a menu that is open.
+			if _quickload("quick") and pause_menu != null and pause_menu.is_open():
 				_close_menu(true)
 		"options":
 			G.hud.message("Options: the switches are on the level panel (M) for now.", Color(0.8, 0.9, 1.0))
@@ -2274,6 +2322,31 @@ func _menu_action(act: String) -> void:
 			G.hud.level_panel.visible = true
 		"quit_game":
 			_request_quit()
+		"new_game":
+			_new_game()
+
+
+var _new_dialog: ConfirmationDialog = null
+
+
+## New game: opens the mission list (same as the quit-to-menu item). Asks first only if a game is running and unsaved.
+func _new_game() -> void:
+	if not _needs_quit_confirm():
+		G.hud.level_panel.visible = true
+		return
+	if _new_dialog == null:
+		_new_dialog = ConfirmationDialog.new()
+		_new_dialog.title = "New game?"
+		_new_dialog.dialog_text = "Start a new game? Unsaved progress will be lost."
+		_new_dialog.ok_button_text = "New game anyway"
+		_new_dialog.add_button("Save first", true, "save")
+		_new_dialog.confirmed.connect(func(): G.hud.level_panel.visible = true)
+		_new_dialog.custom_action.connect(func(act: StringName):
+			if act == &"save":
+				_quicksave("quick")
+				G.hud.level_panel.visible = true)
+		G.hud.add_child(_new_dialog)
+	_new_dialog.popup_centered()
 
 ## Space: freeze the simulation (units, AI, production, timers, projectiles). Camera, HUD and orders keep working.
 ## F5 / F8 and the automatic save when the bunker phase changes (slot "auto"). Loading needs the same level.

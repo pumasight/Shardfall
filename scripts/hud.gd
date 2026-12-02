@@ -11,6 +11,7 @@ const Weather = preload("res://scripts/weather.gd")
 const TruceBorderScript = preload("res://scripts/truce_border.gd")
 const BldPanelScript = preload("res://scripts/bldpanel.gd")
 const SquadPanelScript = preload("res://scripts/squadpanel.gd")
+const PauseMenuScript = preload("res://scripts/pause_menu.gd")
 const SIDEBAR_W := 250
 
 const HELP := """CONTROLS
@@ -139,6 +140,19 @@ func _ready() -> void:
 		b.tooltip_text = _counter_hint(k)
 		g2.add_child(b)
 		unit_btns[k] = b
+	# Request 1: game buttons (same actions as the Esc menu; the action table is pause_menu.gd SIDE_ITEMS).
+	vb.add_child(_label("GAME", 13, Color(0.65, 0.68, 0.75)))
+	var g3 := GridContainer.new()
+	g3.columns = 2
+	vb.add_child(g3)
+	for item in PauseMenuScript.SIDE_ITEMS:
+		var gb := _button()
+		gb.text = item[1]
+		gb.tooltip_text = item[2]
+		gb.custom_minimum_size = Vector2(112, 30)
+		gb.set_meta("side_action", item[0])   # the sidepanel self-test finds these
+		gb.pressed.connect(Callable(main, "_menu_action").bind(item[0]))
+		g3.add_child(gb)
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	vb.add_child(spacer)
