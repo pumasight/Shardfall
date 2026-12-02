@@ -38,6 +38,9 @@ static func reset(seed: int = -1) -> void:
 	_decoy_rng_by_team.clear()
 	_decoy_last_t.clear()
 	decoys.clear()
+	_probe_rng_by_team.clear()
+	_probe_last_t.clear()
+	probes.clear()
 
 
 ## On in normal play; in test runs only when a test asks for it.
@@ -123,4 +126,41 @@ static func roll_decoy(team: int, t: float) -> bool:
 		return false
 	_decoy_last_t[team] = t
 	decoys[team] = decoys.get(team, 0) + 1
+	return true
+
+# Feint 2, probe and withdraw (#85 amendment B2): a pair of units touches the defended point, then
+# pulls back home after PROBE_TIME seconds, to draw defenders out of position. Own RNG stream and
+# cooldown, so it never changes the rolls above.
+const PROBE_CHANCE := 0.2
+const PROBE_COOLDOWN := 200.0
+const PROBE_UNITS := 2     # units in the probing pair (taken from the end of the wave)
+const PROBE_MIN_GROUP := 6 # smaller waves never probe
+const PROBE_TIME := 12.0   # seconds at the defended point before the pair withdraws
+
+static var _probe_rng_by_team := {}
+static var _probe_last_t := {}
+static var probes := {}    # team -> probe feints launched this game
+
+
+static func _probe_rng(team: int) -> RandomNumberGenerator:
+	if not _probe_rng_by_team.has(team):
+		var r := RandomNumberGenerator.new()
+		if base_seed >= 0:
+			r.seed = base_seed + team * 1000 + 700
+		else:
+			r.randomize()
+		_probe_rng_by_team[team] = r
+	return _probe_rng_by_team[team]
+
+
+## Called once per wave launch (only when no surprise or decoy was rolled). Same seed, same answers.
+static func roll_probe(team: int, t: float) -> bool:
+	if not enabled():
+		return false
+	if t - _probe_last_t.get(team, -INF) < PROBE_COOLDOWN:
+		return false
+	if _probe_rng(team).randf() >= PROBE_CHANCE:
+		return false
+	_probe_last_t[team] = t
+	probes[team] = probes.get(team, 0) + 1
 	return true

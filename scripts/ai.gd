@@ -117,6 +117,7 @@ static func roll_general(rng: RandomNumberGenerator) -> String:
 
 var t := 0.0
 var think := 2.0
+var _probes: Array = []   # probe-and-withdraw pairs (#85 B2): {units, back_t}
 var income := 0.0
 var wave_t := 120.0
 var wave_n := 0
@@ -427,6 +428,15 @@ func _attack() -> void:
 		hq = G.nearest_building(T, "", Vector3.ZERO)
 	var home: Vector3 = hq.position if hq != null else Vector3(G.MAP * 0.8, 0.0, G.MAP * 0.2)
 	var army := _army()
+	# Probe withdrawal (#85 B2): a probing pair pulls back home once its time at the target is up.
+	# Note: during a truce this waits (the early return above), which is fine for now.
+	for p in _probes.duplicate():
+		if G.time >= p.back_t:
+			_probes.erase(p)
+			var alive: Array = p.units.filter(func(u): return is_instance_valid(u) and u.alive)
+			if not alive.is_empty():
+				_issue(T, {"type": "move", "units": alive, "pos": home})
+			print("[ai-feint] team=%d kind=probe_back" % T)
 	# Units that pushed into the player's side keep going to the next target.
 	for u in army:
 		if u.order == "idle" and u.position.distance_to(home) > 55.0:
@@ -484,6 +494,14 @@ func _attack() -> void:
 		real_dest = _neglected_target()
 		if real_dest != null:
 			print("[ai-feint] team=%d wave=%d kind=decoy" % [T, wave_n + 1])
+	# Feint (#85 amendment B2): a pair touches the obvious target, then withdraws (see the top of _attack).
+	# Only when no other feint is running, so the two never fight over the same units.
+	if sneaky == null and real_dest == null and group.size() >= Surprise.PROBE_MIN_GROUP and Surprise.roll_probe(T, G.time):
+		var probe: Array = group.slice(group.size() - Surprise.PROBE_UNITS)
+		group = group.slice(0, group.size() - Surprise.PROBE_UNITS)
+		_issue(T, {"type": "amove", "units": probe, "pos": dest})
+		_probes.append({"units": probe, "back_t": G.time + Surprise.PROBE_TIME})
+		print("[ai-feint] team=%d wave=%d kind=probe" % [T, wave_n + 1])
 	var decoy_from: int = group.size() - Surprise.DECOY_UNITS if real_dest != null else group.size()
 	wave_n += 1
 	print("[ai-wave] team=%d n=%d t=%.0f group=%d general=%s" % [T, wave_n, G.time, group.size(), general])

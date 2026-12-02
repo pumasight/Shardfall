@@ -5997,6 +5997,34 @@ func _surprise_test() -> void:
 		if S.roll_decoy(1, 400.0 * float(k)):
 			dany = true
 	ok["decoy_switch_off"] = not dany
+	# 5) Probe feint (B2): seeded, same answers twice, cooldown holds, switch off gives none.
+	G.Features.FORCED_OFF = PackedStringArray()
+	var pa := []
+	var pb := []
+	for run in 2:
+		S.reset(9)
+		var seqp = pa if run == 0 else pb
+		for k in 200:
+			seqp.append(S.roll_probe(0, 100.0 * float(k)))
+	ok["probe_seed_same"] = pa == pb and pa.has(true)
+	S.reset(9)
+	var pt := -1.0
+	for k in 300:
+		if S.roll_probe(1, float(k)):
+			pt = float(k)
+			break
+	var pquiet := pt >= 0.0
+	for k in int(S.PROBE_COOLDOWN) - 1:
+		if S.roll_probe(1, pt + 1.0 + float(k)):
+			pquiet = false
+	ok["probe_cooldown"] = pquiet
+	G.Features.FORCED_OFF = PackedStringArray(["surprise"])
+	S.reset(5)
+	var pany := false
+	for k in 500:
+		if S.roll_probe(1, 400.0 * float(k)):
+			pany = true
+	ok["probe_switch_off"] = not pany
 	G.Features.FORCED_OFF = PackedStringArray()
 	S.force_on = false
 	S.reset()
