@@ -23,6 +23,7 @@ static func make(body: Node3D, value: float, at: Vector3) -> Node3D:
 		body.position.y = -0.15
 		body.rotation += Vector3(G.vis_rng.randf_range(-0.12, 0.12), G.vis_rng.randf_range(-0.4, 0.4), G.vis_rng.randf_range(-0.12, 0.12))
 		w._scorch(body)
+	w.add_to_group("wrecks")   # G.tick calls sim_step on this group
 	G.crystals.append(w)
 	return w
 
@@ -45,14 +46,18 @@ func take(a: float) -> void:
 		_remove()
 
 
+## Sim step, called from G.tick: the rust timer runs on the fixed sim clock, so replays and
+## saves see the same wreck lifetimes (a render-frame timer drifted between runs).
+func sim_step(delta: float) -> void:
+	_life -= delta
+	if _life <= 0.0:
+		_remove()
+
+
 func _process(delta: float) -> void:
 	if G.paused:
 		return
 	delta *= G.sim_speed
-	_life -= delta
-	if _life <= 0.0:
-		_remove()
-		return
 	if _life < 3.0:
 		scale.y = maxf(0.05, _life / 3.0)
 	_smoke -= delta
