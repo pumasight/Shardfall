@@ -6,6 +6,9 @@ extends RefCounted
 ## Each entry: id (unique), title, how (what to do), expect (what you should see), commit (job change tag).
 
 const ITEMS := [
+	{"id": "illness86", "title": "Illness: green + on sick troopers", "commit": "#86",
+		"how": "Play past 5 min with crystal events on (SHARDFALL_EVENTS=high or the events setting). When a 'Fever in <squad>' message shows, look for green '+' marks over a few troopers.",
+		"expect": "Only the sick troopers get a green '+', the squad panel says 'SICK: N', and the marks go away when they recover (about a minute and a half at most)."},
 	{"id": "recap88", "title": "Game recap (F11)", "commit": "#88",
 		"how": "Finish a game (win or lose). Press F11 on the end screen, then F11 again to hide it. Check the recap file in the recaps folder.",
 		"expect": "The panel lists the seed, the result, losses and a timeline with mm:ss times. The file has the same text. With the recap feature off in the Features list, no file and no panel."},

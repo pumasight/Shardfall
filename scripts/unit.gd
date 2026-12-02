@@ -14,6 +14,7 @@ var weapon := ""
 var reach := 10.0
 var sight := 15.0
 var _chevron: Label3D = null  # high-ground marker, created on first use
+var _sick_mark: Label3D = null  # green "+" while sick (#86), created on first use
 var dmg := 10.0
 var sick_until := -1.0      # illness (#86): game time the troopers recover; -1 = healthy
 var rof := 1.0
@@ -472,6 +473,27 @@ func _update_chevron() -> void:
 		add_child(_chevron)
 	if _chevron != null:
 		_chevron.visible = on_high
+
+
+## Job change #86 slice 2: a small green "+" beside sick troopers, so the player can see the outbreak.
+func _update_sick_mark() -> void:
+	var sick := sick_until > 0.0
+	if sick and _sick_mark == null:
+		_sick_mark = Label3D.new()
+		_sick_mark.text = "+"
+		_sick_mark.font_size = 64
+		_sick_mark.pixel_size = 0.012
+		_sick_mark.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_sick_mark.no_depth_test = true
+		_sick_mark.modulate = Color(0.45, 1.0, 0.45)
+		_sick_mark.position = Vector3(0.6, 2.4, 0.0)
+		add_child(_sick_mark)
+	if _sick_mark != null:
+		_sick_mark.visible = sick
+
+
+func sick_mark_visible() -> bool:
+	return _sick_mark != null and _sick_mark.visible
 
 
 func _think() -> void:
@@ -1147,6 +1169,7 @@ func _separate(delta: float) -> void:
 func _effects(delta: float) -> void:
 	anim_t += delta
 	_update_chevron()
+	_update_sick_mark()
 	if armor == "infantry":
 		body.position.y = (5.0 + sin(anim_t * 3.0) * 0.4) if flying else (absf(sin(anim_t * 9.0)) * 0.12 if moving else 0.0)
 	if turret != null and target == null:

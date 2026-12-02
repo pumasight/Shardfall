@@ -5969,6 +5969,11 @@ func _illness_test() -> void:
 	ok["count_matches"] = sick.size() == n and healthy.size() > 0
 	if not sick.is_empty() and not healthy.is_empty():
 		var s = sick[0]
+		# Slice 2: the green "+" shows on sick troopers only.
+		s._update_sick_mark()
+		healthy[0]._update_sick_mark()
+		ok["mark_on_sick"] = s.sick_mark_visible()
+		ok["no_mark_healthy"] = not healthy[0].sick_mark_visible()
 		ok["slower_weaker"] = absf(I.speed_mult(s) - I.SPEED_MULT) < 0.001 and absf(I.dmg_mult(s) - I.DMG_MULT) < 0.001
 		ok["healthy_normal"] = I.speed_mult(healthy[0]) == 1.0 and I.dmg_mult(healthy[0]) == 1.0
 		var until: float = s.sick_until
@@ -5978,6 +5983,8 @@ func _illness_test() -> void:
 		G.time = until + 1.0
 		I.tick(1.0)
 		ok["recovers"] = s.sick_until < 0.0 and I.speed_mult(s) == 1.0
+		s._update_sick_mark()
+		ok["mark_cleared"] = not s.sick_mark_visible()
 		ok["duration_1_to_1.5_min"] = until - 400.0 >= I.SICK_MIN and until - 400.0 <= I.SICK_MAX + 0.01
 	# 3) Switch off: no outbreaks at all.
 	G.Events.force_k = 1.0

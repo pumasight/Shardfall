@@ -103,6 +103,13 @@ func _refresh() -> void:
 	_lead.text = "Leadership: %s (%d)" % [OfficerScript.label(v), int(v)]
 	_why.text = "%s: %s. Confidence %d, trust %d." % [squad.officer, OfficerScript.label(v), int(o["confidence"]), int(o["trust"])]
 	_work.text = "Work record: held %d, lost %d, kills %d, %d in squad" % [int(o["held"]), int(o["lost"]), int(o["kills"]), squad.members.size()]
+	# Job change #86 slice 2: the squad flag for illness (green "+" on each sick trooper).
+	var sick := 0
+	for m in squad.members:
+		if is_instance_valid(m) and m.sick_until > 0.0:
+			sick += 1
+	if sick > 0:
+		_work.text += " - SICK: %d" % sick
 	_cool.text = "Next feedback in %d s" % ceili(float(o["cool"])) if float(o["cool"]) > 0.0 else "Feedback ready"
 	_auth.text = "Authority: %s" % squad.authority_name()
 	_auth.tooltip_text = AUTH_TIPS[clampi(squad.authority, 0, AUTH_TIPS.size() - 1)] + "\nClick to change."

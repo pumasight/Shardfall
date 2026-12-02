@@ -44,6 +44,7 @@ Units: right-click a button to cancel one
 F2 (or click the box) ..... collapse / expand the objective box
 F10 ....................... playtest checklist (Works / Broken per feature)
 F11 ....................... game recap panel (during play, or after the game)
+Green "+" over a trooper = sick (slower, weaker for about a minute; a medic will cure it later)
 F6 ........................ away mode: the staff holds the base (F6 again = summary)
 ] ........................ repeat: keep the last queued unit in the selected barracks/factory (again = off)
 Screen frame: green dashed = truce, red solid = war (blue / orange in the colourblind palette)
