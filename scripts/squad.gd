@@ -71,6 +71,8 @@ const COVER_DIST := 15.0         # Job change #78 slice 3: how far a squad looks
 const COVER_STANDOFF := 2.0      # metres the squad stands off the building wall
 const PULLBACK_DIST := 10.0     # metres the squad falls back, directly away from the foes
 var authority := AUTHORITY_DEFAULT
+# Job change #78 slice 6: the last thing the leader did on his own, shown on the squad panel.
+var last_decision := ""
 var _support_t := 0.0
 var role := "none"
 var role_state := ""            # "", "gather", "assault", "retreat", "fight", "set" (debug / tests)
@@ -486,6 +488,7 @@ func _pull_back(foe_c: Vector3) -> void:
 			dir = Vector3(1.0, 0.0, 0.0)
 		dest = Vector3(c.x, 0.0, c.z) + dir.normalized() * PULLBACK_DIST
 		line = "falling back %d m to a new line" % int(PULLBACK_DIST)
+	last_decision = "%s (outnumbered)" % line
 	_go_hold(dest)
 	if team == G.PLAYER and G.hud != null:
 		var who := officer if officer != "" else "Squad " + name

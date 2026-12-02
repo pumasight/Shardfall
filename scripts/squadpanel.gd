@@ -18,6 +18,7 @@ var _work: Label
 var _cool: Label
 var _reply: Label
 var _auth: Button
+var _decision: Label
 # Job change #78 slice 5: what each authority level lets the leader do on his own (shown as the tooltip).
 const AUTH_TIPS := [
 	"Cautious: the leader holds his ground. He still withdraws when outnumbered, but waits 90 s between withdrawals.",
@@ -62,6 +63,7 @@ func _ready() -> void:
 	_auth.focus_mode = Control.FOCUS_NONE
 	_auth.pressed.connect(_cycle_authority)
 	box.add_child(_auth)
+	_decision = _text(box)
 	_reply = _text(box)
 
 
@@ -103,6 +105,8 @@ func _refresh() -> void:
 	_cool.text = "Next feedback in %d s" % ceili(float(o["cool"])) if float(o["cool"]) > 0.0 else "Feedback ready"
 	_auth.text = "Authority: %s" % squad.authority_name()
 	_auth.tooltip_text = AUTH_TIPS[clampi(squad.authority, 0, AUTH_TIPS.size() - 1)] + "\nClick to change."
+	# Job change #78 slice 6: what the leader last did without being asked.
+	_decision.text = "Last decision: %s" % squad.last_decision if squad.last_decision != "" else "Last decision: none yet"
 
 
 ## Job change #78 slice 5: step the leader's authority and tell the player what changed.

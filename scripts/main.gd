@@ -2808,8 +2808,10 @@ func _leaders_test() -> void:
 	sq.authority = 0
 	var cyc: Array = [sq.cycle_authority(), sq.cycle_authority(), sq.cycle_authority()]
 	var wrap_ok: bool = cyc == [1, 2, 0] and sq.authority == 0 and sq.authority_name() == "Cautious"
-	var ok: bool = sent_ok and cooled and sq._support_quiet.has("reinforcements") and cautious_ok and fell_back and wrap_ok
-	print("LEADERS %s sent_ok=%s cooldown_refused=%s reserve_orders=%s,%s cautious_withdraws=%s cautious_cooldown=%.0f balanced_cooldown=%.0f authority_wrap=%s" % ["PASS" if ok else "FAIL", sent_ok, cooled, reserve[0].order, reserve[1].order, cautious_ok, caut_quiet, bal_quiet, wrap_ok])
+	# Job change #78 slice 6: the pull-back writes a "Last decision" line the panel can show.
+	var decided: bool = sq.last_decision.find("falling back") >= 0
+	var ok: bool = sent_ok and cooled and sq._support_quiet.has("reinforcements") and cautious_ok and fell_back and wrap_ok and decided
+	print("LEADERS %s sent_ok=%s cooldown_refused=%s reserve_orders=%s,%s cautious_withdraws=%s cautious_cooldown=%.0f balanced_cooldown=%.0f authority_wrap=%s decision=%s" % ["PASS" if ok else "FAIL", sent_ok, cooled, reserve[0].order, reserve[1].order, cautious_ok, caut_quiet, bal_quiet, wrap_ok, sq.last_decision])
 	get_tree().quit()
 
 
