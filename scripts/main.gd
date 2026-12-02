@@ -26,6 +26,7 @@ var cam
 var hud
 var ai
 var aivai = null  # AI-vs-AI lab runner (SHARDFALL_TEST=aivai)
+var perf_test = null  # frame-time budget runner (SHARDFALL_TEST=perf)
 var playtest_store = null  # Job change #79: playtest checklist results (created on first use)
 var playtest_nag_done := false  # Job change #79 part 3: the "N new things to test" toast shows once per game
 var ai_player = null  # AI-vs-AI lab only (SHARDFALL_TEST=aivai): a brain for the player's team
@@ -1838,6 +1839,12 @@ func _test_tick(delta: float) -> void:
 		shot_taken = true
 		_take_shot()
 	if test_mode == "":
+		return
+	if test_mode == "perf":   # Job change #97 part 4: frame-time budget (scripts/perf_test.gd)
+		if perf_test == null:
+			perf_test = preload("res://scripts/perf_test.gd").new(self)
+		if perf_test.step():
+			get_tree().quit(0)
 		return
 	if test_mode == "aivai":
 		if aivai.tick(delta):
