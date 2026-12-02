@@ -328,13 +328,17 @@ static func _tinted(m: StandardMaterial3D, tc: Color):
 ## setting the constant back). SHARDFALL_TROOPER_LOOK=<name> overrides it, for the look screenshots only.
 ## "fit" is the model height in metres; "gun" puts the Kenney rifle in the right hand; "muted" tones the
 ## team colour down to an olive-grey wash so troopers read as soldiers, not toys.
-const TROOPER_LOOK := "soldier"
+const TROOPER_LOOK := "field"
 const TROOPER_LOOKS := {
 	"classic": {"trooper": "chars/character-soldier.glb", "rocket": "chars/character-raider.glb", "fit": 1.75, "gun": false, "muted": false},
 	"male": {"trooper": "chars/character-male-e.glb", "rocket": "chars/character-male-e.glb", "fit": 1.85, "gun": true, "muted": true},
 	"robot": {"trooper": "chars/character-robot.glb", "rocket": "chars/character-robot.glb", "fit": 1.8, "gun": true, "muted": true},
 	"soldier": {"trooper": "chars/character-soldier.glb", "rocket": "chars/character-soldier.glb", "fit": 1.9, "gun": true, "muted": true},
+	# Job change #12b: human palette (olive drab body, dark helmet, team colour only as a small armband).
+	"field": {"trooper": "chars/character-soldier.glb", "rocket": "chars/character-soldier.glb", "fit": 1.9, "gun": true, "muted": true, "field": true},
 }
+## Job change #12b: olive/khaki body wash for the "field" look. No teal or cyan on the body.
+const FIELD_BODY := Color(0.36, 0.35, 0.24)
 static var _shadow_mat: StandardMaterial3D = null
 
 
@@ -349,6 +353,8 @@ static func trooper_look() -> String:
 static func trooper_tint(tc: Color, look: String) -> Color:
 	if not bool(TROOPER_LOOKS[look]["muted"]):
 		return tc
+	if bool(TROOPER_LOOKS[look].get("field", false)):
+		return FIELD_BODY
 	return tc.lerp(Color(0.3, 0.34, 0.26), 0.5)
 
 
@@ -378,6 +384,9 @@ static func build_unit(root: Node3D, kind: String, tc: Color) -> Dictionary:
 			ok = model(body, who, float(spec["fit"]), Vector3.ZERO, 0.0, trooper_tint(tc, look), true)
 			if look != "classic":
 				blob_shadow(body, 0.42)
+			if bool(spec.get("field", false)):
+				# Team mark: a small armband on the left upper arm, the only team-coloured part.
+				box(body, Vector3(0.2, 0.16, 0.2), Vector3(-0.3, 1.25, 0.0), mat(tc, 0.2, 0.6))
 			if kind == "rocket":
 				cyl(body, 0.12, 1.1, Vector3(0.3, 1.35, 0.05), mat(Color(0.35, 0.4, 0.25)), Vector3(PI / 2, 0, 0))
 				out["muzzle"] = marker(body, Vector3(0.3, 1.35, 0.65))
