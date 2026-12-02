@@ -12,45 +12,9 @@ const TruceBorderScript = preload("res://scripts/truce_border.gd")
 const BldPanelScript = preload("res://scripts/bldpanel.gd")
 const SquadPanelScript = preload("res://scripts/squadpanel.gd")
 const PauseMenuScript = preload("res://scripts/pause_menu.gd")
+const HelpPanelScript = preload("res://scripts/helppanel.gd")
 const SIDEBAR_W := 250
 
-const HELP := """CONTROLS
-Left-click / drag ........ select units  (double-click: all of that type)
-Right-click .............. move, attack, or send harvesters to crystals
-Right-click during a mode (road, build, attack-move) cancels it AND gives the order
-Shift + right-click ...... queue a waypoint (hold Shift only while clicking)
-Comma ............. patrol: click points, right-click starts it (Comma again: loop / back and forth)
-A ................. guard: 1 select units, 2 press A, 3 click a friendly unit or building (Esc cancels)
-Shot at while moving: a unit stops and fights back, then carries on (X clears the queue)
-Harvesters also salvage vehicle wrecks for credits (right-click a wreck)
-Damaged vehicles: park near your War Factory (or right-click it) to repair
-O  autopilot on/off      Enter  take or hand back selected squad   Esc  cancel autopilot
-F, then left-click ....... attack-move (fight anything on the way)
-X ........................ stop
-Ctrl+1-9 / 1-9 ........... set / select a group
-Shift+1-9 ................. add selection to a group (C: group flags on/off)
-.  find idle units   Backspace  undo the last auto-assign (idle 45 s: reminder; 60 s later: assigned)
-WASD, arrows, edges ...... scroll     Q / E  rotate     Wheel  zoom
-I  info box on hover (toggle)      Z  plant a hidden IED
-Middle-drag .............. pan        H  base     Tab  selection  G  hold ground
-J  hold squad position     K  squad attack (click)     R  cycle squad role
-P  doctrine priority         B  doctrine risk     U  quartermaster auto
-Y / N  approve / reject staff proposal
-F12  alerts: calm list / quiet / old pop-ups   (click an alert = jump there, right-click = pin)
-L, then click start and end ... lay a road (units move faster on it)
-Barracks / Factory selected + right-click ground = rally point
-One building selected = its command panel (queue, cancel, rally, repeat). Double-click a building = all of that kind
-Units: right-click a button to cancel one
-
-F2 (or click the box) ..... collapse / expand the objective box
-F10 ....................... playtest checklist (Works / Broken per feature)
-F11 ....................... game recap panel (during play, or after the game)
-Green "+" over a trooper = sick (slower, weaker for about a minute; a medic will cure it later)
-F6 ........................ away mode: the staff holds the base (F6 again = summary)
-] ........................ repeat: keep the last queued unit in the selected barracks/factory (again = off)
-Screen frame: green dashed = truce, red solid = war (blue / orange in the colourblind palette)
-
-GOAL: see the objective box (top centre).     F1 shows / hides this."""
 
 var main
 var credits_lbl: Label
@@ -76,7 +40,8 @@ var playtest_panel: PanelContainer   # Job change #79
 var playtest_focus := 0   # Job change #79 part 3c: index of the item marked ">" in the F10 panel
 var level_panel: PanelContainer   # level select, see _build_level_panel()
 var help_t := 25.0
-var help_lbl: Label   # Job change #97: shows HELP (F1) or the Controls table (pause menu)
+var help_lbl: Label   # Job change #97: shows the Controls table (pause menu)
+var help_sheet: Control   # the F1 help sheet (helppanel.gd, generated from the keymap)
 var hint_panel: PanelContainer   # campaign hint pop-up, created on first use
 var hint_lbl: Label
 var hint_t := 0.0
@@ -198,8 +163,13 @@ func _ready() -> void:
 	help_panel.position = Vector2(14, 150)
 	help_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	help_panel.add_theme_stylebox_override("panel", _style(Color(0.05, 0.06, 0.08, 0.85)))
-	help_lbl = _label(HELP, 15, Color(0.9, 0.92, 0.95))
+	# F1 shows the sheet built from keymap.gd (helppanel.gd); the Controls screen uses help_lbl.
+	var sheet_h := minf(620.0, get_viewport().get_visible_rect().size.y - 190.0)
+	help_sheet = HelpPanelScript.build(_mono(), sheet_h)
+	help_panel.add_child(help_sheet)
+	help_lbl = _label("", 15, Color(0.9, 0.92, 0.95))
 	help_lbl.add_theme_font_override("font", _mono())
+	help_lbl.visible = false
 	help_panel.add_child(help_lbl)
 	add_child(help_panel)
 	overview_panel = PanelContainer.new()
@@ -852,7 +822,8 @@ func _load_slot(slot: String) -> void:
 
 
 func toggle_help() -> void:
-	help_lbl.text = HELP   # Job change #97: the F1 panel always shows the short help
+	help_sheet.visible = true
+	help_lbl.visible = false
 	help_panel.visible = not help_panel.visible
 	help_t = 0.0
 	controls_open = false
@@ -864,6 +835,8 @@ var controls_open := false
 
 func show_controls() -> void:
 	help_lbl.text = preload("res://scripts/keymap.gd").text()
+	help_sheet.visible = false
+	help_lbl.visible = true
 	help_panel.visible = true
 	help_t = 0.0
 	controls_open = true

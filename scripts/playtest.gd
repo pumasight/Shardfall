@@ -6,6 +6,9 @@ extends RefCounted
 ## Each entry: id (unique), title, how (what to do), expect (what you should see), commit (job change tag).
 
 const ITEMS := [
+	{"id": "helpreadable", "title": "F1 help is readable and matches the keys", "commit": "job",
+		"how": "1) Press F1: a QUICK START block, then SELECTING, ORDERS, GROUPS AND SQUADS on the left and the rest on the right. 2) Scroll with the mouse wheel if the panel is cut off. 3) Press F1 again to hide it. 4) Rebind one key in the Esc menu > Controls (e.g. Guard), press F1 again: the guard line shows the new key.",
+		"expect": "Each key is in one line, the key column is bold and aligned, no line is cut off, and the rebound key shows in F1 too."},
 	{"id": "modefeedback", "title": "Click-mode feedback (banner, success and failure lines)", "commit": "job",
 		"how": "1) Select 2 tanks, press A: a banner appears at the top (GUARD - click a friendly unit...), cursor becomes a cross. 2) Press A with nothing selected: red line says Select units first, then press A. 3) Select a harvester only, press A: red line says harvesters cannot guard. 4) Select a tank, press A, click empty ground: red reason under the banner, mode stays on. 5) Click a friendly trooper: green line Guarding ... with 1 units, a line flashes from the tank to the trooper, the banner goes away.",
 		"expect": "Every click-mode shows its banner; each failure says why and keeps the mode; success clears the mode and shows the green line for about 3 s."},
