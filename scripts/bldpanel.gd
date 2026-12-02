@@ -30,7 +30,8 @@ func _ready() -> void:
 
 ## Called every frame by hud.gd with the single selected building (or null).
 func show_for(b) -> void:
-	if b == null or not is_instance_valid(b) or not b.alive or b.team != G.PLAYER \
+	# hud.gd passes the single selection, often a unit: only buildings have a rally point.
+	if b == null or not is_instance_valid(b) or not b.is_building or not b.alive or b.team != G.PLAYER \
 			or not G.Features.on("bldpanel") or main == null:
 		visible = false
 		return
