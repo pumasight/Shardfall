@@ -17,12 +17,27 @@ static var _rng_by_team := {}      # team -> RandomNumberGenerator
 static var _last_t := {}           # team -> time of the last surprise
 static var count := {}             # team -> surprises launched this game
 
+# Feint 1, decoy wave (#85 amendment B1): a couple of units show themselves on the obvious route
+# while the main wave takes the least-watched route. Own cooldown and RNG stream, so it never
+# changes the surprise rolls above.
+const DECOY_CHANCE := 0.25
+const DECOY_COOLDOWN := 240.0
+const DECOY_UNITS := 2     # units in the decoy group (taken from the end of the wave)
+const DECOY_MIN_GROUP := 4 # smaller waves never split
+
+static var _decoy_rng_by_team := {}
+static var _decoy_last_t := {}
+static var decoys := {}    # team -> decoy feints launched this game
+
 
 static func reset(seed: int = -1) -> void:
 	base_seed = seed
 	_rng_by_team.clear()
 	_last_t.clear()
 	count.clear()
+	_decoy_rng_by_team.clear()
+	_decoy_last_t.clear()
+	decoys.clear()
 
 
 ## On in normal play; in test runs only when a test asks for it.
@@ -85,3 +100,27 @@ static func pick_neglected(watch: Array) -> int:
 		if best < 0 or watch[i] < watch[best]:
 			best = i
 	return best
+
+
+static func _decoy_rng(team: int) -> RandomNumberGenerator:
+	if not _decoy_rng_by_team.has(team):
+		var r := RandomNumberGenerator.new()
+		if base_seed >= 0:
+			r.seed = base_seed + team * 1000 + 500
+		else:
+			r.randomize()
+		_decoy_rng_by_team[team] = r
+	return _decoy_rng_by_team[team]
+
+
+## Called once per wave launch (only when no surprise was rolled). Same seed, same answers.
+static func roll_decoy(team: int, t: float) -> bool:
+	if not enabled():
+		return false
+	if t - _decoy_last_t.get(team, -INF) < DECOY_COOLDOWN:
+		return false
+	if _decoy_rng(team).randf() >= DECOY_CHANCE:
+		return false
+	_decoy_last_t[team] = t
+	decoys[team] = decoys.get(team, 0) + 1
+	return true

@@ -5971,6 +5971,32 @@ func _surprise_test() -> void:
 		if S.roll(0, 400.0 * float(k)):
 			any_off = true
 	ok["switch_off"] = not any_off
+	# 6) Decoy feint (B1): seeded, cooldown holds, switch off gives nothing.
+	G.Features.FORCED_OFF = PackedStringArray()
+	var dseq := [[], []]
+	for run in 2:
+		S.reset(5)
+		for k in 40:
+			dseq[run].append(S.roll_decoy(1, 300.0 * k))
+	ok["decoy_seed_same"] = dseq[0] == dseq[1] and dseq[0].has(true)
+	S.reset(5)
+	var dt := -1.0
+	for k in 400:
+		if S.roll_decoy(1, float(k)):
+			dt = float(k)
+			break
+	var dquiet := dt >= 0.0
+	for k in int(S.DECOY_COOLDOWN) - 1:
+		if S.roll_decoy(1, dt + 1.0 + float(k)):
+			dquiet = false
+	ok["decoy_cooldown"] = dquiet
+	G.Features.FORCED_OFF = PackedStringArray(["surprise"])
+	S.reset(5)
+	var dany := false
+	for k in 500:
+		if S.roll_decoy(1, 400.0 * float(k)):
+			dany = true
+	ok["decoy_switch_off"] = not dany
 	G.Features.FORCED_OFF = PackedStringArray()
 	S.force_on = false
 	S.reset()

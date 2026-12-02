@@ -477,6 +477,14 @@ func _attack() -> void:
 	if sneaky != null:
 		dest = sneaky
 		print("[ai-surprise] team=%d wave=%d" % [T, wave_n + 1])
+	# Feint (#85 amendment B1): the last few units of a big wave hit the obvious target,
+	# the rest take the least-watched route. The alert still points at the obvious target.
+	var real_dest = null
+	if sneaky == null and group.size() >= Surprise.DECOY_MIN_GROUP and Surprise.roll_decoy(T, G.time):
+		real_dest = _neglected_target()
+		if real_dest != null:
+			print("[ai-feint] team=%d wave=%d kind=decoy" % [T, wave_n + 1])
+	var decoy_from: int = group.size() - Surprise.DECOY_UNITS if real_dest != null else group.size()
 	wave_n += 1
 	print("[ai-wave] team=%d n=%d t=%.0f group=%d general=%s" % [T, wave_n, G.time, group.size(), general])
 	wave_t = maxf(55.0, 100.0 - wave_n * 6.0) * float(_gen()["wait_mult"])
@@ -493,7 +501,9 @@ func _attack() -> void:
 		if hv != null and i < hunters:
 			_issue(T, {"type": "amove", "units": [u], "pos": hv.position})
 		else:
-			_issue(T, {"type": "amove", "units": [u], "pos": dest + Vector3(randf_range(-5.0, 5.0), 0.0, randf_range(-5.0, 5.0))})
+			# Decoy units stay on the obvious route; the main group uses real_dest when a feint is on.
+			var goal: Vector3 = dest if (i >= decoy_from or real_dest == null) else real_dest
+			_issue(T, {"type": "amove", "units": [u], "pos": goal + Vector3(randf_range(-5.0, 5.0), 0.0, randf_range(-5.0, 5.0))})
 	if G.hud != null:
 		G.hud.alert("Enemy attack wave %d incoming from the %s!" % [wave_n, _compass(home - dest)], Color(1.0, 0.45, 0.35))
 		G.sfx.play("warn", null, -6.0)
