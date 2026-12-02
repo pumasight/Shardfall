@@ -64,6 +64,8 @@ var _support_quiet := {}        # request kind -> game time before which it is n
 # (counter-attacks come later). Never attacks the enemy base or spends credits.
 const AUTHORITY_NAMES := ["Cautious", "Balanced", "Bold"]
 const AUTHORITY_DEFAULT := 1
+const COVER_DIST := 15.0         # Job change #78 slice 3: how far a squad looks for a building to hide behind
+const COVER_STANDOFF := 2.0      # metres the squad stands off the building wall
 const PULLBACK_DIST := 10.0     # metres the squad falls back, directly away from the foes
 var authority := AUTHORITY_DEFAULT
 var _support_t := 0.0
@@ -460,15 +462,50 @@ func _pull_back(foe_c: Vector3) -> void:
 		return
 	_support_quiet["pullback"] = G.time + SUPPORT_COOLDOWN
 	var c := _centre()
-	var dir := Vector3(c.x - foe_c.x, 0.0, c.z - foe_c.z)
-	if dir.length() < 0.01:
-		dir = Vector3(1.0, 0.0, 0.0)
-	var dest := Vector3(c.x, 0.0, c.z) + dir.normalized() * PULLBACK_DIST
+	var cover := _find_cover(c, foe_c)
+	var dest: Vector3
+	var line: String
+	if cover != Vector3.ZERO:
+		dest = cover
+		line = "falling back to cover behind a building"
+	else:
+		var dir := Vector3(c.x - foe_c.x, 0.0, c.z - foe_c.z)
+		if dir.length() < 0.01:
+			dir = Vector3(1.0, 0.0, 0.0)
+		dest = Vector3(c.x, 0.0, c.z) + dir.normalized() * PULLBACK_DIST
+		line = "falling back %d m to a new line" % int(PULLBACK_DIST)
 	_go_hold(dest)
 	if team == G.PLAYER and G.hud != null:
 		var who := officer if officer != "" else "Squad " + name
-		G.hud.alert("%s (Squad %s): outnumbered, falling back %d m to a new line" % [who, name, int(PULLBACK_DIST)],
-			Color(1.0, 0.8, 0.4), c)
+		G.hud.alert("%s (Squad %s): outnumbered, %s" % [who, name, line], Color(1.0, 0.8, 0.4), c)
+
+
+## Job change #78 slice 3: the nearest open spot on OUR side of a friendly building that stands between the
+## squad and the foes, within COVER_DIST of the squad. Returns Vector3.ZERO when there is no such cover.
+func _find_cover(c: Vector3, foe_c: Vector3) -> Vector3:
+	var to_foes := Vector3(foe_c.x - c.x, 0.0, foe_c.z - c.z)
+	if to_foes.length() < 0.01:
+		return Vector3.ZERO
+	to_foes = to_foes.normalized()
+	var best := Vector3.ZERO
+	var best_d := COVER_DIST + 1.0
+	for b in G.buildings:
+		if b.team != team or not b.alive or b.constructing:
+			continue
+		var bp := Vector3(b.position.x, 0.0, b.position.z)
+		var to_b := bp - c
+		var d := to_b.length()
+		if d > COVER_DIST or d < 0.01 or to_b.normalized().dot(to_foes) < 0.5:
+			continue   # too far, or not in front of us toward the foes
+		var r: float = float(maxi(b.size.x, b.size.y)) * G.CELL * 0.5
+		var spot := bp - to_foes * (r + COVER_STANDOFF)
+		if not G.is_open(G.cell_of(spot)):
+			continue
+		var sd := spot.distance_to(c)
+		if sd < best_d:
+			best_d = sd
+			best = spot
+	return best
 
 
 ## Job change #78: the squad asks for help and the staff answers cheaply: idle reserve units (no squad,
