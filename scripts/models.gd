@@ -317,11 +317,39 @@ static func _tinted(m: StandardMaterial3D, tc: Color):
 	if m.resource_name == "metal":
 		nm = m.duplicate()
 		nm.albedo_color = tc
+	elif m.albedo_texture != null and tc.is_equal_approx(FIELD_BODY):
+		# Job change #12c: the field look greys the texture first, so its green helmet and tan
+		# shorts take the olive tint instead of staying green.
+		nm = _field_material(m, tc)
 	elif m.albedo_texture != null:
 		nm = m.duplicate()
 		nm.albedo_color = m.albedo_color * tc.lerp(Color.WHITE, 0.4)
 	_tints[key] = nm
 	return nm
+
+
+static var _field_shader: Shader = null
+
+
+## A spatial shader that mixes the texture toward grey (0.85) and then multiplies by the tint.
+static func _field_material(m: StandardMaterial3D, tc: Color) -> ShaderMaterial:
+	if _field_shader == null:
+		_field_shader = Shader.new()
+		_field_shader.code = """shader_type spatial;
+uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_enable;
+uniform vec4 tint : source_color = vec4(1.0);
+void fragment() {
+	vec3 c = texture(albedo_tex, UV).rgb;
+	float l = dot(c, vec3(0.299, 0.587, 0.114));
+	ALBEDO = mix(c, vec3(l), 0.85) * tint.rgb;
+	ROUGHNESS = 0.7;
+}
+"""
+	var sm := ShaderMaterial.new()
+	sm.shader = _field_shader
+	sm.set_shader_parameter("albedo_tex", m.albedo_texture)
+	sm.set_shader_parameter("tint", m.albedo_color * tc)
+	return sm
 
 
 ## Job change #12: trooper looks. Pick one with TROOPER_LOOK; "classic" is the old look (restore it by
