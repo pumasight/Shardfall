@@ -73,6 +73,7 @@ var playtest_panel: PanelContainer   # Job change #79
 var playtest_focus := 0   # Job change #79 part 3c: index of the item marked ">" in the F10 panel
 var level_panel: PanelContainer   # level select, see _build_level_panel()
 var help_t := 25.0
+var help_lbl: Label   # Job change #97: shows HELP (F1) or the Controls table (pause menu)
 var hint_panel: PanelContainer   # campaign hint pop-up, created on first use
 var hint_lbl: Label
 var hint_t := 0.0
@@ -181,9 +182,9 @@ func _ready() -> void:
 	help_panel.position = Vector2(14, 150)
 	help_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	help_panel.add_theme_stylebox_override("panel", _style(Color(0.05, 0.06, 0.08, 0.85)))
-	var hl := _label(HELP, 15, Color(0.9, 0.92, 0.95))
-	hl.add_theme_font_override("font", _mono())
-	help_panel.add_child(hl)
+	help_lbl = _label(HELP, 15, Color(0.9, 0.92, 0.95))
+	help_lbl.add_theme_font_override("font", _mono())
+	help_panel.add_child(help_lbl)
 	add_child(help_panel)
 
 	chip = _label("STRATEGIC", 16, Color(0.8, 0.9, 1.0))
@@ -759,7 +760,15 @@ func _load_slot(slot: String) -> void:
 
 
 func toggle_help() -> void:
+	help_lbl.text = HELP   # Job change #97: the F1 panel always shows the short help
 	help_panel.visible = not help_panel.visible
+	help_t = 0.0
+
+
+## Job change #97 part 2a: the pause menu's Controls button shows the full table from keymap.gd.
+func show_controls() -> void:
+	help_lbl.text = preload("res://scripts/keymap.gd").text()
+	help_panel.visible = true
 	help_t = 0.0
 
 

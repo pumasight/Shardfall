@@ -1889,6 +1889,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "saveload":
 		_saveload_test()
 		return
+	if test_mode == "keymap":   # Job change #97 part 2a: the controls table has no duplicate keys
+		_keymap_test()
+		return
 	if test_mode == "saveloadcont":   # Job change #96: continuation (see _cont_test)
 		_cont_test()
 		return
@@ -2166,7 +2169,7 @@ func _menu_action(act: String) -> void:
 		"options":
 			G.hud.message("Options: the switches are on the level panel (M) for now.", Color(0.8, 0.9, 1.0))
 		"controls":
-			G.hud.toggle_help()
+			G.hud.show_controls()
 		"quit":
 			_close_menu(true)
 			G.hud.level_panel.visible = true
@@ -3896,6 +3899,15 @@ func _saveloop_check() -> void:
 ## Job change #96 SHARDFALL_TEST=saveload: give every "systems" block a non-default state, save, reset the systems
 ## to their defaults, load, and compare each system's block with the saved one. One PASS/FAIL per system.
 ## Continuation (uninterrupted run vs save+load run) is NOT covered here yet; see JOURNAL.md.
+func _keymap_test() -> void:
+	var KM = preload("res://scripts/keymap.gd")
+	var conf: Array = KM.conflicts()
+	var txt: String = KM.text()
+	var ok: bool = conf.is_empty() and txt.contains("CONTROLS") and txt.contains("Esc") and txt.contains("ORDERS")
+	print("KEYMAP %s rows=%d conflicts=%s" % ["PASS" if ok else "FAIL", KM.ROWS.size(), conf])
+	get_tree().quit()
+
+
 func _saveload_test() -> void:
 	var SG = preload("res://scripts/savegame.gd")
 	SG.dir = "user://save_test/"

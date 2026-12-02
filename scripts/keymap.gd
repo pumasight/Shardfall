@@ -1,0 +1,89 @@
+# Shardfall - GPL-3.0-or-later
+## Job change #97 part 2 (slice a): one table of the hotkeys, grouped by task.
+## The Controls screen (pause menu) is generated from it. main.gd `_key` still checks the literal keys for now;
+## the rebinding slice will route `_key` through this table. Rows with key 0 are text-only (mouse or number-row combos).
+
+
+# [action id, keycode (0 = text only), label, group]
+const ROWS := [
+	["esc", KEY_ESCAPE, "cancel mode / autopilot; else the pause menu", "Panels and menu"],
+	["f1", KEY_F1, "help (this list, short form)", "Panels and menu"],
+	["f2", KEY_F2, "collapse / expand the objective box", "Panels and menu"],
+	["f4", KEY_F4, "features panel", "Panels and menu"],
+	["f5", KEY_F5, "quick save", "Panels and menu"],
+	["f8", KEY_F8, "quick load", "Panels and menu"],
+	["f9", KEY_F9, "sound mute", "Panels and menu"],
+	["f10", KEY_F10, "playtest checklist (works / broken)", "Panels and menu"],
+	["f11", KEY_F11, "game recap panel", "Panels and menu"],
+	["f12", KEY_F12, "alerts: calm list / quiet / old pop-ups", "Panels and menu"],
+	["m", KEY_M, "level panel (switches, levels)", "Panels and menu"],
+	["i", KEY_I, "info box on hover (toggle)", "Panels and menu"],
+	["space", KEY_SPACE, "pause / resume", "Time"],
+	["t", KEY_T, "slow motion (0.25x) on / off", "Time"],
+	["f", KEY_F, "attack-move: click a point, fight anything on the way", "Orders"],
+	["x", KEY_X, "stop; clears the queued waypoints", "Orders"],
+	["comma", KEY_COMMA, "patrol: click points, right-click starts it", "Orders"],
+	["a", KEY_A, "guard: click a friendly unit or building", "Orders"],
+	["g", KEY_G, "hold ground", "Orders"],
+	["j", KEY_J, "hold squad position", "Orders"],
+	["k", KEY_K, "squad attack (click)", "Orders"],
+	["r", KEY_R, "cycle squad role", "Orders"],
+	["p", KEY_P, "doctrine priority", "Orders"],
+	["b", KEY_B, "doctrine risk", "Orders"],
+	["u", KEY_U, "quartermaster auto on / off", "Orders"],
+	["o", KEY_O, "autopilot on / off", "Orders"],
+	["enter", KEY_ENTER, "take or hand back the selected squad", "Orders"],
+	["y", KEY_Y, "approve the staff proposal", "Orders"],
+	["n", KEY_N, "reject the staff proposal", "Orders"],
+	["shift_rmb", 0, "Shift + right-click: queue a waypoint", "Orders"],
+	["select", 0, "left-drag: select; Tab: centre on selection", "Selection and groups"],
+	["group_set", 0, "Ctrl+1-9: set group; 1-9: select group", "Selection and groups"],
+	["group_add", 0, "Shift+1-9: add the selection to a group", "Selection and groups"],
+	["group_flags", KEY_C, "group flags on / off", "Selection and groups"],
+	["tab", KEY_TAB, "centre the camera on the selection", "Selection and groups"],
+	["idle", KEY_PERIOD, "find idle units", "Selection and groups"],
+	["undo", KEY_BACKSPACE, "undo the last auto-assign", "Selection and groups"],
+	["h", KEY_H, "centre on your base", "Camera and building"],
+	["scroll", 0, "WASD / arrows / screen edges: scroll; Q / E rotate; wheel zooms", "Camera and building"],
+	["rmb_drag", 0, "middle-drag: pan", "Camera and building"],
+	["rally", 0, "Barracks / Factory selected + right-click ground: rally point", "Camera and building"],
+	["repeat", KEY_BRACKETRIGHT, "repeat the last queued unit in the selected building", "Camera and building"],
+	["road", KEY_L, "lay a road (click start and end)", "Camera and building"],
+	["ied", KEY_Z, "plant a hidden IED", "Camera and building"],
+	["away", KEY_F6, "away mode: the staff holds the base (again = summary)", "Camera and building"],
+	["truce", KEY_F7, "break the truce", "Camera and building"],
+]
+
+
+## Human-readable key name ("F5", "Comma", "" for text-only rows).
+static func key_name(keycode: int) -> String:
+	return "" if keycode == 0 else OS.get_keycode_string(keycode)
+
+
+## Two rows with the same key are a conflict (text-only rows never conflict).
+static func conflicts() -> Array:
+	var seen := {}
+	var out := []
+	for r in ROWS:
+		var k: int = r[1]
+		if k == 0:
+			continue
+		if seen.has(k):
+			out.append("%s and %s both use %s" % [seen[k], r[0], key_name(k)])
+		else:
+			seen[k] = r[0]
+	return out
+
+
+## The Controls screen text: one block per group, the key column padded.
+static func text() -> String:
+	var lines := ["CONTROLS  (F1 closes this panel)"]
+	var group := ""
+	for r in ROWS:
+		if r[3] != group:
+			group = r[3]
+			lines.append("")
+			lines.append(group.to_upper())
+		var key := key_name(r[1]) if r[1] != 0 else "-"
+		lines.append("  %-14s %s" % [key, r[2]])
+	return "\n".join(lines)

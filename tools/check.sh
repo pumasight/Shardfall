@@ -19,6 +19,7 @@ step() { # step <test mode> <marker printed at the start of the result line>
 
 step saveload SAVELOAD   # #96: every saved system survives save + load
 step save SAVE           # #59: scalar save/load
+step keymap KEYMAP       # #97 part 2a: the controls table has no duplicate keys
 
 # #96: a game saved and loaded mid-run must end with the same state as an uninterrupted run (same seed).
 # Two runs; their rounded state hashes ("CONT DONE frame=N hash=H") must match.
