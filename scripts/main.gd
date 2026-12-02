@@ -40,6 +40,22 @@ var group_flags := true     # C toggles the group number flags over units (Job c
 var obstacle_cells: Array = []
 var forest_info := {}  # result of Forest.generate when SHARDFALL_MAP=forest
 var mode := ""
+# Mode feedback (Tim 2026-12-02): banner text per click-mode, and the reason the last click in a mode failed.
+const MODE_BANNER := {
+	"guard": "GUARD - click a friendly unit or building (Esc cancels)",
+	"patrol": "PATROL - click points, right-click starts (Esc cancels)",
+	"amove": "ATTACK-MOVE - click a point (Shift = several)",
+	"squad_attack": "SQUAD ATTACK - click a point (Shift = several)",
+	"squad_defend": "DEFEND - click one of your buildings",
+	"road_a": "ROAD - click the start",
+	"road_b": "ROAD - click the end",
+	"ied": "IED - click open ground",
+	"rally": "RALLY - click where new units should go",
+	"place": "BUILD - click to place (Esc cancels)",
+}
+var mode_reason := ""   # why the last click in this mode failed; shown under the banner until the next click
+var _shown_mode := ""
+var _shown_reason := ""
 var last_order_note := ""  # Job change #70: "ok" or "unreachable" for the last ground move (test hook)
 var _last_input_ms := 0    # Job change #70: last input time, for the stuck-Shift guard (UI only)
 var place_kind := ""
@@ -950,6 +966,7 @@ var info_on := false   # change #58: key I toggles the hover info box
 
 func _process(_delta: float) -> void:
 	# Visuals only: the sim never reads these, and headless test runs skip them.
+	_refresh_mode_banner()
 	if sky_env != null and test_mode == "":
 		sky_t -= _delta
 		if sky_t <= 0.0:
@@ -1218,15 +1235,7 @@ func _unhandled_input(ev) -> void:
 					mode = ""
 					return
 				if mode == "guard":   # Job change #83: click a friendly unit or building to guard it
-					var ge = pick(ev.position)
-					var gunits: Array = _sel_units().filter(func(u): return u.can_guard() and u != ge)
-					if ge == null or ge.team != G.PLAYER or gunits.is_empty():
-						hud.message("Guard: pick a friendly unit or building (the guard needs a combat unit).", Color(1.0, 0.6, 0.4))
-						return
-					G.issue(G.PLAYER, {"type": "guard", "units": gunits, "target": ge})
-					G.fx.marker(ge.position, Color(0.6, 0.9, 1.0))
-					hud.message("Guarding with %d units" % gunits.size(), Color(0.6, 0.9, 1.0))
-					mode = ""
+					_guard_click(pick(ev.position))
 					return
 				if mode == "patrol":   # Job change #82: each click adds a patrol point
 					var pp := ground_at(ev.position)
@@ -1373,13 +1382,7 @@ func _key(ev) -> void:
 				break
 		G.hud.message(G.toggle_repeat(G.PLAYER, from), Color(0.7, 0.9, 1.0))
 	elif k == KEY_A and G.Features.on("guard"):   # Job change #83: guard a friendly unit or building
-		var gunits: Array = _sel_units().filter(func(u): return u.can_guard())
-		if gunits.is_empty():
-			hud.message("Guard: select combat units (harvesters and scouts do not guard).", Color(1.0, 0.6, 0.4))
-		else:
-			_cancel_mode()
-			mode = "guard"
-			hud.message("Guard: click a friendly unit or building. Esc cancels.", Color(0.6, 0.9, 1.0))
+		_start_guard_mode()
 	elif k == KEY_COMMA and G.Features.on("patrol"):   # Job change #82: patrol route (P is staff priority)
 		if mode == "patrol":
 			patrol_loop = not patrol_loop
@@ -1737,6 +1740,72 @@ func _cancel_mode() -> void:
 		ghost = null
 
 
+## Job change (Tim 2026-12-02): every click-mode shows a banner, and a failed click says why (the mode stays on).
+func _refresh_mode_banner() -> void:
+	if mode != _shown_mode:
+		mode_reason = ""   # a new mode starts with no failure to show
+	if mode == _shown_mode and mode_reason == _shown_reason:
+		return
+	_shown_mode = mode
+	_shown_reason = mode_reason
+	var text: String = MODE_BANNER.get(mode, "")
+	if text != "" and mode_reason != "":
+		text += "\n" + mode_reason
+	hud.show_mode_banner(text)
+	Input.set_default_cursor_shape(Input.CURSOR_CROSS if mode != "" else Input.CURSOR_ARROW)
+
+
+## A failed click: keep the mode, show the reason in the banner and as a red line.
+func _mode_fail(reason: String) -> void:
+	mode_reason = reason
+	hud.show_feedback(reason, false)
+	hud.message(reason, Color(1.0, 0.6, 0.4))
+
+
+## A finished action: green line and log entry. The caller ends the mode.
+func _mode_ok(text: String) -> void:
+	hud.show_feedback(text, true)
+	hud.message(text, Color(0.6, 0.9, 1.0))
+
+
+func _entity_name(e) -> String:
+	var st = e.get("stats")
+	if st is Dictionary and st.has("name"):
+		return str(st["name"])
+	return "building" if e.is_building else "unit"
+
+
+## A pressed: needs selected combat units. Says why when it cannot start.
+func _start_guard_mode() -> void:
+	if _sel_units().is_empty():
+		_mode_fail("Select units first, then press A.")
+		return
+	if _sel_units().filter(func(u): return u.can_guard()).is_empty():
+		_mode_fail("No combat units selected: harvesters and scouts cannot guard.")
+		return
+	_cancel_mode()
+	mode = "guard"
+	hud.message("Guard: click a friendly unit or building. Esc cancels.", Color(0.6, 0.9, 1.0))
+
+
+## Guard click. Returns true when the order was given; otherwise the mode stays open with the reason shown.
+func _guard_click(ge) -> bool:
+	if ge == null or ge.team != G.PLAYER:
+		_mode_fail("Not a friendly unit or building: click one of yours (Esc cancels).")
+		return false
+	var gunits: Array = _sel_units().filter(func(u): return u.can_guard() and u != ge)
+	if gunits.is_empty():
+		_mode_fail("No combat unit can guard that: pick another unit, or select combat units first.")
+		return false
+	G.issue(G.PLAYER, {"type": "guard", "units": gunits, "target": ge})
+	G.fx.marker(ge.position, Color(0.6, 0.9, 1.0))
+	for u in gunits:
+		G.fx.line_flash(u.position, ge.position, Color(0.6, 0.9, 1.0), 2.0)
+	_mode_ok("Guarding %s with %d units" % [_entity_name(ge), gunits.size()])
+	mode = ""
+	return true
+
+
 func _rect_gap(a0: Vector2i, a_s: Vector2i, b0: Vector2i, b_s: Vector2i) -> int:
 	var dx := maxi(0, maxi(b0.x - (a0.x + a_s.x), a0.x - (b0.x + b_s.x)))
 	var dy := maxi(0, maxi(b0.y - (a0.y + a_s.y), a0.y - (b0.y + b_s.y)))
@@ -2031,6 +2100,9 @@ func _test_tick(delta: float) -> void:
 		return
 	if test_mode == "orderfeedback":
 		_orderfeedback_test()
+		return
+	if test_mode == "modefeedback":   # Job change: mode banner, success and failure lines
+		_modefeedback_test()
 		return
 	if test_mode == "popup":
 		_popup_test()
@@ -2440,6 +2512,50 @@ var _scn := {}
 
 ## Change #13 SHARDFALL_TEST=sensor: a tank 25 m away is beyond its own sight (17 m). A deployed sensor 6 m
 ## from the tank sees the enemy (shared vision), so the tank must fire at it. Also checks deploy (sight x2, no move).
+## SHARDFALL_TEST=modefeedback: every mode has a banner; A with nothing selected, or only harvesters, says why;
+## a bad guard click keeps the mode and shows the reason; a friendly click gives the order, a green line, and ends the mode.
+func _modefeedback_test() -> void:
+	if not _scn.is_empty():
+		return
+	_scn = {"done": true}
+	var ok := {}
+	var banner_ok := true
+	for m in MODE_BANNER:
+		mode = m
+		_refresh_mode_banner()
+		banner_ok = banner_ok and hud.mode_banner.visible and hud.mode_banner.text.begins_with(MODE_BANNER[m])
+	mode = ""
+	_refresh_mode_banner()
+	ok["banner_per_mode"] = banner_ok and not hud.mode_banner.visible
+	var bp := Vector3(18.0, 0.0, 153.0)
+	var tank = spawn_unit("tank", G.PLAYER, bp + Vector3(12.0, 0.0, -6.0))
+	var t2 = spawn_unit("trooper", G.PLAYER, bp + Vector3(14.0, 0.0, -6.0))
+	var hv = spawn_unit("harvester", G.PLAYER, bp + Vector3(4.0, 0.0, -4.0))
+	var en = spawn_unit("trooper", G.ENEMY, bp + Vector3(30.0, 0.0, -6.0))
+	selected = []
+	_start_guard_mode()
+	ok["nothing_selected"] = mode == "" and hud.mode_feedback.text == "Select units first, then press A."
+	selected = [hv]
+	_start_guard_mode()
+	ok["harvester_says_why"] = mode == "" and hud.mode_feedback.text.contains("harvesters")
+	selected = [tank]
+	_start_guard_mode()
+	_refresh_mode_banner()
+	ok["starts"] = mode == "guard" and hud.mode_banner.text.begins_with("GUARD")
+	ok["bad_click_empty"] = not _guard_click(null) and mode == "guard" and mode_reason.contains("Not a friendly")
+	_refresh_mode_banner()
+	ok["banner_shows_reason"] = hud.mode_banner.text.contains("Not a friendly")
+	ok["bad_click_enemy"] = not _guard_click(en) and mode == "guard"
+	ok["good_click"] = _guard_click(t2) and mode == "" and hud.mode_feedback.text.begins_with("Guarding")
+	_refresh_mode_banner()
+	ok["banner_cleared"] = not hud.mode_banner.visible and mode_reason == ""
+	var all_ok := true
+	for k in ok:
+		all_ok = all_ok and ok[k]
+	print("MODEFEEDBACK %s %s" % ["PASS" if all_ok else "FAIL", str(ok)])
+	_quit_now()
+
+
 func _sensor_test() -> void:
 	if _scn.is_empty():
 		var base = G.nearest_building(G.PLAYER, "", Vector3(18.0, 0.0, 153.0))

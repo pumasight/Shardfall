@@ -20,7 +20,7 @@ Right-click .............. move, attack, or send harvesters to crystals
 Right-click during a mode (road, build, attack-move) cancels it AND gives the order
 Shift + right-click ...... queue a waypoint (hold Shift only while clicking)
 Comma ............. patrol: click points, right-click starts it (Comma again: loop / back and forth)
-A ................. guard: click a friendly unit or building; the unit follows it or stays by it
+A ................. guard: 1 select units, 2 press A, 3 click a friendly unit or building (Esc cancels)
 Shot at while moving: a unit stops and fights back, then carries on (X clears the queue)
 Harvesters also salvage vehicle wrecks for credits (right-click a wreck)
 Damaged vehicles: park near your War Factory (or right-click it) to repair
@@ -373,6 +373,60 @@ func set_playtest_badge(n: int) -> void:
 		add_child(playtest_badge)
 	playtest_badge.text = "%d to test  [F10]" % n
 	playtest_badge.visible = n > 0
+
+
+## Job change (Tim 2026-12-02): persistent mode banner (top centre, "" hides it) and a big feedback line
+## (green = done, red = why it failed) that fades after about 3 s.
+var mode_banner: Label = null
+var mode_feedback: Label = null
+var _feedback_id := 0   # newer feedback cancels the fade of older feedback
+
+
+func _ensure_mode_labels() -> void:
+	if mode_banner != null:
+		return
+	mode_banner = _label("", 22, Color(0.8, 0.95, 1.0))
+	mode_banner.add_theme_color_override("font_outline_color", Color.BLACK)
+	mode_banner.add_theme_constant_override("outline_size", 6)
+	mode_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	mode_banner.visible = false
+	add_child(mode_banner)
+	mode_feedback = _label("", 26, Color.WHITE)
+	mode_feedback.add_theme_color_override("font_outline_color", Color.BLACK)
+	mode_feedback.add_theme_constant_override("outline_size", 6)
+	mode_feedback.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	mode_feedback.visible = false
+	add_child(mode_feedback)
+
+
+func _place_mode_labels() -> void:
+	var w: float = get_viewport().get_visible_rect().size.x
+	mode_banner.position = Vector2(w * 0.5 - 450.0, 14.0)
+	mode_banner.size = Vector2(900.0, 0.0)
+	mode_feedback.position = Vector2(w * 0.5 - 450.0, 92.0)
+	mode_feedback.size = Vector2(900.0, 0.0)
+
+
+func show_mode_banner(text: String) -> void:
+	_ensure_mode_labels()
+	mode_banner.text = text
+	mode_banner.visible = text != ""
+	_place_mode_labels()
+
+
+func show_feedback(text: String, ok: bool) -> void:
+	_ensure_mode_labels()
+	_feedback_id += 1
+	var id := _feedback_id
+	mode_feedback.text = text
+	mode_feedback.add_theme_color_override("font_color", Color(0.5, 1.0, 0.55) if ok else Color(1.0, 0.45, 0.4))
+	mode_feedback.visible = true
+	_place_mode_labels()
+	var tw := create_tween()
+	tw.tween_interval(3.0)
+	tw.tween_callback(func():
+		if id == _feedback_id and is_instance_valid(mode_feedback):
+			mode_feedback.visible = false)
 
 
 func message(text: String, col: Color = Color.WHITE) -> void:

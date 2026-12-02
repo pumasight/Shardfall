@@ -142,6 +142,18 @@ func _flash(pos: Vector3, s: float) -> void:
 	_light(pos, Color(1.0, 0.8, 0.45), 2.5 * s + 1.0, 3.0 + 4.0 * s, 0.08)
 
 
+## Job change (guard feedback): a thin line from a guard to its target that fades out over `life` seconds.
+func line_flash(a: Vector3, b: Vector3, col: Color, life: float) -> void:
+	var m := _fade_mat(col, 2.0)
+	var mi := _mesh(_box, (a + b) * 0.5 + Vector3(0.0, 0.3, 0.0), m, 1.0)
+	var len := a.distance_to(b)
+	if len > 0.05:
+		mi.basis = _orient(b - a) * Basis.from_scale(Vector3(0.05, 0.05, len))
+	var tw := create_tween()
+	tw.tween_property(m, "albedo_color:a", 0.0, life)
+	tw.tween_callback(mi.queue_free)
+
+
 func _tracer(a: Vector3, b: Vector3) -> void:
 	var m := _fade_mat(Color(1.0, 0.85, 0.4), 4.0)
 	var mi := _mesh(_box, (a + b) * 0.5, m, 1.0)

@@ -6,6 +6,9 @@ extends RefCounted
 ## Each entry: id (unique), title, how (what to do), expect (what you should see), commit (job change tag).
 
 const ITEMS := [
+	{"id": "modefeedback", "title": "Click-mode feedback (banner, success and failure lines)", "commit": "job",
+		"how": "1) Select 2 tanks, press A: a banner appears at the top (GUARD - click a friendly unit...), cursor becomes a cross. 2) Press A with nothing selected: red line says Select units first, then press A. 3) Select a harvester only, press A: red line says harvesters cannot guard. 4) Select a tank, press A, click empty ground: red reason under the banner, mode stays on. 5) Click a friendly trooper: green line Guarding ... with 1 units, a line flashes from the tank to the trooper, the banner goes away.",
+		"expect": "Every click-mode shows its banner; each failure says why and keeps the mode; success clears the mode and shows the green line for about 3 s."},
 	{"id": "quit74", "title": "Quit game (start screen, Esc menu, Ctrl+Q, window X)", "commit": "fix",
 		"how": "1) On the start screen click 'Quit game'. 2) Start a level, play 1 minute, press Esc, click 'Quit game' in the menu: expect a 'Quit? Unsaved progress will be lost.' box; Cancel returns to the game. 3) Press Ctrl+Q: same box. 4) Press F5 to save, then Ctrl+Q: no box, the game closes. 5) Close the window with its X during a game: the same box.",
 		"expect": "Quit closes the program with no hang. The box appears only during an unsaved game. Save and quit saves first. Nothing else changes."},
