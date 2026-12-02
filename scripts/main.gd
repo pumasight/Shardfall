@@ -2125,6 +2125,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "sensor":
 		_sensor_test()
 		return
+	if test_mode == "trooperlook":   # Job change #12: a tank, a trooper and a rocket side by side, for the look shots
+		_trooperlook_test()
+		return
 	if test_mode == "orderfeedback":
 		_orderfeedback_test()
 		return
@@ -2743,6 +2746,26 @@ func _helpsync_test() -> void:
 	if not long_lines.is_empty():
 		print("HELPSYNC long: %s" % str(long_lines))
 	_quit_now()
+
+
+## Job change #12: spawns a player tank, trooper and rocket next to the HQ and points the camera at them.
+## The shot is taken by SHARDFALL_SHOT (the look is picked with SHARDFALL_TROOPER_LOOK); then the game quits.
+func _trooperlook_test() -> void:
+	if _scn.is_empty():
+		var P := G.PLAYER
+		var bp: Vector3 = G.nearest_building(P, "hq", Vector3.ZERO).position
+		spawn_unit("tank", P, bp + Vector3(7.0, 0.0, 5.0))
+		spawn_unit("trooper", P, bp + Vector3(8.5, 0.0, 0.0))
+		spawn_unit("rocket", P, bp + Vector3(10.0, 0.0, -2.0))
+		cam.position = Vector3(bp.x + 8.0, 0.0, bp.z + 1.0)
+		cam.dist = 14.0
+		cam._apply()
+		hud.help_panel.visible = false   # the F1 sheet covers the middle of the shot
+		_scn = {"look": Models.trooper_look()}
+		print("TROOPERLOOK setup look=%s" % _scn["look"])
+		return
+	if shot_taken and test_t > shot_at + 1.0:   # the shot is saved over the next frames
+		get_tree().quit()
 
 
 func _sensor_test() -> void:

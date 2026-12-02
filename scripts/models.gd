@@ -324,6 +324,44 @@ static func _tinted(m: StandardMaterial3D, tc: Color):
 	return nm
 
 
+## Job change #12: trooper looks. Pick one with TROOPER_LOOK; "classic" is the old look (restore it by
+## setting the constant back). SHARDFALL_TROOPER_LOOK=<name> overrides it, for the look screenshots only.
+## "fit" is the model height in metres; "gun" puts the Kenney rifle in the right hand; "muted" tones the
+## team colour down to an olive-grey wash so troopers read as soldiers, not toys.
+const TROOPER_LOOK := "soldier"
+const TROOPER_LOOKS := {
+	"classic": {"trooper": "chars/character-soldier.glb", "rocket": "chars/character-raider.glb", "fit": 1.75, "gun": false, "muted": false},
+	"male": {"trooper": "chars/character-male-e.glb", "rocket": "chars/character-male-e.glb", "fit": 1.85, "gun": true, "muted": true},
+	"robot": {"trooper": "chars/character-robot.glb", "rocket": "chars/character-robot.glb", "fit": 1.8, "gun": true, "muted": true},
+	"soldier": {"trooper": "chars/character-soldier.glb", "rocket": "chars/character-soldier.glb", "fit": 1.9, "gun": true, "muted": true},
+}
+static var _shadow_mat: StandardMaterial3D = null
+
+
+static func trooper_look() -> String:
+	var env := OS.get_environment("SHARDFALL_TROOPER_LOOK")
+	if env != "" and TROOPER_LOOKS.has(env):
+		return env
+	return TROOPER_LOOK
+
+
+## Team colour for the trooper look: muted for the new looks, the plain team colour for "classic".
+static func trooper_tint(tc: Color, look: String) -> Color:
+	if not bool(TROOPER_LOOKS[look]["muted"]):
+		return tc
+	return tc.lerp(Color(0.3, 0.34, 0.26), 0.5)
+
+
+## A flat dark disc under a unit, so it sits on the ground instead of floating.
+static func blob_shadow(parent: Node3D, radius: float) -> void:
+	if _shadow_mat == null:
+		_shadow_mat = StandardMaterial3D.new()
+		_shadow_mat.albedo_color = Color(0, 0, 0, 0.35)
+		_shadow_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_shadow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	cyl(parent, radius, 0.02, Vector3(0, 0.02, 0), _shadow_mat)
+
+
 static func build_unit(root: Node3D, kind: String, tc: Color) -> Dictionary:
 	var body := Node3D.new()
 	root.add_child(body)
@@ -333,11 +371,22 @@ static func build_unit(root: Node3D, kind: String, tc: Color) -> Dictionary:
 	var ok = null
 	match kind:
 		"trooper", "rocket":
-			var who := "chars/character-soldier.glb" if kind == "trooper" else "chars/character-raider.glb"
-			ok = model(body, who, 1.75, Vector3.ZERO, 0.0, tc, true)
+			# Job change #12: the look comes from TROOPER_LOOKS. Rockets keep the launcher tube.
+			var look := trooper_look()
+			var spec: Dictionary = TROOPER_LOOKS[look]
+			var who: String = spec["trooper"] if kind == "trooper" else spec["rocket"]
+			ok = model(body, who, float(spec["fit"]), Vector3.ZERO, 0.0, trooper_tint(tc, look), true)
+			if look != "classic":
+				blob_shadow(body, 0.42)
 			if kind == "rocket":
 				cyl(body, 0.12, 1.1, Vector3(0.3, 1.35, 0.05), mat(Color(0.35, 0.4, 0.25)), Vector3(PI / 2, 0, 0))
 				out["muzzle"] = marker(body, Vector3(0.3, 1.35, 0.65))
+			elif spec["gun"]:
+				# The Kenney rifle model in the right hand; the box below is the fallback if it is missing.
+				var rifle = model(body, "chars/weapon-shooter.glb", 0.8, Vector3(0.3, 0.95, 0.4), 0.0, trooper_tint(tc, look))
+				if rifle == null:
+					box(body, Vector3(0.1, 0.12, 0.8), Vector3(0.3, 0.85, 0.35), dark_m)
+				out["muzzle"] = marker(body, Vector3(0.3, 0.95, 0.95))
 			else:
 				box(body, Vector3(0.1, 0.12, 0.8), Vector3(0.3, 0.85, 0.35), dark_m)
 				out["muzzle"] = marker(body, Vector3(0.3, 0.85, 0.8))
