@@ -76,6 +76,7 @@ SHARDFALL_TEST=info godot --headless --path .
 SHARDFALL_TEST=aivai SEED=3 MAX_TIME=600 godot --headless --path . --fixed-fps 60
 SHARDFALL_TEST=play godot --headless --path . --fixed-fps 60
 SHARDFALL_TEST=saveloop SHARDFALL_TEST_LIMIT=300 godot --headless --path . --fixed-fps 60   # save at 60 s, load at 90 s, 30 s more
+SHARDFALL_TEST=surprise godot --headless --path . --fixed-fps 60   # surprise picks, seeded rolls, cooldown, switch (#85 amendment A)
 ```
 
 `SHARDFALL_TEST=uiscale` checks the UI size setting (M menu "UI size", or `SHARDFALL_UI_SCALE=1.5`).

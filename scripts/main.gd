@@ -1874,6 +1874,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "illness":
 		_illness_test()
 		return
+	if test_mode == "surprise":
+		_surprise_test()
+		return
 	if test_mode == "supplydrop":
 		_supplydrop_test()
 		return
@@ -5918,6 +5921,67 @@ func _repeat_test() -> void:
 ## (either team) gets the credits, an unclaimed crate expires, and events off means no crate.
 ## Illness (#86 slice 1): outbreaks are seeded and repeatable, sick troopers are slower and hit softer,
 ## they recover on their own, nobody dies, and the switch off means no outbreaks.
+## Surprise attacks slice 1 (#85 amendment A): pure picks, seeded rolls, cooldown, switch, fair sides.
+func _surprise_test() -> void:
+	var S = preload("res://scripts/surprise.gd")
+	var ok := {}
+	# 1) Least-watched pick: lowest count wins, ties go to the first, empty gives -1.
+	ok["pick_min"] = S.pick_neglected([3, 0, 1]) == 1
+	ok["pick_tie_first"] = S.pick_neglected([2, 0, 0]) == 1
+	ok["pick_empty"] = S.pick_neglected([]) == -1
+	var pts := [Vector3(0, 0, 0), Vector3(100, 0, 0)]
+	var defs := [Vector3(1, 0, 0), Vector3(2, 0, 0), Vector3(99, 0, 0)]
+	ok["watch_counts"] = S.watch_values(pts, defs) == [2, 1]
+	# 2) Seeded: same seed, same call times -> same roll history; both answers happen.
+	S.force_on = true
+	G.Features.FORCED_OFF = PackedStringArray()
+	var seq := [[], []]
+	for run in 2:
+		S.reset(7)
+		for k in 60:
+			seq[run].append(S.roll(0, 301.0 * k))
+	ok["seed_same"] = seq[0] == seq[1]
+	ok["seed_mixed"] = seq[0].has(true) and seq[0].has(false)
+	# 3) Cooldown: after a surprise, nothing for COOLDOWN seconds.
+	S.reset(3)
+	var t0 := -1.0
+	for k in 5000:
+		if S.roll(0, float(k)):
+			t0 = float(k)
+			break
+	ok["found_one"] = t0 >= 0.0
+	var quiet := true
+	for k in int(S.COOLDOWN) - 1:
+		if S.roll(0, t0 + 1.0 + float(k)):
+			quiet = false
+	ok["cooldown_holds"] = quiet
+	# 4) Fair: each side gets its own roll stream, both roll surprises.
+	S.reset(9)
+	var n := [0, 0]
+	for k in 3000:
+		for team in 2:
+			if S.roll(team, 400.0 * float(k)):
+				n[team] += 1
+	ok["both_sides_roll"] = n[0] > 0 and n[1] > 0 and n[0] <= 3 * n[1] and n[1] <= 3 * n[0]
+	# 5) Switch off: nothing rolls at all.
+	G.Features.FORCED_OFF = PackedStringArray(["surprise"])
+	S.reset(3)
+	var any_off := false
+	for k in 2000:
+		if S.roll(0, 400.0 * float(k)):
+			any_off = true
+	ok["switch_off"] = not any_off
+	G.Features.FORCED_OFF = PackedStringArray()
+	S.force_on = false
+	S.reset()
+	var good := true
+	for k in ok:
+		if not ok[k]:
+			good = false
+	print("SURPRISE %s %s" % ["PASS" if good else "FAIL", ok])
+	get_tree().quit()
+
+
 func _illness_test() -> void:
 	var I = G.Illness
 	var ok := {}

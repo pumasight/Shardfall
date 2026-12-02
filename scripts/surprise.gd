@@ -1,0 +1,80 @@
+# Shardfall - GPL-3.0-or-later
+extends RefCounted
+## Surprise attacks, slice 1 (Job change #85 amendment, part A: the "neglected route").
+## Now and then an AI wave ignores its nearest target and hits the player's LEAST WATCHED building,
+## the one with the fewest defenders nearby. "Watched" is counted only from what the attacking side can
+## see (fog rules), so the AI never cheats. Each side rolls with its own seeded RNG, at most once per
+## COOLDOWN seconds, so it is rare and fair by design.
+## Off in tests unless SHARDFALL_SURPRISE=1 (keeps the old self-tests unchanged).
+
+const COOLDOWN := 300.0   # at most one surprise per side per five minutes
+const CHANCE := 0.3       # chance per eligible wave launch
+const WATCH_R := 30.0     # defenders this close to a building count as watching it
+
+static var force_on := false       # tests only: allow surprises even in a test run
+static var base_seed := -1         # -1 = random games; otherwise per-team seeds derive from it
+static var _rng_by_team := {}      # team -> RandomNumberGenerator
+static var _last_t := {}           # team -> time of the last surprise
+static var count := {}             # team -> surprises launched this game
+
+
+static func reset(seed: int = -1) -> void:
+	base_seed = seed
+	_rng_by_team.clear()
+	_last_t.clear()
+	count.clear()
+
+
+## On in normal play; in test runs only when a test asks for it.
+static func enabled() -> bool:
+	if not G.Features.on("surprise"):
+		return false
+	if force_on:
+		return true
+	return OS.get_environment("SHARDFALL_TEST") == "" or OS.get_environment("SHARDFALL_SURPRISE") == "1"
+
+
+static func _rng(team: int) -> RandomNumberGenerator:
+	if not _rng_by_team.has(team):
+		var r := RandomNumberGenerator.new()
+		if base_seed >= 0:
+			r.seed = base_seed + team * 1000
+		else:
+			r.randomize()
+		_rng_by_team[team] = r
+	return _rng_by_team[team]
+
+
+## Called once per wave launch. Consumes the team's RNG only when the cooldown has passed,
+## so the same seed and the same call times always give the same answers.
+static func roll(team: int, t: float) -> bool:
+	if not enabled():
+		return false
+	if t - _last_t.get(team, -INF) < COOLDOWN:
+		return false
+	if _rng(team).randf() >= CHANCE:
+		return false
+	_last_t[team] = t
+	count[team] = count.get(team, 0) + 1
+	return true
+
+
+## How many defenders stand within WATCH_R of each candidate building.
+static func watch_values(points: Array, defenders: Array) -> Array:
+	var out: Array = []
+	for p in points:
+		var n := 0
+		for d in defenders:
+			if d.distance_to(p) <= WATCH_R:
+				n += 1
+		out.append(n)
+	return out
+
+
+## Index of the least-watched candidate (first one wins a tie); -1 when there are none.
+static func pick_neglected(watch: Array) -> int:
+	var best := -1
+	for i in watch.size():
+		if best < 0 or watch[i] < watch[best]:
+			best = i
+	return best

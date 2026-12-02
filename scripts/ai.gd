@@ -2,6 +2,7 @@ extends Node
 ## Enemy commander: mines, trains a mixed army, rebuilds its base, raids, and attacks in growing waves.
 
 const Hills = preload("res://scripts/hills.gd")
+const Surprise = preload("res://scripts/surprise.gd")
 
 # This AI's team and the opponent's. Team-neutral: the same brain can command either side.
 var T := G.ENEMY
@@ -471,6 +472,11 @@ func _attack() -> void:
 		print("[ai-hold] team=%d wave=%d group=%d defenders=%d hold=%d" % [T, wave_n + 1, group.size(), defenders, holds])
 		return
 	holds = 0
+	# Surprise (#85 amendment A): now and then the wave skips the nearest target and hits the least-watched building.
+	var sneaky = _neglected_target() if Surprise.roll(T, G.time) else null
+	if sneaky != null:
+		dest = sneaky
+		print("[ai-surprise] team=%d wave=%d" % [T, wave_n + 1])
 	wave_n += 1
 	print("[ai-wave] team=%d n=%d t=%.0f group=%d general=%s" % [T, wave_n, G.time, group.size(), general])
 	wave_t = maxf(55.0, 100.0 - wave_n * 6.0) * float(_gen()["wait_mult"])
@@ -492,6 +498,22 @@ func _attack() -> void:
 		G.hud.alert("Enemy attack wave %d incoming from the %s!" % [wave_n, _compass(home - dest)], Color(1.0, 0.45, 0.35))
 		G.sfx.play("warn", null, -6.0)
 		G.hud.ping_minimap(home)
+
+
+## Surprise (#85 amendment A): the player's building with the fewest defenders in sight of this AI.
+func _neglected_target():
+	var pts: Array = []
+	for b in G.buildings:
+		if b.team == O and (not G.FAIR_AI or G.side_sees(T, b.position, b.radius)):
+			pts.append(b.position)
+	if pts.size() < 2:
+		return null
+	var defs: Array = []
+	for u in G.units:
+		if u.team == O and u.alive and u.kind != "harvester" and (not G.FAIR_AI or G.side_sees(T, u.position, u.radius)):
+			defs.append(u.position)
+	var k := Surprise.pick_neglected(Surprise.watch_values(pts, defs))
+	return pts[k] if k >= 0 else null
 
 
 ## Plain-English 8-point direction of a vector on the ground (x = east, z = south).
