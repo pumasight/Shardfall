@@ -2,3 +2,7 @@
 /*.png
 shots/
 results/
+
+# test logs are local output (they can hold local paths)
+logs/
+*.log
