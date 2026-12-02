@@ -766,7 +766,7 @@ func _cluster(origin: Vector2i, shape: Array, is_rock: bool, mirrored: bool) -> 
 			for i in rng.randi_range(1, 2):
 				var rp := Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4))
 				var rn: String = ROCKS[rng.randi() % ROCKS.size()]
-				if Models.model(holder, "nature/%s.glb" % rn, rng.randf_range(2.0, 2.9), rp, rng.randf() * TAU) == null:
+				if Models.rock_model(holder, "nature/%s.glb" % rn, rng.randf_range(2.0, 2.9), rp, rng.randf() * TAU) == null:
 					var r := Models.ball(holder, 1.0, rp + Vector3(0, 0.3, 0), rock_m if rng.randf() < 0.6 else rock_m2, 6)
 					r.scale = Vector3(rng.randf_range(0.9, 1.5), rng.randf_range(0.6, 1.6), rng.randf_range(0.9, 1.5))
 		else:
@@ -2209,6 +2209,26 @@ func _test_tick(delta: float) -> void:
 		return
 	if test_mode == "objective":
 		_objective_test()
+		return
+	if test_mode == "rockcolour":   # #104: placed rocks are grey-brown, not the salmon/teal ore colours of the model file
+		var holder := Node3D.new()
+		add_child(holder)
+		var rn := Models.rock_model(holder, "nature/rock_largeA.glb", 2.0, Vector3.ZERO)
+		var meshes := 0
+		var worst := 0.0
+		if rn != null:
+			var stack: Array = [rn]
+			while not stack.is_empty():
+				var cur: Node = stack.pop_back()
+				if cur is MeshInstance3D and (cur as MeshInstance3D).material_override != null:
+					meshes += 1
+					var col: Color = (cur as MeshInstance3D).material_override.albedo_color
+					worst = maxf(worst, (maxf(col.r, maxf(col.g, col.b)) - minf(col.r, minf(col.g, col.b))) / maxf(maxf(col.r, maxf(col.g, col.b)), 0.001))
+				stack.append_array(cur.get_children())
+		var ok_rock: bool = rn != null and meshes > 0 and worst < 0.2
+		print("rockcolour: meshes %d, most saturated %.2f" % [meshes, worst])
+		print("rockcolour: PASS" if ok_rock else "rockcolour: FAIL")
+		get_tree().quit()
 		return
 	if test_mode == "colourblind":
 		var cb: bool = G.Features.colourblind()

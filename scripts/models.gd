@@ -251,6 +251,20 @@ static func _aabb(n: Node, xf: Transform3D) -> AABB:
 	return out
 
 
+## #104: the Kenney rock models ship with a salmon/teal "ore" material (they looked pink in play).
+## Paint every mesh in a placed rock with one neutral rock colour so they read as rock, not as a resource.
+static func rock_model(parent: Node3D, path: String, fit: float, pos: Vector3, rot_y: float = 0.0) -> Node3D:
+	var n := model(parent, path, fit, pos, rot_y)
+	if n != null:
+		paint_all(n, mat(Color(0.42, 0.4, 0.37), 0.05, 0.95))
+	return n
+
+static func paint_all(n: Node, m: Material) -> void:
+	if n is MeshInstance3D:
+		(n as MeshInstance3D).material_override = m
+	for c in n.get_children():
+		paint_all(c, m)
+
 static func _inst(r) -> Node3D:
 	if r is PackedScene:
 		return r.instantiate()
