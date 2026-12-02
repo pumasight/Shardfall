@@ -2790,19 +2790,22 @@ func _leaders_test() -> void:
 		spawn_unit("trooper", G.ENEMY, p + Vector3(6.0 + i * 1.0, 0.0, -6.0))
 	G.rebuild_hash()   # the spatial hash is refreshed in the sim tick; this test runs before any tick
 	sq.members = sq.living()
-	# Slice 2: a Cautious squad does not fall back; a Balanced one does (checked on the second pass).
-	sq.authority = 0
+	# Slice 2/4: a Cautious squad withdraws too, with a longer cooldown than a Balanced one.
 	var foe_c := Vector3(68.5, 0.0, 54.0)   # the six foes spawned above
 	var before_d: float = sq._centre().distance_to(foe_c)
+	sq.authority = 0
 	sq._check_outnumbered(1.0)
-	var cautious_still: bool = not sq._support_quiet.has("pullback")
+	var caut_quiet: float = float(sq._support_quiet.get("pullback", 0.0)) - G.time
+	var cautious_ok: bool = caut_quiet > 85.0 and sq.hold_pos.distance_to(foe_c) > before_d + 5.0
 	var sent_ok: bool = reserve[0].order != "idle" and reserve[1].order != "idle"
 	var cooled: bool = sq.request_support("reinforcements") == 0
+	sq._support_quiet.erase("pullback")
 	sq.authority = 1
 	sq._check_outnumbered(1.0)
-	var fell_back: bool = sq._support_quiet.has("pullback") and sq.hold_pos.distance_to(foe_c) > before_d + 5.0
-	var ok: bool = sent_ok and cooled and sq._support_quiet.has("reinforcements") and cautious_still and fell_back
-	print("LEADERS %s sent_ok=%s cooldown_refused=%s reserve_orders=%s,%s cautious_holds=%s balanced_falls_back=%s" % ["PASS" if ok else "FAIL", sent_ok, cooled, reserve[0].order, reserve[1].order, cautious_still, fell_back])
+	var bal_quiet: float = float(sq._support_quiet.get("pullback", 0.0)) - G.time
+	var fell_back: bool = bal_quiet > 40.0 and bal_quiet < caut_quiet and sq.hold_pos.distance_to(foe_c) > before_d + 5.0
+	var ok: bool = sent_ok and cooled and sq._support_quiet.has("reinforcements") and cautious_ok and fell_back
+	print("LEADERS %s sent_ok=%s cooldown_refused=%s reserve_orders=%s,%s cautious_withdraws=%s cautious_cooldown=%.0f balanced_cooldown=%.0f" % ["PASS" if ok else "FAIL", sent_ok, cooled, reserve[0].order, reserve[1].order, cautious_ok, caut_quiet, bal_quiet])
 	get_tree().quit()
 
 

@@ -60,10 +60,13 @@ const SUPPORT_RANGE := 30.0     # idle reserve units this close to the squad ans
 const SUPPORT_MAX := 3          # most units the staff sends per request
 var _support_quiet := {}        # request kind -> game time before which it is not raised again
 # Job change #78 slice 2: how much the leader may do on his own (one table, tunable).
-# Cautious: hold only. Balanced (default): also pulls back when outnumbered. Bold: same as Balanced for now
-# (counter-attacks come later). Never attacks the enemy base or spends credits.
+# Cautious: holds, but also withdraws when outnumbered (slower to do it again). Balanced (default): pulls back
+# when outnumbered. Bold: same as Balanced for now (counter-attacks come later). Never attacks the enemy base
+# or spends credits.
 const AUTHORITY_NAMES := ["Cautious", "Balanced", "Bold"]
 const AUTHORITY_DEFAULT := 1
+# Job change #78 slice 4: seconds between withdrawals, per authority (same order as AUTHORITY_NAMES).
+const PULLBACK_COOLDOWN := [90.0, 45.0, 45.0]
 const COVER_DIST := 15.0         # Job change #78 slice 3: how far a squad looks for a building to hide behind
 const COVER_STANDOFF := 2.0      # metres the squad stands off the building wall
 const PULLBACK_DIST := 10.0     # metres the squad falls back, directly away from the foes
@@ -451,8 +454,7 @@ func _check_outnumbered(delta: float) -> void:
 			foe_sum += Vector3(u.position.x, 0.0, u.position.z)
 	if foes >= OUTNUMBER_MIN and float(foes) >= OUTNUMBER_RATIO * members.size():
 		request_support("reinforcements", foes)
-		if authority >= 1:
-			_pull_back(foe_sum / float(foes))
+		_pull_back(foe_sum / float(foes))
 
 
 ## Job change #78 slice 2: fall back PULLBACK_DIST metres straight away from the foes' centre and make
@@ -460,7 +462,7 @@ func _check_outnumbered(delta: float) -> void:
 func _pull_back(foe_c: Vector3) -> void:
 	if G.time < float(_support_quiet.get("pullback", -INF)):
 		return
-	_support_quiet["pullback"] = G.time + SUPPORT_COOLDOWN
+	_support_quiet["pullback"] = G.time + PULLBACK_COOLDOWN[clampi(authority, 0, PULLBACK_COOLDOWN.size() - 1)]
 	var c := _centre()
 	var cover := _find_cover(c, foe_c)
 	var dest: Vector3
