@@ -983,6 +983,8 @@ var info_on := false   # change #58: key I toggles the hover info box
 
 func _process(_delta: float) -> void:
 	# Visuals only: the sim never reads these, and headless test runs skip them.
+	if test_mode == "":
+		_clear_stuck_mouse()
 	_refresh_mode_banner()
 	if sky_env != null and test_mode == "":
 		sky_t -= _delta
@@ -2836,6 +2838,14 @@ func _wheel_moves_cam(pos: Vector2) -> bool:
 ## border; the dwell delay holds the pan back for a moment and resets when the cursor leaves the band.
 ## Job change #98 step 2: edge scrolling waits while a panel is open, the pause menu is up, a drag is in
 ## progress or the game is over. Checked every frame by the camera (see rts_camera.gd edge_blocked).
+## Job #98b: a button release that lands over a HUD control (or outside the window) can be lost, which left
+## mouse_down stuck true and blocked edge scrolling for good. If no button is held, the drag is over.
+func _clear_stuck_mouse() -> void:
+	if mouse_down and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		mouse_down = false
+		dragging = false
+
+
 func _edge_blocked() -> bool:
 	if G.game_over or mouse_down:
 		return true
@@ -2881,6 +2891,13 @@ func _edgescroll_test() -> void:
 	ok["ramp_inner_slow"] = inner > 0.0 and inner < 0.5
 	ok["ramp_border_full"] = border > inner and border <= 1.0
 	ok["band_edge_zero"] = cam.edge_pan(Vector2(cam.edge_band, 300.0), vs).x == 0.0
+	# Job #98b: right and top borders pan the right way; a lost release must not block the pan for good.
+	ok["right_edge_pans"] = cam.edge_pan(Vector2(798.0, 300.0), vs).x > 0.0
+	ok["top_edge_pans"] = cam.edge_pan(Vector2(400.0, 2.0), vs).y > 0.0
+	mouse_down = true
+	dragging = true
+	_clear_stuck_mouse()
+	ok["stuck_release_cleared"] = not mouse_down and not dragging
 	# Step 5a: the feature switch turns edge pan off even when nothing blocks it, and comes back on.
 	var sw_was: bool = cam.edge_scroll_on
 	cam.edge_scroll_on = false
