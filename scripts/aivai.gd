@@ -15,6 +15,8 @@ extends RefCounted
 const SAMPLE_EVERY := 10.0
 const KINDS_HEADER := "t\tmoney_a\tmoney_b\tarmy_a\tarmy_b\tharv_a\tharv_b\tbld_a\tbld_b\tlost_a\tlost_b\tkinds_a\tkinds_b"
 
+const Features = preload("res://scripts/features.gd")
+
 var main
 var t_next := 0.0
 var rows: Array = []
@@ -136,4 +138,10 @@ func _finish() -> void:
 			int(first_loss_t), G.lost[0], G.lost[1], b0, b1,
 			_env("AI_A_TYPE", "none"), _env("AI_B_TYPE", "none")])
 	sm.close()
+	# Job change #88 slice 5: the same recap markdown as a normal game, next to the CSVs (feature switch "recap").
+	if Features.on("recap"):
+		var rf := FileAccess.open("%s/%s_recap.md" % [out_dir, name_], FileAccess.WRITE)
+		if rf != null:
+			rf.store_string(G.Recap.markdown(winner))
+			rf.close()
 	print("AIVAI RESULT %s winner=%s game_s=%d lost=%s" % [name_, winner, int(G.time), str(G.lost)])

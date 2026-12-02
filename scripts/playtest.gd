@@ -6,6 +6,9 @@ extends RefCounted
 ## Each entry: id (unique), title, how (what to do), expect (what you should see), commit (job change tag).
 
 const ITEMS := [
+	{"id": "recap88", "title": "Game recap (F11)", "commit": "#88",
+		"how": "Finish a game (win or lose). Press F11 on the end screen, then F11 again to hide it. Check the recap file in the recaps folder.",
+		"expect": "The panel lists the seed, the result, losses and a timeline with mm:ss times. The file has the same text. With the recap feature off in the Features list, no file and no panel."},
 	{"id": "idle74", "title": "Idle units: reminder, then assign", "commit": "#74",
 		"how": "Leave 2-3 troopers at the base with no orders. Wait about 45 s, then press '.'.",
 		"expect": "A message says idle units are waiting. '.' selects them. About 60 s later they move to the front of the HQ."},
