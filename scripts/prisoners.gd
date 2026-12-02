@@ -68,6 +68,24 @@ static func set_policy(team: int, name: String) -> bool:
 	return true
 
 
+## Job change #90 slice 3b: the policy key cycles poor -> fair -> good -> poor and returns the new name.
+static func cycle_policy(team: int) -> String:
+	var order := ["poor", "fair", "good"]
+	var next: String = order[(order.find(policy[team]) + 1) % order.size()]
+	set_policy(team, next)
+	return next
+
+
+## One-line trade-off shown when the policy changes.
+static func policy_note(name: String) -> String:
+	match name:
+		"poor":
+			return "Poor treatment: prisoners cost less, enemies fight harder"
+		"good":
+			return "Good treatment: prisoners cost more, enemies surrender more easily"
+	return "Fair treatment: the rules as they are"
+
+
 ## Surrender willingness multiplier for squads of the OTHER side, set by `holder`'s policy.
 static func surrender_scale(holder: int) -> float:
 	return float(POLICY_EFFECTS[policy[holder]]["surrender"])

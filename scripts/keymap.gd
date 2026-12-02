@@ -65,6 +65,7 @@ const ROWS := [
 	["ied", KEY_Z, "plant a hidden IED", "Camera and building"],
 	["away", KEY_F6, "away mode: the staff holds the base (again = summary)", "Camera and building"],
 	["truce", KEY_F7, "break the truce", "Camera and building"],
+	["policy", KEY_BACKSLASH, "prisoner treatment: poor / fair / good", "Camera and building"],
 ]
 
 

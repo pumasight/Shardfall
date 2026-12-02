@@ -1450,6 +1450,10 @@ func _key(ev) -> void:
 	elif k == KEY_T:
 		G.sim_speed = 0.25 if G.sim_speed == 1.0 else 1.0
 		G.hud.message("Slow motion %s" % ("on (0.25x)" if G.sim_speed < 1.0 else "off"), Color(0.7, 0.9, 1.0))
+	elif k == KEY_BACKSLASH:
+		# Job change #90 slice 3b: treatment policy of your team (poor / fair / good).
+		var pol: String = G.Prisoners.cycle_policy(G.PLAYER)
+		G.hud.message(G.Prisoners.policy_note(pol), Color(0.9, 0.85, 0.6))
 	elif k == KEY_F7:
 		G.Truce.break_by(G.PLAYER)
 	elif k == KEY_F1:
@@ -7098,6 +7102,10 @@ func _prisoners_test() -> void:
 	P.set_policy(G.PLAYER, "poor")
 	ok["policy_upkeep_poor"] = P.upkeep_tick(G.PLAYER, 20.0) == 3   # 3 x 0.1 x 0.5 x 20 = 3.0
 	ok["policy_surrender_scale"] = P.surrenders(0, 0.3) and not P.surrenders(0, 0.3, P.surrender_scale(G.PLAYER)) and P.surrenders(0, 0.3, 1.4)
+	# Slice 3b: the key cycles poor -> fair -> good -> poor and the note names the trade-off.
+	P.reset()
+	ok["policy_cycle"] = P.cycle_policy(G.PLAYER) == "good" and P.cycle_policy(G.PLAYER) == "poor" and P.cycle_policy(G.PLAYER) == "fair"
+	ok["policy_note"] = P.policy_note("good").contains("surrender more easily") and P.policy_note("poor").contains("fight harder")
 	P.reset()
 	var mine: Array = []
 	for i in 3:
