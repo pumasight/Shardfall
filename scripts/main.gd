@@ -1881,6 +1881,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "save":
 		_save_test()
 		return
+	if test_mode == "saveload":
+		_saveload_test()
+		return
 	if test_mode == "truce":
 		_truce_test()
 		return
@@ -3841,6 +3844,99 @@ func _saveloop_check() -> void:
 		var ok: bool = _sl["ok_t"] and _sl["ok_money"] and _sl["ok_u"] and _sl["ok_b"]
 		print("SAVELOOP %s t=%s money=%s units=%s buildings=%s ran_on=%.0fs" % ["PASS" if ok else "FAIL", _sl["ok_t"], _sl["ok_money"], _sl["ok_u"], _sl["ok_b"], G.time - _sl["t_after"]])
 		get_tree().quit()
+
+
+## Job change #96 SHARDFALL_TEST=saveload: give every "systems" block a non-default state, save, reset the systems
+## to their defaults, load, and compare each system's block with the saved one. One PASS/FAIL per system.
+## Continuation (uninterrupted run vs save+load run) is NOT covered here yet; see JOURNAL.md.
+func _saveload_test() -> void:
+	var SG = preload("res://scripts/savegame.gd")
+	SG.dir = "user://save_test/"
+	var Ev = preload("res://scripts/events.gd")
+	var Sur = preload("res://scripts/surprise.gd")
+	var Rc = preload("res://scripts/recap.gd")
+	var Fa = preload("res://scripts/fatigue.gd")
+	var Il = preload("res://scripts/illness.gd")
+	var We = preload("res://scripts/weather.gd")
+	var Su = preload("res://scripts/supply_drop.gd")
+	# Non-default values in every system.
+	Ev.count = 3
+	Ev.history = ["t=10 surge"]
+	Ev._acc = 12.5
+	Ev._last_event = 200.0
+	Ev._last_lost = 1
+	Ev._last_loss_t = 150.0
+	Ev.rng.seed = 5
+	Ev.rng.randi()
+	for c in G.crystals:
+		if is_instance_valid(c) and not c.is_wreck:
+			c.regrow_mult = 1.5
+			Ev.active = [{"field": c, "end": 400.0}]
+			break
+	Sur.count = {0: 2, 1: 0}
+	Sur.decoys = {0: 0, 1: 1}
+	Sur.probes = {0: 1, 1: 0}
+	Sur.baits = {0: 0, 1: 2}
+	Sur._last_t = {0: 90.0, 1: -INF}
+	Sur._decoy_last_t = {0: -INF, 1: 70.0}
+	Sur._probe_last_t = {0: 60.0, 1: -INF}
+	Sur._bait_last_t = {0: -INF, 1: 80.0}
+	Rc.seed_label = "77"
+	Rc.entries = [{"t": 12.5, "kind": "x", "who": "p", "text": "hello"}]
+	Rc.last_text = "# md"
+	Fa.level = [0.2, 0.05]
+	Fa.carry = [0.3, 0.0]
+	Il.count = [1, 2]
+	Il.history = ["t=50 side=0 n=2"]
+	Il._last = [40.0, -INF]
+	Il._acc = 3.0
+	Il._spread_left = [1, 0]
+	Il.spread_count = [2, 1]
+	Il.rng.seed = 4
+	We.state = 2
+	We.next_state = 3
+	We.change_at = 500.0
+	We.lead = 25.0
+	We.forecast_done = true
+	We.forecasts = 2
+	We.last_lead = 22.0
+	We.mud = 0.4
+	We.rng.seed = 9
+	Su.drops = 2
+	Su.collected = [1, 0]
+	Su.history = ["t=312 team0"]
+	Su._next_t = 600.0
+	Su._k = 1.2
+	Su._spawned_at = 100.0
+	Su.rng.seed = 3
+	var d1: Dictionary = SG.capture(self)
+	var ok := {"write": SG.write(d1, "sl")}
+	# Scramble: every system back to its defaults (reset) or cleared by hand.
+	Ev.reset()
+	Sur.reset()
+	Rc.reset()
+	Fa.reset()
+	Il.reset()
+	We.reset()
+	Su.reset()
+	var loaded: Dictionary = SG.read("sl")
+	ok["read"] = not loaded.is_empty()
+	SG.apply(loaded, self)
+	var d2: Dictionary = SG.capture(self)
+	var names := ["events", "surprise", "recap", "fatigue", "illness", "weather", "supply_drop"]
+	var all := true
+	var line := ""
+	for n in names:
+		var same: bool = d2["systems"].has(n) and d2["systems"][n] == d1["systems"][n]
+		ok[n] = same
+		all = all and same
+		line += "%s=%s " % [n, "PASS" if same else "FAIL"]
+	ok["all_systems_in_save"] = d1["systems"].keys().size() == names.size()
+	all = all and ok["read"] and ok["all_systems_in_save"]
+	print("SAVELOAD %s %s" % ["PASS" if all else "FAIL", line.strip_edges()])
+	if not all:
+		print("SAVELOAD detail %s" % [ok])
+	get_tree().quit()
 
 
 ## Job change #59 SHARDFALL_TEST=save: capture the scalar state, write it, scramble the game, read the file back,

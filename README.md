@@ -70,6 +70,7 @@ SHARDFALL_TEST=newsdelay godot --headless --path .   # #66: intel report delay (
 SHARDFALL_TEST=fatigue godot --headless --path .      # #67: war fatigue after the midgame, capped at 15%, truce recovers
 SHARDFALL_TEST=bldpanel godot --headless --path .     # #68: command panel per building kind; cancel, rally, repeat buttons; enemy gets none
 SHARDFALL_TEST=difficulty godot --headless --path .   # Easy/Normal/Hard roll ranges (SHARDFALL_DIFFICULTY=0-2 sets it for a game)
+tools/check.sh                                 # #96 save/load checks (SAVELOAD, SAVE); add a step per new system
 # info box (key I in the game):
 SHARDFALL_TEST=info godot --headless --path .
 # AI-vs-AI lab (one headless game, no player; tools/aivai.sh runs a batch of seeds):

@@ -55,6 +55,7 @@ static func capture(main) -> Dictionary:
 		"wrecks": _wrecks_out(),
 		"ieds": _ieds_out(),
 		"explored": Marshalls.raw_to_base64(G.explored.to_byte_array()),
+		"systems": _systems_out(),
 	}
 	# A round trip through JSON turns ints into floats; do it here so capture() always equals a loaded file.
 	return JSON.parse_string(JSON.stringify(d))
@@ -220,6 +221,155 @@ static func apply(d: Dictionary, main) -> void:
 	G.Breakthrough.rng.state = int(b["rng_state"])
 	main.ai.intel = int(d["ai"]["intel"])
 	main.ai.general = str(d["ai"]["general"])
+	_systems_in(d.get("systems", {}))
+
+
+## Job change #96: the "systems" block (events, surprise feints, recap ledger, war fatigue, illness, weather,
+## supply crates). Each system's statics go under one key here; a new system adds one entry to each function.
+## Times may be +/-INF, so they go through _t_out/_t_in (JSON has no INF). RNG states are stored as strings
+## because JSON numbers cannot hold a 64-bit state exactly.
+const EventsScript = preload("res://scripts/events.gd")
+const SurpriseScript = preload("res://scripts/surprise.gd")
+const RecapScript = preload("res://scripts/recap.gd")
+const FatigueScript = preload("res://scripts/fatigue.gd")
+const IllnessScript = preload("res://scripts/illness.gd")
+const WeatherScript = preload("res://scripts/weather.gd")
+const SupplyScript = preload("res://scripts/supply_drop.gd")
+
+
+static func _t_out(v: float) -> float:
+	if is_inf(v):
+		return NEVER if v > 0.0 else -NEVER
+	return v
+
+
+static func _t_in(v: float) -> float:
+	if v >= NEVER:
+		return INF
+	if v <= -NEVER:
+		return -INF
+	return v
+
+
+## A team-keyed dictionary (team 0 and 1) as a two-entry array.
+static func _pair_out(d: Dictionary, default: float) -> Array:
+	return [_t_out(float(d.get(0, default))), _t_out(float(d.get(1, default)))]
+
+
+static func _pair_in(a: Array) -> Dictionary:
+	return {0: _t_in(float(a[0])), 1: _t_in(float(a[1]))}
+
+
+static func _systems_out() -> Dictionary:
+	var fields := []
+	for a in EventsScript.active:
+		var f = a["field"]
+		if is_instance_valid(f):
+			fields.append({"x": f.position.x, "z": f.position.z, "mult": f.regrow_mult, "end": _t_out(float(a["end"]))})
+	return {
+		"events": {"count": EventsScript.count, "history": EventsScript.history.duplicate(), "fields": fields,
+			"acc": EventsScript._acc, "last_event": _t_out(EventsScript._last_event),
+			"last_lost": EventsScript._last_lost, "last_loss_t": EventsScript._last_loss_t,
+			"rng": str(EventsScript.rng.state)},
+		"surprise": {"count": _pair_out(SurpriseScript.count, 0), "decoys": _pair_out(SurpriseScript.decoys, 0),
+			"probes": _pair_out(SurpriseScript.probes, 0), "baits": _pair_out(SurpriseScript.baits, 0),
+			"last_t": _pair_out(SurpriseScript._last_t, -INF), "decoy_last_t": _pair_out(SurpriseScript._decoy_last_t, -INF),
+			"probe_last_t": _pair_out(SurpriseScript._probe_last_t, -INF), "bait_last_t": _pair_out(SurpriseScript._bait_last_t, -INF)},
+		"recap": {"seed_label": RecapScript.seed_label, "entries": RecapScript.entries.duplicate(true),
+			"last_text": RecapScript.last_text},
+		"fatigue": {"level": FatigueScript.level.duplicate(), "carry": FatigueScript.carry.duplicate()},
+		"illness": {"count": IllnessScript.count.duplicate(), "history": IllnessScript.history.duplicate(),
+			"last": [_t_out(IllnessScript._last[0]), _t_out(IllnessScript._last[1])], "acc": IllnessScript._acc,
+			"spread_left": IllnessScript._spread_left.duplicate(), "spread_count": IllnessScript.spread_count.duplicate(),
+			"rng": str(IllnessScript.rng.state)},
+		"weather": {"state": WeatherScript.state, "next_state": WeatherScript.next_state,
+			"change_at": _t_out(WeatherScript.change_at), "lead": WeatherScript.lead,
+			"forecast_done": WeatherScript.forecast_done, "forecasts": WeatherScript.forecasts,
+			"last_lead": WeatherScript.last_lead, "mud": WeatherScript.mud, "rng": str(WeatherScript.rng.state)},
+		"supply_drop": {"drops": SupplyScript.drops, "collected": SupplyScript.collected.duplicate(),
+			"history": SupplyScript.history.duplicate(), "next_t": _t_out(SupplyScript._next_t), "k": SupplyScript._k,
+			"spawned_at": SupplyScript._spawned_at, "rng": str(SupplyScript.rng.state)},
+	}
+
+
+static func _systems_in(s: Dictionary) -> void:
+	if s.is_empty():
+		return
+	var e: Dictionary = s["events"]
+	EventsScript.count = int(e["count"])
+	EventsScript.history = e["history"].duplicate()
+	EventsScript.active = []
+	for a in e["fields"]:
+		var f = _crystal_near(float(a["x"]), float(a["z"]))
+		if f != null:
+			f.regrow_mult = float(a["mult"])
+			EventsScript.active.append({"field": f, "end": _t_in(float(a["end"]))})
+	EventsScript._acc = float(e["acc"])
+	EventsScript._last_event = _t_in(float(e["last_event"]))
+	EventsScript._last_lost = int(e["last_lost"])
+	EventsScript._last_loss_t = float(e["last_loss_t"])
+	EventsScript.rng.state = int(e["rng"])
+	var sr: Dictionary = s["surprise"]
+	SurpriseScript.count = _int_pair(sr["count"])
+	SurpriseScript.decoys = _int_pair(sr["decoys"])
+	SurpriseScript.probes = _int_pair(sr["probes"])
+	SurpriseScript.baits = _int_pair(sr["baits"])
+	SurpriseScript._last_t = _pair_in(sr["last_t"])
+	SurpriseScript._decoy_last_t = _pair_in(sr["decoy_last_t"])
+	SurpriseScript._probe_last_t = _pair_in(sr["probe_last_t"])
+	SurpriseScript._bait_last_t = _pair_in(sr["bait_last_t"])
+	var r: Dictionary = s["recap"]
+	RecapScript.seed_label = str(r["seed_label"])
+	RecapScript.entries = r["entries"].duplicate(true)
+	RecapScript.last_text = str(r["last_text"])
+	var f2: Dictionary = s["fatigue"]
+	FatigueScript.level = _floats(f2["level"])
+	FatigueScript.carry = _floats(f2["carry"])
+	var il: Dictionary = s["illness"]
+	IllnessScript.count = _ints(il["count"])
+	IllnessScript.history = il["history"].duplicate()
+	IllnessScript._last = [_t_in(float(il["last"][0])), _t_in(float(il["last"][1]))]
+	IllnessScript._acc = float(il["acc"])
+	IllnessScript._spread_left = _ints(il["spread_left"])
+	IllnessScript.spread_count = _ints(il["spread_count"])
+	IllnessScript.rng.state = int(il["rng"])
+	var w: Dictionary = s["weather"]
+	WeatherScript.state = int(w["state"])
+	WeatherScript.next_state = int(w["next_state"])
+	WeatherScript.change_at = _t_in(float(w["change_at"]))
+	WeatherScript.lead = float(w["lead"])
+	WeatherScript.forecast_done = bool(w["forecast_done"])
+	WeatherScript.forecasts = int(w["forecasts"])
+	WeatherScript.last_lead = float(w["last_lead"])
+	WeatherScript.mud = float(w["mud"])
+	WeatherScript.rng.state = int(w["rng"])
+	var sd: Dictionary = s["supply_drop"]
+	SupplyScript.drops = int(sd["drops"])
+	SupplyScript.collected = _ints(sd["collected"])
+	SupplyScript.history = sd["history"].duplicate()
+	SupplyScript._next_t = _t_in(float(sd["next_t"]))
+	SupplyScript._k = float(sd["k"])
+	SupplyScript._spawned_at = float(sd["spawned_at"])
+	SupplyScript.rng.state = int(sd["rng"])
+
+
+static func _int_pair(a: Array) -> Dictionary:
+	return {0: int(a[0]), 1: int(a[1])}
+
+
+static func _floats(a: Array) -> Array:
+	var out := []
+	for v in a:
+		out.append(float(v))
+	return out
+
+
+## The non-wreck crystal field standing at (x, z), or null (used to re-link saved events to their fields).
+static func _crystal_near(x: float, z: float) -> Node:
+	for c in G.crystals:
+		if is_instance_valid(c) and not c.is_wreck and absf(c.position.x - x) < 0.5 and absf(c.position.z - z) < 0.5:
+			return c
+	return null
 
 
 static func _ints(a: Array) -> Array:
