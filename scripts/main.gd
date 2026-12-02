@@ -2810,8 +2810,16 @@ func _leaders_test() -> void:
 	var wrap_ok: bool = cyc == [1, 2, 0] and sq.authority == 0 and sq.authority_name() == "Cautious"
 	# Job change #78 slice 6: the pull-back writes a "Last decision" line the panel can show.
 	var decided: bool = sq.last_decision.find("falling back") >= 0
-	var ok: bool = sent_ok and cooled and sq._support_quiet.has("reinforcements") and cautious_ok and fell_back and wrap_ok and decided
-	print("LEADERS %s sent_ok=%s cooldown_refused=%s reserve_orders=%s,%s cautious_withdraws=%s cautious_cooldown=%.0f balanced_cooldown=%.0f authority_wrap=%s decision=%s" % ["PASS" if ok else "FAIL", sent_ok, cooled, reserve[0].order, reserve[1].order, cautious_ok, caut_quiet, bal_quiet, wrap_ok, sq.last_decision])
+	# Job change #78 slice 7: the panel's "Go there" button centres the camera on the squad.
+	var pnl = load("res://scripts/squadpanel.gd").new()
+	pnl.main = self
+	pnl.squad = sq
+	cam.position = Vector3(0.0, 0.0, 0.0)
+	pnl.go_there()
+	var goto_ok: bool = cam.position.distance_to(sq._centre()) < 0.5
+	pnl.free()
+	var ok: bool = sent_ok and cooled and sq._support_quiet.has("reinforcements") and cautious_ok and fell_back and wrap_ok and decided and goto_ok
+	print("LEADERS %s sent_ok=%s cooldown_refused=%s reserve_orders=%s,%s cautious_withdraws=%s cautious_cooldown=%.0f balanced_cooldown=%.0f authority_wrap=%s decision=%s goto=%s" % ["PASS" if ok else "FAIL", sent_ok, cooled, reserve[0].order, reserve[1].order, cautious_ok, caut_quiet, bal_quiet, wrap_ok, sq.last_decision, goto_ok])
 	get_tree().quit()
 
 

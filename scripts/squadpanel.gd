@@ -58,6 +58,7 @@ func _ready() -> void:
 	_btn(row, "Praise", _praise)
 	_btn(row, "Encourage", _encourage)
 	_btn(row, "Reprimand", _reprimand)
+	_btn(row, "Go there", go_there)
 	# Job change #78 slice 5: authority button (Cautious / Balanced / Bold), cycles on click.
 	_auth = Button.new()
 	_auth.focus_mode = Control.FOCUS_NONE
@@ -107,6 +108,13 @@ func _refresh() -> void:
 	_auth.tooltip_text = AUTH_TIPS[clampi(squad.authority, 0, AUTH_TIPS.size() - 1)] + "\nClick to change."
 	# Job change #78 slice 6: what the leader last did without being asked.
 	_decision.text = "Last decision: %s" % squad.last_decision if squad.last_decision != "" else "Last decision: none yet"
+
+
+## Job change #78 slice 7: centre the camera on the squad (same jump the "." key makes to idle units).
+func go_there() -> void:
+	if squad == null or main == null or main.get("cam") == null:
+		return
+	main.cam.position = squad._centre()
 
 
 ## Job change #78 slice 5: step the leader's authority and tell the player what changed.
