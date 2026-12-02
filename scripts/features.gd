@@ -53,6 +53,7 @@ const REGISTRY := {
 	"weather": {"name": "Weather states and forecast (#81)", "kinds": []},
 	"mud": {"name": "Road mud in rain (#81 step 5)", "kinds": []},
 	"phantom": {"name": "Night phantom sounds (#81 step 6)", "kinds": []},
+	"recap": {"name": "Game recap file and panel (#88)", "kinds": []},
 }
 
 ## Where the files live. Tests point this at a scratch folder.

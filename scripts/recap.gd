@@ -1,5 +1,6 @@
 # Shardfall - GPL-3.0-or-later
 extends RefCounted
+const Features = preload("res://scripts/features.gd")
 ## Game recap, slice 1 (Job change #88): a timeline of what happened and when, written at game end.
 ## It only RECORDS (no RNG draws, no effect on the sim), so determinism tests stay the same.
 ## Slice 1 records random events (#85), weather changes and the end of the game.
@@ -60,8 +61,10 @@ static func _why(result: String) -> String:
 	return "%s with %d random events and %d weather changes on the map." % [result, events, weather]
 
 
-## Write the recap file and return its path ("" if the write failed).
+## Write the recap file and return its path ("" if the write failed or the recap feature is off).
 static func export(result: String) -> String:
+	if not Features.on("recap"):   # Job change #88 slice 4: feature switch off = no file
+		return ""
 	DirAccess.make_dir_recursive_absolute("user://recaps")
 	var path := "user://recaps/recap-%s-%s.md" % [seed_label, Time.get_date_string_from_system()]
 	var f := FileAccess.open(path, FileAccess.WRITE)
@@ -79,6 +82,8 @@ static func toggle_panel(host: Node) -> void:
 	if old != null:
 		host.remove_child(old)   # detach now so the name is free at once; free at frame end
 		old.queue_free()
+		return
+	if not Features.on("recap"):   # slice 4: feature switch off = no panel
 		return
 	var text := last_text if last_text != "" else markdown("in progress")
 	var panel := PanelContainer.new()

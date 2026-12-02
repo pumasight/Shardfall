@@ -3560,6 +3560,13 @@ func _recap_test() -> void:
 		"truce_timeline": truce_ok,
 		"panel_text": panel_ok,
 	}
+	# Slice 4 (#88): the recap feature switch. Off = no file and no panel.
+	var prev_off = G.Features.FORCED_OFF
+	G.Features.FORCED_OFF = PackedStringArray(["recap"])
+	var off_path: String = G.Recap.export("won")
+	G.Recap.toggle_panel(hud)
+	ok["switch_off"] = off_path == "" and hud.get_node_or_null("RecapPanel") == null
+	G.Features.FORCED_OFF = prev_off
 	var all := true
 	for k in ok:
 		all = all and ok[k]
