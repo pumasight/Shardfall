@@ -1264,6 +1264,11 @@ func _unhandled_input(ev) -> void:
 
 func _key(ev) -> void:
 	var k: int = ev.keycode
+	# Job change #97: while the pause menu is open only Esc (close) works; other keys wait.
+	if pause_menu != null and pause_menu.is_open():
+		if k == KEY_ESCAPE:
+			_close_menu(true)
+		return
 	# Job change #79 part 3c: while the playtest panel is open, Up/Down/1/2 act on its focused item.
 	if hud.playtest_panel != null and not ev.ctrl_pressed and not ev.shift_pressed and (k == KEY_UP or k == KEY_DOWN or k == KEY_1 or k == KEY_2):
 		hud.playtest_key(playtest_list(), k)
@@ -1274,7 +1279,7 @@ func _key(ev) -> void:
 		elif mode != "":
 			_cancel_mode()
 		else:
-			_clear_sel()
+			_open_menu()
 	elif k == KEY_X and mode == "":
 		# Job change #71: X clears the queued waypoints of the selected units (the current leg keeps going).
 		var with_queue := _sel_units().filter(func(u): return not u.waypoints.is_empty())
@@ -2128,6 +2133,43 @@ var _wp := {}
 var _ps := {}
 var _sur := {}
 var pause_label: Label = null
+var pause_menu = null   # Job change #97: Esc menu, built on first use (scripts/pause_menu.gd)
+
+
+## Esc with nothing to cancel opens the pause menu. The sim pauses while it is open.
+func _open_menu() -> void:
+	if pause_menu == null:
+		pause_menu = preload("res://scripts/pause_menu.gd").new()
+		add_child(pause_menu)
+		pause_menu.build(G.hud)
+		pause_menu.action.connect(_menu_action)
+	pause_menu.open(G.paused)
+	G.paused = true
+
+
+## Resume puts back the pause state from before the menu opened (a player may have paused on purpose).
+func _close_menu(restore: bool) -> void:
+	if restore:
+		G.paused = pause_menu.was_paused
+	pause_menu.close()
+
+
+func _menu_action(act: String) -> void:
+	match act:
+		"resume":
+			_close_menu(true)
+		"save":
+			_quicksave("quick")
+		"load":
+			if _quickload("quick"):
+				_close_menu(true)
+		"options":
+			G.hud.message("Options: the switches are on the level panel (M) for now.", Color(0.8, 0.9, 1.0))
+		"controls":
+			G.hud.toggle_help()
+		"quit":
+			_close_menu(true)
+			G.hud.level_panel.visible = true
 
 ## Space: freeze the simulation (units, AI, production, timers, projectiles). Camera, HUD and orders keep working.
 ## F5 / F8 and the automatic save when the bunker phase changes (slot "auto"). Loading needs the same level.
@@ -2147,7 +2189,7 @@ func _quicksave(slot: String) -> void:
 	G.hud.message(("Saved (%s)." if ok else "Save FAILED (%s).") % slot, Color(0.6, 1.0, 0.7) if ok else Color(1.0, 0.5, 0.4))
 
 
-func _quickload(slot: String) -> void:
+func _quickload(slot: String) -> bool:
 	var SG = preload("res://scripts/savegame.gd")
 	var d: Dictionary = SG.read(slot)
 	if d.is_empty():
@@ -2158,6 +2200,8 @@ func _quickload(slot: String) -> void:
 		SG.apply(d, self)
 		_last_phase = G.bunker_phase()
 		G.hud.message("Loaded (%s)." % slot, Color(0.6, 1.0, 0.7))
+		return true
+	return false
 
 
 func _toggle_pause() -> void:

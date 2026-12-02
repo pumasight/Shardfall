@@ -1,0 +1,63 @@
+# Shardfall - GPL-3.0-or-later
+## Job change #97: the Esc pause menu (Resume, Save, Load, Options, Controls, Quit to menu).
+## It only builds the buttons and reports which one was pressed. main.gd decides what each action does,
+## so the menu never touches the simulation itself.
+extends Node
+
+signal action(what: String)
+
+const ITEMS := [
+	["resume", "Resume"],
+	["save", "Save (quick slot)"],
+	["load", "Load (quick slot)"],
+	["options", "Options"],
+	["controls", "Controls"],
+	["quit", "Quit to menu"],
+]
+
+var panel: PanelContainer
+# Whether the sim was already paused before the menu opened, so Resume puts that state back.
+var was_paused := false
+
+
+func build(parent: Control) -> void:
+	panel = PanelContainer.new()
+	panel.anchor_left = 0.5
+	panel.anchor_right = 0.5
+	panel.anchor_top = 0.5
+	panel.anchor_bottom = 0.5
+	panel.offset_left = -150.0
+	panel.offset_right = 150.0
+	panel.offset_top = -180.0
+	panel.offset_bottom = 180.0
+	panel.visible = false
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	panel.add_child(box)
+	var title := Label.new()
+	title.text = "PAUSED"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 26)
+	title.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
+	box.add_child(title)
+	for item in ITEMS:
+		var b := Button.new()
+		b.text = item[1]
+		b.custom_minimum_size = Vector2(260, 36)
+		# The lambda captures the loop value by copy, so each button keeps its own name.
+		b.pressed.connect(func(): action.emit(item[0]))
+		box.add_child(b)
+	parent.add_child(panel)
+
+
+func is_open() -> bool:
+	return panel != null and panel.visible
+
+
+func open(paused_now: bool) -> void:
+	was_paused = paused_now
+	panel.visible = true
+
+
+func close() -> void:
+	panel.visible = false
