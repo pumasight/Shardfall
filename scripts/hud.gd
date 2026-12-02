@@ -813,7 +813,7 @@ func _apply_unlocks() -> void:
 
 
 func _train(k: String) -> void:
-	if G.queue_unit(0, k):
+	if main.player_train(k):
 		return
 	if not G.can_train(0, k):
 		message("Requires %s" % G.BUILDINGS[G.UNITS[k]["from"]]["name"], Color(1.0, 0.6, 0.4))

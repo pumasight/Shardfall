@@ -5,8 +5,8 @@ extends RefCounted
 ## plus sim speed changes, and a state hash every CHECK_EVERY frames. Playback re-issues the same orders on the
 ## same seed; the first hash mismatch is reported as "replay diverged at tick N".
 ## Only INPUT orders are recorded: squad, idle-watch, AI and sim-side orders carry from_squad / auto / sim and are
-## rebuilt by the simulation itself. Not yet on the command layer (so NOT replayed): queue_unit, building placement,
-## sell/repair. A replay of a long real game will diverge at the first such action until those are routed here.
+## rebuilt by the simulation itself. Player production ("train") and building placement ("place") are recorded too,
+## from the player's input paths only (main.player_train, main._place_now). Not yet recorded: sell and repair.
 
 const SaveScript = preload("res://scripts/savegame.gd")
 const VERSION := 1
@@ -92,6 +92,20 @@ static func record_issue(team: int, cmd: Dictionary) -> void:
 	cmds.append(rec)
 
 
+## Job change #95 part 2: player production and placement. Called from main.player_train / main._place_now only
+## (the player's input paths), after the action succeeded, so playback re-runs the same successful action.
+static func record_train(kind: String) -> void:
+	if mode == "" or mode == "play":
+		return
+	cmds.append({"f": frame, "type": "train", "kind": kind})
+
+
+static func record_place(kind: String, c0: Vector2i) -> void:
+	if mode == "" or mode == "play":
+		return
+	cmds.append({"f": frame, "type": "place", "kind": kind, "c0": [c0.x, c0.y]})
+
+
 ## Called in the sim branch of main._physics_process, right before G.tick. Applies recorded speed changes.
 static func before_tick() -> void:
 	if mode == "record" and G.sim_speed != _speed_seen:
@@ -106,11 +120,11 @@ static func before_tick() -> void:
 
 ## Called at the END of every physics frame, where player input lands (after the spatial-hash rebuild of the
 ## next frame). Recording stores orders from that same point, so playback must apply them there too.
-static func after_frame() -> void:
+static func after_frame(main) -> void:
 	if mode != "play":
 		return
 	while _cmd_i < cmds.size() and int(cmds[_cmd_i].f) <= frame:
-		_apply(cmds[_cmd_i])
+		_apply(cmds[_cmd_i], main)
 		_cmd_i += 1
 
 
@@ -187,7 +201,16 @@ static func _load(path: String) -> void:
 	seed_mismatch = str(data.get("seed", "")) != OS.get_environment("SHARDFALL_SEED")
 
 
-static func _apply(rec: Dictionary) -> void:
+static func _apply(rec: Dictionary, main) -> void:
+	if rec.get("type", "") == "train":
+		if not G.queue_unit(G.PLAYER, str(rec.get("kind", ""))):
+			diverged_at = frame if diverged_at < 0 else diverged_at
+		return
+	if rec.get("type", "") == "place":
+		var c := Vector2i(int(rec.c0[0]), int(rec.c0[1]))
+		if not main.replay_place(str(rec.get("kind", "")), c):
+			diverged_at = frame if diverged_at < 0 else diverged_at
+		return
 	var list: Array = []
 	for i in rec.get("units", []):
 		if int(i) < G.units.size() and is_instance_valid(G.units[int(i)]):

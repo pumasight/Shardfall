@@ -940,7 +940,7 @@ func _physics_process(delta: float) -> void:
 	selected = selected.filter(func(e): return is_instance_valid(e) and e.alive)
 	_update_chip()
 	_test_tick(delta)
-	ReplayRec.after_frame()   # Job change #95: replay orders land where player input does
+	ReplayRec.after_frame(self)   # Job change #95: replay orders land where player input does
 
 
 var info_on := false   # change #58: key I toggles the hover info box
@@ -1744,10 +1744,34 @@ func _try_place() -> void:
 		hud.message("Not enough credits", Color(1.0, 0.6, 0.4))
 		_cancel_mode()
 		return
-	G.money[0] -= cost
-	spawn_building(place_kind, G.PLAYER, place_c0, false)
+	_place_now(place_kind, place_c0)
 	if not Input.is_key_pressed(KEY_SHIFT):
 		_cancel_mode()
+
+
+## Job change #95 part 2: the player's placement, shared with replay playback (replay_place).
+func _place_now(kind: String, c0: Vector2i) -> void:
+	G.money[0] -= int(G.BUILDINGS[kind]["cost"])
+	ReplayRec.record_place(kind, c0)
+	spawn_building(kind, G.PLAYER, c0, false)
+
+
+## Replay playback of a recorded placement. Returns false if it can no longer be done (a divergence).
+func replay_place(kind: String, c0: Vector2i) -> bool:
+	var cost: int = G.BUILDINGS[kind]["cost"]
+	if G.money[0] < cost or not _valid_place(kind, c0):
+		return false
+	G.money[0] -= cost
+	spawn_building(kind, G.PLAYER, c0, false)
+	return true
+
+
+## Job change #95 part 2: the player's train button, recorded for replays.
+func player_train(kind: String) -> bool:
+	if not G.queue_unit(G.PLAYER, kind):
+		return false
+	ReplayRec.record_train(kind)
+	return true
 
 
 # ---------------------------------------------------------------- self-test (developer use)
@@ -1765,8 +1789,7 @@ func _auto_place(kind: String) -> bool:
 			for dy in range(-r, r + 1):
 				var c0 := Vector2i(hq.cell0.x + dx, hq.cell0.y + dy)
 				if _valid_place(kind, c0) and G.area_free(c0 - Vector2i.ONE, s + Vector2i(2, 2)):
-					G.money[0] -= cost
-					spawn_building(kind, G.PLAYER, c0, false)
+					_place_now(kind, c0)
 					return true
 	return false
 
@@ -6325,7 +6348,7 @@ var _replay_finished := false
 
 func _replay_test() -> void:
 	var f: int = ReplayRec.frame
-	if ReplayRec.mode == "record" and f in [60, 900, 2400, 4200] and not _replay_done.has(f):
+	if ReplayRec.mode == "record" and f in [60, 600, 900, 1500, 2400, 3000, 4200] and not _replay_done.has(f):
 		_replay_done[f] = true
 		_replay_orders(f)
 	if f >= REPLAY_TEST_FRAMES or G.game_over:
@@ -6337,6 +6360,12 @@ func _replay_orders(f: int) -> void:
 	if mine.size() < 4:
 		return
 	var group: Array = mine.slice(0, 4)
+	if f == 600:
+		_auto_place("power")      # Job change #95 part 2: placement is recorded too
+	elif f == 1500:
+		_auto_place("barracks")
+	elif f == 3000:
+		player_train("scout")     # ... and so is production (scouts need a barracks)
 	if f == 60:
 		G.issue(G.PLAYER, {"type": "move", "units": group, "pos": group[0].position + Vector3(12.0, 0.0, 0.0)})
 	elif f == 900:
