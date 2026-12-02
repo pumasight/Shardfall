@@ -3313,8 +3313,10 @@ func _staff_test() -> void:
 		var us: Array = []
 		for i in 3:
 			us.append(spawn_unit("trooper", G.PLAYER, Vector3(18.0, 0.0, 150.0 + i * 2.0)))
-		spawn_unit("trooper", G.ENEMY, Vector3(26.0, 0.0, 150.0))
-		_st = {"sq": us[0].squad, "t0": test_t, "phase": 0, "ok": false}
+		spawn_unit("trooper", G.ENEMY, Vector3(36.0, 0.0, 150.0))
+		# The staff thinks on sim time (G.time), so the test waits on that too.
+		# The enemy starts 17 m away: close enough for contact (20 m), outside trooper fire, so it does not die before the think.
+		_st = {"sq": us[0].squad, "t0": G.time, "phase": 0, "ok": false}
 		return
 	var sq = _st["sq"]
 	var staff = G.staff[G.PLAYER]
@@ -3323,16 +3325,16 @@ func _staff_test() -> void:
 		get_tree().quit()
 		return
 	if _st["phase"] == 0:
-		if test_t - _st["t0"] < 3.0:
+		if G.time - _st["t0"] < 5.0:
 			return
 		var proposed: bool = not staff.pending.is_empty() and not sq.holding
 		print("STAFF propose %s pending=%s holding=%s" % ["PASS" if proposed else "FAIL", not staff.pending.is_empty(), sq.holding])
 		_st["ok"] = proposed
 		_st["phase"] = 1
-		_st["t1"] = test_t
+		_st["t1"] = G.time
 		staff.approve()
 		return
-	if test_t - _st["t1"] < 0.5:
+	if G.time - _st["t1"] < 0.5:
 		return
 	var held: bool = sq.holding and staff.pending.is_empty()
 	var ok: bool = _st["ok"] and held
