@@ -5986,6 +5986,26 @@ func _illness_test() -> void:
 		s._update_sick_mark()
 		ok["mark_cleared"] = not s.sick_mark_visible()
 		ok["duration_1_to_1.5_min"] = until - 400.0 >= I.SICK_MIN and until - 400.0 <= I.SICK_MAX + 0.01
+	# 2b) Slice 3 spread: sick troopers pass it on, capped at MAX_SICK per outbreak, same seed same result.
+	for u in made:
+		u.sick_until = -1.0
+	var spread_runs: Array = []
+	for rep in 2:
+		for u in made:
+			u.sick_until = -1.0
+		I.reset(9)
+		G.time = 400.0
+		I.outbreak(0)
+		for i in 120:
+			G.time += 1.0
+			I.tick(1.0)
+		spread_runs.append(I.spread_count[0])
+	ok["spread_happens"] = spread_runs[0] > 0
+	ok["spread_capped"] = spread_runs[0] <= I.MAX_SICK
+	ok["spread_same_seed"] = spread_runs[0] == spread_runs[1]
+	for u in made:
+		u.sick_until = -1.0
+	I.reset(9)
 	# 3) Switch off: no outbreaks at all.
 	G.Events.force_k = 1.0
 	G.Features.FORCED_OFF = PackedStringArray(["illness"])
@@ -6007,7 +6027,7 @@ func _illness_test() -> void:
 	for k in ok:
 		if not ok[k]:
 			good = false
-	print("ILLNESS %s %s" % ["PASS" if good else "FAIL", ok])
+	print("ILLNESS %s %s spread=%s" % ["PASS" if good else "FAIL", ok, spread_runs])
 	get_tree().quit()
 
 

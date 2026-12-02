@@ -7,7 +7,8 @@ extends RefCounted
 ## Rare: at most one outbreak per side per ~8 game minutes, never in the first 5 minutes.
 ## Follows the #85 intensity (SHARDFALL_EVENTS=0 or test runs = off) and the `illness` feature switch.
 ## Own seeded RNG (like Events), so games without it keep their old random stream.
-## Medics (#27, not built yet) will cure faster; slice 2 adds the sick tint and spread.
+## Slice 2 adds the sick tint and the squad flag (unit.gd, squad panel). Slice 3: spread to close
+## healthy troopers, capped at MAX_SICK new cases per outbreak. Medics (#27) will cure faster later.
 
 const FIRST_MIN := 300.0       # no outbreaks in the first five minutes
 const GAP_MIN := 480.0         # per side: about one outbreak per eight minutes on average
@@ -18,12 +19,16 @@ const MAX_SICK := 3            # cap per outbreak (spread stays small)
 const RADIUS := 12.0           # sick troopers come from one spot
 const SPEED_MULT := 0.75
 const DMG_MULT := 0.8
+const SPREAD_RADIUS := 6.0     # a sick trooper can pass it to a healthy one this close
+const SPREAD_PER_SEC := 0.04   # chance per sick trooper per game second (small, readable)
 
 static var rng := RandomNumberGenerator.new()
 static var count := [0, 0]     # outbreaks per side (lab counts)
 static var history: Array = []  # "t=123 side=0 n=2" strings, oldest first
 static var _last := [-INF, -INF]
 static var _acc := 0.0
+static var _spread_left := [0, 0]  # new cases each side may still get from its last outbreak
+static var spread_count := [0, 0]  # lab counts: cases caused by spread, per side
 
 
 static func reset(seed: int = -1) -> void:
@@ -37,6 +42,8 @@ static func reset(seed: int = -1) -> void:
 	history = []
 	_last = [-INF, -INF]
 	_acc = 0.0
+	_spread_left = [0, 0]
+	spread_count = [0, 0]
 
 
 static func on() -> bool:
@@ -52,6 +59,7 @@ static func tick(delta: float) -> void:
 	_recover()
 	if not on() or G.time < FIRST_MIN:
 		return
+	_spread()
 	# Both sides roll every second (fixed order), so the stream does not depend on who has troops.
 	for side in 2:
 		var roll := rng.randf()
@@ -89,6 +97,7 @@ static func outbreak(side: int) -> int:
 	for u in hit:
 		u.sick_until = G.time + rng.randf_range(SICK_MIN, SICK_MAX)
 	_last[side] = G.time
+	_spread_left[side] = MAX_SICK
 	count[side] += 1
 	history.append("t=%d side=%d n=%d" % [int(G.time), side, hit.size()])
 	var who := "player" if side == G.PLAYER else "enemy"
@@ -98,6 +107,24 @@ static func outbreak(side: int) -> int:
 		var where: String = sq.name if sq != null and sq.name != "" else "one group"
 		G.hud.message("Fever in %s: %d troopers sick for about a minute (slower, weaker)." % [where, hit.size()], Color(0.8, 1.0, 0.6))
 	return hit.size()
+
+
+## Sick troopers may pass it to a healthy trooper of their own side close by.
+## Capped by _spread_left, so one outbreak can never grow past its cap; no spread across teams.
+static func _spread() -> void:
+	for u in G.units:
+		if not (is_instance_valid(u) and u.sick_until > 0.0 and u.hp > 0.0 and u.armor == "infantry"):
+			continue
+		var side: int = u.team
+		if _spread_left[side] <= 0 or rng.randf() >= SPREAD_PER_SEC:
+			continue
+		for v in G.units:
+			if is_instance_valid(v) and v != u and v.team == side and v.armor == "infantry" \
+					and v.hp > 0.0 and v.sick_until < 0.0 and v.position.distance_to(u.position) <= SPREAD_RADIUS:
+				v.sick_until = G.time + rng.randf_range(SICK_MIN, SICK_MAX)
+				_spread_left[side] -= 1
+				spread_count[side] += 1
+				break
 
 
 static func _recover() -> void:
