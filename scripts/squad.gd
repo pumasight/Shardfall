@@ -61,7 +61,7 @@ const SUPPORT_MAX := 3          # most units the staff sends per request
 var _support_quiet := {}        # request kind -> game time before which it is not raised again
 # Job change #78 slice 2: how much the leader may do on his own (one table, tunable).
 # Cautious: holds, but also withdraws when outnumbered (slower to do it again). Balanced (default): pulls back
-# when outnumbered. Bold: same as Balanced for now (counter-attacks come later). Never attacks the enemy base
+# when outnumbered. Bold: also counter-attacks foe groups it outnumbers (slice 8). Never attacks the enemy base
 # or spends credits.
 const AUTHORITY_NAMES := ["Cautious", "Balanced", "Bold"]
 const AUTHORITY_DEFAULT := 1
@@ -467,6 +467,21 @@ func _check_outnumbered(delta: float) -> void:
 	if foes >= OUTNUMBER_MIN and float(foes) >= OUTNUMBER_RATIO * members.size():
 		request_support("reinforcements", foes)
 		_pull_back(foe_sum / float(foes))
+	elif authority == 2 and foes > 0 and foes < members.size():
+		_counter_attack(foe_sum / float(foes), foes)
+
+
+## Job change #78 slice 8: a Bold squad that is not outnumbered but has foes close by (and fewer of them than
+## its own members) attack-moves onto that foe group. Uses the same cooldown table as the pull-back.
+func _counter_attack(foe_c: Vector3, foes: int) -> void:
+	if G.time < float(_support_quiet.get("counter", -INF)):
+		return
+	_support_quiet["counter"] = G.time + PULLBACK_COOLDOWN[clampi(authority, 0, PULLBACK_COOLDOWN.size() - 1)]
+	last_decision = "counter-attacking %d foes (we outnumber them)" % foes
+	_go_attack(foe_c)
+	if team == G.PLAYER and G.hud != null:
+		var who := officer if officer != "" else "Squad " + name
+		G.hud.alert("%s (Squad %s): counter-attacking %d foes" % [who, name, foes], Color(1.0, 0.8, 0.4), _centre())
 
 
 ## Job change #78 slice 2: fall back PULLBACK_DIST metres straight away from the foes' centre and make

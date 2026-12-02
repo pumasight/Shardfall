@@ -2810,6 +2810,14 @@ func _leaders_test() -> void:
 	var wrap_ok: bool = cyc == [1, 2, 0] and sq.authority == 0 and sq.authority_name() == "Cautious"
 	# Job change #78 slice 6: the pull-back writes a "Last decision" line the panel can show.
 	var decided: bool = sq.last_decision.find("falling back") >= 0
+	# Job change #78 slice 8: a Bold squad counter-attacks a foe group it outnumbers; the cooldown then blocks a repeat.
+	sq.authority = 2
+	sq._support_quiet.erase("counter")
+	sq._counter_attack(foe_c, 2)
+	var countered: bool = sq.last_decision.find("counter-attacking") >= 0 and sq.members.size() > 0 and sq.members[0].order != "idle"
+	var counter_t1: float = float(sq._support_quiet.get("counter", 0.0))
+	sq._counter_attack(foe_c, 2)
+	countered = countered and float(sq._support_quiet.get("counter", 0.0)) == counter_t1
 	# Job change #78 slice 7: the panel's "Go there" button centres the camera on the squad.
 	var pnl = load("res://scripts/squadpanel.gd").new()
 	pnl.main = self
@@ -2818,8 +2826,8 @@ func _leaders_test() -> void:
 	pnl.go_there()
 	var goto_ok: bool = cam.position.distance_to(sq._centre()) < 0.5
 	pnl.free()
-	var ok: bool = sent_ok and cooled and sq._support_quiet.has("reinforcements") and cautious_ok and fell_back and wrap_ok and decided and goto_ok
-	print("LEADERS %s sent_ok=%s cooldown_refused=%s reserve_orders=%s,%s cautious_withdraws=%s cautious_cooldown=%.0f balanced_cooldown=%.0f authority_wrap=%s decision=%s goto=%s" % ["PASS" if ok else "FAIL", sent_ok, cooled, reserve[0].order, reserve[1].order, cautious_ok, caut_quiet, bal_quiet, wrap_ok, sq.last_decision, goto_ok])
+	var ok: bool = sent_ok and cooled and sq._support_quiet.has("reinforcements") and cautious_ok and fell_back and wrap_ok and decided and goto_ok and countered
+	print("LEADERS %s sent_ok=%s cooldown_refused=%s reserve_orders=%s,%s cautious_withdraws=%s cautious_cooldown=%.0f balanced_cooldown=%.0f authority_wrap=%s decision=%s goto=%s countered=%s" % ["PASS" if ok else "FAIL", sent_ok, cooled, reserve[0].order, reserve[1].order, cautious_ok, caut_quiet, bal_quiet, wrap_ok, sq.last_decision, goto_ok, countered])
 	get_tree().quit()
 
 
