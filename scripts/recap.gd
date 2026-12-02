@@ -7,6 +7,7 @@ extends RefCounted
 
 static var seed_label := ""   # the seed used for this game, or "random"
 static var entries: Array = []  # {t: float, kind: String, who: String, text: String}
+static var last_text := ""      # the markdown written at game end (shown by the recap panel)
 
 
 ## Called when a game starts (g.gd reset). Reads SHARDFALL_SEED if set; otherwise a random id.
@@ -66,5 +67,39 @@ static func export(result: String) -> String:
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f == null:
 		return ""
-	f.store_string(markdown(result))
+	last_text = markdown(result)
+	f.store_string(last_text)
 	return ProjectSettings.globalize_path(path)
+
+
+## Slice 3 (Job change #88): on-screen recap panel. F11 toggles it, during play or after the end.
+## The panel shows the same text as the file. Before the game ends it shows the timeline so far.
+static func toggle_panel(host: Node) -> void:
+	var old := host.get_node_or_null("RecapPanel")
+	if old != null:
+		host.remove_child(old)   # detach now so the name is free at once; free at frame end
+		old.queue_free()
+		return
+	var text := last_text if last_text != "" else markdown("in progress")
+	var panel := PanelContainer.new()
+	panel.name = "RecapPanel"
+	panel.set_anchors_preset(Control.PRESET_CENTER)
+	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	panel.custom_minimum_size = Vector2(520, 420)
+	var box := VBoxContainer.new()
+	panel.add_child(box)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	box.add_child(scroll)
+	var lbl := Label.new()
+	lbl.name = "RecapText"
+	lbl.text = text
+	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lbl.custom_minimum_size = Vector2(480, 0)
+	scroll.add_child(lbl)
+	var close := Button.new()
+	close.text = "Close (F11)"
+	close.pressed.connect(func(): panel.get_parent().remove_child(panel); panel.queue_free())
+	box.add_child(close)
+	host.add_child(panel)

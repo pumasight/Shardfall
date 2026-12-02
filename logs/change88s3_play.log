@@ -1,0 +1,107 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[t=   0] $2500 / $1500 | P { "harvester": 1, "tank": 2, "trooper": 4, "buggy": 1 } bld=3 | E { "harvester": 1, "tank": 1, "trooper": 3 } bld=9 | waves=0 | lost [0, 0] | harv 0:to_field/0 1:to_field/0  | fps 1
+[t=  30] $1478 / $684 | P { "harvester": 1, "tank": 2, "trooper": 4, "buggy": 1 } bld=6 | E { "harvester": 1, "tank": 1, "trooper": 6, "rocket": 1, "buggy": 2 } bld=10 | waves=0 | lost [0, 0] | harv 0:mining/60 1:mining/100  | fps 1197
+[t=  60] $195 / $1369 | P { "harvester": 1, "tank": 4, "trooper": 7, "buggy": 1 } bld=6 | E { "harvester": 1, "tank": 1, "trooper": 6, "rocket": 1, "buggy": 2 } bld=10 | waves=0 | lost [0, 0] | harv 0:mining/440 1:mining/389  | fps 1087
+[t=  90] $23 / $2049 | P { "harvester": 1, "tank": 4, "trooper": 12, "buggy": 1, "rocket": 2 } bld=6 | E { "harvester": 1, "tank": 1, "trooper": 6, "rocket": 1, "buggy": 2 } bld=10 | waves=0 | lost [0, 0] | harv 0:to_ref/507 1:to_ref/508  | fps 990
+[t= 120] $47 / $2273 | P { "harvester": 1, "tank": 4, "trooper": 13, "buggy": 1, "rocket": 4 } bld=6 | E { "harvester": 1, "tank": 1, "trooper": 7, "rocket": 1, "buggy": 2 } bld=10 | waves=0 | lost [0, 1] | harv 0:to_ref/510 1:to_ref/511  | fps 873
+[ai-wave] team=1 n=1 t=121 group=9 general=
+[t= 150] $426 / $1787 | P { "harvester": 1, "tank": 4, "trooper": 13, "buggy": 1, "rocket": 6 } bld=6 | E { "harvester": 1, "tank": 3, "trooper": 8, "rocket": 1, "buggy": 2 } bld=10 | waves=1 | lost [0, 2] | harv 0:to_field/0 1:unload/269  | fps 777
+[t= 180] $194 / $624 | P { "harvester": 1, "tank": 4, "trooper": 17, "buggy": 1, "rocket": 6 } bld=6 | E { "harvester": 1, "tank": 5, "rocket": 3, "buggy": 3, "trooper": 3 } bld=10 | waves=1 | lost [2, 8] | harv 0:to_field/0 1:to_field/0  | fps 721
+[t= 210] $55 / $1142 | P { "harvester": 1, "tank": 4, "trooper": 19, "buggy": 1, "rocket": 7 } bld=7 | E { "harvester": 1, "tank": 5, "rocket": 3, "buggy": 3, "trooper": 3 } bld=10 | waves=1 | lost [2, 8] | harv 0:to_field/0 1:to_field/0  | fps 681
+[ai-wave] team=1 n=2 t=215 group=12 general=
+[t= 240] $23 / $421 | P { "harvester": 1, "tank": 4, "trooper": 22, "buggy": 1, "rocket": 7 } bld=8 | E { "harvester": 1, "tank": 6, "rocket": 4, "buggy": 1, "trooper": 6 } bld=10 | waves=2 | lost [2, 10] | harv 0:to_field/0 1:mining/20  | fps 597
+[t= 270] $5 / $27 | P { "harvester": 1, "tank": 4, "trooper": 15, "buggy": 1, "rocket": 7 } bld=8 | E { "harvester": 1, "tank": 4, "rocket": 4, "buggy": 2, "trooper": 6 } bld=10 | waves=2 | lost [9, 17] | harv 0:to_field/0 1:mining/77  | fps 620
+[t= 300] $18 / $612 | P { "harvester": 1, "tank": 4, "trooper": 15, "buggy": 1, "rocket": 7 } bld=8 | E { "harvester": 1, "tank": 4, "rocket": 4, "buggy": 2, "trooper": 8 } bld=10 | waves=2 | lost [9, 17] | harv 0:to_field/0 1:mining/96  | fps 722
+[ai-wave] team=1 n=3 t=303 group=16 general=
+[t= 330] $78 / $518 | P { "harvester": 1, "tank": 4, "trooper": 15, "buggy": 1, "rocket": 7 } bld=8 | E { "harvester": 1, "tank": 4, "rocket": 3, "buggy": 1, "trooper": 6 } bld=11 | waves=3 | lost [9, 21] | harv 0:to_field/0 1:mining/155  | fps 631
+[t= 360] $382 / $28 | P { "harvester": 1, "tank": 4, "trooper": 15, "rocket": 7 } bld=8 | E { "harvester": 2, "tank": 2, "trooper": 1 } bld=11 | waves=3 | lost [11, 33] | harv 0:unload/100 1:to_field/146 1:to_field/0  | fps 750
+[harvest-stall] team 0 to_field at (39,136) dock_open=true, re-routing
+[t= 390] $85 / $298 | P { "harvester": 1, "tank": 4, "trooper": 19, "rocket": 7 } bld=8 | E { "harvester": 2, "tank": 2, "trooper": 4 } bld=11 | waves=3 | lost [11, 33] | harv 0:to_field/240 1:to_field/0 1:unload/201  | fps 690
+[harvest-stall] team 0 to_field at (39,136) dock_open=true, re-routing
+[ai-hold] team=1 wave=4 group=8 defenders=31 hold=1
+[t= 420] $44 / $95 | P { "harvester": 1, "tank": 4, "trooper": 20, "rocket": 7 } bld=8 | E { "harvester": 2, "tank": 2, "trooper": 8, "rocket": 1, "buggy": 1 } bld=11 | waves=3 | lost [11, 33] | harv 0:to_field/240 1:to_field/0 1:to_ref/478  | fps 652
+[ai-wave] team=1 n=4 t=425 group=10 general=
+[harvest-stall] team 1 to_ref at (131,46) dock_open=true, re-routing
+[t= 450] $103 / $65 | P { "harvester": 1, "tank": 4, "trooper": 20, "rocket": 7 } bld=8 | E { "harvester": 2, "tank": 2, "trooper": 12, "rocket": 1, "buggy": 3 } bld=11 | waves=4 | lost [11, 35] | harv 0:to_field/240 1:to_ref/512 1:mining/445  | fps 505
+[t= 480] $7 / $41 | P { "harvester": 1, "tank": 4, "trooper": 17, "rocket": 7 } bld=8 | E { "harvester": 2, "tank": 3, "trooper": 11, "rocket": 2, "buggy": 3 } bld=9 | waves=4 | lost [15, 41] | harv 0:to_field/240 1:mining/210 1:mining/433  | fps 617
+[harvest-stall] team 1 to_field at (159,60) dock_open=true, re-routing
+[ai-wave] team=1 n=5 t=501 group=9 general=
+[harvest-stall] team 1 to_field at (161,57) dock_open=true, re-routing
+[t= 510] $65 / $49 | P { "harvester": 1, "tank": 3, "trooper": 7, "rocket": 3 } bld=8 | E { "harvester": 2, "tank": 3, "buggy": 2, "trooper": 10, "rocket": 1 } bld=9 | waves=5 | lost [30, 49] | harv 0:to_field/240 1:to_field/314 1:to_field/0  | fps 701
+[harvest-stall] team 1 to_field at (163,57) dock_open=true, re-routing
+[harvest-stall] team 1 to_field at (162,57) dock_open=true, re-routing
+[harvest-stall] team 1 to_field at (163,57) dock_open=true, re-routing
+[harvest-stall] team 1 to_field at (162,57) dock_open=true, re-routing
+[harvest-stall] team 1 to_field at (161,57) dock_open=true, re-routing
+[t= 540] $3 / $18 | P { "harvester": 1, "tank": 3, "trooper": 3, "rocket": 2 } bld=8 | E { "harvester": 2, "tank": 3, "buggy": 2, "trooper": 11, "rocket": 2 } bld=9 | waves=5 | lost [35, 49] | harv 0:to_field/240 1:mining/177 1:to_field/0  | fps 767
+[harvest-stall] team 1 to_field at (163,57) dock_open=true, re-routing
+[harvest-stall] team 1 to_field at (164,57) dock_open=true, re-routing
+[harvest-stall] team 1 to_field at (164,57) dock_open=true, re-routing
+[harvest-stall] team 1 to_field at (167,57) dock_open=true, re-routing
+[ai] road ordered cells=15
+[harvest-stall] team 1 to_field at (167,56) dock_open=true, re-routing
+[t= 570] $106 / $7 | P { "harvester": 1, "tank": 3, "trooper": 4, "rocket": 2 } bld=8 | E { "harvester": 2, "tank": 2, "buggy": 2, "trooper": 12, "rocket": 3, "bomber": 1 } bld=9 | waves=5 | lost [35, 51] | harv 0:to_field/0 1:mining/39 1:to_field/0  | fps 786
+[ai-wave] team=1 n=6 t=571 group=15 general=
+[harvest-stall] team 1 to_field at (167,56) dock_open=true, re-routing
+[harvest-stall] team 1 to_field at (168,55) dock_open=true, re-routing
+[harvest-stall] team 1 to_field at (168,56) dock_open=true, re-routing
+[t= 600] $230 / $28 | P { "harvester": 1, "tank": 3, "trooper": 5, "rocket": 3 } bld=8 | E { "harvester": 2, "tank": 2, "buggy": 3, "trooper": 12, "rocket": 3 } bld=9 | waves=6 | lost [37, 53] | harv 0:to_field/0 1:to_field/0 1:to_field/0  | fps 754
+[t= 630] $7 / $109 | P { "tank": 3, "trooper": 6, "rocket": 3 } bld=8 | E { "harvester": 2, "tank": 2, "buggy": 4, "trooper": 8, "rocket": 1 } bld=9 | waves=6 | lost [40, 62] | harv 1:to_ref/449 1:to_field/0  | fps 731
+[ai] road ordered cells=2
+[harvest-stall] team 1 to_field at (165,63) dock_open=true, re-routing
+[t= 660] $11 / $77 | P { "trooper": 3, "tank": 2, "rocket": 3 } bld=8 | E { "harvester": 2, "tank": 2, "buggy": 5, "trooper": 12, "rocket": 2 } bld=9 | waves=6 | lost [44, 63] | harv 1:mining/314 1:to_ref/518  | fps 719
+[ai] road ordered cells=1
+[ai-wave] team=1 n=7 t=685 group=10 general=
+[t= 690] $67 / $34 | P { "trooper": 2, "tank": 2 } bld=8 | E { "harvester": 2, "tank": 2, "buggy": 6, "trooper": 15, "rocket": 3, "sensor": 1, "bomber": 1 } bld=9 | waves=7 | lost [48, 63] | harv 1:mining/180 1:to_ref/503  | fps 789
+[harvest-stall] team 1 to_ref at (126,51) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (126,50) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (154,66) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (150,68) dock_open=true, re-routing
+[t= 720] $23 / $28 | P { "trooper": 3, "tank": 2 } bld=8 | E { "harvester": 2, "tank": 2, "buggy": 6, "trooper": 15, "rocket": 3, "sensor": 1 } bld=9 | waves=7 | lost [48, 65] | harv 1:to_ref/506 1:to_ref/503  | fps 743
+[harvest-stall] team 1 to_ref at (155,66) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (151,68) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (155,66) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (151,68) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (155,66) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (151,68) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (155,66) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (151,68) dock_open=true, re-routing
+[ai-wave] team=1 n=8 t=743 group=9 general=
+[harvest-stall] team 1 to_ref at (155,66) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (151,68) dock_open=true, re-routing
+[t= 750] $3 / $20 | P { "trooper": 3, "tank": 2 } bld=8 | E { "harvester": 2, "tank": 2, "buggy": 6, "trooper": 15 } bld=9 | waves=8 | lost [48, 71] | harv 1:to_ref/506 1:to_ref/503  | fps 715
+[harvest-stall] team 1 to_ref at (151,67) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (156,66) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (156,70) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (153,65) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (153,65) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (153,65) dock_open=true, re-routing
+[t= 780] $24 / $82 | P { "trooper": 3, "tank": 2 } bld=8 | E { "harvester": 2, "tank": 2, "buggy": 6, "trooper": 13, "rocket": 1 } bld=9 | waves=8 | lost [48, 74] | harv 1:mining/150 1:to_ref/503  | fps 811
+[harvest-stall] team 1 to_ref at (153,65) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (153,65) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (153,65) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (153,65) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (153,65) dock_open=true, re-routing
+[t= 810] $37 / $178 | P { "trooper": 3, "tank": 2 } bld=8 | E { "harvester": 2, "tank": 2, "buggy": 6, "trooper": 14, "rocket": 1 } bld=9 | waves=8 | lost [48, 79] | harv 1:to_field/280 1:to_ref/503  | fps 802
+[harvest-stall] team 1 to_ref at (153,65) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (152,65) dock_open=true, re-routing
+[ai-wave] team=1 n=9 t=828 group=10 general=
+[harvest-stall] team 1 to_ref at (154,65) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (153,66) dock_open=true, re-routing
+[t= 840] $4 / $28 | P { "trooper": 3, "tank": 2 } bld=8 | E { "harvester": 2, "tank": 2, "buggy": 7, "trooper": 17, "rocket": 1 } bld=9 | waves=9 | lost [48, 81] | harv 1:mining/322 1:to_ref/503  | fps 696
+[harvest-stall] team 1 to_ref at (153,66) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (153,66) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (153,66) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (153,66) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (153,66) dock_open=true, re-routing
+[t= 870] $26 / $53 | P { "trooper": 3, "tank": 2 } bld=8 | E { "harvester": 2, "tank": 2, "buggy": 7, "trooper": 18, "rocket": 1 } bld=9 | waves=9 | lost [48, 85] | harv 1:to_field/328 1:to_ref/503  | fps 683
+[harvest-stall] team 1 to_ref at (153,66) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (153,66) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (153,66) dock_open=true, re-routing
+[ai-wave] team=1 n=10 t=883 group=11 general=
+[harvest-stall] team 1 to_ref at (153,66) dock_open=true, re-routing
+[harvest-stall] team 1 to_ref at (153,66) dock_open=true, re-routing
+[t= 900] $3 / $36 | P { "trooper": 3, "tank": 2 } bld=8 | E { "harvester": 2, "tank": 2, "buggy": 8, "trooper": 19 } bld=9 | waves=10 | lost [48, 89] | harv 1:to_field/252 1:to_ref/503  | fps 675
+[t= 900] $3 / $36 | P { "trooper": 3, "tank": 2 } bld=8 | E { "harvester": 2, "tank": 2, "buggy": 8, "trooper": 19 } bld=9 | waves=10 | lost [48, 89] | harv 1:to_field/252 1:to_ref/503  | fps 675
+RESULT game_over=false time=900 lost=[48, 89]

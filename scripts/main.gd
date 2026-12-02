@@ -1168,6 +1168,9 @@ func pick(sp: Vector2):
 func _unhandled_input(ev) -> void:
 	if ev is InputEventMouseButton or ev is InputEventKey:
 		_last_input_ms = Time.get_ticks_msec()
+	if ev is InputEventKey and ev.pressed and ev.keycode == KEY_F11:   # Job change #88 slice 3: recap panel
+		G.Recap.toggle_panel(hud)
+		return
 	if G.game_over:
 		if ev is InputEventKey and ev.pressed and ev.keycode == KEY_R:
 			get_tree().reload_current_scene()
@@ -3522,6 +3525,18 @@ func _newsdelay_test() -> void:
 ## the first three minutes are quiet, a stalemate doubles-or-more the rate, and every field is back to normal after an event.
 ## Game recap (#88 slice 1): timeline entries, the markdown text and the exported file.
 func _recap_test() -> void:
+	# Slice 3: the panel text equals the markdown (file text) and toggles off.
+	G.Recap.reset()
+	G.Recap.note("event", "both", "crystal surge in one shard field")
+	var md3: String = G.Recap.markdown("won")
+	G.Recap.export("won")
+	G.Recap.toggle_panel(hud)
+	var panel_node: Node = hud.get_node_or_null("RecapPanel")
+	var panel_text: String = panel_node.find_child("RecapText", true, false).text if panel_node != null else ""
+	var panel_ok: bool = panel_node != null and panel_text == md3
+	G.Recap.toggle_panel(hud)
+	var panel_closed: bool = hud.get_node_or_null("RecapPanel") == null
+	panel_ok = panel_ok and panel_closed
 	# Slice 2: a truce start and end are on the timeline.
 	G.Recap.reset()
 	G.Truce.reset()
@@ -3543,6 +3558,7 @@ func _recap_test() -> void:
 		"file_written": path != "" and saved == md,
 		"seed_label": G.Recap.seed_label != "",
 		"truce_timeline": truce_ok,
+		"panel_text": panel_ok,
 	}
 	var all := true
 	for k in ok:
