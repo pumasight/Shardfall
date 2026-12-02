@@ -40,7 +40,7 @@ Press **F1** in the game to show or hide the full controls list. The short versi
 | J / K / R | Hold squad position / squad attack / cycle squad role |
 | O | Autopilot on or off |
 | Enter | Take command of, or hand back, the selected squad |
-| Esc | Cancel autopilot |
+| Esc | Cancel the current mode or autopilot; with nothing active, open the pause menu (Resume, Save, Load, Options, Controls, Quit to menu) |
 | F5 / F8 | Quicksave / quickload (same level only; an autosave is also written when the phase changes) |
 | L, then two clicks | Lay a road (units move faster on it) |
 | P / B / U | Doctrine priority / risk / quartermaster auto |
