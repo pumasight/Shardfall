@@ -249,7 +249,7 @@ func _spy() -> void:
 		if u.team == T and u.kind == "spy" and u.alive:
 			sp = u
 	if sp == null:
-		if G.bunker_phase() == G.Bunkers.PHASES - 1 and randf() < 0.05 and G.can_train(T, "spy"):
+		if G.bunker_phase() == G.Bunkers.PHASES - 1 and G.grng.randf() < 0.05 and G.can_train(T, "spy"):
 			G.queue_unit(T, "spy")
 		return
 	if G.Spies.arrived(sp, O):
@@ -264,14 +264,14 @@ func _spy() -> void:
 
 ## Change #43: after 5 minutes the enemy plants a few hidden IEDs on the route between the two bases.
 func _plant_ieds() -> void:
-	if not G.Features.on("ieds") or t < 300.0 or randf() > 0.5 or G.active_ieds(T) >= 3:
+	if not G.Features.on("ieds") or t < 300.0 or G.grng.randf() > 0.5 or G.active_ieds(T) >= 3:
 		return
 	var mine = G.nearest_building(T, "hq", Vector3.ZERO)
 	var theirs = G.nearest_building(O, "hq", Vector3.ZERO)
 	if mine == null or theirs == null:
 		return
-	var p: Vector3 = mine.position.lerp(theirs.position, randf_range(0.25, 0.4))
-	G.place_ied(T, p + Vector3(randf_range(-4.0, 4.0), 0.0, randf_range(-4.0, 4.0)))
+	var p: Vector3 = mine.position.lerp(theirs.position, G.grng.randf_range(0.25, 0.4))
+	G.place_ied(T, p + Vector3(G.grng.randf_range(-4.0, 4.0), 0.0, G.grng.randf_range(-4.0, 4.0)))
 
 
 func _army() -> Array:
@@ -284,7 +284,7 @@ func _army() -> Array:
 
 func _produce() -> void:
 	# Low-intel slip: a human-like wasted decision (never a resource or vision cheat).
-	if intel > 0 and intel <= SKILL["slip_max_intel"] and randf() < SKILL["slip_chance"]:
+	if intel > 0 and intel <= SKILL["slip_max_intel"] and G.grng.randf() < SKILL["slip_chance"]:
 		return
 	var harvs := 0
 	for u in G.units:
@@ -303,26 +303,26 @@ func _produce() -> void:
 	if not SPEND and army >= mini(10 + wave_n * 4, 45):
 		return
 	if G.queues[T]["barracks"].size() < 2 and G.can_train(T, "trooper"):
-		G.queue_unit(T, "rocket" if randf() < 0.35 else "trooper")
+		G.queue_unit(T, "rocket" if G.grng.randf() < 0.35 else "trooper")
 	if G.queues[T]["factory"].size() < 2 and G.can_train(T, "tank"):
-		G.queue_unit(T, "tank" if randf() < 0.55 else "buggy")
+		G.queue_unit(T, "tank" if G.grng.randf() < 0.55 else "buggy")
 	# Scouting: keep one Sensor Drone alive after the opening (#13). Rare and
 	# capped at one, so it does not crowd out the army. Same rules as the player.
-	if t > 240.0 and randf() < 0.02 and G.queues[T]["factory"].count("sensor") == 0 \
+	if t > 240.0 and G.grng.randf() < 0.02 and G.queues[T]["factory"].count("sensor") == 0 \
 			and _sensors_alive() == 0 and _can_tactic(SKILL["gate_sensor"]) and G.can_train(T, "sensor"):
 		G.queue_unit(T, "sensor")
 
 
 	# Change #42: suicide bombers in small numbers after a few minutes (the cap is in G.can_train).
-	if t > 240.0 and randf() < 0.02 and G.queues[T]["barracks"].count("bomber") == 0 \
+	if t > 240.0 and G.grng.randf() < 0.02 and G.queues[T]["barracks"].count("bomber") == 0 \
 			and _count_kind("bomber") < 1 + wave_n / 2 and _can_tactic(SKILL["gate_bomber"]) and G.can_train(T, "bomber"):
 		G.queue_unit(T, "bomber")
 	# Change #44: a couple of snipers after 5 minutes (they fire only at what the AI's own units can see).
-	if t > 300.0 and randf() < 0.02 and G.queues[T]["barracks"].count("sniper") == 0 \
+	if t > 300.0 and G.grng.randf() < 0.02 and G.queues[T]["barracks"].count("sniper") == 0 \
 			and _count_kind("sniper") < 1 + wave_n / 3 and _count_kind("sniper") < 2 and _can_tactic(SKILL["gate_sniper"]) and G.can_train(T, "sniper"):
 		G.queue_unit(T, "sniper")
 	# Change #15: a few mortars late in the game; they only fire at what the AI's own units can see.
-	if t > 420.0 and randf() < 0.03 and G.queues[T]["factory"].count("mortar") == 0 \
+	if t > 420.0 and G.grng.randf() < 0.03 and G.queues[T]["factory"].count("mortar") == 0 \
 			and _count_kind("mortar") < 1 + wave_n / 3 and _count_kind("mortar") < 3 and _can_tactic(SKILL["gate_mortar"]) and G.can_train(T, "mortar"):
 		G.queue_unit(T, "mortar")
 	# Change #52: use a breakthrough unit while the window is open (a few at a time).
@@ -531,7 +531,7 @@ func _attack() -> void:
 		else:
 			# Decoy units stay on the obvious route; the main group uses real_dest when a feint is on.
 			var goal: Vector3 = dest if (i >= decoy_from or real_dest == null) else real_dest
-			_issue(T, {"type": "amove", "units": [u], "pos": goal + Vector3(randf_range(-5.0, 5.0), 0.0, randf_range(-5.0, 5.0))})
+			_issue(T, {"type": "amove", "units": [u], "pos": goal + Vector3(G.grng.randf_range(-5.0, 5.0), 0.0, G.grng.randf_range(-5.0, 5.0))})
 	if G.hud != null:
 		G.hud.alert("Enemy attack wave %d incoming from the %s!" % [wave_n, _compass(home - dest)], Color(1.0, 0.45, 0.35))
 		G.sfx.play("warn", null, -6.0)

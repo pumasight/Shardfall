@@ -127,7 +127,7 @@ func init(k: String, t: int) -> void:
 	muzzle = parts.get("muzzle")
 	cargo_vis = parts.get("cargo")
 	setup_ring()
-	think_t = randf() * 0.25
+	think_t = G.grng.randf() * 0.25
 	guard = position
 	last_pos = position
 
@@ -657,7 +657,7 @@ func _scout_pick() -> Vector3:
 				continue
 			var seen_t: float = G.explored[cz * G.XC + cx] if G.explored.size() == G.XC * G.XC else -1.0
 			var age: float = 600.0 if seen_t < 0.0 else G.time - seen_t
-			var s: float = minf(age, 600.0) - c.distance_to(position) * 0.4 + randf() * 8.0
+			var s: float = minf(age, 600.0) - c.distance_to(position) * 0.4 + G.grng.randf() * 8.0
 			if s > best_s:
 				best_s = s
 				best = c
@@ -783,7 +783,7 @@ func _fire_at(delta: float) -> void:
 		rotation.y = lerp_angle(rotation.y, want, minf(1.0, turn_rate * delta))
 		aimed = absf(wrapf(want - rotation.y, -PI, PI)) < 0.3
 	if aimed and cooldown <= 0.0 and aim_t <= 0.0:
-		cooldown = rof * randf_range(0.9, 1.1)
+		cooldown = rof * G.grng.randf_range(0.9, 1.1)
 		G.fx.fire(weapon, muzzle.global_position, target, dmg * G.Illness.dmg_mult(self), self)
 
 
@@ -1158,7 +1158,7 @@ func _separate(delta: float) -> void:
 			continue
 		var dist := sqrt(dd)
 		if dist < 0.01:
-			off = Vector3(randf() - 0.5, 0.0, randf() - 0.5)
+			off = Vector3(G.grng.randf() - 0.5, 0.0, G.grng.randf() - 0.5)
 			dist = maxf(off.length(), 0.01)
 		push += off / dist * (min_d - dist)
 	if push != Vector3.ZERO:

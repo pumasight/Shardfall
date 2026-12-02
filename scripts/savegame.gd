@@ -293,6 +293,7 @@ static func _systems_out(main) -> Dictionary:
 		"staff": _staff_out(),
 		"away": _away_out(),
 		"idle_watch": _idle_out(main),
+		"grng": str(G.grng.state),   # job change #96b: the gameplay RNG stream position (a string: 64-bit ints lose precision in JSON)
 	}
 
 
@@ -587,6 +588,7 @@ static func _systems_in(s: Dictionary, main) -> void:
 	_staff_in(s.get("staff", []))
 	_away_in(s.get("away", []))
 	_idle_in(main, s["idle_watch"])
+	G.grng.state = int(str(s.get("grng", G.grng.state)))
 
 
 static func _int_pair(a: Array) -> Dictionary:

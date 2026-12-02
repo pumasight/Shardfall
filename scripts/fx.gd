@@ -82,7 +82,7 @@ func fire(weapon: String, from: Vector3, target, dmg: float, shooter) -> void:
 	if target == null or not is_instance_valid(target) or not target.alive:
 		return
 	var team: int = shooter.team if is_instance_valid(shooter) else -1
-	var aim: Vector3 = target.center() + Vector3(randf_range(-0.3, 0.3), randf_range(-0.2, 0.2), randf_range(-0.3, 0.3))   # gameplay: hit timing depends on it, so seeded global RNG, not vis_rng
+	var aim: Vector3 = target.center() + Vector3(G.grng.randf_range(-0.3, 0.3), G.grng.randf_range(-0.2, 0.2), G.grng.randf_range(-0.3, 0.3))   # gameplay: hit timing depends on it, so the seeded gameplay RNG (job #96b; was the unseeded global RNG)
 	match weapon:
 		"bullet", "sniper":
 			_flash(from, 0.35)
@@ -98,7 +98,7 @@ func fire(weapon: String, from: Vector3, target, dmg: float, shooter) -> void:
 			_flash(from, 0.8)
 			G.sfx.play("mortar", from, -4.0)
 			puff(from, 0.7, Color(0.6, 0.6, 0.6, 0.5), 0.8)
-			var land: Vector3 = target.position + Vector3(randf_range(-1.5, 1.5), 0.0, randf_range(-1.5, 1.5))   # gameplay (landing spot): seeded global RNG
+			var land: Vector3 = target.position + Vector3(G.grng.randf_range(-1.5, 1.5), 0.0, G.grng.randf_range(-1.5, 1.5))   # gameplay (landing spot): gameplay RNG G.grng
 			_projectile(from, target, land, 0.0, dmg, weapon, shooter, team, false)
 		"rocket":
 			_flash(from, 0.5)

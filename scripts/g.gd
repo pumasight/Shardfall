@@ -25,6 +25,11 @@ static func _new_vis_rng() -> RandomNumberGenerator:
 	var r := RandomNumberGenerator.new()
 	r.randomize()
 	return r
+# Job change #96b: the gameplay stream. Sim draws (AI, unit timers, spacing) use this RNG, not the global one,
+# so its state can be saved and restored (savegame.gd "grng"). Seeded by seed_game() from SHARDFALL_SEED.
+var grng := _new_vis_rng()
+func seed_game(n: int) -> void:
+	grng.seed = n
 const TEAM_COLORS_NORMAL := [Color(0.22, 0.5, 1.0), Color(0.95, 0.24, 0.16)]
 # Colourblind palette (#63): blue vs orange stays distinct for red-green colour blindness.
 const TEAM_COLORS_CB := [Color(0.1, 0.45, 0.95), Color(1.0, 0.65, 0.05)]

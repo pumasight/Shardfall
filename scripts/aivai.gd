@@ -31,7 +31,7 @@ var name_ := ""
 
 func _init(m) -> void:
 	main = m
-	seed(int(_env("SEED", "1")))
+	G.seed_game(int(_env("SEED", "1")))
 	max_time = float(_env("MAX_TIME", "900"))
 	out_dir = _env("AIVAI_OUT", "user://aivai")
 	name_ = "A%s-%s_B%s-%s_s%s" % [_env("AI_A", "10"), _env("AI_A_TYPE", "none"),

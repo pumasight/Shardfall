@@ -136,6 +136,11 @@ static func after_tick(main) -> void:
 	if frame % CHECK_EVERY != 0:
 		return
 	var h := state_hash(main)
+	var dump_path: String = OS.get_environment("REPLAY_DUMP")   # debug: write the state at each checkpoint, per mode
+	if dump_path != "":
+		var fd := FileAccess.open("%s.%s.%d.json" % [dump_path, mode, frame], FileAccess.WRITE)
+		fd.store_string(JSON.stringify(SaveScript.capture(main), "  "))
+		fd.close()
 	if mode == "record":
 		hashes[str(frame)] = h
 	elif hashes.has(str(frame)):

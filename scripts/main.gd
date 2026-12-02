@@ -82,7 +82,7 @@ func _ready() -> void:
 	# Test runs always use a fixed seed (default 1) so a failing test fails the same way every time.
 	if OS.get_environment("SHARDFALL_TEST") != "":
 		var test_seed := OS.get_environment("SHARDFALL_SEED")
-		seed(int(test_seed) if test_seed != "" else 1)
+		G.seed_game(int(test_seed) if test_seed != "" else 1)
 	G.reset()
 	ReplayRec.begin_from_env()   # Job change #95: replay recording or playback for this game
 	get_window().content_scale_factor = G.Features.ui_scale()   # #63 UI size setting
@@ -877,7 +877,7 @@ func _garrison_hill() -> void:
 func spawn_unit(kind: String, team: int, at: Vector3, rally = null):
 	var u = UnitScript.new()
 	var c: Vector2i = G.nearest_open(G.cell_of(at))
-	u.position = G.cell_center(c) + Vector3(randf_range(-0.4, 0.4), 0.0, randf_range(-0.4, 0.4))
+	u.position = G.cell_center(c) + Vector3(G.grng.randf_range(-0.4, 0.4), 0.0, G.grng.randf_range(-0.4, 0.4))
 	u.init(kind, team)
 	add_child(u)
 	G.units.append(u)
@@ -888,7 +888,7 @@ func spawn_unit(kind: String, team: int, at: Vector3, rally = null):
 	if kind == "harvester":
 		u.start_harvest(null)
 	elif rally != null:
-		G.issue(team, {"type": "move", "units": [u], "sim": true, "pos": rally + Vector3(randf_range(-2.5, 2.5), 0.0, randf_range(-2.5, 2.5))})
+		G.issue(team, {"type": "move", "units": [u], "sim": true, "pos": rally + Vector3(G.grng.randf_range(-2.5, 2.5), 0.0, G.grng.randf_range(-2.5, 2.5))})
 	# Join after the rally order: a direct order would take the unit out of its squad (Job change #35).
 	G.join_squad(u)
 	return u
@@ -1529,7 +1529,7 @@ func _right_click(sp: Vector2) -> void:
 			G.issue(G.PLAYER, {"type": "return", "units": [u], "target": e})
 		elif u.armor == "vehicle" and e != null and e.is_building and e.kind == "factory" and e.team == G.PLAYER:
 			# Drive over to the War Factory to get patched up.
-			G.issue(G.PLAYER, {"type": "move", "units": [u], "pos": e.exit_point() + Vector3(randf_range(-4.0, 4.0), 0.0, randf_range(0.0, 3.0))})
+			G.issue(G.PLAYER, {"type": "move", "units": [u], "pos": e.exit_point() + Vector3(G.grng.randf_range(-4.0, 4.0), 0.0, G.grng.randf_range(0.0, 3.0))})
 		elif u.kind == "harvester" and cr != null:
 			G.issue(G.PLAYER, {"type": "harvest", "units": [u], "target": cr})
 		else:
@@ -1884,6 +1884,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "saveload":
 		_saveload_test()
 		return
+	if test_mode == "saveloadcont":   # Job change #96: continuation (see _cont_test)
+		_cont_test()
+		return
 	if test_mode == "truce":
 		_truce_test()
 		return
@@ -2101,7 +2104,7 @@ func _test_tick(delta: float) -> void:
 			if G.queues[0]["factory"].size() < 2:
 				G.queue_unit(0, "tank")
 			if G.queues[0]["barracks"].size() < 2:
-				G.queue_unit(0, "rocket" if randf() < 0.4 else "trooper")
+				G.queue_unit(0, "rocket" if G.grng.randf() < 0.4 else "trooper")
 		if sec >= 420 and sec % 25 == 0 and not test_done.has("a%d" % sec):
 			test_done["a%d" % sec] = true
 			var army: Array = G.units.filter(func(u): return u.team == G.PLAYER and u.weapon != "" and u.order == "idle")
@@ -3960,6 +3963,7 @@ func _saveload_test() -> void:
 	We.reset()
 	Su.reset()
 	G.squads = [[], []]
+	G.grng.seed = 99   # job change #96b: scramble the gameplay RNG so a no-op restore FAILs
 	st.priority = "balanced"
 	st.risk = "normal"
 	st.qm_auto = false
@@ -3989,7 +3993,7 @@ func _saveload_test() -> void:
 	SG.apply(loaded, self)
 	var d2: Dictionary = SG.capture(self)
 	var names := ["events", "surprise", "recap", "fatigue", "illness", "weather", "supply_drop",
-		"squads", "staff", "away", "idle_watch"]
+		"squads", "staff", "away", "idle_watch", "grng"]
 	var all := true
 	var line := ""
 	for n in names:
@@ -6506,6 +6510,38 @@ func _supplydrop_test() -> void:
 const REPLAY_TEST_FRAMES := 7200   # 120 s at 60 Hz
 var _replay_done := {}
 var _replay_finished := false
+
+
+## Job change #96 continuation: SHARDFALL_TEST=saveloadcont SEED=7 [ROUNDTRIP=1]. Runs a seeded game to CONT_FRAMES.
+## With ROUNDTRIP=1 the whole state is saved and loaded back in place at CONT_SPLIT first. The final state hash must
+## equal the plain run's hash (tools/check.sh compares the two). Any lost state shows up as a different hash.
+const CONT_SPLIT := 1200
+const CONT_FRAMES := 2400
+
+func _cont_test() -> void:
+	var SG = preload("res://scripts/savegame.gd")
+	SG.dir = "user://save_test/"
+	var f: int = ReplayRec.frame
+	if f == CONT_SPLIT and OS.get_environment("ROUNDTRIP") == "1":
+		var before: String = JSON.stringify(SG.capture(self), "  ")
+		SG.write(SG.capture(self), "cont")
+		SG.apply(SG.read("cont"), self)
+		var after: String = JSON.stringify(SG.capture(self), "  ")
+		var dd: String = OS.get_environment("DUMP")
+		if dd != "":   # debug: state right before and right after the in-place round trip
+			for pair in [[dd + ".before.json", before], [dd + ".after.json", after]]:
+				var fb := FileAccess.open(pair[0], FileAccess.WRITE)
+				fb.store_string(pair[1])
+				fb.close()
+		print("CONT roundtrip frame=%d same_json=%s" % [f, str(before == after)])
+	if f >= CONT_FRAMES or G.game_over:
+		print("CONT DONE frame=%d hash=%d" % [f, ReplayRec.state_hash(self)])
+		var dump: String = OS.get_environment("DUMP")   # optional: write the final state to a file to diff two runs
+		if dump != "":
+			var fa := FileAccess.open(dump, FileAccess.WRITE)
+			fa.store_string(JSON.stringify(SG.capture(self), "  "))
+			fa.close()
+		get_tree().quit(0)
 
 
 func _replay_test() -> void:
