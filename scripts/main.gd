@@ -2913,6 +2913,10 @@ func _trooperlook_test() -> void:
 		_scn = {"look": Models.trooper_look()}
 		print("TROOPERLOOK setup look=%s" % _scn["look"])
 		return
+	# The objective box (top centre) covers the trooper in the look shot. hud.gd sets visible every
+	# frame, so hide it with alpha (hud.gd does not touch modulate).
+	if hud.obj_panel != null:
+		hud.obj_panel.modulate.a = 0.0
 	if shot_taken and test_t > shot_at + 1.0:   # the shot is saved over the next frames
 		get_tree().quit()
 
