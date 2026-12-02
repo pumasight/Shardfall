@@ -396,6 +396,15 @@ static func blob_shadow(parent: Node3D, radius: float) -> void:
 	cyl(parent, radius, 0.02, Vector3(0, 0.02, 0), _shadow_mat)
 
 
+## Job change #12e: the team armband for the field look, scaled to the model height (fit, in metres).
+## Same spot as the trooper's armband (session 271 size), so every infantry reads the same way.
+static func field_armband(body: Node3D, tc: Color, fit: float) -> void:
+	if trooper_look() != "field":
+		return
+	var s := fit / 1.9
+	box(body, Vector3(0.26, 0.22, 0.26) * s, Vector3(-0.3, 1.25, 0.0) * s, mat(tc, 0.2, 0.6))
+
+
 static func build_unit(root: Node3D, kind: String, tc: Color) -> Dictionary:
 	var body := Node3D.new()
 	root.add_child(body)
@@ -403,6 +412,9 @@ static func build_unit(root: Node3D, kind: String, tc: Color) -> Dictionary:
 	var steel_m := mat(STEEL, 0.6, 0.4)
 	var out := {"body": body}
 	var ok = null
+	# Job change #12e: the other infantry use the same field palette as the trooper (olive body,
+	# small team armband). Other looks keep the plain team colour.
+	var inf_tc := FIELD_BODY if trooper_look() == "field" else tc
 	match kind:
 		"trooper", "rocket":
 			# Job change #12: the look comes from TROOPER_LOOKS. Rockets keep the launcher tube.
@@ -430,22 +442,26 @@ static func build_unit(root: Node3D, kind: String, tc: Color) -> Dictionary:
 				out["muzzle"] = marker(body, Vector3(0.3, 0.85, 0.8))
 		"bomber":
 			# Change #42: a soldier with a dark charge pack and a red fuse ball.
-			ok = model(body, "chars/character-soldier.glb", 1.6, Vector3.ZERO, 0.0, tc, true)
+			ok = model(body, "chars/character-soldier.glb", 1.6, Vector3.ZERO, 0.0, inf_tc, true)
+			field_armband(body, tc, 1.6)
 			box(body, Vector3(0.5, 0.45, 0.25), Vector3(0, 1.0, -0.3), dark_m)
 			ball(body, 0.12, Vector3(0.0, 1.45, -0.3), mat(Color(0.9, 0.2, 0.1), 0.2, 0.5, 0.6), 8)
 			out["muzzle"] = marker(body, Vector3(0, 1.0, 0.5))
 		"sniper":
 			# Change #44: a soldier with a long rifle and a small scope.
-			ok = model(body, "chars/character-soldier.glb", 1.75, Vector3.ZERO, 0.0, tc, true)
+			ok = model(body, "chars/character-soldier.glb", 1.75, Vector3.ZERO, 0.0, inf_tc, true)
+			field_armband(body, tc, 1.75)
 			box(body, Vector3(0.1, 0.12, 1.2), Vector3(0.3, 1.0, 0.2), dark_m)
 			box(body, Vector3(0.12, 0.12, 0.25), Vector3(0.3, 1.15, 0.1), steel_m)
 			out["muzzle"] = marker(body, Vector3(0.3, 1.0, 0.8))
 		"lure":
 			# Change #46: a light soldier with a bright beacon on a pole, so the owner can tell it apart.
-			ok = model(body, "chars/character-soldier.glb", 1.3, Vector3.ZERO, 0.0, tc, true)
+			ok = model(body, "chars/character-soldier.glb", 1.3, Vector3.ZERO, 0.0, inf_tc, true)
+			field_armband(body, tc, 1.3)
 			ball(body, 0.14, Vector3(0.0, 1.5, 0.0), mat(Color(1.0, 0.85, 0.2), 0.2, 0.5, 0.6), 8)
 		"scout":
-			ok = model(body, "chars/character-soldier.glb", 1.3, Vector3.ZERO, 0.0, tc, true)
+			ok = model(body, "chars/character-soldier.glb", 1.3, Vector3.ZERO, 0.0, inf_tc, true)
+			field_armband(body, tc, 1.3)
 		"buggy":
 			ok = model(body, "cars/race-future.glb", 2.7, Vector3.ZERO, 0.0, tc)
 			var gun := marker(body, Vector3(0, 1.0, -0.3))
