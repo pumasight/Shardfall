@@ -490,6 +490,7 @@ func _check_outnumbered(delta: float) -> void:
 	var ratio := OUTNUMBER_RATIO * (EARLY_PULLBACK_FACTOR if _pulls_back_early() else 1.0)
 	if foes >= OUTNUMBER_MIN and float(foes) >= ratio * members.size():
 		request_support("reinforcements", foes)
+		request_artillery(foe_sum / float(foes), foes)
 		_pull_back(foe_sum / float(foes))
 	elif authority == 2 and foes > 0 and foes < members.size() + _counter_slack():
 		_counter_attack(foe_sum / float(foes), foes)
@@ -648,6 +649,36 @@ func request_repair() -> bool:
 			"sending it to the War Factory" if sent else last_decision.trim_prefix("repair refused: ")],
 			Color(1.0, 0.8, 0.4), c)
 	return sent
+
+
+## Job change #78 artillery request: when a squad is outnumbered, it asks for a free Mortar Crawler (kind "mortar")
+## to fire on the foe centre (an attack-move, so the mortar fires as it comes into its band). No free mortar =
+## refused, with the reason in last_decision (same pattern as medic and repair).
+func request_artillery(target: Vector3, foes: int) -> bool:
+	if not G.Features.on("squad_leaders") or members.is_empty():
+		return false
+	if G.time < float(_support_quiet.get("artillery", -INF)):
+		return false
+	_support_quiet["artillery"] = G.time + SUPPORT_COOLDOWN
+	var mortar = null
+	var any_mortar := false
+	for u in G.units:
+		if u.team == team and u.alive and u.kind == "mortar":
+			any_mortar = true
+			if u.squad == null:
+				mortar = u
+				break
+	if mortar != null:
+		G.issue(team, {"type": "amove", "units": [mortar], "pos": target})
+		last_decision = "artillery: mortar sent to shell the foe (%d)" % foes
+	else:
+		last_decision = "artillery refused: %s" % ("mortars are all in squads" if any_mortar else "no mortar in the army yet")
+	if team == G.PLAYER and G.hud != null:
+		var who := officer if officer != "" else "Squad " + name
+		G.hud.alert("%s (Squad %s): outnumbered, requests artillery - %s" % [who, name,
+			"mortar sent" if mortar != null else last_decision.trim_prefix("artillery refused: ")],
+			Color(1.0, 0.8, 0.4), _centre())
+	return mortar != null
 
 
 func request_medic() -> bool:

@@ -2864,7 +2864,17 @@ func _leaders_test() -> void:
 	var repair_cooled: bool = not rep_second and float(sq._support_quiet.get("repair", 0.0)) == repair_t1
 	var repair_ok: bool = repair_refused and repair_cooled
 	print("REPAIR_REQUEST %s refused=%s cooldown_held=%s decision=%s" % ["PASS" if repair_ok else "FAIL", repair_refused, repair_cooled, sq.last_decision])
-	var ok: bool = sent_ok and cooled and sq._support_quiet.has("reinforcements") and cautious_ok and fell_back and wrap_ok and decided and goto_ok and countered and traits_ok and medic_ok and repair_ok
+	# Job change #78 artillery request: with no free mortar the outnumbered squad is refused with a reason,
+	# and a second request inside the cooldown is ignored.
+	sq._support_quiet.erase("artillery")
+	var art_first: bool = sq.request_artillery(sq._centre(), 4)
+	var artillery_refused: bool = not art_first and sq.last_decision.find("artillery refused") >= 0
+	var art_t1: float = float(sq._support_quiet.get("artillery", 0.0))
+	var art_second: bool = sq.request_artillery(sq._centre(), 4)
+	var artillery_cooled: bool = not art_second and float(sq._support_quiet.get("artillery", 0.0)) == art_t1
+	var artillery_ok: bool = artillery_refused and artillery_cooled
+	print("ARTILLERY_REQUEST %s refused=%s cooldown_held=%s decision=%s" % ["PASS" if artillery_ok else "FAIL", artillery_refused, artillery_cooled, sq.last_decision])
+	var ok: bool = sent_ok and cooled and sq._support_quiet.has("reinforcements") and cautious_ok and fell_back and wrap_ok and decided and goto_ok and countered and traits_ok and medic_ok and repair_ok and artillery_ok
 	print("LEADERS %s sent_ok=%s cooldown_refused=%s reserve_orders=%s,%s cautious_withdraws=%s cautious_cooldown=%.0f balanced_cooldown=%.0f authority_wrap=%s decision=%s goto=%s countered=%s" % ["PASS" if ok else "FAIL", sent_ok, cooled, reserve[0].order, reserve[1].order, cautious_ok, caut_quiet, bal_quiet, wrap_ok, sq.last_decision, goto_ok, countered])
 	get_tree().quit()
 
