@@ -6053,6 +6053,34 @@ func _surprise_test() -> void:
 		if S.roll_bait(1, 400.0 * float(k)):
 			bany = true
 	ok["bait_switch_off"] = not bany
+	# 7) Build-up feint (B4): seeded, same answers twice, cooldown holds, switch off gives none.
+	G.Features.FORCED_OFF = PackedStringArray()
+	var ua := []
+	var ub := []
+	for run in 2:
+		S.reset(9)
+		var sequ = ua if run == 0 else ub
+		for k in 200:
+			sequ.append(S.roll_buildup(0, 100.0 * float(k)))
+	ok["buildup_seed_same"] = ua == ub and ua.has(true)
+	S.reset(9)
+	var ut := -1.0
+	for k in 300:
+		if S.roll_buildup(1, float(k)):
+			ut = float(k)
+			break
+	var uquiet := ut >= 0.0
+	for k in int(S.BUILDUP_COOLDOWN) - 1:
+		if S.roll_buildup(1, ut + 1.0 + float(k)):
+			uquiet = false
+	ok["buildup_cooldown"] = uquiet
+	G.Features.FORCED_OFF = PackedStringArray(["surprise"])
+	S.reset(5)
+	var uany := false
+	for k in 500:
+		if S.roll_buildup(1, 400.0 * float(k)):
+			uany = true
+	ok["buildup_switch_off"] = not uany
 	G.Features.FORCED_OFF = PackedStringArray()
 	S.force_on = false
 	S.reset()

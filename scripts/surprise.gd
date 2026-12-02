@@ -44,6 +44,9 @@ static func reset(seed: int = -1) -> void:
 	_bait_rng_by_team.clear()
 	_bait_last_t.clear()
 	baits.clear()
+	_buildup_rng_by_team.clear()
+	_buildup_last_t.clear()
+	buildups.clear()
 
 
 ## On in normal play; in test runs only when a test asks for it.
@@ -202,4 +205,39 @@ static func roll_bait(team: int, t: float) -> bool:
 		return false
 	_bait_last_t[team] = t
 	baits[team] = baits.get(team, 0) + 1
+	return true
+
+# Feint 4, false build-up (#85 amendment B4): a big wave first gathers visibly near the obvious target
+# for BUILDUP_TIME seconds, then leaves for the least-watched route. Own RNG stream and cooldown.
+const BUILDUP_CHANCE := 0.2
+const BUILDUP_COOLDOWN := 260.0
+const BUILDUP_MIN_GROUP := 5  # smaller waves never mass up
+const BUILDUP_TIME := 30.0    # seconds the wave gathers in plain view before it moves out
+
+static var _buildup_rng_by_team := {}
+static var _buildup_last_t := {}
+static var buildups := {}     # team -> build-up feints launched this game
+
+
+static func _buildup_rng(team: int) -> RandomNumberGenerator:
+	if not _buildup_rng_by_team.has(team):
+		var r := RandomNumberGenerator.new()
+		if base_seed >= 0:
+			r.seed = base_seed + team * 1000 + 1200
+		else:
+			r.randomize()
+		_buildup_rng_by_team[team] = r
+	return _buildup_rng_by_team[team]
+
+
+## Called once per wave launch (only when no other feint was rolled). Same seed, same answers.
+static func roll_buildup(team: int, t: float) -> bool:
+	if not enabled():
+		return false
+	if t - _buildup_last_t.get(team, -INF) < BUILDUP_COOLDOWN:
+		return false
+	if _buildup_rng(team).randf() >= BUILDUP_CHANCE:
+		return false
+	_buildup_last_t[team] = t
+	buildups[team] = buildups.get(team, 0) + 1
 	return true
