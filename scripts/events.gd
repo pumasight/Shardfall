@@ -105,6 +105,7 @@ static func _fire() -> void:
 	count += 1
 	var kind := "surge" if surge else "blight"
 	history.append("t=%d %s" % [int(G.time), kind])
+	G.Recap.note("event", "both", "crystal " + kind + " in one shard field")
 	if G.hud != null:
 		if surge:
 			G.hud.message("Crystal surge: one shard field is regrowing fast for 2 minutes.", Color(0.5, 1.0, 0.9))

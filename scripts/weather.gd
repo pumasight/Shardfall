@@ -95,6 +95,7 @@ static func tick(hud = null) -> void:
 			hud.alert("Forecast: %s in %d s." % [NAMES[next_state].to_lower(), int(change_at - t)], Color(0.8, 0.9, 1.0))
 	if t >= change_at:
 		state = next_state
+		G.Recap.note("weather", "both", NAMES[state].to_lower() + " weather")
 		change_at = t + rng.randf_range(STATE_MIN, STATE_MAX)
 		lead = rng.randf_range(LEAD_MIN, LEAD_MAX)
 		next_state = _roll(state)

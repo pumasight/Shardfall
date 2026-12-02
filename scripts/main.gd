@@ -1101,6 +1101,12 @@ func _level_cond(c: Dictionary) -> bool:
 func _end(win: bool) -> void:
 	G.game_over = true
 	_cancel_mode()
+	# Game recap (#88 slice 1): record the end, write the file, print a RECAP line for tests.
+	var result := "won" if win else "lost"
+	G.Recap.note("end", "you", "game " + result)
+	var recap_path: String = G.Recap.export(result)
+	if test_mode != "":
+		print("RECAP file=", recap_path, " entries=", G.Recap.entries.size())
 	if test_mode == "" and OS.get_environment("SHARDFALL_LEVEL") == "":
 		G.feat_record_game()
 	var t := int(G.time)
@@ -1858,6 +1864,9 @@ func _test_tick(delta: float) -> void:
 		return
 	if test_mode == "events":
 		_events_test()
+		return
+	if test_mode == "recap":
+		_recap_test()
 		return
 	if test_mode == "supplydrop":
 		_supplydrop_test()
@@ -3511,6 +3520,30 @@ func _newsdelay_test() -> void:
 ## a loser drifts a bit faster, a truce recovers, and the income multiplier keeps fractional credits.
 ## SHARDFALL_TEST=events (Job change #85 slice 1): crystal surge/blight. Same seed = same events, intensity off = none,
 ## the first three minutes are quiet, a stalemate doubles-or-more the rate, and every field is back to normal after an event.
+## Game recap (#88 slice 1): timeline entries, the markdown text and the exported file.
+func _recap_test() -> void:
+	G.Recap.reset()
+	G.Recap.note("event", "both", "crystal surge in one shard field")
+	G.Recap.note("weather", "both", "storm weather")
+	G.Recap.note("end", "you", "game won")
+	var md: String = G.Recap.markdown("won")
+	var path: String = G.Recap.export("won")
+	var f := FileAccess.open(path, FileAccess.READ) if path != "" else null
+	var saved := f.get_as_text() if f != null else ""
+	var ok := {
+		"entries": G.Recap.entries.size() == 3,
+		"timeline": md.find("## Timeline") >= 0 and md.find("[weather] storm weather") >= 0,
+		"why": md.find("## Why it went this way") >= 0,
+		"file_written": path != "" and saved == md,
+		"seed_label": G.Recap.seed_label != "",
+	}
+	var all := true
+	for k in ok:
+		all = all and ok[k]
+	print("RECAP ", "PASS" if all else "FAIL", " ", ok, " file=", path)
+	get_tree().quit()
+
+
 func _events_test() -> void:
 	var E = G.Events
 	var ok := {}
