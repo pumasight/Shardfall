@@ -7,6 +7,14 @@ var yaw := 0.0
 var pitch := deg_to_rad(56.0)
 var shake := 0.0
 var mid_drag := false
+## Edge scrolling (#98): the cursor this many px from a window edge pans the map. Speed ramps from
+## EDGE_MIN at the inner edge of the band to full speed at the border, so a slow nudge is possible.
+const EDGE_BAND := 24.0
+const EDGE_MIN := 0.3
+## The cursor must sit in the band this long before the map moves, so crossing the screen to a panel
+## does not drag the view along.
+const EDGE_DWELL := 0.15
+var edge_dwell := 0.0
 
 
 func _ready() -> void:
@@ -27,6 +35,33 @@ func shake_at(p: Vector3, s: float) -> void:
 	shake = minf(1.2, shake + s * 0.5 * clampf(1.0 - d / 90.0, 0.0, 1.0))
 
 
+## Pan direction from the cursor (x: right, y: forward), each axis -1..1. Zero when the cursor is outside the
+## window or away from the edges. Left and top border push toward -x and +y; right and bottom the opposite.
+func edge_pan(mp: Vector2, vs: Vector2) -> Vector2:
+	if mp.x < 0.0 or mp.y < 0.0 or mp.x > vs.x or mp.y > vs.y:
+		return Vector2.ZERO
+	return Vector2(
+		-_edge_factor(mp.x) + _edge_factor(vs.x - mp.x),
+		_edge_factor(mp.y) - _edge_factor(vs.y - mp.y))
+
+
+## Speed factor for a cursor d px from one border: 0 outside the band, EDGE_MIN at the inner edge, 1 at the border.
+func _edge_factor(d: float) -> float:
+	if d >= EDGE_BAND:
+		return 0.0
+	var t := 1.0 - d / EDGE_BAND
+	return EDGE_MIN + (1.0 - EDGE_MIN) * t
+
+
+## Adds the dwell delay: the edge pan only goes through once the cursor has sat in the band for EDGE_DWELL.
+func edge_step(ep: Vector2, delta: float) -> Vector2:
+	if ep == Vector2.ZERO:
+		edge_dwell = 0.0
+		return Vector2.ZERO
+	edge_dwell += delta
+	return ep if edge_dwell >= EDGE_DWELL else Vector2.ZERO
+
+
 func _vectors() -> Array:
 	return [Vector3(-sin(yaw), 0.0, -cos(yaw)), Vector3(cos(yaw), 0.0, -sin(yaw))]
 
@@ -45,15 +80,7 @@ func _process(delta: float) -> void:
 	if DisplayServer.window_is_focused():
 		var mp := vp.get_mouse_position()
 		var vs := vp.get_visible_rect().size
-		if mp.x >= 0.0 and mp.y >= 0.0 and mp.x <= vs.x and mp.y <= vs.y:
-			if mp.x < 6.0:
-				mv.x -= 1.0
-			elif mp.x > vs.x - 6.0:
-				mv.x += 1.0
-			if mp.y < 6.0:
-				mv.y += 1.0
-			elif mp.y > vs.y - 6.0:
-				mv.y -= 1.0
+		mv += edge_step(edge_pan(mp, vs), delta)
 	var v := _vectors()
 	position += (v[1] * mv.x + v[0] * mv.y) * dist * 1.1 * delta
 	if Input.is_key_pressed(KEY_Q):

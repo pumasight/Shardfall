@@ -2161,6 +2161,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "wheelzoom":   # mouse wheel zooms over the field and minimap, not over a scrolling panel
 		_wheelzoom_test()
 		return
+	if test_mode == "edgescroll":   # #98: edge band pan direction, speed ramp and dwell
+		_edgescroll_test()
+		return
 	if test_mode == "popup":
 		_popup_test()
 		return
@@ -2821,6 +2824,39 @@ func _wheel_moves_cam(pos: Vector2) -> bool:
 	ev.global_position = pos
 	get_viewport().push_input(ev)
 	return not is_equal_approx(cam.dist, before)
+
+
+## Job change #98 (edge scrolling, step 1): pure checks of the camera's edge pan. The cursor in each corner
+## pans toward that corner; the centre and points outside the window do not pan; the speed rises toward the
+## border; the dwell delay holds the pan back for a moment and resets when the cursor leaves the band.
+func _edgescroll_test() -> void:
+	if not _scn.is_empty():
+		return
+	_scn = {"done": true}
+	var ok := {}
+	var vs := Vector2(800.0, 600.0)
+	var tl: Vector2 = cam.edge_pan(Vector2(2.0, 2.0), vs)
+	var br: Vector2 = cam.edge_pan(Vector2(798.0, 598.0), vs)
+	ok["corner_top_left"] = tl.x < 0.0 and tl.y > 0.0
+	ok["corner_bottom_right"] = br.x > 0.0 and br.y < 0.0
+	ok["centre_still"] = cam.edge_pan(vs * 0.5, vs) == Vector2.ZERO
+	ok["outside_window"] = cam.edge_pan(Vector2(-5.0, 300.0), vs) == Vector2.ZERO
+	var inner: float = absf(cam.edge_pan(Vector2(cam.EDGE_BAND - 1.0, 300.0), vs).x)
+	var border: float = absf(cam.edge_pan(Vector2(0.5, 300.0), vs).x)
+	ok["ramp_inner_slow"] = inner > 0.0 and inner < 0.5
+	ok["ramp_border_full"] = border > inner and border <= 1.0
+	ok["band_edge_zero"] = cam.edge_pan(Vector2(cam.EDGE_BAND, 300.0), vs).x == 0.0
+	cam.edge_dwell = 0.0
+	var first: Vector2 = cam.edge_step(tl, 0.1)
+	var second: Vector2 = cam.edge_step(tl, 0.1)
+	ok["dwell_holds_then_moves"] = first == Vector2.ZERO and second == tl
+	cam.edge_step(Vector2.ZERO, 0.1)
+	ok["dwell_resets_outside"] = cam.edge_dwell == 0.0
+	var all_ok := true
+	for k in ok:
+		all_ok = all_ok and ok[k]
+	print("EDGESCROLL %s %s" % ["PASS" if all_ok else "FAIL", str(ok)])
+	_quit_now()
 
 
 ## Job change #12: spawns a player tank, trooper and rocket next to the HQ and points the camera at them.
