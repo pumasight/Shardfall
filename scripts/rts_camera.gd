@@ -18,9 +18,14 @@ var edge_dwell := 0.0
 ## Job change #98 step 2: main.gd sets this to a function that returns true while a panel is open or a
 ## drag is in progress. The edge pan stays off then, so a panel near the border never moves the map.
 var blocked := Callable()
+## Job change #98 step 5a: feature switch for edge scrolling, saved in user://camera.cfg (default ON).
+## Tests set `edge_scroll_on` directly; `load_settings()` reads the file in _ready().
+static var edge_scroll_on := true
+const SETTINGS_PATH := "user://camera.cfg"
 
 
 func _ready() -> void:
+	load_settings()
 	cam = Camera3D.new()
 	cam.fov = 50.0
 	cam.far = 800.0
@@ -61,6 +66,23 @@ func edge_blocked() -> bool:
 	return blocked.is_valid() and bool(blocked.call())
 
 
+## True when the map may pan from the screen edge: the switch is on and nothing blocks it.
+func edge_active() -> bool:
+	return edge_scroll_on and not edge_blocked()
+
+
+static func load_settings() -> void:
+	var cf := ConfigFile.new()
+	if cf.load(SETTINGS_PATH) == OK:
+		edge_scroll_on = bool(cf.get_value("camera", "edge_scroll", true))
+
+
+static func save_settings() -> void:
+	var cf := ConfigFile.new()
+	cf.set_value("camera", "edge_scroll", edge_scroll_on)
+	cf.save(SETTINGS_PATH)
+
+
 ## Adds the dwell delay:the edge pan only goes through once the cursor has sat in the band for EDGE_DWELL.
 func edge_step(ep: Vector2, delta: float) -> Vector2:
 	if ep == Vector2.ZERO:
@@ -85,7 +107,7 @@ func _process(delta: float) -> void:
 	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
 		mv.x += 1.0
 	var vp := get_viewport()
-	if DisplayServer.window_is_focused() and not edge_blocked():
+	if DisplayServer.window_is_focused() and edge_active():
 		var mp := vp.get_mouse_position()
 		var vs := vp.get_visible_rect().size
 		mv += edge_step(edge_pan(mp, vs), delta)
