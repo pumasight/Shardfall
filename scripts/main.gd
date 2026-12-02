@@ -2826,7 +2826,19 @@ func _leaders_test() -> void:
 	pnl.go_there()
 	var goto_ok: bool = cam.position.distance_to(sq._centre()) < 0.5
 	pnl.free()
-	var ok: bool = sent_ok and cooled and sq._support_quiet.has("reinforcements") and cautious_ok and fell_back and wrap_ok and decided and goto_ok and countered
+	# Job change #78 trait-weighted choices: a Bold leader counter-attacks one extra foe, a Careful one
+	# gives up ground earlier, a steady leader gets neither bonus.
+	sq.rec = {"traits": ["Bold", "Steady"]}
+	var bold_slack: int = sq._counter_slack()
+	var bold_early: bool = sq._pulls_back_early()
+	sq.rec = {"traits": ["Careful", "Steady"]}
+	var careful_early: bool = sq._pulls_back_early()
+	var careful_slack: int = sq._counter_slack()
+	sq.rec = {"traits": ["Steady", "Loyal"]}
+	var steady_ok: bool = sq._counter_slack() == 0 and not sq._pulls_back_early()
+	var traits_ok: bool = bold_slack == 1 and not bold_early and careful_early and careful_slack == 0 and steady_ok
+	print("LEADER_TRAITS %s bold_slack=%d careful_early=%s steady_neutral=%s" % ["PASS" if traits_ok else "FAIL", bold_slack, careful_early, steady_ok])
+	var ok: bool = sent_ok and cooled and sq._support_quiet.has("reinforcements") and cautious_ok and fell_back and wrap_ok and decided and goto_ok and countered and traits_ok
 	print("LEADERS %s sent_ok=%s cooldown_refused=%s reserve_orders=%s,%s cautious_withdraws=%s cautious_cooldown=%.0f balanced_cooldown=%.0f authority_wrap=%s decision=%s goto=%s countered=%s" % ["PASS" if ok else "FAIL", sent_ok, cooled, reserve[0].order, reserve[1].order, cautious_ok, caut_quiet, bal_quiet, wrap_ok, sq.last_decision, goto_ok, countered])
 	get_tree().quit()
 

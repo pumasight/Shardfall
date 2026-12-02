@@ -452,6 +452,26 @@ func authority_name() -> String:
 	return AUTHORITY_NAMES[clampi(authority, 0, AUTHORITY_NAMES.size() - 1)]
 
 
+## Job change #78 trait-weighted choices: the leader's traits (officer.gd) change the squad's calls.
+const EARLY_PULLBACK_FACTOR := 0.75  # Careful/Anxious leaders count as outnumbered at 75% of the usual ratio
+const EARLY_PULLBACK_TRAITS := ["Careful", "Anxious"]
+const COUNTER_SLACK := {"Bold": 1, "Reckless": 1}  # extra foes a leader will still counter-attack
+
+
+func _pulls_back_early() -> bool:
+	for t in rec.get("traits", []):
+		if t in EARLY_PULLBACK_TRAITS:
+			return true
+	return false
+
+
+func _counter_slack() -> int:
+	var slack := 0
+	for t in rec.get("traits", []):
+		slack = maxi(slack, int(COUNTER_SLACK.get(t, 0)))
+	return slack
+
+
 ## Job change #78: the squad leader notices it is outnumbered and asks for support (cheap check, once a second).
 func _check_outnumbered(delta: float) -> void:
 	_support_t += delta
@@ -464,10 +484,13 @@ func _check_outnumbered(delta: float) -> void:
 		if u.team != team and u.alive:
 			foes += 1
 			foe_sum += Vector3(u.position.x, 0.0, u.position.z)
-	if foes >= OUTNUMBER_MIN and float(foes) >= OUTNUMBER_RATIO * members.size():
+	# Job change #78 trait-weighted calls: a Careful or Anxious leader gives up ground at a smaller ratio,
+	# a Bold or Reckless one counter-attacks even when the foes are a little more numerous.
+	var ratio := OUTNUMBER_RATIO * (EARLY_PULLBACK_FACTOR if _pulls_back_early() else 1.0)
+	if foes >= OUTNUMBER_MIN and float(foes) >= ratio * members.size():
 		request_support("reinforcements", foes)
 		_pull_back(foe_sum / float(foes))
-	elif authority == 2 and foes > 0 and foes < members.size():
+	elif authority == 2 and foes > 0 and foes < members.size() + _counter_slack():
 		_counter_attack(foe_sum / float(foes), foes)
 
 
