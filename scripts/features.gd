@@ -22,6 +22,7 @@ const REGISTRY := {
 "bldpanel": {"name": "Building command panels (#68)", "kinds": []},
 	"squadpanel": {"name": "Squad officer panel (#36)", "kinds": []},
 	"squad_roles": {"name": "Squad roles (#41)", "kinds": []},
+	"squad_leaders": {"name": "Squad leaders request support (#78)", "kinds": []},
 	"suicide_bomber": {"name": "Suicide bomber (#42)", "kinds": ["bomber"]},
 	"artillery": {"name": "Mortar crawler (#15)", "kinds": ["mortar"]},
 	"sensor": {"name": "Sensor drone (#13)", "kinds": ["sensor"]},

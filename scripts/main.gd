@@ -1942,6 +1942,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "officer":
 		_officer_test()
 		return
+	if test_mode == "leaders":
+		_leaders_test()
+		return
 	if test_mode == "command":
 		_command_test()
 		return
@@ -2763,6 +2766,33 @@ func _officer_test() -> void:
 	print("OFFICER %s unique=%d sample=%s squad_officer=%s" % ["PASS" if unique and named else "FAIL", seen.size(), G.SquadScript.officer_name(0), sq.officer])
 	_officer_record_test()
 	_officer_panel_test()
+	get_tree().quit()
+
+
+## Job change #78 SHARDFALL_TEST=leaders: a 3-trooper squad with 6 foes close by is outnumbered, so its
+## leader asks for support; the 2 idle reserve troopers nearby get an attack-move order; a second request
+## inside the cooldown is refused.
+func _leaders_test() -> void:
+	G.squads[G.PLAYER] = []
+	var p := Vector3(60.0, 0.0, 60.0)
+	for i in 3:
+		G.join_squad(spawn_unit("trooper", G.PLAYER, p + Vector3(i * 1.5, 0.0, 0.0)))
+	var sq = G.squads[G.PLAYER][0]
+	var reserve: Array = []
+	for i in 2:
+		reserve.append(spawn_unit("trooper", G.PLAYER, p + Vector3(12.0 + i * 1.5, 0.0, 6.0)))
+	for r in reserve:   # spawned units may join the nearby squad: these two are reserves
+		if r.squad != null:
+			r.squad.remove(r)
+	for i in 6:
+		spawn_unit("trooper", G.ENEMY, p + Vector3(6.0 + i * 1.0, 0.0, -6.0))
+	G.rebuild_hash()   # the spatial hash is refreshed in the sim tick; this test runs before any tick
+	sq.members = sq.living()
+	sq._check_outnumbered(1.0)
+	var sent_ok: bool = reserve[0].order != "idle" and reserve[1].order != "idle"
+	var cooled: bool = sq.request_support("reinforcements") == 0
+	var ok: bool = sent_ok and cooled and sq._support_quiet.has("reinforcements")
+	print("LEADERS %s sent_ok=%s cooldown_refused=%s reserve_orders=%s,%s" % ["PASS" if ok else "FAIL", sent_ok, cooled, reserve[0].order, reserve[1].order])
 	get_tree().quit()
 
 

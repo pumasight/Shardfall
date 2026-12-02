@@ -51,6 +51,15 @@ const STRIKE_RESUME_HP := 0.75  # ... and goes back to gathering once it has hea
 const ESCORT_RANGE := 22.0      # a foe this close to the escorted harvester is engaged
 const ESCORT_FOLLOW := 7.0      # the escort re-holds when the harvester moves this far from the hold point
 const HIGH_SEARCH := 30.0       # metres around the anchor searched for high ground
+# Job change #78: squad leaders ask for support when outnumbered (2 foes per member, at least 3 foes).
+const OUTNUMBER_RATIO := 2.0
+const OUTNUMBER_MIN := 3
+const OUTNUMBER_RANGE := 20.0   # foes this close to the squad centre are counted
+const SUPPORT_COOLDOWN := 45.0  # seconds before the same request kind is raised again
+const SUPPORT_RANGE := 30.0     # idle reserve units this close to the squad answer a request
+const SUPPORT_MAX := 3          # most units the staff sends per request
+var _support_quiet := {}        # request kind -> game time before which it is not raised again
+var _support_t := 0.0
 var role := "none"
 var role_state := ""            # "", "gather", "assault", "retreat", "fight", "set" (debug / tests)
 var role_anchor = null          # optional Vector3 chosen by the player (high ground search centre)
@@ -401,6 +410,7 @@ func think(delta: float) -> void:
 		return
 	_role_think(delta)
 	_defend_think(delta)
+	_check_outnumbered(delta)
 	if not holding or members.is_empty():
 		return
 	_t += delta
@@ -416,6 +426,45 @@ func think(delta: float) -> void:
 			back.append(m)
 	if not back.is_empty():
 		G.issue(team, {"type": "move", "units": back, "pos": hold_pos, "from_squad": true})
+
+
+## Job change #78: the squad leader notices it is outnumbered and asks for support (cheap check, once a second).
+func _check_outnumbered(delta: float) -> void:
+	_support_t += delta
+	if _support_t < 1.0 or members.is_empty():
+		return
+	_support_t = 0.0
+	var foes := 0
+	for u in G.units_near(_centre(), OUTNUMBER_RANGE):
+		if u.team != team and u.alive:
+			foes += 1
+	if foes >= OUTNUMBER_MIN and float(foes) >= OUTNUMBER_RATIO * members.size():
+		request_support("reinforcements", foes)
+
+
+## Job change #78: the squad asks for help and the staff answers cheaply: idle reserve units (no squad,
+## no order) near the squad are sent to its position. Returns how many were sent (0 = refused: feature
+## off, still on cooldown, or nobody free). Team-neutral; only the player's team gets the alert line.
+func request_support(kind: String, foes: int = 0) -> int:
+	if not G.Features.on("squad_leaders") or members.is_empty():
+		return 0
+	if G.time < float(_support_quiet.get(kind, -INF)):
+		return 0
+	_support_quiet[kind] = G.time + SUPPORT_COOLDOWN
+	var c := _centre()
+	var sent: Array = []
+	for u in G.units_near(c, SUPPORT_RANGE):
+		if sent.size() >= SUPPORT_MAX:
+			break
+		if u.team == team and u.alive and u.squad == null and u.order == "idle":
+			sent.append(u)
+	if not sent.is_empty():
+		G.issue(team, {"type": "amove", "units": sent, "pos": c})
+	if team == G.PLAYER and G.hud != null:
+		var who := officer if officer != "" else "Squad " + name
+		G.hud.alert("%s (Squad %s): outnumbered %d to %d, requests %s, %d sent from reserve" % [who, name, foes, members.size(), kind, sent.size()],
+			Color(1.0, 0.8, 0.4), c)
+	return sent.size()
 
 
 func _pick_leader() -> void:
