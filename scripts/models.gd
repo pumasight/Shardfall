@@ -414,7 +414,8 @@ static func build_unit(root: Node3D, kind: String, tc: Color) -> Dictionary:
 				blob_shadow(body, 0.42)
 			if bool(spec.get("field", false)):
 				# Team mark: a small armband on the left upper arm, the only team-coloured part.
-				box(body, Vector3(0.2, 0.16, 0.2), Vector3(-0.3, 1.25, 0.0), mat(tc, 0.2, 0.6))
+				# Session 271: enlarged (was 0.2 x 0.16 x 0.2) so the team colour reads at game zoom.
+				box(body, Vector3(0.26, 0.22, 0.26), Vector3(-0.3, 1.25, 0.0), mat(tc, 0.2, 0.6))
 			if kind == "rocket":
 				cyl(body, 0.12, 1.1, Vector3(0.3, 1.35, 0.05), mat(Color(0.35, 0.4, 0.25)), Vector3(PI / 2, 0, 0))
 				out["muzzle"] = marker(body, Vector3(0.3, 1.35, 0.65))
