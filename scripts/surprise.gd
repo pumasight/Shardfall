@@ -41,6 +41,9 @@ static func reset(seed: int = -1) -> void:
 	_probe_rng_by_team.clear()
 	_probe_last_t.clear()
 	probes.clear()
+	_bait_rng_by_team.clear()
+	_bait_last_t.clear()
+	baits.clear()
 
 
 ## On in normal play; in test runs only when a test asks for it.
@@ -163,4 +166,40 @@ static func roll_probe(team: int, t: float) -> bool:
 		return false
 	_probe_last_t[team] = t
 	probes[team] = probes.get(team, 0) + 1
+	return true
+
+# Feint 3, harvester bait (#85 amendment B3): the last unit of a big wave runs at the player's nearest
+# harvester, alone, to pull defenders out of position, then pulls back home after BAIT_TIME. Own RNG
+# stream and cooldown, so it never changes the rolls above.
+const BAIT_CHANCE := 0.2
+const BAIT_COOLDOWN := 240.0
+const BAIT_MIN_GROUP := 5  # smaller waves never send a bait
+const BAIT_TIME := 15.0    # seconds the bait stays at the lure before it withdraws
+
+static var _bait_rng_by_team := {}
+static var _bait_last_t := {}
+static var baits := {}     # team -> bait feints launched this game
+
+
+static func _bait_rng(team: int) -> RandomNumberGenerator:
+	if not _bait_rng_by_team.has(team):
+		var r := RandomNumberGenerator.new()
+		if base_seed >= 0:
+			r.seed = base_seed + team * 1000 + 900
+		else:
+			r.randomize()
+		_bait_rng_by_team[team] = r
+	return _bait_rng_by_team[team]
+
+
+## Called once per wave launch (only when no other feint was rolled). Same seed, same answers.
+static func roll_bait(team: int, t: float) -> bool:
+	if not enabled():
+		return false
+	if t - _bait_last_t.get(team, -INF) < BAIT_COOLDOWN:
+		return false
+	if _bait_rng(team).randf() >= BAIT_CHANCE:
+		return false
+	_bait_last_t[team] = t
+	baits[team] = baits.get(team, 0) + 1
 	return true

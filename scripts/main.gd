@@ -6025,6 +6025,34 @@ func _surprise_test() -> void:
 		if S.roll_probe(1, 400.0 * float(k)):
 			pany = true
 	ok["probe_switch_off"] = not pany
+	# 6) Bait feint (B3): seeded, same answers twice, cooldown holds, switch off gives none.
+	G.Features.FORCED_OFF = PackedStringArray()
+	var ba := []
+	var bb := []
+	for run in 2:
+		S.reset(9)
+		var seqb = ba if run == 0 else bb
+		for k in 200:
+			seqb.append(S.roll_bait(0, 100.0 * float(k)))
+	ok["bait_seed_same"] = ba == bb and ba.has(true)
+	S.reset(9)
+	var bt := -1.0
+	for k in 300:
+		if S.roll_bait(1, float(k)):
+			bt = float(k)
+			break
+	var bquiet := bt >= 0.0
+	for k in int(S.BAIT_COOLDOWN) - 1:
+		if S.roll_bait(1, bt + 1.0 + float(k)):
+			bquiet = false
+	ok["bait_cooldown"] = bquiet
+	G.Features.FORCED_OFF = PackedStringArray(["surprise"])
+	S.reset(5)
+	var bany := false
+	for k in 500:
+		if S.roll_bait(1, 400.0 * float(k)):
+			bany = true
+	ok["bait_switch_off"] = not bany
 	G.Features.FORCED_OFF = PackedStringArray()
 	S.force_on = false
 	S.reset()

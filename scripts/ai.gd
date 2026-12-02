@@ -436,7 +436,7 @@ func _attack() -> void:
 			var alive: Array = p.units.filter(func(u): return is_instance_valid(u) and u.alive)
 			if not alive.is_empty():
 				_issue(T, {"type": "move", "units": alive, "pos": home})
-			print("[ai-feint] team=%d kind=probe_back" % T)
+			print("[ai-feint] team=%d kind=%s_back" % [T, p.get("kind", "probe")])
 	# Units that pushed into the player's side keep going to the next target.
 	for u in army:
 		if u.order == "idle" and u.position.distance_to(home) > 55.0:
@@ -502,6 +502,16 @@ func _attack() -> void:
 		_issue(T, {"type": "amove", "units": probe, "pos": dest})
 		_probes.append({"units": probe, "back_t": G.time + Surprise.PROBE_TIME})
 		print("[ai-feint] team=%d wave=%d kind=probe" % [T, wave_n + 1])
+	# Feint (#85 amendment B3): the last unit of a big wave runs alone at the player's nearest harvester,
+	# to pull defenders out of position, then withdraws. Skipped while a probe is out, so feints never share units.
+	if sneaky == null and real_dest == null and _probes.is_empty() and group.size() >= Surprise.BAIT_MIN_GROUP and Surprise.roll_bait(T, G.time):
+		var lure = G.nearest_unit_of(O, "harvester", home)
+		if lure != null:
+			var bait: Array = [group[group.size() - 1]]
+			group = group.slice(0, group.size() - 1)
+			_issue(T, {"type": "amove", "units": bait, "pos": lure.position})
+			_probes.append({"units": bait, "back_t": G.time + Surprise.BAIT_TIME, "kind": "bait"})
+			print("[ai-feint] team=%d wave=%d kind=bait" % [T, wave_n + 1])
 	var decoy_from: int = group.size() - Surprise.DECOY_UNITS if real_dest != null else group.size()
 	wave_n += 1
 	print("[ai-wave] team=%d n=%d t=%.0f group=%d general=%s" % [T, wave_n, G.time, group.size(), general])
