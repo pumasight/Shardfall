@@ -7021,6 +7021,9 @@ func _illness_test() -> void:
 	squad.last_decision = ""
 	squad._check_sick(1.0)
 	ok["squad_bold_pushes_on"] = squad.last_decision == ""
+	# 2e) Slice 7: the AI's wave filter keeps sick troopers at home; healthy idle ones still go.
+	var AiScript = preload("res://scripts/ai.gd")
+	ok["ai_wave_skips_sick"] = not AiScript.wave_fit("idle", G.time + 60.0, 5.0) and AiScript.wave_fit("idle", -1.0, 5.0)
 	for u in sq_units:
 		u.sick_until = -1.0
 		G.units.erase(u)

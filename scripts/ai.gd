@@ -102,6 +102,12 @@ static func hold_decision(allowed: bool, defenders: int, group_size: int, ratio:
 const DIFFICULTY_RANGE := [[1, 8], [5, 16], [13, 20]]
 
 
+## Which units may join an attack wave at home: idle, near home, and healthy.
+## Illness (#86 slice 7): sick troopers (sick_until > 0) stay home to recover.
+static func wave_fit(order: String, sick_until: float, dist_home: float) -> bool:
+	return order == "idle" and sick_until <= 0.0 and dist_home <= 55.0
+
+
 static func roll_intel(rng: RandomNumberGenerator, difficulty: int = -1) -> int:
 	if difficulty >= 0 and difficulty < DIFFICULTY_RANGE.size():
 		var r: Array = DIFFICULTY_RANGE[difficulty]
@@ -456,7 +462,7 @@ func _attack() -> void:
 	wave_t -= 1.0
 	if wave_t > 0.0:
 		return
-	var idle := army.filter(func(u): return u.order == "idle" and u.position.distance_to(home) <= 55.0)
+	var idle := army.filter(func(u): return wave_fit(u.order, u.sick_until, u.position.distance_to(home)))
 	idle.sort_custom(func(a, b): return a.position.distance_to(home) < b.position.distance_to(home))
 	var keep := 2 if idle.size() > 5 else 0
 	var group := idle.slice(keep)
