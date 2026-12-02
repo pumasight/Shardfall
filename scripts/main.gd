@@ -2047,6 +2047,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "illness":
 		_illness_test()
 		return
+	if test_mode == "prisoners":
+		_prisoners_test()
+		return
 	if test_mode == "surprise":
 		_surprise_test()
 		return
@@ -6888,6 +6891,57 @@ func _surprise_test() -> void:
 		if not ok[k]:
 			good = false
 	print("SURPRISE %s %s" % ["PASS" if good else "FAIL", ok])
+	get_tree().quit()
+
+
+## SHARDFALL_TEST=prisoners (#90 slice 1): the surrender rules as pure checks, then a live squad of three
+## hurt troopers with eight enemies close by and no friends: it gives up (roll 0), drops its weapons, leaves
+## the squad and is ignored by armed foes. A Bold squad with a roll of 0.5 holds on.
+func _prisoners_test() -> void:
+	var P = preload("res://scripts/prisoners.gd")
+	var ok := {}
+	ok["rule_outnumbered"] = P.can_surrender(3, 6, 0.2, 0) and not P.can_surrender(3, 5, 0.2, 0)
+	ok["rule_hurt"] = not P.can_surrender(3, 8, 0.6, 0)
+	ok["rule_help_near"] = not P.can_surrender(3, 8, 0.2, 2)
+	ok["roll_cautious"] = P.surrenders(0, 0.2) and not P.surrenders(0, 0.5)
+	ok["roll_bold_rare"] = not P.surrenders(2, 0.1) and P.surrenders(2, 0.01)
+	ok["spy_bomber_never"] = not P.kind_may_surrender("spy") and not P.kind_may_surrender("bomber")
+	var mine: Array = []
+	for i in 3:
+		var u = spawn_unit("trooper", G.PLAYER, Vector3(float(i) * 2.0, 0.0, 0.0))
+		u.hp = u.max_hp * 0.2
+		mine.append(u)
+	var foes: Array = []
+	for i in 8:
+		foes.append(spawn_unit("trooper", 1 - G.PLAYER, Vector3(float(i) * 2.0, 0.0, 6.0)))
+	var sq = G.SquadScript.new(G.PLAYER, "Ptest")
+	for u in mine:
+		sq.add(u)
+	sq.authority = 0
+	ok["squad_gives_up"] = sq._check_surrender(8, Vector3(8.0, 0.0, 6.0), 0.0)
+	ok["units_surrendered"] = mine.all(func(u): return u.surrendered and u.weapon == "" and u.squad == null)
+	ok["squad_empty"] = sq.members.is_empty()
+	ok["still_alive"] = mine.all(func(u): return u.alive)
+	ok["armed_foes_ignore"] = foes[0]._nearest_armed_foe(30.0) == null
+	var bold: Array = []
+	for i in 3:
+		var u = spawn_unit("trooper", G.PLAYER, Vector3(float(i) * 2.0, 0.0, -60.0))
+		u.hp = u.max_hp * 0.2
+		bold.append(u)
+	var sq2 = G.SquadScript.new(G.PLAYER, "Btest")
+	for u in bold:
+		sq2.add(u)
+	sq2.authority = 2
+	ok["bold_holds"] = not sq2._check_surrender(8, Vector3(8.0, 0.0, 6.0), 0.5)
+	ok["bold_keeps_units"] = sq2.members.size() == 3 and not bold[0].surrendered
+	var good := true
+	for k in ok:
+		if not ok[k]:
+			good = false
+	for u in mine + foes + bold:
+		G.units.erase(u)
+		u.queue_free()
+	print("PRISONERS %s %s" % ["PASS" if good else "FAIL", ok])
 	get_tree().quit()
 
 

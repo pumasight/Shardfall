@@ -9,6 +9,7 @@ const HOLD_RADIUS := 4.0      # a member further than this from the hold point (
 const THINK_EVERY := 1.0      # seconds of game time between squad decisions
 const NAMES := ["Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf", "Hotel"]
 const OfficerScript = preload("res://scripts/officer.gd")
+const Prisoners = preload("res://scripts/prisoners.gd")  # #90 surrender rules
 const WORK_HOLD_TIME := 60.0  # a held position with no loss for this long = one "held" point (Job change #36 part 3)
 # Officer names (Job change #36, part 1): original names, 8 x 8 = 64 unique "First Surname" pairs.
 const OFFICER_FIRST := ["Wren", "Hale", "Dreth", "Ostrander", "Mira", "Kell", "Tobin", "Sable"]
@@ -523,6 +524,9 @@ func _check_outnumbered(delta: float) -> void:
 		if u.team != team and u.alive:
 			foes += 1
 			foe_sum += Vector3(u.position.x, 0.0, u.position.z)
+	# Job change #90: with no way out left, a battered squad may surrender (checked before pulling back).
+	if foes > 0 and _check_surrender(foes, foe_sum / float(foes)):
+		return
 	# Job change #78 trait-weighted calls: a Careful or Anxious leader gives up ground at a smaller ratio,
 	# a Bold or Reckless one counter-attacks even when the foes are a little more numerous.
 	var ratio := OUTNUMBER_RATIO * (EARLY_PULLBACK_FACTOR if _pulls_back_early() else 1.0)
@@ -532,6 +536,34 @@ func _check_outnumbered(delta: float) -> void:
 		_pull_back(foe_sum / float(foes))
 	elif authority == 2 and foes > 0 and foes < members.size() + _counter_slack():
 		_counter_attack(foe_sum / float(foes), foes)
+
+
+## Job change #90 slice 1: an outnumbered, battered squad with no help near may surrender. The surrender is
+## accepted at once (no prompt). `roll` < 0 uses the game RNG; a test passes a fixed number.
+func _check_surrender(foes: int, foe_c: Vector3, roll := -1.0) -> bool:
+	var fit: Array = members.filter(func(u): return u.alive and Prisoners.kind_may_surrender(u.kind))
+	if fit.is_empty():
+		return false
+	var friends := 0
+	for u in G.units_near(_centre(), Prisoners.FRIENDS_RANGE):
+		if u.team == team and u.alive and u.squad != self:
+			friends += 1
+	if not Prisoners.can_surrender(fit.size(), foes, _hp_fraction(), friends):
+		return false
+	var r := roll if roll >= 0.0 else G.grng.randf()
+	if not Prisoners.surrenders(authority, r):
+		return false
+	for u in fit:
+		remove(u)
+		u.surrender()
+	last_decision = "surrendered: %d taken prisoner" % fit.size()
+	if G.hud != null:
+		var who := officer if officer != "" else "Squad " + name
+		var txt := "%s (Squad %s) surrendered: %d taken prisoner" % [who, name, fit.size()]
+		if team != G.PLAYER:
+			txt = "Enemy squad %s surrendered: %d taken prisoner" % [name, fit.size()]
+		G.hud.alert(txt, Color(1.0, 0.95, 0.8), foe_c)
+	return true
 
 
 ## Job change #78 slice 8: a Bold squad that is not outnumbered but has foes close by (and fewer of them than

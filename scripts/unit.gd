@@ -73,6 +73,7 @@ var hwatch_pi := 0
 var squad = null             # squad.gd object this unit belongs to (Job change #35), null if none
 var hold_ground := false     # G key: never retreat
 var phantom_stop := 0.0      # Job change #81 step 6: a night false alarm freezes the unit for a few seconds
+var surrendered := false     # Job change #90: gave up (dropped its weapon, stands still, not a fighting target)
 var garrison := false        # Change #57 step 3b: fixed hill guard; AI waves and squads never move it
 var retreating := false      # true while a retreat leg is active (a player order clears it)
 var last_order_t := -999.0   # game time of the last player order via G.issue (Job change #74 idle rules)
@@ -137,6 +138,8 @@ func _physics_process(delta: float) -> void:
 		return
 	delta *= G.sim_speed
 	if not alive or G.game_over:
+		return
+	if surrendered:   # Job change #90: prisoners stand still
 		return
 	if riding != null:   # aboard a ferry: the raft moves us
 		return
@@ -984,6 +987,14 @@ func _seg_dist(a: Vector3, b: Vector3, p: Vector3) -> Vector2:
 	var l2 := ab.length_squared()
 	var t := 0.0 if l2 < 0.0001 else clampf(ap.dot(ab) / l2, 0.0, 1.0)
 	return Vector2(ap.distance_to(ab * t), t)
+
+
+## Job change #90 slice 1: the unit gives up. It drops its weapon (armed-foe searches skip units with no
+## weapon), leaves its squad and stops. Slice 2 moves prisoners to a compound.
+func surrender() -> void:
+	surrendered = true
+	weapon = ""
+	cmd_stop()
 
 
 func _on_die() -> void:
