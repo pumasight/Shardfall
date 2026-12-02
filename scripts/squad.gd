@@ -8,6 +8,8 @@ const MAX_MEMBERS := 8
 const HOLD_RADIUS := 4.0      # a member further than this from the hold point (and idle) is pulled back
 const THINK_EVERY := 1.0      # seconds of game time between squad decisions
 const NAMES := ["Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf", "Hotel"]
+const OfficerScript = preload("res://scripts/officer.gd")
+const WORK_HOLD_TIME := 60.0  # a held position with no loss for this long = one "held" point (Job change #36 part 3)
 # Officer names (Job change #36, part 1): original names, 8 x 8 = 64 unique "First Surname" pairs.
 const OFFICER_FIRST := ["Wren", "Hale", "Dreth", "Ostrander", "Mira", "Kell", "Tobin", "Sable"]
 const OFFICER_SURNAME := ["Varga", "Ashby", "Corle", "Fenn", "Quill", "Brandt", "Idris", "Morrow"]
@@ -16,6 +18,8 @@ var team: int
 var name := ""
 var officer := ""            # the named squad leader, e.g. "Wren Varga" (Job change #36)
 var rec: Dictionary = {}     # the officer record: traits, confidence, trust, work (officer.gd)
+var _alive_prev := -1        # living member count at the last work-record check (-1 = unknown)
+var _held_t := 0.0           # seconds held with no loss since the last "held" point
 var members: Array = []
 var leader = null            # first living member for now; the highest rank once #34 exists
 var holding := false
@@ -73,12 +77,14 @@ func add(u) -> void:
 		return
 	members.append(u)
 	u.squad = self
+	_alive_prev = -1
 	_pick_leader()
 
 
 ## Called by G.issue for any direct order (player, AI or test) that is not from a squad.
 func remove(u) -> void:
 	members.erase(u)
+	_alive_prev = -1   # a unit leaving on an order is not a loss
 	if u.squad == self:
 		u.squad = null
 	if members.is_empty():
@@ -390,6 +396,7 @@ func _think_escort() -> void:
 func think(delta: float) -> void:
 	members = living()
 	_pick_leader()
+	_record_work(delta)
 	if locked:
 		return
 	_role_think(delta)
@@ -438,3 +445,21 @@ func give_back() -> void:
 	for m in list:
 		c += m.position
 	hold(c / float(list.size()))
+
+
+## Job change #36 part 3: the officer's work record is fed here, in one place.
+## A drop in living members = "lost". A held position with no loss for WORK_HOLD_TIME = one "held".
+func _record_work(delta: float) -> void:
+	if rec.is_empty():
+		return
+	OfficerScript.tick(rec, delta)
+	var n := members.size()
+	if _alive_prev >= 0 and n < _alive_prev:
+		rec["lost"] = int(rec["lost"]) + (_alive_prev - n)
+		_held_t = 0.0
+	_alive_prev = n
+	if holding and n > 0:
+		_held_t += delta
+		if _held_t >= WORK_HOLD_TIME:
+			_held_t = 0.0
+			rec["held"] = int(rec["held"]) + 1

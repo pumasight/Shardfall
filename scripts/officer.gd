@@ -134,6 +134,11 @@ static func leadership(o: Dictionary, rank_level: int = 0) -> float:
 	return clampf(v, 0.0, 100.0)
 
 
+## Good work = held ground or kills outweigh losses (the work record, fed by squad.gd).
+static func good_work(o: Dictionary) -> bool:
+	return int(o["held"]) + int(o["kills"]) > int(o["lost"])
+
+
 ## Word for a leadership value (the officer card and F3 use the same words).
 static func label(v: float) -> String:
 	if v < 30.0:

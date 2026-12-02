@@ -2762,7 +2762,36 @@ func _officer_test() -> void:
 	var named: bool = sq.officer.split(" ").size() == 2
 	print("OFFICER %s unique=%d sample=%s squad_officer=%s" % ["PASS" if unique and named else "FAIL", seen.size(), G.SquadScript.officer_name(0), sq.officer])
 	_officer_record_test()
+	_officer_panel_test()
 	get_tree().quit()
+
+
+## Job change #36 part 3: the squad panel shows the officer, its buttons use officer.gd, and the
+## work record is fed by squad events (a member dies = lost; holding 60 s without a loss = held).
+func _officer_panel_test() -> void:
+	G.join_squad(spawn_unit("trooper", G.PLAYER, Vector3(22.0, 0.0, 20.0)))
+	var u1 = G.squads[G.PLAYER][0].members[0]
+	var u2 = G.squads[G.PLAYER][0].members[1]
+	var sq = u1.squad
+	selected = [u1, u2]
+	hud.squad_panel.show_for(selected)
+	var shown: bool = hud.squad_panel.visible and hud.squad_panel._title.text.find(sq.officer) >= 0
+	sq._record_work(0.0)                     # baseline: two living
+	u2.alive = false
+	sq.members = sq.living()
+	sq._record_work(0.0)                     # one member died
+	var lost_ok: bool = int(sq.rec["lost"]) == 1
+	sq.holding = true
+	sq._record_work(60.0)
+	sq._record_work(60.0)                    # two held minutes with no further loss
+	var held_ok: bool = int(sq.rec["held"]) == 2
+	var t0: float = sq.rec["trust"]
+	hud.squad_panel._praise()                # 2 held > 1 lost: good work, so praise lifts trust
+	var praised: bool = float(sq.rec["trust"]) > t0
+	hud.squad_panel._praise()                # cooldown: the second praise is refused
+	var cooled: bool = hud.squad_panel._reply.text.find("Not now") >= 0
+	var ok := shown and lost_ok and held_ok and praised and cooled
+	print("OFFICER_PANEL %s shown=%s lost=%s held=%s praised=%s cooldown=%s" % ["PASS" if ok else "FAIL", shown, lost_ok, held_ok, praised, cooled])
 
 
 ## Job change #36 part 2: records, feedback rules, leadership value. Pure data, no game time needed.

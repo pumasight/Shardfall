@@ -10,6 +10,7 @@ const Daynight = preload("res://scripts/daynight.gd")
 const Weather = preload("res://scripts/weather.gd")
 const TruceBorderScript = preload("res://scripts/truce_border.gd")
 const BldPanelScript = preload("res://scripts/bldpanel.gd")
+const SquadPanelScript = preload("res://scripts/squadpanel.gd")
 const SIDEBAR_W := 250
 
 const HELP := """CONTROLS
@@ -53,6 +54,7 @@ var credits_lbl: Label
 var power_lbl: Label
 var sel_lbl: Label
 var bld_panel   # Job change #68: command panel for one selected player building
+var squad_panel   # Job change #36 part 3: officer panel for one selected squad
 var msgs: VBoxContainer
 # Job change #76: non-urgent alerts. Mode 0 = calm list, 1 = quiet (urgent only), 2 = old pop-up messages.
 const DIGEST_LIFE := 20.0   # seconds before an unpinned alert fades out
@@ -154,6 +156,10 @@ func _ready() -> void:
 	bld_panel.main = main
 	bld_panel.hud_ref = self
 	add_child(bld_panel)
+	squad_panel = SquadPanelScript.new()
+	squad_panel.main = main
+	squad_panel.hud_ref = self
+	add_child(squad_panel)
 
 	msgs = VBoxContainer.new()
 	msgs.position = Vector2(14, 10)
@@ -201,6 +207,7 @@ func _process(delta: float) -> void:
 	_update_objective(delta)
 	var one = main.selected[0] if main.selected.size() == 1 else null
 	bld_panel.show_for(one)
+	squad_panel.show_for(main.selected)
 	digest_tick(delta)
 	var m: int = G.money[0]
 	shown_money = move_toward(shown_money, m, maxf(300.0, absf(m - shown_money) * 4.0) * delta)

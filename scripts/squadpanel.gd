@@ -1,0 +1,136 @@
+# Shardfall - GPL-3.0-or-later
+## Job change #36 part 3: the officer panel. Shown when every selected unit is in the same player squad.
+## Praise / Encourage / Reprimand call officer.gd (the same rules for both teams), and the reply goes to the log.
+## Feature switch "squadpanel" (F4 list, default on).
+extends PanelContainer
+
+const OfficerScript = preload("res://scripts/officer.gd")
+
+var main          # main.gd: selected units
+var hud_ref       # hud.gd: message()
+var squad = null  # the squad shown right now (null = panel hidden)
+var _title: Label
+var _card: Label
+var _bar: ProgressBar
+var _lead: Label
+var _why: Label
+var _work: Label
+var _cool: Label
+var _reply: Label
+
+
+func _ready() -> void:
+	visible = false
+	mouse_filter = Control.MOUSE_FILTER_PASS
+	anchor_top = 1.0
+	anchor_bottom = 1.0
+	grow_vertical = Control.GROW_DIRECTION_BEGIN   # grows upward from the selection bar
+	offset_left = 10
+	offset_bottom = -56
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.07, 0.08, 0.1, 0.85)
+	sb.set_corner_radius_all(4)
+	sb.set_content_margin_all(8)
+	add_theme_stylebox_override("panel", sb)
+	var box := VBoxContainer.new()
+	add_child(box)
+	_title = _text(box)
+	_card = _text(box)
+	_bar = ProgressBar.new()
+	_bar.max_value = 100.0
+	_bar.show_percentage = false
+	_bar.custom_minimum_size = Vector2(280, 14)
+	box.add_child(_bar)
+	_lead = _text(box)
+	_why = _text(box)
+	_work = _text(box)
+	_cool = _text(box)
+	var row := HBoxContainer.new()
+	box.add_child(row)
+	_btn(row, "Praise", _praise)
+	_btn(row, "Encourage", _encourage)
+	_btn(row, "Reprimand", _reprimand)
+	_reply = _text(box)
+
+
+## Called every frame by hud.gd with the selected units. Shows the panel only for one whole squad.
+func show_for(sel: Array) -> void:
+	squad = _squad_of(sel)
+	if squad == null or main == null or hud_ref == null or not G.Features.on("squadpanel"):
+		squad = null
+		visible = false
+		return
+	visible = true
+	_refresh()
+
+
+## The one squad all selected units belong to (null if any unit is not a player squad member).
+func _squad_of(sel: Array):
+	var found = null
+	for u in sel:
+		if not is_instance_valid(u) or u.get("team") != G.PLAYER:
+			return null
+		var s = u.get("squad")
+		if s == null or (found != null and s != found):
+			return null
+		found = s
+	if found == null or found.rec.is_empty():
+		return null
+	return found
+
+
+func _refresh() -> void:
+	var o: Dictionary = squad.rec
+	var v := OfficerScript.leadership(o, 0)
+	_title.text = "%s squad - officer %s" % [squad.name, squad.officer]
+	_card.text = OfficerScript.card_line(o)
+	_bar.value = v
+	_lead.text = "Leadership: %s (%d)" % [OfficerScript.label(v), int(v)]
+	_why.text = "%s: %s. Confidence %d, trust %d." % [squad.officer, OfficerScript.label(v), int(o["confidence"]), int(o["trust"])]
+	_work.text = "Work record: held %d, lost %d, kills %d, %d in squad" % [int(o["held"]), int(o["lost"]), int(o["kills"]), squad.members.size()]
+	_cool.text = "Next feedback in %d s" % ceili(float(o["cool"])) if float(o["cool"]) > 0.0 else "Feedback ready"
+
+
+## Praise after good work (judged by the work record) or poor work.
+func _praise() -> void:
+	if squad == null:
+		return
+	_say(OfficerScript.praise(squad.rec, OfficerScript.good_work(squad.rec))["reply"])
+
+
+func _encourage() -> void:
+	if squad == null:
+		return
+	# The morale lift it returns is for #33 (morale); not applied yet.
+	_say(OfficerScript.encourage(squad.rec)["reply"])
+
+
+## Reprimand from the panel is private (not in front of the squad).
+func _reprimand() -> void:
+	if squad == null:
+		return
+	_say(OfficerScript.reprimand(squad.rec, not OfficerScript.good_work(squad.rec), false, G.time)["reply"])
+
+
+func _say(reply: String) -> void:
+	if squad == null:
+		return
+	_reply.text = "%s: \"%s\"" % [squad.officer, reply]
+	_refresh()
+	if hud_ref != null:
+		hud_ref.message(_reply.text)
+
+
+func _text(box: VBoxContainer) -> Label:
+	var l := Label.new()
+	l.add_theme_font_size_override("font_size", 14)
+	box.add_child(l)
+	return l
+
+
+func _btn(row: HBoxContainer, t: String, cb: Callable) -> void:
+	var bt := Button.new()
+	bt.text = t
+	bt.focus_mode = Control.FOCUS_NONE
+	bt.pressed.connect(cb)
+	row.add_child(bt)
