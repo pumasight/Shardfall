@@ -1209,6 +1209,31 @@ func pick(sp: Vector2):
 	return null
 
 
+## Job change wheelzoom: the wheel zooms the camera anywhere except over a panel that scrolls
+## (F1 help, recap, playtest list). Runs before the GUI, so a STOP control such as the minimap
+## or a side-panel button no longer swallows the wheel.
+func _input(ev) -> void:
+	if not (ev is InputEventMouseButton and ev.pressed):
+		return
+	if ev.button_index != MOUSE_BUTTON_WHEEL_UP and ev.button_index != MOUSE_BUTTON_WHEEL_DOWN:
+		return
+	if G.game_over or _scroll_panel_under(hud, ev.position):
+		return
+	cam.zoom(-1.0 if ev.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0)
+	get_viewport().set_input_as_handled()
+
+
+## True when a visible ScrollContainer under pos can take the wheel.
+func _scroll_panel_under(n: Node, pos: Vector2) -> bool:
+	for c in n.get_children():
+		if c is Control and c.is_visible_in_tree():
+			if c is ScrollContainer and c.get_global_rect().has_point(pos):
+				return true
+			if _scroll_panel_under(c, pos):
+				return true
+	return false
+
+
 func _unhandled_input(ev) -> void:
 	if ev is InputEventMouseButton or ev is InputEventKey:
 		_last_input_ms = Time.get_ticks_msec()
@@ -1224,12 +1249,8 @@ func _unhandled_input(ev) -> void:
 		if ev is InputEventKey and ev.pressed and ev.keycode == KEY_R:
 			get_tree().reload_current_scene()
 		return
-	if ev is InputEventMouseButton:
-		if ev.button_index == MOUSE_BUTTON_WHEEL_UP and ev.pressed:
-			cam.zoom(-1.0)
-		elif ev.button_index == MOUSE_BUTTON_WHEEL_DOWN and ev.pressed:
-			cam.zoom(1.0)
-		elif ev.button_index == MOUSE_BUTTON_LEFT:
+	if ev is InputEventMouseButton:   # the wheel zooms in _input (see there)
+		if ev.button_index == MOUSE_BUTTON_LEFT:
 			if ev.pressed:
 				if mode == "place":
 					_try_place()
@@ -2137,6 +2158,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "helpsync":   # F1 help sheet: every keymap row listed, no stale keys, no clipped lines
 		_helpsync_test()
 		return
+	if test_mode == "wheelzoom":   # mouse wheel zooms over the field and minimap, not over a scrolling panel
+		_wheelzoom_test()
+		return
 	if test_mode == "popup":
 		_popup_test()
 		return
@@ -2746,6 +2770,57 @@ func _helpsync_test() -> void:
 	if not long_lines.is_empty():
 		print("HELPSYNC long: %s" % str(long_lines))
 	_quit_now()
+
+
+## SHARDFALL_TEST=wheelzoom: the wheel goes through the real input pipeline (push_input, so GUI controls get
+## their turn first). It must zoom over the open field and over the minimap, and must NOT zoom while the
+## pointer is over an open scrolling panel (the F1 help sheet), because that panel scrolls instead.
+func _wheelzoom_test() -> void:
+	if not _scn.is_empty():
+		return
+	_scn = {"done": true}
+	var ok := {}
+	var vp := get_viewport()
+	await get_tree().process_frame   # let the layout settle, or the rects below are still zero
+	await get_tree().process_frame
+	var field := vp.get_visible_rect().size * Vector2(0.4, 0.45)
+	var mm: Rect2 = hud.minimap.get_global_rect()
+	ok["minimap_laid_out"] = mm.size.x > 0.0
+	ok["zoom_open_field"] = _wheel_moves_cam(field)
+	ok["zoom_over_minimap"] = _wheel_moves_cam(mm.get_center())
+	# Open F1 the way the game does (the panel and the sheet inside it), then put both back as they were.
+	var was_panel: bool = hud.help_panel.visible
+	var was_sheet: bool = hud.help_sheet.visible
+	var was_min: Vector2 = hud.help_sheet.custom_minimum_size
+	hud.help_panel.visible = true
+	hud.help_sheet.visible = true
+	hud.help_sheet.custom_minimum_size = Vector2(400.0, 300.0)   # the test window is tiny; give the sheet room
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var hs: Rect2 = hud.help_sheet.get_global_rect()
+	ok["help_sheet_laid_out"] = hs.size.x > 0.0 and hs.size.y > 0.0
+	ok["help_scroll_blocks_zoom"] = not _wheel_moves_cam(hs.get_center())
+	hud.help_sheet.custom_minimum_size = was_min
+	hud.help_panel.visible = was_panel
+	hud.help_sheet.visible = was_sheet
+	var all_ok := true
+	for k in ok:
+		all_ok = all_ok and ok[k]
+	print("WHEELZOOM %s %s" % ["PASS" if all_ok else "FAIL", str(ok)])
+	_quit_now()
+
+
+## Sends one wheel-up notch at pos through the viewport and says whether the camera distance changed.
+func _wheel_moves_cam(pos: Vector2) -> bool:
+	cam.dist = 60.0
+	var before: float = cam.dist
+	var ev := InputEventMouseButton.new()
+	ev.button_index = MOUSE_BUTTON_WHEEL_UP
+	ev.pressed = true
+	ev.position = pos
+	ev.global_position = pos
+	get_viewport().push_input(ev)
+	return not is_equal_approx(cam.dist, before)
 
 
 ## Job change #12: spawns a player tank, trooper and rocket next to the HQ and points the camera at them.
