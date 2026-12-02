@@ -184,6 +184,7 @@ const OfficerScript = preload("res://scripts/officer.gd")
 const Features = preload("res://scripts/features.gd")
 const Unknowns = preload("res://scripts/unknowns.gd")
 const Truce = preload("res://scripts/truce.gd")
+const Replay = preload("res://scripts/replay.gd")   # Job change #95: records player orders for replays
 const Daynight = preload("res://scripts/daynight.gd")
 const Weather = preload("res://scripts/weather.gd")
 const Phantom = preload("res://scripts/phantom.gd")
@@ -838,6 +839,7 @@ func notify_attacked(victim, attacker) -> void:
 ## pos = Vector3 (move/amove); target = node (attack/return/harvest); append = bool (waypoints).
 ## Units that are dead or belong to another team are skipped, so an order can only use its own team.
 func issue(team: int, cmd: Dictionary) -> void:
+	Replay.record_issue(team, cmd)   # Job change #95: player orders are saved for replays
 	var list: Array = []
 	for u in cmd.get("units", []):
 		if is_instance_valid(u) and u.alive and u.team == team:

@@ -1,0 +1,250 @@
+# Shardfall - GPL-3.0-or-later
+class_name ReplayRec
+extends RefCounted
+## Job change #95: replays. Records the player's unit orders (G.issue) with the sim frame they were given on,
+## plus sim speed changes, and a state hash every CHECK_EVERY frames. Playback re-issues the same orders on the
+## same seed; the first hash mismatch is reported as "replay diverged at tick N".
+## Only INPUT orders are recorded: squad, idle-watch, AI and sim-side orders carry from_squad / auto / sim and are
+## rebuilt by the simulation itself. Not yet on the command layer (so NOT replayed): queue_unit, building placement,
+## sell/repair. A replay of a long real game will diverge at the first such action until those are routed here.
+
+const SaveScript = preload("res://scripts/savegame.gd")
+const VERSION := 1
+const CHECK_EVERY := 600
+const DIR := "user://replays/"
+
+## "" = off, "live" = normal play (records orders, saves at game end), "record" = test recording,
+## "play" = test playback from file.
+static var mode := ""
+static var file_path := ""            # record: where to save; play: where to load from
+static var frame := 0                # sim frames completed (G.tick calls) since the start of this game
+static var cmds: Array = []           # orders in frame order: {"f", "type", "units", ...}
+static var speeds: Array = []         # sim speed changes: [frame, speed]
+static var start_speed := 1.0
+static var hashes := {}               # str(frame) -> state hash
+static var checked := 0              # play mode: hashes compared
+static var diverged_at := -1          # play mode: first frame whose hash differed
+static var seed_mismatch := false
+static var _speed_seen := 1.0
+static var _cmd_i := 0
+static var _speed_i := 0
+
+
+## Called once from main._ready after G.reset(). `file` is used by "play" (input) and "record" (output).
+static func begin(new_mode: String, file: String = "") -> void:
+	mode = new_mode
+	file_path = file
+	frame = 0
+	cmds = []
+	speeds = []
+	hashes = {}
+	checked = 0
+	diverged_at = -1
+	seed_mismatch = false
+	_cmd_i = 0
+	_speed_i = 0
+	start_speed = G.sim_speed
+	_speed_seen = G.sim_speed
+	if mode == "play":
+		_load(file)
+
+
+## Picks the mode from the environment: normal play records "live"; SHARDFALL_TEST=replay uses
+## SHARDFALL_REPLAY_MODE (record | play) and SHARDFALL_REPLAY_FILE (default user://replays/test-replay.json).
+static func begin_from_env() -> void:
+	var test := OS.get_environment("SHARDFALL_TEST")
+	var file := OS.get_environment("SHARDFALL_REPLAY_FILE")
+	if test == "replay":
+		begin(OS.get_environment("SHARDFALL_REPLAY_MODE"), file if file != "" else DIR + "test-replay.json")
+	elif test == "":
+		begin("live")
+	else:
+		begin("")
+
+
+## Records one order if it was typed by the player. Called first thing in G.issue.
+static func record_issue(team: int, cmd: Dictionary) -> void:
+	if mode == "" or mode == "play" or team != G.PLAYER:
+		return
+	if cmd.get("from_squad", false) or cmd.get("auto", false) or cmd.get("sim", false):
+		return
+	var rec := {"f": frame, "type": cmd.get("type", "")}
+	var idx: Array = []
+	for u in cmd.get("units", []):
+		if is_instance_valid(u):
+			var i := G.units.find(u)
+			if i >= 0:
+				idx.append(i)
+	rec["units"] = idx
+	if cmd.has("pos"):
+		rec["pos"] = _v_out(cmd.pos)
+	if cmd.has("points"):
+		var pts: Array = []
+		for p in cmd.points:
+			pts.append(_v_out(p))
+		rec["points"] = pts
+	if cmd.has("loop"):
+		rec["loop"] = cmd.loop
+	if cmd.has("append"):
+		rec["append"] = cmd.append
+	if cmd.has("target"):
+		rec["target"] = _target_out(cmd.target)
+	cmds.append(rec)
+
+
+## Called in the sim branch of main._physics_process, right before G.tick. Applies recorded speed changes.
+static func before_tick() -> void:
+	if mode == "record" and G.sim_speed != _speed_seen:
+		speeds.append([frame, G.sim_speed])
+		_speed_seen = G.sim_speed
+	if mode != "play":
+		return
+	while _speed_i < speeds.size() and int(speeds[_speed_i][0]) <= frame:
+		G.sim_speed = float(speeds[_speed_i][1])
+		_speed_i += 1
+
+
+## Called at the END of every physics frame, where player input lands (after the spatial-hash rebuild of the
+## next frame). Recording stores orders from that same point, so playback must apply them there too.
+static func after_frame() -> void:
+	if mode != "play":
+		return
+	while _cmd_i < cmds.size() and int(cmds[_cmd_i].f) <= frame:
+		_apply(cmds[_cmd_i])
+		_cmd_i += 1
+
+
+## Called right after G.tick. Advances the frame counter and checks the state hash every CHECK_EVERY frames.
+static func after_tick(main) -> void:
+	frame += 1
+	if mode != "record" and mode != "play":
+		return
+	if frame % CHECK_EVERY != 0:
+		return
+	var h := state_hash(main)
+	if mode == "record":
+		hashes[str(frame)] = h
+	elif hashes.has(str(frame)):
+		checked += 1
+		if h != int(hashes[str(frame)]) and diverged_at < 0:
+			diverged_at = frame
+			print("REPLAY diverged at tick %d" % frame)
+
+
+## One integer over everything a save file holds (units, buildings, economy, AI state, timers).
+static func state_hash(main) -> int:
+	return str(JSON.stringify(SaveScript.capture(main))).hash()
+
+
+## Writes the recording. Returns the path written ("" on failure).
+static func save_file(main, path: String) -> String:
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	var data := {
+		"version": VERSION,
+		"seed": OS.get_environment("SHARDFALL_SEED"),
+		"level_id": int(main.level.get("id", 0)),
+		"map": OS.get_environment("SHARDFALL_MAP"),
+		"frames": frame,
+		"start_speed": start_speed,
+		"speeds": speeds,
+		"cmds": cmds,
+		"hashes": hashes,
+	}
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f == null:
+		push_warning("Shardfall: could not write replay %s" % path)
+		return ""
+	f.store_string(JSON.stringify(data, "\t"))
+	return path
+
+
+## Normal play: a file name from the seed and the date, in user://replays/.
+static func live_path() -> String:
+	var seed_s := OS.get_environment("SHARDFALL_SEED")
+	if seed_s == "":
+		seed_s = "random"
+	var d := Time.get_datetime_dict_from_system()
+	var stamp := "%04d-%02d-%02d-%02d%02d%02d" % [d.year, d.month, d.day, d.hour, d.minute, d.second]
+	return DIR + "replay-%s-%s.json" % [seed_s, stamp]
+
+
+static func _load(path: String) -> void:
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		push_warning("Shardfall: no replay file %s" % path)
+		mode = "error"
+		return
+	var data = JSON.parse_string(f.get_as_text())
+	if typeof(data) != TYPE_DICTIONARY:
+		push_warning("Shardfall: bad replay file %s" % path)
+		mode = "error"
+		return
+	cmds = data.get("cmds", [])
+	speeds = data.get("speeds", [])
+	hashes = data.get("hashes", {})
+	start_speed = float(data.get("start_speed", 1.0))
+	G.sim_speed = start_speed
+	seed_mismatch = str(data.get("seed", "")) != OS.get_environment("SHARDFALL_SEED")
+
+
+static func _apply(rec: Dictionary) -> void:
+	var list: Array = []
+	for i in rec.get("units", []):
+		if int(i) < G.units.size() and is_instance_valid(G.units[int(i)]):
+			list.append(G.units[int(i)])
+	var cmd := {"type": rec.get("type", ""), "units": list}
+	if rec.has("pos"):
+		cmd["pos"] = _v_in(rec.pos)
+	if rec.has("points"):
+		var pts: Array = []
+		for p in rec.points:
+			pts.append(_v_in(p))
+		cmd["points"] = pts
+	if rec.has("loop"):
+		cmd["loop"] = rec.loop
+	if rec.has("append"):
+		cmd["append"] = rec.append
+	if rec.has("target"):
+		var t = _target_in(rec.target)
+		if t == null:
+			diverged_at = frame if diverged_at < 0 else diverged_at
+			return
+		cmd["target"] = t
+	G.issue(G.PLAYER, cmd)
+
+
+static func _v_out(v: Vector3) -> Array:
+	return [v.x, v.y, v.z]
+
+
+static func _v_in(a) -> Vector3:
+	return Vector3(float(a[0]), float(a[1]), float(a[2]))
+
+
+## Targets are units (by index in G.units), buildings (by index in G.buildings) or grouped nodes such as crystals
+## (by group name and position).
+static func _target_out(t) -> Dictionary:
+	if not is_instance_valid(t):
+		return {}
+	var ui := G.units.find(t)
+	if ui >= 0:
+		return {"u": ui}
+	var bi := G.buildings.find(t)
+	if bi >= 0:
+		return {"b": bi}
+	var groups: Array = t.get_groups()
+	return {"p": _v_out(t.position), "g": groups[0] if not groups.is_empty() else ""}
+
+
+static func _target_in(d: Dictionary):
+	if d.has("u"):
+		var ui := int(d.u)
+		return G.units[ui] if ui < G.units.size() else null
+	if d.has("b"):
+		var bi := int(d.b)
+		return G.buildings[bi] if bi < G.buildings.size() else null
+	var want := _v_in(d.get("p", [0, 0, 0]))
+	for n in G.get_tree().get_nodes_in_group(d.get("g", "")):
+		if n.position.distance_to(want) < 0.01:
+			return n
+	return null

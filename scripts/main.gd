@@ -4,6 +4,7 @@ extends Node3D
 const UnitScript = preload("res://scripts/unit.gd")
 const GroupTools = preload("res://scripts/group_tools.gd")
 const IdleWatch = preload("res://scripts/idle_watch.gd")   # Job change #74
+const ReplayRec = preload("res://scripts/replay.gd")      # Job change #95: replays
 const Playtest = preload("res://scripts/playtest.gd")       # Job change #79: playtest checklist table + export
 const BuildingScript = preload("res://scripts/building.gd")
 const CrystalScript = preload("res://scripts/crystal.gd")
@@ -83,6 +84,7 @@ func _ready() -> void:
 		var test_seed := OS.get_environment("SHARDFALL_SEED")
 		seed(int(test_seed) if test_seed != "" else 1)
 	G.reset()
+	ReplayRec.begin_from_env()   # Job change #95: replay recording or playback for this game
 	get_window().content_scale_factor = G.Features.ui_scale()   # #63 UI size setting
 	G.TEAM_COLORS = G.TEAM_COLORS_CB if G.Features.colourblind() else G.TEAM_COLORS_NORMAL   # #63 palette
 	# Sandbox option: a hill on the normal map, to look at high ground. The default map stays flat.
@@ -886,7 +888,7 @@ func spawn_unit(kind: String, team: int, at: Vector3, rally = null):
 	if kind == "harvester":
 		u.start_harvest(null)
 	elif rally != null:
-		G.issue(team, {"type": "move", "units": [u], "pos": rally + Vector3(randf_range(-2.5, 2.5), 0.0, randf_range(-2.5, 2.5))})
+		G.issue(team, {"type": "move", "units": [u], "sim": true, "pos": rally + Vector3(randf_range(-2.5, 2.5), 0.0, randf_range(-2.5, 2.5))})
 	# Join after the rally order: a direct order would take the unit out of its squad (Job change #35).
 	G.join_squad(u)
 	return u
@@ -920,7 +922,9 @@ func _physics_process(delta: float) -> void:
 		LevelsScript.pending_load = ""
 		_quickload(slot)
 	if not G.game_over and not G.paused:
+		ReplayRec.before_tick()
 		G.tick(delta * G.sim_speed)
+		ReplayRec.after_tick(self)
 		idle_watch.tick(delta * G.sim_speed, groups)
 		_level_hints()
 		_playtest_nag()
@@ -936,6 +940,7 @@ func _physics_process(delta: float) -> void:
 	selected = selected.filter(func(e): return is_instance_valid(e) and e.alive)
 	_update_chip()
 	_test_tick(delta)
+	ReplayRec.after_frame()   # Job change #95: replay orders land where player input does
 
 
 var info_on := false   # change #58: key I toggles the hover info box
@@ -1100,6 +1105,9 @@ func _level_cond(c: Dictionary) -> bool:
 
 func _end(win: bool) -> void:
 	G.game_over = true
+	# Job change #95: every normal game leaves a small replay file in user://replays/.
+	if ReplayRec.mode == "live" and test_mode == "":
+		ReplayRec.save_file(self, ReplayRec.live_path())
 	_cancel_mode()
 	# Game recap (#88 slice 1): record the end, write the file, print a RECAP line for tests.
 	var result := "won" if win else "lost"
@@ -1793,6 +1801,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "aivai":
 		if aivai.tick(delta):
 			get_tree().quit(0)
+		return
+	if test_mode == "replay":   # Job change #95
+		_replay_test()
 		return
 	var sec := int(test_t)
 	if sec % 30 == 0 and sec != test_last:
@@ -6302,3 +6313,56 @@ func _supplydrop_test() -> void:
 			good = false
 	print("SUPPLYDROP %s %s" % ["PASS" if good else "FAIL", ok])
 	get_tree().quit()
+
+
+## Job change #95 SHARDFALL_TEST=replay. SHARDFALL_REPLAY_MODE=record plays 120 s with a few scripted player
+## orders and saves the replay; mode=play replays that file with NO script and must match every hash checkpoint.
+## Run record, then play, with the same SHARDFALL_SEED and SHARDFALL_REPLAY_FILE.
+const REPLAY_TEST_FRAMES := 7200   # 120 s at 60 Hz
+var _replay_done := {}
+var _replay_finished := false
+
+
+func _replay_test() -> void:
+	var f: int = ReplayRec.frame
+	if ReplayRec.mode == "record" and f in [60, 900, 2400, 4200] and not _replay_done.has(f):
+		_replay_done[f] = true
+		_replay_orders(f)
+	if f >= REPLAY_TEST_FRAMES or G.game_over:
+		_replay_finish()
+
+
+func _replay_orders(f: int) -> void:
+	var mine: Array = G.units.filter(func(u): return is_instance_valid(u) and u.alive and u.team == G.PLAYER)
+	if mine.size() < 4:
+		return
+	var group: Array = mine.slice(0, 4)
+	if f == 60:
+		G.issue(G.PLAYER, {"type": "move", "units": group, "pos": group[0].position + Vector3(12.0, 0.0, 0.0)})
+	elif f == 900:
+		var tgt = G.nearest_building(G.ENEMY, "", Vector3(0, 0, G.MAP))
+		if tgt != null:
+			G.issue(G.PLAYER, {"type": "amove", "units": group, "pos": tgt.position})
+	elif f == 2400:
+		G.issue(G.PLAYER, {"type": "stop", "units": group})
+	elif f == 4200:
+		var foes: Array = G.units.filter(func(u): return is_instance_valid(u) and u.alive and u.team == G.ENEMY)
+		if not foes.is_empty():
+			G.issue(G.PLAYER, {"type": "attack", "units": group, "target": foes[0]})
+
+
+func _replay_finish() -> void:
+	if _replay_finished:
+		return
+	_replay_finished = true
+	var f: int = ReplayRec.frame
+	if ReplayRec.mode == "record":
+		var path: String = ReplayRec.save_file(self, ReplayRec.file_path)
+		print("REPLAY RECORDED frames=%d orders=%d checkpoints=%d file=%s" % [f, ReplayRec.cmds.size(), ReplayRec.hashes.size(), path])
+		get_tree().quit(0 if path != "" else 1)
+		return
+	var ok: bool = ReplayRec.mode == "play" and ReplayRec.diverged_at < 0 and f >= REPLAY_TEST_FRAMES \
+		and ReplayRec.checked >= 12 and not ReplayRec.seed_mismatch
+	print("REPLAY %s frames=%d checked=%d diverged_at=%d seed_match=%s game_over=%s" % ["PASS" if ok else "FAIL",
+		f, ReplayRec.checked, ReplayRec.diverged_at, str(not ReplayRec.seed_mismatch), str(G.game_over)])
+	get_tree().quit(0 if ok else 1)
