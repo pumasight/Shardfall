@@ -990,7 +990,7 @@ func _seg_dist(a: Vector3, b: Vector3, p: Vector3) -> Vector2:
 
 
 ## Job change #90 slice 1: the unit gives up. It drops its weapon (armed-foe searches skip units with no
-## weapon), leaves its squad and stops. Slice 2 moves prisoners to a compound.
+## weapon), leaves its squad and stops. Slice 2: G.take_prisoners() moves the ones that fit into holding.
 func surrender() -> void:
 	surrendered = true
 	weapon = ""

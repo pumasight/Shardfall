@@ -556,12 +556,13 @@ func _check_surrender(foes: int, foe_c: Vector3, roll := -1.0) -> bool:
 	for u in fit:
 		remove(u)
 		u.surrender()
-	last_decision = "surrendered: %d taken prisoner" % fit.size()
+	var held_n: int = G.take_prisoners(team, fit)
+	last_decision = "surrendered: %d taken prisoner, %d held" % [fit.size(), held_n]
 	if G.hud != null:
 		var who := officer if officer != "" else "Squad " + name
-		var txt := "%s (Squad %s) surrendered: %d taken prisoner" % [who, name, fit.size()]
+		var txt := "%s (Squad %s) surrendered: %d taken prisoner, %d held" % [who, name, fit.size(), held_n]
 		if team != G.PLAYER:
-			txt = "Enemy squad %s surrendered: %d taken prisoner" % [name, fit.size()]
+			txt = "Enemy squad %s surrendered: %d taken prisoner, %d held" % [name, fit.size(), held_n]
 		G.hud.alert(txt, Color(1.0, 0.95, 0.8), foe_c)
 	return true
 

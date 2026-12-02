@@ -4567,7 +4567,7 @@ func _saveload_test() -> void:
 	SG.apply(loaded, self)
 	var d2: Dictionary = SG.capture(self)
 	var names := ["events", "surprise", "recap", "fatigue", "illness", "weather", "supply_drop",
-		"squads", "staff", "away", "idle_watch", "grng"]
+		"squads", "staff", "away", "idle_watch", "grng", "prisoners"]
 	var all := true
 	var line := ""
 	for n in names:
@@ -6900,6 +6900,9 @@ func _surprise_test() -> void:
 func _prisoners_test() -> void:
 	var P = preload("res://scripts/prisoners.gd")
 	var ok := {}
+	P.reset()
+	ok["room_limits"] = P.room(3, 2) == 1 and P.room(3, 5) == 0
+	ok["hq_holds_three"] = P.HOLD_CAPACITY.get("hq", 0) == 3
 	ok["rule_outnumbered"] = P.can_surrender(3, 6, 0.2, 0) and not P.can_surrender(3, 5, 0.2, 0)
 	ok["rule_hurt"] = not P.can_surrender(3, 8, 0.6, 0)
 	ok["rule_help_near"] = not P.can_surrender(3, 8, 0.2, 2)
@@ -6921,7 +6924,17 @@ func _prisoners_test() -> void:
 	ok["squad_gives_up"] = sq._check_surrender(8, Vector3(8.0, 0.0, 6.0), 0.0)
 	ok["units_surrendered"] = mine.all(func(u): return u.surrendered and u.weapon == "" and u.squad == null)
 	ok["squad_empty"] = sq.members.is_empty()
-	ok["still_alive"] = mine.all(func(u): return u.alive)
+	# Held prisoners leave the map (alive = false, not a death). The rest, if the Command Center is full, stay alive.
+	var held_n := mini(G.prisoner_capacity(G.PLAYER), 3)
+	var on_map: Array = mine.filter(func(u): return G.units.has(u))
+	ok["held_matches_capacity"] = P.held[G.PLAYER] == held_n and on_map.size() == 3 - held_n
+	ok["still_alive"] = on_map.all(func(u): return u.alive)
+	ok["held_not_dead"] = mine.filter(func(u): return not G.units.has(u)).all(func(u): return not u.alive and not u.visible)
+	# Upkeep: 3 held prisoners for 10 s cost 3 credits (1 per prisoner per 10 s), fractions are kept.
+	P.held = [3, 0]
+	P.upkeep_owed = [0.0, 0.0]
+	ok["upkeep_rate"] = P.upkeep_tick(G.PLAYER, 10.0) == 3 and P.upkeep_tick(G.PLAYER, 5.0) == 1
+	P.reset()
 	ok["armed_foes_ignore"] = foes[0]._nearest_armed_foe(30.0) == null
 	var bold: Array = []
 	for i in 3:

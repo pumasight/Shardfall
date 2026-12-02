@@ -196,6 +196,7 @@ const Phantom = preload("res://scripts/phantom.gd")
 const Breakthrough = preload("res://scripts/breakthrough.gd")
 const Events = preload("res://scripts/events.gd")
 const Illness = preload("res://scripts/illness.gd")  # #86 slice 1
+const Prisoners = preload("res://scripts/prisoners.gd")  # #90 surrender and holding
 const Recap = preload("res://scripts/recap.gd")
 const Fatigue = preload("res://scripts/fatigue.gd")
 const Info = preload("res://scripts/info.gd")
@@ -259,6 +260,7 @@ func reset() -> void:
 	Breakthrough.reset()
 	Events.reset()
 	Illness.reset()
+	Prisoners.reset()
 	Weather.reset()
 	Recap.reset()   # game recap timeline (#88)
 	Phantom.reset()
@@ -771,6 +773,29 @@ func _repeat_tick(team: int) -> void:
 				hud.message("%s repeat paused: no credits" % UNITS[rk]["name"], Color(1.0, 0.8, 0.4))
 
 
+## Job change #90 slice 2: how many prisoners this team's buildings can hold (sum over finished buildings).
+func prisoner_capacity(team: int) -> int:
+	var cap := 0
+	for b in buildings:
+		if b.team == team and b.alive and Prisoners.HOLD_CAPACITY.has(b.kind):
+			cap += int(Prisoners.HOLD_CAPACITY[b.kind])
+	return cap
+
+
+## Job change #90 slice 2: accepted prisoners leave the map and are held, up to the free capacity.
+## Returns how many were held. Units that do not fit stay on the map as unarmed idle units (slice 1).
+func take_prisoners(team: int, group: Array) -> int:
+	var n := mini(Prisoners.room(prisoner_capacity(team), Prisoners.held[team]), group.size())
+	for i in n:
+		var u = group[i]
+		units.erase(u)
+		u.alive = false   # not a death: no loss stats, no recap line
+		u.visible = false
+		u.process_mode = Node.PROCESS_MODE_DISABLED
+		Prisoners.held[team] += 1
+	return n
+
+
 func tick(delta: float) -> void:
 	time += delta
 	for c in get_tree().get_nodes_in_group("crystals"):
@@ -789,6 +814,8 @@ func tick(delta: float) -> void:
 	Breakthrough.tick(delta)
 	Events.tick(delta)
 	Illness.tick(delta)
+	for team in 2:   # #90 slice 2: held prisoners cost upkeep
+		money[team] = maxi(0, money[team] - Prisoners.upkeep_tick(team, delta))
 	if not road_jobs.is_empty():
 		RoadBuild.tick(delta)
 	for team in 2:

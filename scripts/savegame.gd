@@ -242,6 +242,7 @@ const SurpriseScript = preload("res://scripts/surprise.gd")
 const RecapScript = preload("res://scripts/recap.gd")
 const FatigueScript = preload("res://scripts/fatigue.gd")
 const IllnessScript = preload("res://scripts/illness.gd")
+const PrisonersScript = preload("res://scripts/prisoners.gd")  # #90 slice 2
 const WeatherScript = preload("res://scripts/weather.gd")
 const SupplyScript = preload("res://scripts/supply_drop.gd")
 
@@ -292,6 +293,7 @@ static func _systems_out(main) -> Dictionary:
 			"last": [_t_out(IllnessScript._last[0]), _t_out(IllnessScript._last[1])], "acc": IllnessScript._acc,
 			"spread_left": IllnessScript._spread_left.duplicate(), "spread_count": IllnessScript.spread_count.duplicate(),
 			"rng": str(IllnessScript.rng.state)},
+		"prisoners": {"held": PrisonersScript.held.duplicate(), "owed": PrisonersScript.upkeep_owed.duplicate()},
 		"weather": {"state": WeatherScript.state, "next_state": WeatherScript.next_state,
 			"change_at": _t_out(WeatherScript.change_at), "lead": WeatherScript.lead,
 			"forecast_done": WeatherScript.forecast_done, "forecasts": WeatherScript.forecasts,
@@ -574,6 +576,10 @@ static func _systems_in(s: Dictionary, main) -> void:
 	IllnessScript.history = il["history"].duplicate()
 	IllnessScript._last = [_t_in(float(il["last"][0])), _t_in(float(il["last"][1]))]
 	IllnessScript._acc = float(il["acc"])
+	var pr: Dictionary = s.get("prisoners", {})   # old saves have no holding state
+	if not pr.is_empty():
+		PrisonersScript.held = [int(pr["held"][0]), int(pr["held"][1])]
+		PrisonersScript.upkeep_owed = [float(pr["owed"][0]), float(pr["owed"][1])]
 	IllnessScript._spread_left = _ints(il["spread_left"])
 	IllnessScript.spread_count = _ints(il["spread_count"])
 	IllnessScript.rng.state = int(il["rng"])
