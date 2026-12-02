@@ -16,6 +16,7 @@ const SAMPLE_EVERY := 10.0
 const KINDS_HEADER := "t\tmoney_a\tmoney_b\tarmy_a\tarmy_b\tharv_a\tharv_b\tbld_a\tbld_b\tlost_a\tlost_b\tkinds_a\tkinds_b"
 
 const Features = preload("res://scripts/features.gd")
+const Illness = preload("res://scripts/illness.gd")  # #86 lab counts (outbreaks and spread per side)
 
 var main
 var t_next := 0.0
@@ -133,10 +134,11 @@ func _finish() -> void:
 	tl.store_string(KINDS_HEADER + "\n" + "\n".join(rows) + "\n")
 	tl.close()
 	var sm := FileAccess.open("%s/%s_summary.tsv" % [out_dir, name_], FileAccess.WRITE)
-	sm.store_string("name\twinner\tgame_s\tfirst_loss_s\tlost_a\tlost_b\tbld_a\tbld_b\tgeneral_a\tgeneral_b\n")
-	sm.store_string("%s\t%s\t%d\t%d\t%d\t%d\t%d\t%d\t%s\t%s\n" % [name_, winner, int(G.time),
+	sm.store_string("name\twinner\tgame_s\tfirst_loss_s\tlost_a\tlost_b\tbld_a\tbld_b\tgeneral_a\tgeneral_b\tillness_a\tillness_b\tspread_a\tspread_b\n")
+	sm.store_string("%s\t%s\t%d\t%d\t%d\t%d\t%d\t%d\t%s\t%s\t%d\t%d\t%d\t%d\n" % [name_, winner, int(G.time),
 			int(first_loss_t), G.lost[0], G.lost[1], b0, b1,
-			_env("AI_A_TYPE", "none"), _env("AI_B_TYPE", "none")])
+			_env("AI_A_TYPE", "none"), _env("AI_B_TYPE", "none"),
+			Illness.count[0], Illness.count[1], Illness.spread_count[0], Illness.spread_count[1]])
 	sm.close()
 	# Job change #88 slice 5: the same recap markdown as a normal game, next to the CSVs (feature switch "recap").
 	if Features.on("recap"):

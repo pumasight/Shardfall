@@ -46,8 +46,24 @@ static func reset(seed: int = -1) -> void:
 	spread_count = [0, 0]
 
 
+## Lab only (SHARDFALL_AIVAI_ILLNESS=1): turns the roll on at normal strength in AI-vs-AI runs,
+## where events are off by default. =0 forces it off even if events are on.
+static func _lab_env() -> String:
+	return OS.get_environment("SHARDFALL_AIVAI_ILLNESS")
+
+
+## Intensity used by the roll: the #85 events intensity, or 1.0 when the lab flag asks for it.
+static func _mult() -> float:
+	var k := G.Events.intensity()
+	if k <= 0.0 and _lab_env() == "1":
+		k = 1.0
+	return k
+
+
 static func on() -> bool:
-	return G.Events.intensity() > 0.0 and G.Features.on("illness")
+	if _lab_env() == "0":
+		return false
+	return _mult() > 0.0 and G.Features.on("illness")
 
 
 ## Called every game physics step; does its work once per game second.
@@ -65,7 +81,7 @@ static func tick(delta: float) -> void:
 		var roll := rng.randf()
 		if G.time - _last[side] < GAP_MIN:
 			continue
-		if roll < ROLL_PER_SEC * G.Events.intensity():
+		if roll < ROLL_PER_SEC * _mult():
 			outbreak(side)
 
 
