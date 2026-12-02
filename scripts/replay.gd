@@ -6,7 +6,9 @@ extends RefCounted
 ## same seed; the first hash mismatch is reported as "replay diverged at tick N".
 ## Only INPUT orders are recorded: squad, idle-watch, AI and sim-side orders carry from_squad / auto / sim and are
 ## rebuilt by the simulation itself. Player production ("train") and building placement ("place") are recorded too,
-## from the player's input paths only (main.player_train, main._place_now). Not yet recorded: sell and repair.
+## from the player's input paths only (main.player_train, main._place_now). The game has no player sell and no player
+## repair command: repair is automatic (building.gd _repair, unit.gd _auto_repair) and squad repair requests come from
+## the sim (squad.gd request_repair), so there is nothing to record for them.
 
 const SaveScript = preload("res://scripts/savegame.gd")
 const VERSION := 1
