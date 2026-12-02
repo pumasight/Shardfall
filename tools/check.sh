@@ -25,7 +25,7 @@ general patrol squadretreat breakthrough hills leaders saveload truce autopilot 
 popup unknowns airscout lure newsdelay reactive uiscale bridge levelselect pause roles save ferry mud
 recap fatigue fallcover info ranged phantom keymap sensor colourblind playtest orderfeedback supplydrop
 roadbuild squadattack waypoints71 bldpanel alerts hierarchy squadcover repeat levels sniper sound
-scoreboard weather away presets quit sidepanel modefeedback helpsync trucerules waypoints events officer ied staff canopy saveloadcont"
+scoreboard weather away presets quit sidepanel modefeedback helpsync trucerules waypoints events officer ied staff canopy saveloadcont replay"
 
 # Left out on purpose ("name:reason"), printed at the end.
 SKIPPED="aivai:lab batch, run by tools/aivai.sh
@@ -53,6 +53,19 @@ env_for() {
 run_one() {
 	mode="$1"
 	log="$RES/$mode.log"
+	if [ "$mode" = replay ]; then
+		# Record, then play back the same file: every state hash must match (seed 7 is required, see replay.gd).
+		rf="$RES/replay-check.json"
+		a=$(SHARDFALL_TEST=replay SHARDFALL_REPLAY_MODE=record SHARDFALL_REPLAY_FILE="$rf" SHARDFALL_SEED=7 timeout $((TIMEOUT * 4)) "$GODOT" --headless --path . 2>&1)
+		b=$(SHARDFALL_TEST=replay SHARDFALL_REPLAY_MODE=play SHARDFALL_REPLAY_FILE="$rf" SHARDFALL_SEED=7 timeout $((TIMEOUT * 4)) "$GODOT" --headless --path . 2>&1)
+		printf '%s\n%s\n' "$a" "$b" > "$log"
+		if echo "$b" | grep -q "REPLAY PASS" && ! echo "$a$b" | grep -q "SCRIPT ERROR"; then
+			echo "PASS $mode" > "$RES/$mode.txt"
+		else
+			echo "FAIL $mode $(echo "$b" | grep "REPLAY" | tail -n 1)" > "$RES/$mode.txt"
+		fi
+		return
+	fi
 	if [ "$mode" = saveloadcont ]; then
 		# Save + load mid-run must end with the same state hash as an uninterrupted run (same seed, #96).
 		a=$(SHARDFALL_TEST=saveloadcont ROUNDTRIP=0 SHARDFALL_SEED=7 timeout "$TIMEOUT" "$GODOT" --headless --path . 2>&1)
