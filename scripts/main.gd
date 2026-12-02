@@ -102,6 +102,19 @@ func _ready() -> void:
 	if OS.get_environment("SHARDFALL_TEST") != "":
 		var test_seed := OS.get_environment("SHARDFALL_SEED")
 		G.seed_game(int(test_seed) if test_seed != "" else 1)
+	# Session 251 (#95b): a live game or a replay test with no seed draws one now and stores it in the
+	# environment, so every module RNG (and the replay file) uses the same seed. Replays get the file's seed.
+	var live_seed := OS.get_environment("SHARDFALL_SEED")
+	if live_seed == "":
+		live_seed = ReplayRec.preset_seed()
+	var test_mode_now := OS.get_environment("SHARDFALL_TEST")
+	if live_seed == "" and (test_mode_now == "" or test_mode_now == "replay"):
+		randomize()
+		live_seed = str(randi() % 1000000000)
+	if live_seed != "" and OS.get_environment("SHARDFALL_SEED") == "":
+		OS.set_environment("SHARDFALL_SEED", live_seed)
+		G.seed_game(int(live_seed))
+		seed(int(live_seed))
 	G.reset()
 	ReplayRec.begin_from_env()   # Job change #95: replay recording or playback for this game
 	get_window().content_scale_factor = G.Features.ui_scale()   # #63 UI size setting

@@ -51,6 +51,20 @@ static func begin(new_mode: String, file: String = "") -> void:
 		_load(file)
 
 
+## Session 251: called from main._ready BEFORE G.reset(), so every module RNG seeds from the same value.
+## Play mode returns the seed stored in the replay file (so a replay without SHARDFALL_SEED still matches).
+## Anything else returns "" and main picks a seed for live games (stored again in the file on save).
+static func preset_seed() -> String:
+	if OS.get_environment("SHARDFALL_TEST") != "replay" or OS.get_environment("SHARDFALL_REPLAY_MODE") != "play":
+		return ""
+	var file := OS.get_environment("SHARDFALL_REPLAY_FILE")
+	var f := FileAccess.open(file if file != "" else DIR + "test-replay.json", FileAccess.READ)
+	if f == null:
+		return ""
+	var data = JSON.parse_string(f.get_as_text())
+	return str(data.get("seed", "")) if typeof(data) == TYPE_DICTIONARY else ""
+
+
 ## Picks the mode from the environment: normal play records "live"; SHARDFALL_TEST=replay uses
 ## SHARDFALL_REPLAY_MODE (record | play) and SHARDFALL_REPLAY_FILE (default user://replays/test-replay.json).
 static func begin_from_env() -> void:
