@@ -274,7 +274,11 @@ func _centroid(sq) -> Vector3:
 ## Job change #78 Y/N: a squad outnumbered on the player's team asks for its reserves. Y sends them, N refuses,
 ## and if nobody answers within ASK_WAIT seconds the doctrine decides (see doctrine_sends).
 func ask_reinforce(sq, pos: Vector3, foes: int) -> void:
-	pending = {"sq": sq, "kind": "reinforce", "pos": pos, "foes": foes,
+	# Away mode (#75): nobody is there to press Y/N, so doctrine answers at once.
+	if away != null and away.on:
+		sq.send_reinforcements(pos, foes, doctrine_sends(), " (away: doctrine decided)")
+		return
+	pending ={"sq": sq, "kind": "reinforce", "pos": pos, "foes": foes,
 		"expires": G.time + EXPIRE_AFTER, "doctrine_at": G.time + ASK_WAIT}
 	if G.hud != null:
 		G.hud.alert("Operations: %s is outnumbered %d to %d. Send reserves? Y = yes, N = no (doctrine decides in %d s)"

@@ -2892,8 +2892,21 @@ func _leaders_test() -> void:
 	yn_staff.pending["doctrine_at"] = G.time - 1.0
 	yn_staff.think(0.0)
 	var yn_timeout: bool = yn_staff.pending.is_empty() and reserve[0].order != "idle" and sq.last_decision.find("doctrine") >= 0
+	# Away mode (#75): the reserves question is answered at once by doctrine, with nothing pending.
+	var away_was_on: bool = yn_staff.away.on
+	var away_risk: String = yn_staff.risk
+	sq._support_quiet.erase("reinforcements")
+	yn_staff.pending = {}
+	reserve[0].order = "idle"
+	yn_staff.away.on = true
+	yn_staff.risk = "normal"
+	sq.request_support("reinforcements", 4)
+	var away_answered: bool = yn_staff.pending.is_empty() and reserve[0].order != "idle" and sq.last_decision.find("away") >= 0
+	yn_staff.away.on = away_was_on
+	yn_staff.risk = away_risk
+	yn_timeout = yn_timeout and away_answered
 	var yn_ok: bool = yn_asked and yn_rejected and yn_timeout
-	print("YN_PROMPT %s asked=%s rejected=%s doctrine_timeout=%s decision=%s" % ["PASS" if yn_ok else "FAIL", yn_asked, yn_rejected, yn_timeout, sq.last_decision])
+	print("YN_PROMPT %s asked=%s rejected=%s doctrine_timeout=%s away_at_once=%s decision=%s" % ["PASS" if yn_ok else "FAIL", yn_asked, yn_rejected, yn_timeout, away_answered, sq.last_decision])
 	var ok: bool = sent_ok and cooled and sq._support_quiet.has("reinforcements") and cautious_ok and fell_back and wrap_ok and decided and goto_ok and countered and traits_ok and medic_ok and repair_ok and artillery_ok and yn_ok
 	print("LEADERS %s sent_ok=%s cooldown_refused=%s reserve_orders=%s,%s cautious_withdraws=%s cautious_cooldown=%.0f balanced_cooldown=%.0f authority_wrap=%s decision=%s goto=%s countered=%s" % ["PASS" if ok else "FAIL", sent_ok, cooled, reserve[0].order, reserve[1].order, cautious_ok, caut_quiet, bal_quiet, wrap_ok, sq.last_decision, goto_ok, countered])
 	get_tree().quit()
