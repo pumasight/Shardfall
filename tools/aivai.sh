@@ -12,7 +12,9 @@ PROJECT="$(cd "$(dirname "$0")/.." && pwd)"
 mkdir -p "$OUT"
 
 run_one() {
-	SHARDFALL_TEST=aivai SEED="$1" AI_A="$AI_A" AI_B="$AI_B" AIVAI_OUT="$OUT" \
+	# SHARDFALL_SEED too: the event modules (weather, truce, illness, phantom, surprise...) read that
+	# variable, not SEED. Without it they used randomize() and lab runs were not reproducible.
+	SHARDFALL_TEST=aivai SEED="$1" SHARDFALL_SEED="$1" AI_A="$AI_A" AI_B="$AI_B" AIVAI_OUT="$OUT" \
 		MAX_TIME="${MAX_TIME:-900}" timeout "${GAME_TIMEOUT:-1500}" godot --headless --path "$PROJECT" --fixed-fps 60 \
 		> "$OUT/seed_$1.log" 2>&1
 }
