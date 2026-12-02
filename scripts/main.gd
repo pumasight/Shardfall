@@ -973,6 +973,7 @@ func _physics_process(delta: float) -> void:
 			_check_end()
 	selected = selected.filter(func(e): return is_instance_valid(e) and e.alive)
 	_update_chip()
+	_update_replay_bar()
 	_test_tick(delta)
 	ReplayRec.after_frame(self)   # Job change #95: replay orders land where player input does
 
@@ -2261,6 +2262,7 @@ var _wp := {}
 var _ps := {}
 var _sur := {}
 var pause_label: Label = null
+var replay_bar: HBoxContainer = null   # Session 253 (#95c): pause and speed buttons while watching a replay
 var pause_menu = null   # Job change #97: Esc menu, built on first use (scripts/pause_menu.gd)
 
 
@@ -2483,6 +2485,11 @@ func _replaymenu_test() -> void:
 		"newest_found": ReplayRec.newest_file() == path2,
 		"level_read": ReplayRec.file_level(path2) == 0,
 	}
+	# Session 253: watch buttons (bar built with pause + 4 speeds; a speed button sets the speed).
+	_update_replay_bar()
+	ok["watch_bar"] = replay_bar != null and replay_bar.get_child_count() == 5
+	ReplayRec.set_watch_speed(2.0)
+	ok["watch_speed"] = G.sim_speed == 2.0 and ReplayRec.user_speed
 	var all_ok := true
 	for k in ok:
 		all_ok = all_ok and ok[k]
@@ -2542,6 +2549,30 @@ func _quickload(slot: String) -> bool:
 		G.hud.message("Loaded (%s)." % slot, Color(0.6, 1.0, 0.7))
 		return true
 	return false
+
+
+## Session 253 (#95c): replay watch bar (top right, only while a replay plays). Built on first use.
+func _update_replay_bar() -> void:
+	if ReplayRec.mode != "play" or G.hud == null:
+		if replay_bar != null:
+			replay_bar.visible = false
+		return
+	if replay_bar == null:
+		replay_bar = HBoxContainer.new()
+		replay_bar.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 10)
+		G.hud.add_child(replay_bar)
+		var pb := Button.new()
+		pb.text = "Pause"
+		pb.tooltip_text = "Pause or resume the replay (Space)"
+		pb.pressed.connect(_toggle_pause)
+		replay_bar.add_child(pb)
+		for item in [[0.25, "0.25x"], [1.0, "1x"], [2.0, "2x"], [4.0, "4x"]]:
+			var b := Button.new()
+			b.text = item[1]
+			b.tooltip_text = "Replay speed %s" % item[1]
+			b.pressed.connect(Callable(ReplayRec, "set_watch_speed").bind(item[0]))
+			replay_bar.add_child(b)
+	replay_bar.visible = true
 
 
 func _toggle_pause() -> void:

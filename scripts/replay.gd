@@ -32,6 +32,9 @@ static var pending_file := ""
 # The SHARDFALL_SEED the process started with. Games started later from the menu do not inherit a seed.
 static var launch_seed := OS.get_environment("SHARDFALL_SEED")
 static var _speed_seen := 1.0
+## Session 253 (#95c): set by the replay watch buttons. Recorded speed changes are then ignored and the hash
+## check stops, because a different speed gives different sim deltas (the recording no longer matches).
+static var user_speed := false
 static var _cmd_i := 0
 static var _speed_i := 0
 
@@ -39,6 +42,7 @@ static var _speed_i := 0
 ## Called once from main._ready after G.reset(). `file` is used by "play" (input) and "record" (output).
 static func begin(new_mode: String, file: String = "") -> void:
 	mode = new_mode
+	user_speed = false
 	file_path = file
 	frame = 0
 	cmds = []
@@ -160,12 +164,18 @@ static func record_place(kind: String, c0: Vector2i) -> void:
 	cmds.append({"f": frame, "type": "place", "kind": kind, "c0": [c0.x, c0.y]})
 
 
+## Session 253: a watch button (0.25x, 1x, 2x, 4x) during playback. Speed then comes from the buttons only.
+static func set_watch_speed(s: float) -> void:
+	user_speed = true
+	G.sim_speed = s
+
+
 ## Called in the sim branch of main._physics_process, right before G.tick. Applies recorded speed changes.
 static func before_tick() -> void:
 	if mode == "record" and G.sim_speed != _speed_seen:
 		speeds.append([frame, G.sim_speed])
 		_speed_seen = G.sim_speed
-	if mode != "play":
+	if mode != "play" or user_speed:
 		return
 	while _speed_i < speeds.size() and int(speeds[_speed_i][0]) <= frame:
 		G.sim_speed = float(speeds[_speed_i][1])
@@ -186,6 +196,8 @@ static func after_frame(main) -> void:
 static func after_tick(main) -> void:
 	frame += 1
 	if mode != "record" and mode != "play":
+		return
+	if user_speed:
 		return
 	if frame % CHECK_EVERY != 0:
 		return
