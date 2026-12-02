@@ -59,6 +59,13 @@ const SUPPORT_COOLDOWN := 45.0  # seconds before the same request kind is raised
 const SUPPORT_RANGE := 30.0     # idle reserve units this close to the squad answer a request
 const SUPPORT_MAX := 3          # most units the staff sends per request
 var _support_quiet := {}        # request kind -> game time before which it is not raised again
+# Job change #78 slice 2: how much the leader may do on his own (one table, tunable).
+# Cautious: hold only. Balanced (default): also pulls back when outnumbered. Bold: same as Balanced for now
+# (counter-attacks come later). Never attacks the enemy base or spends credits.
+const AUTHORITY_NAMES := ["Cautious", "Balanced", "Bold"]
+const AUTHORITY_DEFAULT := 1
+const PULLBACK_DIST := 10.0     # metres the squad falls back, directly away from the foes
+var authority := AUTHORITY_DEFAULT
 var _support_t := 0.0
 var role := "none"
 var role_state := ""            # "", "gather", "assault", "retreat", "fight", "set" (debug / tests)
@@ -435,11 +442,33 @@ func _check_outnumbered(delta: float) -> void:
 		return
 	_support_t = 0.0
 	var foes := 0
+	var foe_sum := Vector3.ZERO
 	for u in G.units_near(_centre(), OUTNUMBER_RANGE):
 		if u.team != team and u.alive:
 			foes += 1
+			foe_sum += Vector3(u.position.x, 0.0, u.position.z)
 	if foes >= OUTNUMBER_MIN and float(foes) >= OUTNUMBER_RATIO * members.size():
 		request_support("reinforcements", foes)
+		if authority >= 1:
+			_pull_back(foe_sum / float(foes))
+
+
+## Job change #78 slice 2: fall back PULLBACK_DIST metres straight away from the foes' centre and make
+## that the new hold point, so the squad does not walk straight back into the fight. Once per cooldown.
+func _pull_back(foe_c: Vector3) -> void:
+	if G.time < float(_support_quiet.get("pullback", -INF)):
+		return
+	_support_quiet["pullback"] = G.time + SUPPORT_COOLDOWN
+	var c := _centre()
+	var dir := Vector3(c.x - foe_c.x, 0.0, c.z - foe_c.z)
+	if dir.length() < 0.01:
+		dir = Vector3(1.0, 0.0, 0.0)
+	var dest := Vector3(c.x, 0.0, c.z) + dir.normalized() * PULLBACK_DIST
+	_go_hold(dest)
+	if team == G.PLAYER and G.hud != null:
+		var who := officer if officer != "" else "Squad " + name
+		G.hud.alert("%s (Squad %s): outnumbered, falling back %d m to a new line" % [who, name, int(PULLBACK_DIST)],
+			Color(1.0, 0.8, 0.4), c)
 
 
 ## Job change #78: the squad asks for help and the staff answers cheaply: idle reserve units (no squad,
