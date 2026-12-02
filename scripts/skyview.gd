@@ -38,8 +38,10 @@ static func update(env: Environment, sun: DirectionalLight3D) -> void:
 			grey = 0.3
 			fog_mult = 2.0
 		Weather.HEAVY_FOG:
-			grey = 0.8
-			fog_mult = 7.0
+			# Job change #101: was grey 0.8 / fog_mult 7 (density 0.0105, whole screen flat grey).
+			# Lighter now, so units and buildings stay readable at game zoom.
+			grey = 0.5
+			fog_mult = 2.5
 		Weather.STORM:
 			grey = 0.5
 			fog_mult = 3.0

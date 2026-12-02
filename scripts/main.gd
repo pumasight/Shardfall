@@ -5263,9 +5263,19 @@ func _weather_test() -> void:
 	G.time = 0.0
 	W.state = W.CLEAR
 	W.reset(-1)
+	# Job change #101: heavy fog must stay readable (fog density cap, not a whole-screen wash).
+	var fog_env := Environment.new()
+	fog_env.sky = Sky.new()
+	fog_env.sky.sky_material = ProceduralSkyMaterial.new()
+	W.state = W.HEAVY_FOG
+	SkyView.update(fog_env, null)
+	var fog_density: float = fog_env.fog_density
+	var fog_readable: bool = fog_density > 0.0 and fog_density <= 0.006
+	W.state = W.CLEAR
 	var ok: bool = absf(rain_t - 0.85) < 0.01 and absf(fog_t - 0.4) < 0.01 and absf(fog_a - 0.2) < 0.01 \
 		and absf(fog_s - 1.0) < 0.001 and fog_same and rain_bomb and clear_bomb and off_ok \
-		and same_seed and changes >= 3 and fired >= 3 and lead_ok
+		and same_seed and changes >= 3 and fired >= 3 and lead_ok and fog_readable
+	print("FOG_READABLE density=%.4f ok=%s" % [fog_density, fog_readable])
 	print("WEATHER %s rain_ground=%.2f fog_ground=%.2f fog_air=%.2f fog_sensor=%.2f enemy_same=%s bombers_rain=%s bombers_clear=%s feature_off_exact=%s same_seed=%s changes=%d forecasts=%d lead_ok=%s" % [
 		"PASS" if ok else "FAIL", rain_t, fog_t, fog_a, fog_s, fog_same, rain_bomb, clear_bomb, off_ok, same_seed, changes, fired, lead_ok])
 	get_tree().quit()
