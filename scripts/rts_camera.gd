@@ -15,6 +15,9 @@ const EDGE_MIN := 0.3
 ## does not drag the view along.
 const EDGE_DWELL := 0.15
 var edge_dwell := 0.0
+## Job change #98 step 2: main.gd sets this to a function that returns true while a panel is open or a
+## drag is in progress. The edge pan stays off then, so a panel near the border never moves the map.
+var blocked := Callable()
 
 
 func _ready() -> void:
@@ -53,7 +56,12 @@ func _edge_factor(d: float) -> float:
 	return EDGE_MIN + (1.0 - EDGE_MIN) * t
 
 
-## Adds the dwell delay: the edge pan only goes through once the cursor has sat in the band for EDGE_DWELL.
+## True when main.gd says edge scrolling must wait (open panel, drag in progress). False if no check is set.
+func edge_blocked() -> bool:
+	return blocked.is_valid() and bool(blocked.call())
+
+
+## Adds the dwell delay:the edge pan only goes through once the cursor has sat in the band for EDGE_DWELL.
 func edge_step(ep: Vector2, delta: float) -> Vector2:
 	if ep == Vector2.ZERO:
 		edge_dwell = 0.0
@@ -77,10 +85,12 @@ func _process(delta: float) -> void:
 	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
 		mv.x += 1.0
 	var vp := get_viewport()
-	if DisplayServer.window_is_focused():
+	if DisplayServer.window_is_focused() and not edge_blocked():
 		var mp := vp.get_mouse_position()
 		var vs := vp.get_visible_rect().size
 		mv += edge_step(edge_pan(mp, vs), delta)
+	else:
+		edge_dwell = 0.0
 	var v := _vectors()
 	position += (v[1] * mv.x + v[0] * mv.y) * dist * 1.1 * delta
 	if Input.is_key_pressed(KEY_Q):

@@ -146,6 +146,7 @@ func _ready() -> void:
 	cam = CamScript.new()
 	add_child(cam)
 	G.cam = cam
+	cam.blocked = _edge_blocked
 	_make_map()
 	_make_bases()
 	add_child(VignetteScript.new())
@@ -2829,11 +2830,41 @@ func _wheel_moves_cam(pos: Vector2) -> bool:
 ## Job change #98 (edge scrolling, step 1): pure checks of the camera's edge pan. The cursor in each corner
 ## pans toward that corner; the centre and points outside the window do not pan; the speed rises toward the
 ## border; the dwell delay holds the pan back for a moment and resets when the cursor leaves the band.
+## Job change #98 step 2: edge scrolling waits while a panel is open, the pause menu is up, a drag is in
+## progress or the game is over. Checked every frame by the camera (see rts_camera.gd edge_blocked).
+func _edge_blocked() -> bool:
+	if G.game_over or mouse_down:
+		return true
+	if pause_menu != null and pause_menu.is_open():
+		return true
+	if hud == null:
+		return false
+	if hud.controls_open:
+		return true
+	for p in [hud.help_panel, hud.playtest_panel, hud.level_panel, hud.end_panel]:
+		if is_instance_valid(p) and p.visible:
+			return true
+	return false
+
+
 func _edgescroll_test() -> void:
 	if not _scn.is_empty():
 		return
 	_scn = {"done": true}
 	var ok := {}
+	# Step 2: blocked while a panel or drag is up, free again after it closes.
+	var help_was: bool = hud.help_panel.visible
+	var drag_was: bool = mouse_down
+	hud.help_panel.visible = false
+	mouse_down = false
+	ok["free_when_idle"] = not _edge_blocked() and not cam.edge_blocked()
+	hud.help_panel.visible = true
+	ok["blocked_by_help"] = _edge_blocked() and cam.edge_blocked()
+	hud.help_panel.visible = false
+	mouse_down = true
+	ok["blocked_by_drag"] = _edge_blocked()
+	mouse_down = drag_was
+	hud.help_panel.visible = help_was
 	var vs := Vector2(800.0, 600.0)
 	var tl: Vector2 = cam.edge_pan(Vector2(2.0, 2.0), vs)
 	var br: Vector2 = cam.edge_pan(Vector2(798.0, 598.0), vs)
