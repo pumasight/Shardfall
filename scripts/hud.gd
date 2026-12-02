@@ -644,6 +644,35 @@ func _build_level_panel() -> void:
 		G.TEAM_COLORS = G.TEAM_COLORS_CB if v else G.TEAM_COLORS_NORMAL
 		cbb.text = "Colourblind palette: %s" % ("on" if v else "off"))
 	box.add_child(cbb)
+	var CamScript = preload("res://scripts/rts_camera.gd")
+	# Job change #98 step 5b: edge scroll options (switch, band width, speed). Saved in camera.cfg.
+	var esb := _button()
+	esb.text = "Edge scroll: %s" % ("on" if CamScript.edge_scroll_on else "off")
+	esb.tooltip_text = "Move the map when the mouse touches the window edge. Band and speed are below."
+	esb.pressed.connect(func():
+		CamScript.edge_scroll_on = not CamScript.edge_scroll_on
+		CamScript.save_settings()
+		esb.text = "Edge scroll: %s" % ("on" if CamScript.edge_scroll_on else "off"))
+	box.add_child(esb)
+	var ebb := _button()
+	ebb.text = "Edge band: %d px" % roundi(CamScript.edge_band)
+	ebb.tooltip_text = "How deep the edge zone is. Narrow (12 px) needs a precise mouse; wide (48 px) is easier to hit."
+	ebb.pressed.connect(func():
+		var bands := [12.0, 24.0, 48.0]
+		CamScript.edge_band = bands[(bands.find(CamScript.edge_band) + 1) % bands.size()]
+		CamScript.save_settings()
+		ebb.text = "Edge band: %d px" % roundi(CamScript.edge_band))
+	box.add_child(ebb)
+	var esp := _button()
+	var speed_names := {0.5: "slow", 1.0: "normal", 1.6: "fast"}
+	esp.text = "Edge speed: %s" % speed_names.get(CamScript.edge_speed, "normal")
+	esp.tooltip_text = "How fast the map moves at the edge: slow, normal or fast."
+	esp.pressed.connect(func():
+		var speeds := [0.5, 1.0, 1.6]
+		CamScript.edge_speed = speeds[(speeds.find(CamScript.edge_speed) + 1) % speeds.size()]
+		CamScript.save_settings()
+		esp.text = "Edge speed: %s" % speed_names.get(CamScript.edge_speed, "normal"))
+	box.add_child(esp)
 	var SG = preload("res://scripts/savegame.gd")
 	for slot in ["quick", "auto"]:   # Load buttons (Job change #59 step 4): only for slots that exist
 		if SG.exists(slot):

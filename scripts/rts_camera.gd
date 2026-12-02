@@ -9,7 +9,10 @@ var shake := 0.0
 var mid_drag := false
 ## Edge scrolling (#98): the cursor this many px from a window edge pans the map. Speed ramps from
 ## EDGE_MIN at the inner edge of the band to full speed at the border, so a slow nudge is possible.
-const EDGE_BAND := 24.0
+const EDGE_BAND := 24.0   # default band; the Options choice is edge_band below
+## Job change #98 step 5b: band width (px) and speed multiplier, chosen in the level panel and saved in camera.cfg.
+static var edge_band := 24.0
+static var edge_speed := 1.0
 const EDGE_MIN := 0.3
 ## The cursor must sit in the band this long before the map moves, so crossing the screen to a panel
 ## does not drag the view along.
@@ -55,9 +58,9 @@ func edge_pan(mp: Vector2, vs: Vector2) -> Vector2:
 
 ## Speed factor for a cursor d px from one border: 0 outside the band, EDGE_MIN at the inner edge, 1 at the border.
 func _edge_factor(d: float) -> float:
-	if d >= EDGE_BAND:
+	if d >= edge_band:
 		return 0.0
-	var t := 1.0 - d / EDGE_BAND
+	var t := 1.0 - d / edge_band
 	return EDGE_MIN + (1.0 - EDGE_MIN) * t
 
 
@@ -75,11 +78,15 @@ static func load_settings() -> void:
 	var cf := ConfigFile.new()
 	if cf.load(SETTINGS_PATH) == OK:
 		edge_scroll_on = bool(cf.get_value("camera", "edge_scroll", true))
+		edge_band = float(cf.get_value("camera", "edge_band", 24.0))
+		edge_speed = float(cf.get_value("camera", "edge_speed", 1.0))
 
 
 static func save_settings() -> void:
 	var cf := ConfigFile.new()
 	cf.set_value("camera", "edge_scroll", edge_scroll_on)
+	cf.set_value("camera", "edge_band", edge_band)
+	cf.set_value("camera", "edge_speed", edge_speed)
 	cf.save(SETTINGS_PATH)
 
 
@@ -89,7 +96,7 @@ func edge_step(ep: Vector2, delta: float) -> Vector2:
 		edge_dwell = 0.0
 		return Vector2.ZERO
 	edge_dwell += delta
-	return ep if edge_dwell >= EDGE_DWELL else Vector2.ZERO
+	return ep * edge_speed if edge_dwell >= EDGE_DWELL else Vector2.ZERO
 
 
 func _vectors() -> Array:

@@ -72,6 +72,9 @@ const ITEMS := [
 	{"id": "features", "title": "Feature switches (F4)", "commit": "#53",
 		"how": "Press F4. Set 'Suicide bomber' to Force off. Restart the game (R).",
 		"expect": "The bomber button is gone. Hovering a row shows the last verdict."},
+	{"id": "edgescroll98", "title": "Edge scroll: the map scrolls when the mouse touches the edge", "commit": "#98",
+		"how": "Press M, then use 'Edge scroll', 'Edge band' and 'Edge speed' (cycle each). Move the mouse to the top edge of the window and hold it there, then to the right edge.",
+		"expect": "The map moves north when the cursor touches the top edge, east at the right edge, in a window and in fullscreen. Off = no movement. Band 48 px reacts from farther away. Speed changes how fast it moves."},
 ]
 
 var dir := "user://"            # where playtest.json is kept

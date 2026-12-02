@@ -2872,11 +2872,11 @@ func _edgescroll_test() -> void:
 	ok["corner_bottom_right"] = br.x > 0.0 and br.y < 0.0
 	ok["centre_still"] = cam.edge_pan(vs * 0.5, vs) == Vector2.ZERO
 	ok["outside_window"] = cam.edge_pan(Vector2(-5.0, 300.0), vs) == Vector2.ZERO
-	var inner: float = absf(cam.edge_pan(Vector2(cam.EDGE_BAND - 1.0, 300.0), vs).x)
+	var inner: float = absf(cam.edge_pan(Vector2(cam.edge_band - 1.0, 300.0), vs).x)
 	var border: float = absf(cam.edge_pan(Vector2(0.5, 300.0), vs).x)
 	ok["ramp_inner_slow"] = inner > 0.0 and inner < 0.5
 	ok["ramp_border_full"] = border > inner and border <= 1.0
-	ok["band_edge_zero"] = cam.edge_pan(Vector2(cam.EDGE_BAND, 300.0), vs).x == 0.0
+	ok["band_edge_zero"] = cam.edge_pan(Vector2(cam.edge_band, 300.0), vs).x == 0.0
 	# Step 5a: the feature switch turns edge pan off even when nothing blocks it, and comes back on.
 	var sw_was: bool = cam.edge_scroll_on
 	cam.edge_scroll_on = false
