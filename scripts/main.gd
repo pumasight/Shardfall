@@ -1263,7 +1263,8 @@ func _unhandled_input(ev) -> void:
 
 
 func _key(ev) -> void:
-	var k: int = ev.keycode
+	# Job change #97 part 2b: a rebound key acts as its action's default key (0 = no action).
+	var k: int = preload("res://scripts/keymap.gd").translate(ev.keycode)
 	# Job change #97: while the pause menu is open only Esc (close) works; other keys wait.
 	if pause_menu != null and pause_menu.is_open():
 		if k == KEY_ESCAPE:
@@ -3904,7 +3905,18 @@ func _keymap_test() -> void:
 	var conf: Array = KM.conflicts()
 	var txt: String = KM.text()
 	var ok: bool = conf.is_empty() and txt.contains("CONTROLS") and txt.contains("Esc") and txt.contains("ORDERS")
-	print("KEYMAP %s rows=%d conflicts=%s" % ["PASS" if ok else "FAIL", KM.ROWS.size(), conf])
+	# Rebinding: Stop (x) moves to Q; Q acts as x, the old x does nothing, a clash is refused, reload keeps it.
+	KM.path = "user://keybinds_test.cfg"
+	KM.reset_bindings()
+	var rb_ok: bool = KM.set_binding("x", KEY_Q) == "" and KM.translate(KEY_Q) == KEY_X and KM.translate(KEY_X) == 0
+	rb_ok = rb_ok and KM.translate(KEY_Y) == KEY_Y and KM.set_binding("g", KEY_Y) != "" and KM.set_binding("esc", KEY_F3) != ""
+	KM.overrides.clear()
+	KM.load_overrides()
+	rb_ok = rb_ok and KM.translate(KEY_Q) == KEY_X and KM.bound_key("x") == KEY_Q and KM.conflicts().is_empty()
+	KM.reset_bindings()
+	rb_ok = rb_ok and KM.translate(KEY_X) == KEY_X and KM.translate(KEY_Q) == KEY_Q
+	ok = ok and rb_ok
+	print("KEYMAP %s rows=%d conflicts=%s rebind=%s" % ["PASS" if ok else "FAIL", KM.ROWS.size(), conf, rb_ok])
 	get_tree().quit()
 
 

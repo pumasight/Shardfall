@@ -1,8 +1,15 @@
 # Shardfall - GPL-3.0-or-later
 ## Job change #97 part 2 (slice a): one table of the hotkeys, grouped by task.
-## The Controls screen (pause menu) is generated from it. main.gd `_key` still checks the literal keys for now;
-## the rebinding slice will route `_key` through this table. Rows with key 0 are text-only (mouse or number-row combos).
+## The Controls screen (pause menu) is generated from it. main.gd `_key` passes keys through translate(), so
+## rebinds (saved in user://keybinds.cfg) work with the literal key checks. Rows with key 0 are text-only.
 
+
+# Job change #97 part 2b: player rebinds. action id -> keycode. Empty = the defaults in ROWS.
+# main.gd `_key` passes every key through translate(), so the literal `k == KEY_X` checks keep working:
+# a rebound key is turned into the action's default key before those checks run.
+static var overrides: Dictionary = {}
+static var path := "user://keybinds.cfg"   # tests point this at a scratch file
+static var _loaded := false
 
 # [action id, keycode (0 = text only), label, group]
 const ROWS := [
@@ -60,12 +67,20 @@ static func key_name(keycode: int) -> String:
 	return "" if keycode == 0 else OS.get_keycode_string(keycode)
 
 
+## The key an action uses now: the player's rebind, or the default (0 for text-only rows).
+static func bound_key(action: String) -> int:
+	var row := _row(action)
+	if row.is_empty() or row[1] == 0:
+		return 0
+	return overrides.get(action, row[1])
+
+
 ## Two rows with the same key are a conflict (text-only rows never conflict).
 static func conflicts() -> Array:
 	var seen := {}
 	var out := []
 	for r in ROWS:
-		var k: int = r[1]
+		var k: int = bound_key(r[0])
 		if k == 0:
 			continue
 		if seen.has(k):
@@ -84,6 +99,74 @@ static func text() -> String:
 			group = r[3]
 			lines.append("")
 			lines.append(group.to_upper())
-		var key := key_name(r[1]) if r[1] != 0 else "-"
+		var key := key_name(bound_key(r[0])) if r[1] != 0 else "-"
 		lines.append("  %-14s %s" % [key, r[2]])
 	return "\n".join(lines)
+
+
+## Loads the player's rebinds from `path` once (missing file = defaults).
+static func load_overrides() -> void:
+	_loaded = true
+	overrides.clear()
+	var cf := ConfigFile.new()
+	if cf.load(path) != OK:
+		return
+	for action in cf.get_section_keys("keys"):
+		overrides[action] = int(cf.get_value("keys", action, 0))
+
+
+static func save_overrides() -> void:
+	var cf := ConfigFile.new()
+	for action in overrides:
+		cf.set_value("keys", action, overrides[action])
+	cf.save(path)
+
+
+## Rebinds `action` to `key`. Returns "" on success or a message for the player.
+## Esc and F1 stay fixed (they open menus). Text-only rows cannot be rebound.
+static func set_binding(action: String, key: int) -> String:
+	_loaded = true
+	var row := _row(action)
+	if row.is_empty() or row[1] == 0:
+		return "%s cannot be rebound" % action
+	if action == "esc" or action == "f1":
+		return "Esc and F1 cannot be rebound"
+	for r in ROWS:
+		if r[0] != action and r[1] != 0 and bound_key(r[0]) == key:
+			return "%s is already used by %s" % [key_name(key), r[2]]
+	if key == row[1]:
+		overrides.erase(action)
+	else:
+		overrides[action] = key
+	save_overrides()
+	return ""
+
+
+## Back to the defaults (also clears the saved file).
+static func reset_bindings() -> void:
+	_loaded = true
+	overrides.clear()
+	save_overrides()
+
+
+## The pressed key as the rest of the game sees it: a rebound key becomes its action's
+## default key; the default key of a rebound action is swallowed (0); other keys pass through.
+static func translate(pressed: int) -> int:
+	if not _loaded:
+		load_overrides()
+	if overrides.is_empty():
+		return pressed
+	for r in ROWS:
+		if r[1] != 0 and bound_key(r[0]) == pressed:
+			return r[1]
+	for r in ROWS:
+		if r[1] == pressed and overrides.has(r[0]):
+			return 0
+	return pressed
+
+
+static func _row(action: String) -> Array:
+	for r in ROWS:
+		if r[0] == action:
+			return r
+	return []
