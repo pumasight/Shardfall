@@ -1179,6 +1179,11 @@ func _unhandled_input(ev) -> void:
 	if ev is InputEventKey and ev.pressed and preload("res://scripts/keymap.gd").translate(ev.keycode) == KEY_F11:   # Job change #88 slice 3: recap panel
 		G.Recap.toggle_panel(hud)
 		return
+	# Job change #97 part 3: hold the overview key (default "/") to show the keys list. Not while the
+	# Controls panel is open, so the key can still be rebound there.
+	if ev is InputEventKey and not ev.echo and not hud.controls_open and preload("res://scripts/keymap.gd").translate(ev.keycode) == KEY_SLASH:
+		hud.show_overview(ev.pressed)
+		return
 	if G.game_over:
 		if ev is InputEventKey and ev.pressed and ev.keycode == KEY_R:
 			get_tree().reload_current_scene()
@@ -3942,7 +3947,12 @@ func _keymap_test() -> void:
 	ui_ok = ui_ok and KM.bound_key("x") == KEY_X and KM.overrides.is_empty()
 	KM.reset_bindings()
 	ok = ok and ui_ok
-	print("KEYMAP %s rows=%d conflicts=%s rebind=%s cursor=%s" % ["PASS" if ok else "FAIL", KM.ROWS.size(), conf, rb_ok, ui_ok])
+	# Part 3: the overview lists the groups and the bound overview key, and no text-only row ("-" key).
+	var ov: String = KM.overview_text()
+	var ov_ok: bool = ov.begins_with("KEYS") and ov.contains("ORDERS") and ov.contains("PANELS AND MENU") and ov.contains("hold to show")
+	ov_ok = ov_ok and not ov.contains("  -  ") and not ov.contains("\n-")
+	ok = ok and ov_ok
+	print("KEYMAP %s rows=%d conflicts=%s rebind=%s cursor=%s overview=%s" % ["PASS" if ok else "FAIL", KM.ROWS.size(), conf, rb_ok, ui_ok, ov_ok])
 	get_tree().quit()
 
 

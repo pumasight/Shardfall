@@ -29,6 +29,7 @@ const ROWS := [
 	["f12", KEY_F12, "alerts: calm list / quiet / old pop-ups", "Panels and menu"],
 	["m", KEY_M, "level panel (switches, levels)", "Panels and menu"],
 	["i", KEY_I, "info box on hover (toggle)", "Panels and menu"],
+	["overview", KEY_SLASH, "hold to show this keys overview (release hides)", "Panels and menu"],
 	["space", KEY_SPACE, "pause / resume", "Time"],
 	["t", KEY_T, "slow motion (0.25x) on / off", "Time"],
 	["f", KEY_F, "attack-move: click a point, fight anything on the way", "Orders"],
@@ -117,6 +118,26 @@ static func text() -> String:
 	var c := conflicts()
 	if not c.is_empty():
 		lines.append("Warning: " + "; ".join(c))
+	return "\n".join(lines)
+
+
+## Job change #97 part 3: the hold-to-show overview. Same rows as text(), but only the bound keys and
+## no cursor, so it fits a small box. Groups with no bound key are left out.
+static func overview_text() -> String:
+	var lines := ["KEYS  (release the key to hide)"]
+	var groups := []
+	var by_group := {}
+	for r in ROWS:
+		if r[1] == 0:
+			continue
+		if not by_group.has(r[3]):
+			by_group[r[3]] = []
+			groups.append(r[3])
+		by_group[r[3]].append("%-12s %s" % [key_name(bound_key(r[0])), r[2]])
+	for g in groups:
+		lines.append("")
+		lines.append(String(g).to_upper())
+		lines.append_array(by_group[g])
 	return "\n".join(lines)
 
 

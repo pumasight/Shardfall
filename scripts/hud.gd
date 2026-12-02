@@ -66,6 +66,8 @@ var digest_box: VBoxContainer
 var digest_items: Array = []   # each: {btn, t, pinned, at, text, n}
 var minimap
 var help_panel: PanelContainer
+var overview_panel: PanelContainer   # Job change #97 part 3: hold-to-show keys list
+var overview_lbl: Label
 var info_panel: PanelContainer   # change #58: hover info box (key I)
 var info_lbl: Label
 var features_panel: PanelContainer
@@ -186,6 +188,15 @@ func _ready() -> void:
 	help_lbl.add_theme_font_override("font", _mono())
 	help_panel.add_child(help_lbl)
 	add_child(help_panel)
+	overview_panel = PanelContainer.new()
+	overview_panel.position = Vector2(14, 150)
+	overview_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overview_panel.visible = false
+	overview_panel.add_theme_stylebox_override("panel", _style(Color(0.05, 0.06, 0.08, 0.85)))
+	overview_lbl = _label("", 13, Color(0.9, 0.92, 0.95))
+	overview_lbl.add_theme_font_override("font", _mono())
+	overview_panel.add_child(overview_lbl)
+	add_child(overview_panel)
 
 	chip = _label("STRATEGIC", 16, Color(0.8, 0.9, 1.0))
 	chip.position = Vector2(14, 120)
@@ -775,6 +786,13 @@ func show_controls() -> void:
 	help_panel.visible = true
 	help_t = 0.0
 	controls_open = true
+
+
+## Job change #97 part 3: called on press (true) and release (false) of the overview key.
+func show_overview(on: bool) -> void:
+	if on:
+		overview_lbl.text = preload("res://scripts/keymap.gd").overview_text()
+	overview_panel.visible = on
 
 
 func close_controls() -> void:
