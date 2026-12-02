@@ -2669,6 +2669,9 @@ func _modefeedback_test() -> void:
 	ok["good_click"] = _guard_click(t2) and mode == "" and hud.mode_feedback.text.begins_with("Guarding")
 	_refresh_mode_banner()
 	ok["banner_cleared"] = not hud.mode_banner.visible and mode_reason == ""
+	var OV := preload("res://scripts/overlay.gd")   # guard feedback: shield on the target, group names it
+	ok["shield_on_target"] = OV.guard_targets(G.units).has(t2)
+	ok["group_names_guard"] = OV.guard_target_of([tank]) == t2
 	var all_ok := true
 	for k in ok:
 		all_ok = all_ok and ok[k]

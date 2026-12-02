@@ -14,6 +14,7 @@ func _draw() -> void:
 		return
 	var cam: Camera3D = main.cam.cam
 	_draw_groups(cam)
+	_draw_guard_shields(cam)
 	for e in G.units + G.buildings:
 		if not is_instance_valid(e) or not e.alive or not e.visible:
 			continue
@@ -113,6 +114,42 @@ func _draw() -> void:
 
 ## Control groups (Job change #72): a numbered flag over each grouped unit (C toggles), and a bar listing
 ## each group with its unit count and task text. Switch "groups_ui" turns both off; the groups still work.
+## Job change (guard feedback): the distinct friendly things that units in `list` are guarding right now.
+static func guard_targets(list: Array) -> Array:
+	var out: Array = []
+	for u in list:
+		if not is_instance_valid(u) or not u.alive:
+			continue
+		var t = u.guard_of
+		if t != null and is_instance_valid(t) and t.alive and not out.has(t):
+			out.append(t)
+	return out
+
+
+## Job change (guard feedback): the one thing a group is guarding, or null (a group guarding two things shows none).
+static func guard_target_of(list: Array):
+	var ts := guard_targets(list)
+	return ts[0] if ts.size() == 1 else null
+
+
+## Job change (guard feedback): a small shield over every unit or building that has a guard on it.
+func _draw_guard_shields(cam: Camera3D) -> void:
+	if not G.Features.on("guard"):
+		return
+	var targets: Array = guard_targets(G.units)
+	for t in targets:
+		if not t.visible:
+			continue
+		var wp: Vector3 = t.position + Vector3(0.0, t.height + 1.6, 0.0)
+		if cam.is_position_behind(wp):
+			continue
+		var c := cam.unproject_position(wp) + Vector2(0.0, -14.0)
+		var shield := PackedVector2Array([
+			c + Vector2(-6, -7), c + Vector2(6, -7), c + Vector2(6, 0), c + Vector2(0, 8), c + Vector2(-6, 0)])
+		draw_colored_polygon(shield, Color(0.6, 0.9, 1.0, 0.9))
+		draw_polyline(shield + PackedVector2Array([shield[0]]), Color(0.05, 0.1, 0.2), 1.5)
+
+
 func _draw_groups(cam: Camera3D) -> void:
 	if not main.group_flags or not G.Features.on("groups_ui"):
 		return
@@ -135,5 +172,8 @@ func _draw_groups(cam: Camera3D) -> void:
 			draw_rect(Rect2(sp.x - 9.0, sp.y - 9.0, 18.0, 16.0), Color(0, 0, 0, 0.6))
 			draw_string(font, Vector2(sp.x - 7.0, sp.y + 4.0), str(n), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, col)
 		var line := "[%d] %d unit%s: %s" % [n, alive.size(), "" if alive.size() == 1 else "s", GroupTools.label(alive)]
+		var gt = guard_target_of(alive)
+		if gt != null:   # Job change (guard feedback): say what the group guards
+			line += " - guarding %s" % main._entity_name(gt)
 		draw_string(font, Vector2(14.0, size.y - 60.0 - 22.0 * bar), line, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, col)
 		bar += 1
