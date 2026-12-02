@@ -19,4 +19,21 @@ step() { # step <test mode> <marker printed at the start of the result line>
 
 step saveload SAVELOAD   # #96: every saved system survives save + load
 step save SAVE           # #59: scalar save/load
+
+# #96: a game saved and loaded mid-run must end with the same state as an uninterrupted run (same seed).
+# Two runs; their rounded state hashes ("CONT DONE frame=N hash=H") must match.
+contstep() {
+	a=$(SHARDFALL_TEST=saveloadcont ROUNDTRIP=0 SHARDFALL_SEED=7 timeout 600 "$GODOT" --headless --path . 2>&1)
+	b=$(SHARDFALL_TEST=saveloadcont ROUNDTRIP=1 SHARDFALL_SEED=7 timeout 600 "$GODOT" --headless --path . 2>&1)
+	ha=$(echo "$a" | sed -n 's/^CONT DONE .*hash=\(-*[0-9]*\).*/\1/p' | head -1)
+	hb=$(echo "$b" | sed -n 's/^CONT DONE .*hash=\(-*[0-9]*\).*/\1/p' | head -1)
+	if [ -n "$ha" ] && [ "$ha" = "$hb" ] && ! echo "$a$b" | grep -q "SCRIPT ERROR"; then
+		echo "PASS saveloadcont"
+	else
+		echo "FAIL saveloadcont (plain=$ha roundtrip=$hb)"
+		echo "$a$b" | grep -E "^CONT|SCRIPT ERROR" | head -6
+		fail=1
+	fi
+}
+contstep
 exit $fail

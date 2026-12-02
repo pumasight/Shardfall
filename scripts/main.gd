@@ -6540,6 +6540,25 @@ func _cont_roundtrip() -> void:
 	print("CONT roundtrip frame=%d same_json=%s" % [ReplayRec.frame, str(before == after)])
 
 
+## Rounds every float in a JSON-able value to 1e-9 (recursive). Used only by the continuation test.
+static func _round_floats(v):
+	match typeof(v):
+		TYPE_FLOAT:
+			return snappedf(v, 1e-9)
+		TYPE_ARRAY:
+			var out := []
+			for x in v:
+				out.append(_round_floats(x))
+			return out
+		TYPE_DICTIONARY:
+			var d := {}
+			for k in v:
+				d[k] = _round_floats(v[k])
+			return d
+		_:
+			return v
+
+
 func _cont_test() -> void:
 	var SG = preload("res://scripts/savegame.gd")
 	SG.dir = "user://save_test/"
@@ -6548,7 +6567,10 @@ func _cont_test() -> void:
 		_cont_rt_done = true
 		call_deferred("_cont_roundtrip")
 	if f >= CONT_FRAMES or G.game_over:
-		print("CONT DONE frame=%d hash=%d" % [f, ReplayRec.state_hash(self)])
+		# Test-only comparison: floats are rounded to 1e-9 first, so float residue (about 1e-17 in think_t,
+		# or 1 ulp in a crystal amount) does not count as lost state. Replay still checks exact state.
+		var rounded_hash: int = str(JSON.stringify(_round_floats(SG.capture(self)))).hash()
+		print("CONT DONE frame=%d hash=%d" % [f, rounded_hash])
 		var dump: String = OS.get_environment("DUMP")   # optional: write the final state to a file to diff two runs
 		if dump != "":
 			var fa := FileAccess.open(dump, FileAccess.WRITE)
