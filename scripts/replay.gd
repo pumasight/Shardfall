@@ -27,6 +27,10 @@ static var hashes := {}               # str(frame) -> state hash
 static var checked := 0              # play mode: hashes compared
 static var diverged_at := -1          # play mode: first frame whose hash differed
 static var seed_mismatch := false
+# Job change #95c: the Replay button (menu) sets pending_file, then reloads the scene; main._ready reads it.
+static var pending_file := ""
+# The SHARDFALL_SEED the process started with. Games started later from the menu do not inherit a seed.
+static var launch_seed := OS.get_environment("SHARDFALL_SEED")
 static var _speed_seen := 1.0
 static var _cmd_i := 0
 static var _speed_i := 0
@@ -58,11 +62,41 @@ static func preset_seed() -> String:
 	if OS.get_environment("SHARDFALL_TEST") != "replay" or OS.get_environment("SHARDFALL_REPLAY_MODE") != "play":
 		return ""
 	var file := OS.get_environment("SHARDFALL_REPLAY_FILE")
-	var f := FileAccess.open(file if file != "" else DIR + "test-replay.json", FileAccess.READ)
+	return _read_field(file if file != "" else DIR + "test-replay.json", "seed")
+
+
+## Job change #95c: the seed of the file chosen from the menu ("" if none chosen).
+static func pending_seed() -> String:
+	return _read_field(pending_file, "seed") if pending_file != "" else ""
+
+
+## Job change #95c: the level a file was recorded on (-1 if unknown).
+static func file_level(path: String) -> int:
+	var v := _read_field(path, "level_id")
+	return int(v) if v != "" else -1
+
+
+## The field as a string from a replay file ("" if the file or field is missing).
+static func _read_field(path: String, key: String) -> String:
+	var f := FileAccess.open(path, FileAccess.READ)
 	if f == null:
 		return ""
 	var data = JSON.parse_string(f.get_as_text())
-	return str(data.get("seed", "")) if typeof(data) == TYPE_DICTIONARY else ""
+	return str(data.get(key, "")) if typeof(data) == TYPE_DICTIONARY else ""
+
+
+## Job change #95c: the newest replay file in user://replays/ (by modified time), "" if there is none.
+static func newest_file() -> String:
+	var best := ""
+	var best_t := -1
+	for name in DirAccess.get_files_at(DIR):
+		if not (name.begins_with("replay-") and name.ends_with(".json")):
+			continue
+		var t := FileAccess.get_modified_time(DIR + name)
+		if t > best_t:
+			best_t = t
+			best = DIR + name
+	return best
 
 
 ## Picks the mode from the environment: normal play records "live"; SHARDFALL_TEST=replay uses
@@ -70,7 +104,11 @@ static func preset_seed() -> String:
 static func begin_from_env() -> void:
 	var test := OS.get_environment("SHARDFALL_TEST")
 	var file := OS.get_environment("SHARDFALL_REPLAY_FILE")
-	if test == "replay":
+	if pending_file != "":   # Job change #95c: the menu Replay button
+		var chosen := pending_file
+		pending_file = ""
+		begin("play", chosen)
+	elif test == "replay":
 		begin(OS.get_environment("SHARDFALL_REPLAY_MODE"), file if file != "" else DIR + "test-replay.json")
 	elif test == "":
 		begin("live")

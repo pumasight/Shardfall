@@ -3,6 +3,7 @@ extends CanvasLayer
 
 const MinimapScript = preload("res://scripts/minimap.gd")
 const LevelsScript = preload("res://scripts/levels.gd")
+const ReplayRec = preload("res://scripts/replay.gd")   # Job change #95c: Replay button on the start screen
 const OverlayScript = preload("res://scripts/overlay.gd")
 const ObjectiveScript = preload("res://scripts/objective.gd")
 const Features = preload("res://scripts/features.gd")
@@ -651,6 +652,12 @@ func _build_level_panel() -> void:
 			lb.tooltip_text = "Continue the %s save (F5 writes 'quick'; 'auto' is written at phase changes)." % slot
 			lb.pressed.connect(_load_slot.bind(slot))
 			box.add_child(lb)
+	if ReplayRec.newest_file() != "":   # Job change #95c: watch the newest saved game (main asks if a game runs)
+		var rpb := _button()
+		rpb.text = "Replay last game"
+		rpb.tooltip_text = "Watch the newest saved game again (replays are in user://replays/)."
+		rpb.pressed.connect(func(): main.replay_newest())
+		box.add_child(rpb)
 	for e in entries:
 		var b := _button()
 		b.set_meta("level_entry", true)   # the self-test counts these only

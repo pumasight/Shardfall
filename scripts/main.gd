@@ -104,14 +104,16 @@ func _ready() -> void:
 		G.seed_game(int(test_seed) if test_seed != "" else 1)
 	# Session 251 (#95b): a live game or a replay test with no seed draws one now and stores it in the
 	# environment, so every module RNG (and the replay file) uses the same seed. Replays get the file's seed.
-	var live_seed := OS.get_environment("SHARDFALL_SEED")
-	if live_seed == "":
-		live_seed = ReplayRec.preset_seed()
+	# Job change #95c: the menu Replay button plays its file's seed; a game started later from the menu draws a
+	# fresh seed (the env var set by an earlier game in this process must not be reused, or replays diverge).
 	var test_mode_now := OS.get_environment("SHARDFALL_TEST")
-	if live_seed == "" and (test_mode_now == "" or test_mode_now == "replay"):
-		randomize()
-		live_seed = str(randi() % 1000000000)
-	if live_seed != "" and OS.get_environment("SHARDFALL_SEED") == "":
+	var live_seed := ReplayRec.pending_seed()
+	if live_seed == "" and ReplayRec.launch_seed == "":
+		live_seed = ReplayRec.preset_seed()
+		if live_seed == "" and (test_mode_now == "" or test_mode_now == "replay"):
+			randomize()
+			live_seed = str(randi() % 1000000000)
+	if live_seed != "" and (ReplayRec.pending_file != "" or ReplayRec.launch_seed == ""):
 		OS.set_environment("SHARDFALL_SEED", live_seed)
 		G.seed_game(int(live_seed))
 		seed(int(live_seed))
@@ -1941,6 +1943,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "replay":   # Job change #95
 		_replay_test()
 		return
+	if test_mode == "replaymenu":   # Job change #95c
+		_replaymenu_test()
+		return
 	var sec := int(test_t)
 	if sec % 30 == 0 and sec != test_last:
 		test_last = sec
@@ -2388,7 +2393,7 @@ func _sidepanel_test() -> void:
 
 
 ## One table for the Esc menu (pause_menu.gd ITEMS) and the side panel (SIDE_ITEMS). The sidepanel test checks both lists.
-const MENU_KEYS := ["resume", "save", "load", "options", "controls", "quit", "quit_game", "new_game"]
+const MENU_KEYS := ["resume", "save", "load", "options", "controls", "quit", "quit_game", "new_game", "replay"]
 
 
 func _menu_action(act: String) -> void:
@@ -2412,9 +2417,77 @@ func _menu_action(act: String) -> void:
 			_request_quit()
 		"new_game":
 			_new_game()
+		"replay":
+			replay_newest()
 
 
 var _new_dialog: ConfirmationDialog = null
+var _replay_dialog: ConfirmationDialog = null
+var _replay_file := ""
+var _replaymenu_started := false   # replaymenu test: the first scene only starts the replay
+
+
+## Job change #95c: the Replay button (pause menu and start screen) watches the newest saved game.
+## Asks first if a game is running and unsaved, like New game.
+func replay_newest() -> void:
+	var f := ReplayRec.newest_file()
+	if f == "":
+		G.hud.message("No saved replay yet. Replays are written when a game ends.", Color(1.0, 0.7, 0.4))
+		return
+	if not _needs_quit_confirm():
+		_start_replay(f)
+		return
+	if _replay_dialog == null:
+		_replay_dialog = ConfirmationDialog.new()
+		_replay_dialog.title = "Replay?"
+		_replay_dialog.dialog_text = "Watch the last saved game? Unsaved progress will be lost."
+		_replay_dialog.ok_button_text = "Replay anyway"
+		_replay_dialog.confirmed.connect(func(): _start_replay(_replay_file))
+		G.hud.add_child(_replay_dialog)
+	_replay_file = f
+	_replay_dialog.popup_centered()
+
+
+## Sets the level the file was recorded on, hands the file to ReplayRec and reloads the scene (main._ready plays it).
+func _start_replay(f: String) -> void:
+	var lvl := ReplayRec.file_level(f)
+	if lvl >= 0:
+		LevelsScript.chosen = lvl
+	ReplayRec.pending_file = f
+	get_tree().reload_current_scene()
+
+
+## SHARDFALL_TEST=replaymenu: writes a short replay (seed 7, level 0) and starts it the way the menu does.
+## After the reload it checks: play mode, the file's seed applied, no mismatch, file found, level read back.
+func _replaymenu_test() -> void:
+	if ReplayRec.mode != "play":
+		if _replaymenu_started:
+			return
+		_replaymenu_started = true
+		var path: String = ReplayRec.DIR + "replay-menu-test.json"
+		DirAccess.make_dir_recursive_absolute(ReplayRec.DIR)
+		var fw := FileAccess.open(path, FileAccess.WRITE)
+		fw.store_string(JSON.stringify({"seed": "7", "level_id": 0, "start_speed": 1.0, "speeds": [], "cmds": [], "hashes": {}}))
+		fw.close()
+		print("REPLAYMENU start newest_ok=%s" % str(ReplayRec.newest_file() == path))
+		_start_replay(path)
+		return
+	if test_t < 1.0:
+		return
+	var path2: String = ReplayRec.DIR + "replay-menu-test.json"
+	var ok := {
+		"mode_play": ReplayRec.mode == "play",
+		"seed_env": OS.get_environment("SHARDFALL_SEED") == "7",
+		"no_mismatch": not ReplayRec.seed_mismatch,
+		"pending_cleared": ReplayRec.pending_file == "",
+		"newest_found": ReplayRec.newest_file() == path2,
+		"level_read": ReplayRec.file_level(path2) == 0,
+	}
+	var all_ok := true
+	for k in ok:
+		all_ok = all_ok and ok[k]
+	print("REPLAYMENU %s %s" % ["PASS" if all_ok else "FAIL", str(ok)])
+	_quit_now()
 
 
 ## New game: opens the mission list (same as the quit-to-menu item). Asks first only if a game is running and unsaved.
