@@ -63,7 +63,10 @@ static func intensity() -> float:
 			return 2.0
 		"1", "normal":
 			return 1.0
-	return 0.0 if OS.get_environment("SHARDFALL_TEST") != "" else 1.0
+	if OS.get_environment("SHARDFALL_TEST") != "":
+		return 0.0
+	# Normal play: the preset sets the level (Standard = Low, #94).
+	return G.Features.events_mult()
 
 
 ## Chance per game second of one event, before the stalemate multiplier.

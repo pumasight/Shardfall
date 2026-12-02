@@ -1,5 +1,6 @@
 # Shardfall - GPL-3.0-or-later
 extends RefCounted
+const LevelsScript = preload("res://scripts/levels.gd")
 ## Feature switches + the "steward" (Job change #53).
 ## Every optional feature is listed in REGISTRY. Code asks `Features.on("air_scout")`; off = the feature behaves as if
 ## it did not exist (not buildable, not trained). All are ON by default.
@@ -99,6 +100,10 @@ static func kind_on(kind: String) -> bool:
 ## Call at game start: freezes the switches for the whole game.
 static func snapshot() -> void:
 	_snap = load_state()
+	var p := effective_preset()
+	if p != preset():
+		# Tutorial level: Classic for this game only; the saved preset is untouched.
+		_apply_preset(_snap, p)
 	_snap_loaded = true
 
 
@@ -177,6 +182,85 @@ static func set_colourblind(v: bool) -> void:
 	var d := load_state()
 	d["colourblind"] = v
 	save_state(d)
+
+
+## Presets (Job change #94): one choice sets many switches at once.
+## Classic = original rules only; Standard = the tested set (the default); Chaos = everything built, events High.
+## Tutorial levels (TUTORIAL_LEVELS) always run Classic, for that game only.
+const PRESET_NAMES := ["classic", "standard", "chaos"]
+const PRESET_INFO := {
+	"classic": "Classic: original rules only. No events, surprises, illness, weather or recap.",
+	"standard": "Standard: the tested set. Events Low, surprise attacks, recap on.",
+	"chaos": "Chaos: everything built, events High. Expect the unexpected.",
+}
+## Switches that Classic turns off. Later systems join this list as they are built.
+const CLASSIC_OFF := ["events", "surprise", "illness", "weather", "mud", "phantom", "recap"]
+const PRESET_EVENTS := {"classic": "off", "standard": "low", "chaos": "high"}
+## Events multiplier per level (events.gd uses it in normal play; tests keep events at 0 unless the env is set).
+const EVENT_MULT := {"off": 0.0, "low": 0.5, "normal": 1.0, "high": 2.0}
+const TUTORIAL_LEVELS := [1, 2, 3]   # First Steps, Keep the Lights On, Iron
+
+
+## The saved preset name (default Standard).
+static func preset() -> String:
+	var p := str(load_state().get("preset", "standard"))
+	return p if p in PRESET_NAMES else "standard"
+
+
+## "classic"/"standard"/"chaos" when every switch matches that preset, else "custom".
+static func preset_status() -> String:
+	var d := load_state()
+	var p := preset()
+	for id in REGISTRY:
+		if d["states"].get(id, "auto") != _preset_state(p, id):
+			return "custom"
+	if str(d.get("events_level", PRESET_EVENTS[p])) != PRESET_EVENTS[p]:
+		return "custom"
+	return p
+
+
+static func preset_info() -> String:
+	var s := preset_status()
+	if s == "custom":
+		return "Custom: some switches differ from the %s preset." % preset().capitalize()
+	return PRESET_INFO[s]
+
+
+static func next_preset() -> String:
+	var i := PRESET_NAMES.find(preset())
+	return PRESET_NAMES[(i + 1) % PRESET_NAMES.size()]
+
+
+## Sets every switch to the preset (overwrites FORCE ON/OFF choices). Applies from the next game.
+static func set_preset(p: String) -> void:
+	var d := load_state()
+	d["preset"] = p
+	_apply_preset(d, p)
+	save_state(d)
+
+
+static func _preset_state(p: String, id: String) -> String:
+	return "off" if (p == "classic" and id in CLASSIC_OFF) else "auto"
+
+
+static func _apply_preset(d: Dictionary, p: String) -> void:
+	for id in REGISTRY:
+		d["states"][id] = _preset_state(p, id)
+	d["events_level"] = PRESET_EVENTS[p]
+
+
+## The preset the next game really uses: tutorial levels force Classic.
+static func effective_preset() -> String:
+	if LevelsScript.chosen in TUTORIAL_LEVELS:
+		return "classic"
+	return preset()
+
+
+## Events multiplier for the running game (from the frozen snapshot).
+static func events_mult() -> float:
+	if not _snap_loaded:
+		snapshot()
+	return EVENT_MULT.get(str(_snap.get("events_level", PRESET_EVENTS["standard"])), 1.0)
 
 
 static func state_of(id: String) -> String:

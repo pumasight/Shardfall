@@ -623,6 +623,14 @@ func toggle_features_panel() -> void:
 	features_panel.add_child(box)
 	box.add_child(_label("Features (F4 closes). Changes apply from the next game.", 16, Color(1.0, 0.95, 0.7)))
 	box.add_child(_label(G.Features.notes_line(), 13, Color(0.7, 0.8, 0.9)))
+	# Presets (#94): one click sets every switch; the button shows Custom once any switch is changed by hand.
+	var prow := HBoxContainer.new()
+	var pbtn := _button()
+	pbtn.text = "Preset: %s (click for next)" % G.Features.preset_status().capitalize()
+	pbtn.pressed.connect(_cycle_preset)
+	prow.add_child(pbtn)
+	box.add_child(prow)
+	box.add_child(_label(G.Features.preset_info(), 13, Color(0.7, 0.8, 0.9)))
 	for r in G.Features.rows():
 		var row := HBoxContainer.new()
 		var txt := "%s - %s%s" % [r["name"], r["state"].to_upper(), " (switched off by steward)" if r["disabled"] and r["state"] == "auto" else ""]
@@ -641,6 +649,13 @@ func toggle_features_panel() -> void:
 
 func _set_feature(id: String, st: String) -> void:
 	G.Features.set_state(id, st)
+	toggle_features_panel()
+	toggle_features_panel()
+
+
+## Preset button (#94): Classic -> Standard -> Chaos -> Classic. Rebuilds the panel to show the new state.
+func _cycle_preset() -> void:
+	G.Features.set_preset(G.Features.next_preset())
 	toggle_features_panel()
 	toggle_features_panel()
 
