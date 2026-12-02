@@ -51,6 +51,12 @@ func init(c_cells: Array, t: int) -> void:
 	G.buildings.append(self)
 
 
+## G.tick calls sim_step on every entry in G.buildings. A bridge has nothing to
+## update per tick (it only reacts when it dies), so this is a deliberate no-op.
+func sim_step(_delta: float) -> void:
+	pass
+
+
 ## Building loops (g.gd find_enemy) ask this; a bridge is never hidden.
 func concealed() -> bool:
 	return false
