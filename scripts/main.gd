@@ -3522,6 +3522,12 @@ func _newsdelay_test() -> void:
 ## the first three minutes are quiet, a stalemate doubles-or-more the rate, and every field is back to normal after an event.
 ## Game recap (#88 slice 1): timeline entries, the markdown text and the exported file.
 func _recap_test() -> void:
+	# Slice 2: a truce start and end are on the timeline.
+	G.Recap.reset()
+	G.Truce.reset()
+	G.Truce.start(30.0)
+	G.Truce.stop(-1, "The truce ran out.")
+	var truce_ok: bool = G.Recap.entries.size() == 2 and G.Recap.entries[0].kind == "truce" and G.Recap.entries[1].kind == "truce"
 	G.Recap.reset()
 	G.Recap.note("event", "both", "crystal surge in one shard field")
 	G.Recap.note("weather", "both", "storm weather")
@@ -3536,6 +3542,7 @@ func _recap_test() -> void:
 		"why": md.find("## Why it went this way") >= 0,
 		"file_written": path != "" and saved == md,
 		"seed_label": G.Recap.seed_label != "",
+		"truce_timeline": truce_ok,
 	}
 	var all := true
 	for k in ok:

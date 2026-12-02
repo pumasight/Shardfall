@@ -91,6 +91,7 @@ static func start(length: float) -> void:
 		if is_instance_valid(b):
 			b.target = null
 	_say("A truce has begun.", Color(0.6, 1.0, 0.7))
+	G.Recap.note("truce", "both", "truce begins")
 
 
 ## Ends the truce. by = team that broke it (-1 = ran out).
@@ -102,6 +103,7 @@ static func stop(by: int, text: String) -> void:
 	warn_at = INF
 	next_start = G.time + rng.randf_range(GAP_MIN, GAP_MAX)
 	_say(text, Color(1.0, 0.5, 0.4))
+	G.Recap.note("truce", "both", "truce over: " + text)
 
 
 ## Job change #65 truce rules (feature "truce_rules", default on). During a truce no attack order is taken,

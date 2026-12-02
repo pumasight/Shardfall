@@ -132,6 +132,7 @@ static func start(team: int, kind: String, length: float) -> bool:
 	next_start = G.time + length + rng.randf_range(GAP_MIN, GAP_MAX)
 	if team == G.PLAYER:
 		_say("Breakthrough: %s is available early for %d minutes." % [G.UNITS[kind]["name"], int(round(length / 60.0))], Color(0.5, 0.9, 1.0))
+	G.Recap.note("breakthrough", "you" if team == G.PLAYER else "enemy", "%s early for %d min" % [G.UNITS[kind]["name"], int(round(length / 60.0))])
 	return true
 
 
@@ -161,6 +162,7 @@ static func _end(team: int) -> void:
 	slot[team] = {}
 	if team == G.PLAYER:
 		_say("Breakthrough over: %s is locked again until its normal tech time." % G.UNITS[k]["name"], Color(0.8, 0.8, 0.6))
+	G.Recap.note("breakthrough", "you" if team == G.PLAYER else "enemy", "%s window over" % G.UNITS[k]["name"])
 
 
 ## Job change #66 (news delay): the OTHER side (here: the player, when the AI has the window) hears about a
