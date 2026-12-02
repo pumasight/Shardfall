@@ -70,7 +70,8 @@ static func _units_out() -> Array:
 	for u in G.units:
 		if is_instance_valid(u) and u.alive:
 			out.append({"kind": u.kind, "team": u.team, "x": u.position.x, "y": u.position.y, "z": u.position.z,
-				"hp": u.hp, "cargo": u.cargo, "deployed": u.deployed})
+				"hp": u.hp, "cargo": u.cargo, "deployed": u.deployed,
+				"rot": u.rotation.y, "turret": u.turret.rotation.y if u.turret != null else 0.0})   # heading: a vehicle that restarts facing 0 turns in place (session 227)
 	return out
 
 
@@ -104,7 +105,8 @@ static func _crystals_out() -> Array:
 	var out := []
 	for c in G.crystals:
 		if is_instance_valid(c) and not c.is_wreck:
-			out.append({"x": c.position.x, "z": c.position.z, "amount": c.amount})
+			# "t" is the regrowth timer (crystal.gd sim_step): without it a loaded field regrows on a different tick.
+			out.append({"x": c.position.x, "z": c.position.z, "amount": c.amount, "t": c._t})
 	return out
 
 
@@ -152,6 +154,9 @@ static func _restore_world(d: Dictionary, main) -> void:
 		u.hp = float(e["hp"])
 		u.cargo = float(e["cargo"])
 		u.deployed = bool(e["deployed"])
+		u.rotation.y = float(e.get("rot", 0.0))
+		if u.turret != null:
+			u.turret.rotation.y = float(e.get("turret", 0.0))
 	for e in d["crystals"]:
 		var cr = CrystalScript.new()
 		cr.position = Vector3(float(e["x"]), 0.0, float(e["z"]))
@@ -159,6 +164,7 @@ static func _restore_world(d: Dictionary, main) -> void:
 		rng.seed = hash(Vector2(cr.position.x, cr.position.z))   # same look every load
 		cr.setup(rng)
 		cr.amount = float(e["amount"])
+		cr._t = float(e.get("t", 0.0))
 		cr._refresh()
 		main.add_child(cr)
 		G.crystals.append(cr)

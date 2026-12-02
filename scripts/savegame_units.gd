@@ -46,7 +46,7 @@ static func _enc(v, live_u: Array, live_b: Array):
 			return {"f": (1.0e18 if is_inf(v) else v)}
 		TYPE_INT, TYPE_BOOL, TYPE_STRING:
 			return v
-		TYPE_ARRAY:
+		TYPE_ARRAY, TYPE_PACKED_VECTOR3_ARRAY:   # the unit path is a PackedVector3Array; without this it was saved as null (session 227)
 			var a := []
 			for x in v:
 				a.append(_enc(x, live_u, live_b))
@@ -129,4 +129,10 @@ static func restore(arr: Array) -> void:
 		var u = lu[i]
 		for f in FIELDS:
 			var cur = u.get(f)
-			u.set(f, _dec(arr[i][f], cur, lu, lb))
+			var val = _dec(arr[i][f], cur, lu, lb)
+			if cur is PackedVector3Array and val is Array:   # typed field: rebuild the packed array
+				var pa := PackedVector3Array()
+				for x in val:
+					pa.append(x)
+				val = pa
+			u.set(f, val)
