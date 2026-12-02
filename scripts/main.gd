@@ -6518,22 +6518,35 @@ var _replay_finished := false
 const CONT_SPLIT := 1200
 const CONT_FRAMES := 2400
 
+## Job change #96: the round trip runs deferred, after every physics callback of the frame that reaches
+## CONT_SPLIT. Nodes added during a physics callback first run in the NEXT physics step, so a restore done
+## inside the callback made the new units skip one tick (1/60 s) and the runs drifted apart. Deferred, the
+## restored state is the post-tick state and the first tick after the restore is the same as the plain run.
+var _cont_rt_done := false
+
+func _cont_roundtrip() -> void:
+	var SG = preload("res://scripts/savegame.gd")
+	SG.dir = "user://save_test/"
+	var before: String = JSON.stringify(SG.capture(self), "  ")
+	SG.write(SG.capture(self), "cont")
+	SG.apply(SG.read("cont"), self)
+	var after: String = JSON.stringify(SG.capture(self), "  ")
+	var dd: String = OS.get_environment("DUMP")
+	if dd != "":   # debug: state right before and right after the in-place round trip
+		for pair in [[dd + ".before.json", before], [dd + ".after.json", after]]:
+			var fb := FileAccess.open(pair[0], FileAccess.WRITE)
+			fb.store_string(pair[1])
+			fb.close()
+	print("CONT roundtrip frame=%d same_json=%s" % [ReplayRec.frame, str(before == after)])
+
+
 func _cont_test() -> void:
 	var SG = preload("res://scripts/savegame.gd")
 	SG.dir = "user://save_test/"
 	var f: int = ReplayRec.frame
-	if f == CONT_SPLIT and OS.get_environment("ROUNDTRIP") == "1":
-		var before: String = JSON.stringify(SG.capture(self), "  ")
-		SG.write(SG.capture(self), "cont")
-		SG.apply(SG.read("cont"), self)
-		var after: String = JSON.stringify(SG.capture(self), "  ")
-		var dd: String = OS.get_environment("DUMP")
-		if dd != "":   # debug: state right before and right after the in-place round trip
-			for pair in [[dd + ".before.json", before], [dd + ".after.json", after]]:
-				var fb := FileAccess.open(pair[0], FileAccess.WRITE)
-				fb.store_string(pair[1])
-				fb.close()
-		print("CONT roundtrip frame=%d same_json=%s" % [f, str(before == after)])
+	if f == CONT_SPLIT and OS.get_environment("ROUNDTRIP") == "1" and not _cont_rt_done:
+		_cont_rt_done = true
+		call_deferred("_cont_roundtrip")
 	if f >= CONT_FRAMES or G.game_over:
 		print("CONT DONE frame=%d hash=%d" % [f, ReplayRec.state_hash(self)])
 		var dump: String = OS.get_environment("DUMP")   # optional: write the final state to a file to diff two runs

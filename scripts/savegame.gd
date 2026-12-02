@@ -60,7 +60,7 @@ static func capture(main) -> Dictionary:
 		"systems": _systems_out(main),
 	}
 	# A round trip through JSON turns ints into floats; do it here so capture() always equals a loaded file.
-	return JSON.parse_string(JSON.stringify(d))
+	return JSON.parse_string(JSON.stringify(d, "", true, true))
 
 
 ## Step 2: units, buildings and crystal fields. Orders are not saved (a loaded unit starts idle; harvesters
@@ -636,7 +636,7 @@ static func write(d: Dictionary, slot: String) -> bool:
 	var f := FileAccess.open(path_of(slot), FileAccess.WRITE)
 	if f == null:
 		return false
-	f.store_string(JSON.stringify(d, "\t"))
+	f.store_string(JSON.stringify(d, "\t", true, true))   # full precision: default JSON drops float digits, which broke exact resume
 	return true
 
 
