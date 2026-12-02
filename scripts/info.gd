@@ -5,6 +5,7 @@ extends RefCounted
 ## `text_for` returns "" when the thing is hidden by fog or its feature is switched off (nothing is leaked).
 
 const Features = preload("res://scripts/features.gd")
+const Prisoners = preload("res://scripts/prisoners.gd")   # #90 slice 2b: held-prisoner line for holding buildings
 
 ## Guard steps shown in the info box of units that can guard (#83).
 const GUARD_HINT := "Guard: 1 Select units. 2 Press A. 3 Click a friendly unit or building."
@@ -71,6 +72,11 @@ static func text_for(e) -> String:
 		lines.append("HP: %s" % ("damaged" if e.hp < e.max_hp * 0.5 else "healthy"))
 	if spec.has("range") and float(spec["range"]) > 0.0:
 		lines.append("Range %d m, sight %d m" % [int(spec["range"]), int(spec.get("sight", 0))])
+	# Job change #90 slice 2b: holding buildings show how many prisoners they keep and what that costs.
+	if own and Prisoners.HOLD_CAPACITY.has(k):
+		var held: int = Prisoners.held[e.team]
+		var per_min := int(round(float(held) * Prisoners.UPKEEP_PER_SEC * 60.0))
+		lines.append("Prisoners held: %d of %d, upkeep %d credits/min" % [held, G.prisoner_capacity(e.team), per_min])
 	var out := ""
 	for i in lines.size():
 		out += ("" if i == 0 else "\n") + str(lines[i])

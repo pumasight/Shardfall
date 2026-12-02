@@ -7028,6 +7028,10 @@ func _prisoners_test() -> void:
 	ok["held_matches_capacity"] = P.held[G.PLAYER] == held_n and on_map.size() == 3 - held_n
 	ok["still_alive"] = on_map.all(func(u): return u.alive)
 	ok["held_not_dead"] = mine.filter(func(u): return not G.units.has(u)).all(func(u): return not u.alive and not u.visible)
+	# Slice 2b: the Command Center info box shows the held count, capacity and upkeep per minute.
+	var hq = G.buildings.filter(func(b): return b.team == G.PLAYER and b.kind == "hq")[0]
+	var info_txt: String = G.Info.text_for(hq)
+	ok["info_line"] = info_txt.contains("Prisoners held: %d of 3" % held_n) and info_txt.contains("credits/min")
 	# Upkeep: 3 held prisoners for 10 s cost 3 credits (1 per prisoner per 10 s), fractions are kept.
 	P.held = [3, 0]
 	P.upkeep_owed = [0.0, 0.0]
