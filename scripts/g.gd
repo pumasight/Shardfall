@@ -188,6 +188,7 @@ const Daynight = preload("res://scripts/daynight.gd")
 const Weather = preload("res://scripts/weather.gd")
 const Phantom = preload("res://scripts/phantom.gd")
 const Breakthrough = preload("res://scripts/breakthrough.gd")
+const Events = preload("res://scripts/events.gd")
 const Fatigue = preload("res://scripts/fatigue.gd")
 const Info = preload("res://scripts/info.gd")
 const Bunkers = preload("res://scripts/bunkers.gd")
@@ -248,6 +249,7 @@ func reset() -> void:
 	Truce.reset()
 	Fatigue.reset()
 	Breakthrough.reset()
+	Events.reset()
 	Weather.reset()
 	Phantom.reset()
 	forest_cover = PackedByteArray()
@@ -773,6 +775,7 @@ func tick(delta: float) -> void:
 	Weather.mud_tick(delta, hud)
 	Phantom.tick(delta, hud)
 	Breakthrough.tick(delta)
+	Events.tick(delta)
 	if not road_jobs.is_empty():
 		RoadBuild.tick(delta)
 	for team in 2:

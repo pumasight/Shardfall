@@ -1856,6 +1856,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "breakthrough":
 		_breakthrough_test()
 		return
+	if test_mode == "events":
+		_events_test()
+		return
 	if test_mode == "newsdelay":
 		_newsdelay_test()
 		return
@@ -3490,6 +3493,74 @@ func _newsdelay_test() -> void:
 
 ## SHARDFALL_TEST=fatigue (Job change #67): no fatigue before the midgame, about 1% a minute after it, capped at 15%,
 ## a loser drifts a bit faster, a truce recovers, and the income multiplier keeps fractional credits.
+## SHARDFALL_TEST=events (Job change #85 slice 1): crystal surge/blight. Same seed = same events, intensity off = none,
+## the first three minutes are quiet, a stalemate doubles-or-more the rate, and every field is back to normal after an event.
+func _events_test() -> void:
+	var E = G.Events
+	var ok := {}
+	ok["has_fields"] = get_tree().get_nodes_in_group("crystals").size() > 0
+	E.force_k = 0.0
+	E.reset(5)
+	G.time = 0.0
+	G.lost = [0, 0]
+	ok["off_no_events"] = _events_run(E, 3000.0)[0] == 0
+	ok["quiet_start"] = _events_quiet_start(E)
+	E.force_k = 1.0
+	E.reset(5)
+	G.time = 0.0
+	G.lost = [0, 0]
+	var r1 := _events_run(E, 3000.0)
+	var h1: Array = E.history.duplicate()
+	E.reset(5)
+	G.time = 0.0
+	G.lost = [0, 0]
+	var r2 := _events_run(E, 3000.0)
+	ok["same_seed_same_events"] = r1[0] == r2[0] and r1[0] > 0 and h1 == E.history
+	ok["gap_respected"] = r1[0] <= 50
+	ok["field_changed"] = r1[1]
+	E.force_k = 0.0
+	G.time = 0.0
+	_events_run(E, 200.0)
+	var back: bool = E.active.is_empty()
+	for c in get_tree().get_nodes_in_group("crystals"):
+		if c.regrow_mult != 1.0:
+			back = false
+	ok["fields_back_to_normal"] = back
+	ok["stalemate_rate_up"] = is_equal_approx(E.current_rate(true), E.current_rate(false) * E.STALE_MULT)
+	E.force_k = -1.0
+	E.reset()
+	G.time = 0.0
+	G.lost = [0, 0]
+	var good := true
+	for k in ok:
+		if not ok[k]:
+			good = false
+	print("EVENTS %s %s (events in a 3000 s seeded run: %d)" % ["PASS" if good else "FAIL", ok, r1[0]])
+	get_tree().quit()
+
+
+## Runs the event clock for `secs` game seconds with no losses. Returns [events fired, any field was changed].
+func _events_run(E, secs: float) -> Array:
+	var before: int = E.count
+	var changed := false
+	for i in int(secs):
+		G.time += 1.0
+		E.tick(1.0)
+		for c in get_tree().get_nodes_in_group("crystals"):
+			if c.regrow_mult != 1.0:
+				changed = true
+	return [E.count - before, changed]
+
+
+func _events_quiet_start(E) -> bool:
+	E.force_k = 1.0
+	E.reset(9)
+	G.time = 0.0
+	G.lost = [0, 0]
+	var r := _events_run(E, 179.0)
+	return r[0] == 0
+
+
 func _fatigue_test() -> void:
 	var F = G.Fatigue
 	var ok := {}

@@ -5,6 +5,7 @@ const MAX := 400.0
 
 var amount := MAX
 var is_wreck := false
+var regrow_mult := 1.0   # random events (#85): 0 = blight, 4 = surge; 1 = normal
 var _t := 0.0
 
 static var _mat: StandardMaterial3D
@@ -49,7 +50,7 @@ func sim_step(delta: float) -> void:
 		return
 	_t = 0.0
 	if amount < MAX:
-		amount = minf(MAX, amount + 1.0)
+		amount = minf(MAX, amount + regrow_mult)
 		_refresh()
 
 
