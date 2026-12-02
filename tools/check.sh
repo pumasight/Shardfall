@@ -69,10 +69,13 @@ run_one() {
 	fi
 	# env_for() prints several VAR=value words on purpose; unquoted, they become arguments to env.
 	# shellcheck disable=SC2046
-	timeout "$TIMEOUT" env $(env_for "$mode") SHARDFALL_TEST="$mode" "$GODOT" --headless --path . > "$log" 2>&1
+	# airscout plays 120 s of game time, so it gets twice the usual limit.
+	mt="$TIMEOUT"
+	case "$mode" in airscout) mt=$((TIMEOUT * 2)) ;; esac
+	timeout "$mt" env $(env_for "$mode") SHARDFALL_TEST="$mode" "$GODOT" --headless --path . > "$log" 2>&1
 	rc=$?
 	if [ $rc -eq 124 ]; then
-		echo "FAIL $mode timeout after ${TIMEOUT} s" > "$RES/$mode.txt"
+		echo "FAIL $mode timeout after ${mt} s" > "$RES/$mode.txt"
 	elif grep -q "SCRIPT ERROR" "$log"; then
 		echo "FAIL $mode $(grep -m1 'SCRIPT ERROR' "$log" | cut -c1-160)" > "$RES/$mode.txt"
 	elif grep -qE '\bFAIL\b' "$log"; then
