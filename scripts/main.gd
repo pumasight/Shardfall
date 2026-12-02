@@ -2904,10 +2904,13 @@ func _trooperlook_test() -> void:
 		var P := G.PLAYER
 		var bp: Vector3 = G.nearest_building(P, "hq", Vector3.ZERO).position
 		spawn_unit("tank", P, bp + Vector3(7.0, 0.0, 5.0))
-		spawn_unit("trooper", P, bp + Vector3(8.5, 0.0, 0.0))
+		var trooper_unit = spawn_unit("trooper", P, bp + Vector3(8.5, 0.0, 0.0))
 		spawn_unit("rocket", P, bp + Vector3(10.0, 0.0, -2.0))
 		cam.position = Vector3(bp.x + 8.0, 0.0, bp.z + 1.0)
-		cam.dist = 14.0
+		var ld := OS.get_environment("SHARDFALL_LOOK_DIST")   # close-up shots: SHARDFALL_LOOK_DIST=6
+		cam.dist = float(ld) if ld != "" else 14.0
+		if ld != "":   # close-up: centre the camera on the trooper itself
+			cam.position = trooper_unit.position
 		cam._apply()
 		hud.help_panel.visible = false   # the F1 sheet covers the middle of the shot
 		_scn = {"look": Models.trooper_look()}
