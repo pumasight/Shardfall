@@ -79,26 +79,24 @@ func _ready() -> void:
 	side.add_theme_stylebox_override("panel", _style(Color(0.07, 0.08, 0.1, 0.94)))
 	add_child(side)
 	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 6)
+	vb.add_theme_constant_override("separation", 10)   # Job change #106: gap between cards
 	side.add_child(vb)
 	vb.add_child(_label("SHARDFALL", 22, Color(0.5, 0.95, 0.9)))
 	credits_lbl = _label("", 22, Color(1.0, 0.85, 0.35))
 	vb.add_child(credits_lbl)
 	power_lbl = _label("", 14, Color.WHITE)
 	vb.add_child(power_lbl)
-	vb.add_child(_label("STRUCTURES", 13, Color(0.65, 0.68, 0.75)))
 	var g1 := GridContainer.new()
 	g1.columns = 2
-	vb.add_child(g1)
+	vb.add_child(_card("STRUCTURES", Color(0.45, 0.7, 1.0), g1))
 	for k in G.BUILD_ORDER:
 		var b := _button()
 		b.pressed.connect(Callable(main, "start_place").bind(k))
 		g1.add_child(b)
 		build_btns[k] = b
-	vb.add_child(_label("UNITS", 13, Color(0.65, 0.68, 0.75)))
 	var g2 := GridContainer.new()
 	g2.columns = 2
-	vb.add_child(g2)
+	vb.add_child(_card("UNITS", Color(0.5, 0.9, 0.5), g2))
 	for k in G.UNIT_ORDER:
 		var b := _button()
 		b.pressed.connect(_train.bind(k))
@@ -107,10 +105,9 @@ func _ready() -> void:
 		g2.add_child(b)
 		unit_btns[k] = b
 	# Request 1: game buttons (same actions as the Esc menu; the action table is pause_menu.gd SIDE_ITEMS).
-	vb.add_child(_label("GAME", 13, Color(0.65, 0.68, 0.75)))
 	var g3 := GridContainer.new()
 	g3.columns = 2
-	vb.add_child(g3)
+	vb.add_child(_card("GAME", Color(0.7, 0.72, 0.78), g3))
 	for item in PauseMenuScript.SIDE_ITEMS:
 		var gb := _button()
 		gb.text = item[1]
@@ -953,6 +950,37 @@ func _unit_btn_input(ev, k: String) -> void:
 	if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_RIGHT:
 		if G.cancel_unit(0, k):
 			message("%s cancelled" % G.UNITS[k]["name"])
+
+
+## Job change #106 step 1: a side-panel section as a card (lighter panel, 1 px accent border,
+## accent header with a thin bar under it). The body is the grid of buttons. Cards are listed in
+## section_cards so the SHARDFALL_TEST=panelcards check can find them.
+var section_cards: Array = []   # [title, PanelContainer]
+
+
+func _card(title: String, accent: Color, body: Control) -> PanelContainer:
+	var card := PanelContainer.new()
+	var s := StyleBoxFlat.new()
+	s.bg_color = Color(0.12, 0.13, 0.16, 0.95)
+	s.border_color = accent.darkened(0.35)
+	s.set_border_width_all(1)
+	s.set_corner_radius_all(5)
+	s.set_content_margin_all(8)
+	card.add_theme_stylebox_override("panel", s)
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var inner := VBoxContainer.new()
+	inner.add_theme_constant_override("separation", 4)
+	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(inner)
+	inner.add_child(_label(title, 13, accent.lightened(0.25)))
+	var bar := ColorRect.new()   # thin accent rule under the header
+	bar.color = accent
+	bar.custom_minimum_size = Vector2(0, 2)
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inner.add_child(bar)
+	inner.add_child(body)
+	section_cards.append([title, card])
+	return card
 
 
 func _label(t: String, sz: int, c: Color) -> Label:

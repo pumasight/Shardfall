@@ -2165,6 +2165,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "hoverinfo":
 		_hoverinfo_test()
 		return
+	if test_mode == "panelcards":
+		_panelcards_test()
+		return
 	if test_mode == "survival":
 		_survival_test()
 		return
@@ -4673,6 +4676,26 @@ func _hoverinfo_test() -> void:
 	var ok: bool = tree_ok and rock_ok and crystal_ok and empty_ok and hidden_ok and tag_ok and tag_lines_ok
 	print("hoverinfo: trees %s rocks %s crystal %s empty %s hidden %s tag %s" % [tree_ok, rock_ok, crystal_ok, empty_ok, hidden_ok, tag_ok and tag_lines_ok])
 	print("hoverinfo: PASS" if ok else "hoverinfo: FAIL")
+	get_tree().quit()
+
+
+## Job change #106 step 1 SHARDFALL_TEST=panelcards: each side-panel section (STRUCTURES, UNITS, GAME)
+## is a card: a PanelContainer whose panel style has a border and rounded corners, and it wraps buttons.
+func _panelcards_test() -> void:
+	var titles := []
+	var styled := 0
+	var wraps := 0
+	for entry in hud.section_cards:
+		var card: PanelContainer = entry[1]
+		titles.append(entry[0])
+		var st = card.get_theme_stylebox("panel")
+		if st is StyleBoxFlat and st.border_width_top > 0 and st.corner_radius_top_left > 0:
+			styled += 1
+		if not card.find_children("*", "Button", true, false).is_empty():
+			wraps += 1
+	var ok: bool = titles == ["STRUCTURES", "UNITS", "GAME"] and styled == 3 and wraps == 3
+	print("panelcards: sections %s styled %d with buttons %d" % [str(titles), styled, wraps])
+	print("panelcards: PASS" if ok else "panelcards: FAIL")
 	get_tree().quit()
 
 
