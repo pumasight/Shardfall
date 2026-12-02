@@ -579,6 +579,14 @@ func _build_level_panel() -> void:
 		G.Features.set_difficulty((G.Features.difficulty() + 1) % 3)
 		db.text = "Enemy difficulty: %s" % G.Features.DIFFICULTY_NAMES[G.Features.difficulty()])
 	box.add_child(db)
+	var pb := _button()   # Presets (#94 start-screen step): same cycle as the F4 features panel
+	pb.text = "Preset: %s" % G.Features.preset_status().capitalize()
+	pb.tooltip_text = G.Features.preset_info()
+	pb.pressed.connect(func():
+		G.Features.set_preset(G.Features.next_preset())
+		pb.text = "Preset: %s" % G.Features.preset_status().capitalize()
+		pb.tooltip_text = G.Features.preset_info())
+	box.add_child(pb)
 	var ub := _button()   # UI scale (Job change #63): cycles 100/125/150/200 %, applied at once
 	ub.text = "UI size: %d%%" % roundi(G.Features.ui_scale() * 100)
 	ub.tooltip_text = "Makes all text and buttons larger. Saved for next time."
