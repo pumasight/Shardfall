@@ -55,7 +55,7 @@ static func capture(main) -> Dictionary:
 		"wrecks": _wrecks_out(),
 		"ieds": _ieds_out(),
 		"explored": Marshalls.raw_to_base64(G.explored.to_byte_array()),
-		"systems": _systems_out(),
+		"systems": _systems_out(main),
 	}
 	# A round trip through JSON turns ints into floats; do it here so capture() always equals a loaded file.
 	return JSON.parse_string(JSON.stringify(d))
@@ -221,7 +221,7 @@ static func apply(d: Dictionary, main) -> void:
 	G.Breakthrough.rng.state = int(b["rng_state"])
 	main.ai.intel = int(d["ai"]["intel"])
 	main.ai.general = str(d["ai"]["general"])
-	_systems_in(d.get("systems", {}))
+	_systems_in(d.get("systems", {}), main)
 
 
 ## Job change #96: the "systems" block (events, surprise feints, recap ledger, war fatigue, illness, weather,
@@ -260,7 +260,7 @@ static func _pair_in(a: Array) -> Dictionary:
 	return {0: _t_in(float(a[0])), 1: _t_in(float(a[1]))}
 
 
-static func _systems_out() -> Dictionary:
+static func _systems_out(main) -> Dictionary:
 	var fields := []
 	for a in EventsScript.active:
 		var f = a["field"]
@@ -289,10 +289,241 @@ static func _systems_out() -> Dictionary:
 		"supply_drop": {"drops": SupplyScript.drops, "collected": SupplyScript.collected.duplicate(),
 			"history": SupplyScript.history.duplicate(), "next_t": _t_out(SupplyScript._next_t), "k": SupplyScript._k,
 			"spawned_at": SupplyScript._spawned_at, "rng": str(SupplyScript.rng.state)},
+		"squads": _squads_out(),
+		"staff": _staff_out(),
+		"away": _away_out(),
+		"idle_watch": _idle_out(main),
 	}
 
 
-static func _systems_in(s: Dictionary) -> void:
+## Job change #96 part 2: squads, staff, away mode and idle watch. A unit is saved as its index in the
+## live-unit list (the same order the units are restored in); a squad as its index in its team's list.
+static func _live_units() -> Array:
+	var out := []
+	for u in G.units:
+		if is_instance_valid(u) and u.alive:
+			out.append(u)
+	return out
+
+
+static func _v_out(v: Vector3) -> Array:
+	return [v.x, v.y, v.z]
+
+
+static func _v_in(a: Array) -> Vector3:
+	return Vector3(float(a[0]), float(a[1]), float(a[2]))
+
+
+static func _squads_out() -> Array:
+	var live := _live_units()
+	var out := []
+	for team in 2:
+		var list := []
+		for sq in G.squads[team]:
+			var mem := []
+			for m in sq.members:
+				var i: int = live.find(m)
+				if i >= 0:
+					mem.append(i)
+			var db = null
+			if sq.defend_b != null and is_instance_valid(sq.defend_b):
+				db = [sq.defend_b.cell0.x, sq.defend_b.cell0.y]
+			list.append({"name": sq.name, "officer": sq.officer, "rec": sq.rec.duplicate(true), "members": mem,
+				"holding": sq.holding, "hold_pos": _v_out(sq.hold_pos), "defend": db, "role": sq.role, "locked": sq.locked})
+		out.append(list)
+	return out
+
+
+static func _squads_in(arr: Array) -> void:
+	G.squads = [[], []]
+	var live := _live_units()
+	for u in live:
+		u.squad = null   # spawning already joined units to squads; the saved squads replace those
+	for team in mini(2, arr.size()):
+		for e in arr[team]:
+			var sq = G.SquadScript.new(team, str(e["name"]))
+			sq.officer = str(e["officer"])
+			sq.rec = e["rec"].duplicate(true)
+			for i in e["members"]:
+				sq.add(live[int(i)])
+			sq.holding = bool(e["holding"])
+			sq.hold_pos = _v_in(e["hold_pos"])
+			sq.role = str(e["role"])
+			sq.locked = bool(e["locked"])
+			if e["defend"] != null:
+				var cell := Vector2i(int(e["defend"][0]), int(e["defend"][1]))
+				for b in G.buildings:
+					if is_instance_valid(b) and b.alive and b.team == team and b.cell0 == cell:
+						sq.defend_b = b
+			G.squads[team].append(sq)
+
+
+## Staff per team: autonomy, priorities, the pending proposal (its squad by index), and the per-squad timers.
+static func _staff_out() -> Array:
+	var out := []
+	for t in G.staff.size():
+		var st = G.staff[t]
+		if st == null:
+			out.append(null)
+			continue
+		var sqs: Array = G.squads[t]
+		var quiet := []
+		for sq in st._quiet_until:
+			var i: int = sqs.find(sq)
+			if i >= 0:
+				quiet.append([i, _t_out(float(st._quiet_until[sq]))])
+		var idle := []
+		for sq in st._idle_since:
+			var i: int = sqs.find(sq)
+			if i >= 0:
+				idle.append([i, _t_out(float(st._idle_since[sq]))])
+		out.append({"autonomy": st.autonomy, "priority": st.priority, "risk": st.risk, "qm_auto": st.qm_auto,
+			"autopilot": st.autopilot, "qm_before": st._qm_before, "qm_t": _t_out(st._qm_t),
+			"qm_msg_t": _t_out(st._qm_msg_t), "t": _t_out(st._t), "role_t": _t_out(st._role_t),
+			"pending": _pend_out(st.pending, sqs), "quiet": quiet, "idle": idle})
+	return out
+
+
+static func _staff_in(arr: Array) -> void:
+	for t in mini(G.staff.size(), arr.size()):
+		var st = G.staff[t]
+		var e = arr[t]
+		if st == null or e == null:
+			continue
+		st.autonomy = str(e["autonomy"])
+		st.priority = str(e["priority"])
+		st.risk = str(e["risk"])
+		st.qm_auto = bool(e["qm_auto"])
+		st.autopilot = bool(e["autopilot"])
+		st._qm_before = bool(e["qm_before"])
+		st._qm_t = _t_in(float(e["qm_t"]))
+		st._qm_msg_t = _t_in(float(e["qm_msg_t"]))
+		st._t = _t_in(float(e["t"]))
+		st._role_t = _t_in(float(e["role_t"]))
+		st.pending = _pend_in(e["pending"], t)
+		st._quiet_until = {}
+		for p in e["quiet"]:
+			if int(p[0]) < G.squads[t].size():
+				st._quiet_until[G.squads[t][int(p[0])]] = _t_in(float(p[1]))
+		st._idle_since = {}
+		for p in e["idle"]:
+			if int(p[0]) < G.squads[t].size():
+				st._idle_since[G.squads[t][int(p[0])]] = _t_in(float(p[1]))
+
+
+static func _pend_out(p: Dictionary, sqs: Array) -> Dictionary:
+	var out := {}
+	for k in p:
+		var v = p[k]
+		if k == "sq":
+			out["sq"] = sqs.find(v)
+		elif v is Vector3:
+			out[k] = _v_out(v)
+		elif v is float:
+			out[k] = _t_out(v)
+		else:
+			out[k] = v
+	return out
+
+
+## A pending proposal whose squad is gone is dropped (an empty dict means nothing is pending).
+static func _pend_in(o: Dictionary, team: int) -> Dictionary:
+	var out := {}
+	for k in o:
+		var v = o[k]
+		if k == "sq":
+			var i := int(v)
+			if i < 0 or i >= G.squads[team].size():
+				return {}
+			out["sq"] = G.squads[team][i]
+		elif k == "pos":
+			out[k] = _v_in(v)
+		elif k == "expires" or k == "doctrine_at":
+			out[k] = _t_in(float(v))
+		else:
+			out[k] = v
+	return out
+
+
+static func _away_out() -> Array:
+	var out := []
+	for t in G.staff.size():
+		var st = G.staff[t]
+		if st == null or st.away == null:
+			out.append(null)
+			continue
+		var a = st.away
+		var taken := []
+		for sq in a._taken:
+			taken.append(G.squads[t].find(sq))
+		out.append({"on": a.on, "trouble": a.trouble, "t": _t_out(a._t), "t0": _t_out(a._t0),
+			"start": a._start.duplicate(true), "events": a._events.duplicate(), "taken": taken,
+			"saved": a._saved.duplicate(true)})
+	return out
+
+
+static func _away_in(arr: Array) -> void:
+	for t in mini(G.staff.size(), arr.size()):
+		var st = G.staff[t]
+		var e = arr[t]
+		if st == null or st.away == null or e == null:
+			continue
+		var a = st.away
+		a.on = bool(e["on"])
+		a.trouble = bool(e["trouble"])
+		a._t = _t_in(float(e["t"]))
+		a._t0 = _t_in(float(e["t0"]))
+		a._start = e["start"].duplicate(true)
+		a._events = e["events"].duplicate()
+		a._taken = []
+		for i in e["taken"]:
+			if int(i) >= 0 and int(i) < G.squads[t].size():
+				a._taken.append(G.squads[t][int(i)])
+		a._saved = e["saved"].duplicate(true)
+
+
+## Idle watch maps are keyed by unit; each is saved as [unit index, value] pairs.
+static func _idle_out(main) -> Dictionary:
+	var w = main.idle_watch
+	var live := _live_units()
+	var out := {"assign_runs": w.assign_runs, "reminders": w.reminders, "reminded_t": _t_out(w.reminded_t)}
+	for key in ["idle_t", "warned", "assigned", "no_assign", "gone"]:
+		var pairs := []
+		var m: Dictionary = w.get(key)
+		for u in m:
+			var i: int = live.find(u)
+			if i >= 0:
+				pairs.append([i, _t_out(float(m[u]))])
+		out[key] = pairs
+	var batch := []
+	for u in w.last_batch:
+		var i: int = live.find(u)
+		if i >= 0:
+			batch.append(i)
+	out["last_batch"] = batch
+	return out
+
+
+static func _idle_in(main, d: Dictionary) -> void:
+	var w = main.idle_watch
+	var live := _live_units()
+	w.assign_runs = int(d["assign_runs"])
+	w.reminders = int(d["reminders"])
+	w.reminded_t = _t_in(float(d["reminded_t"]))
+	for key in ["idle_t", "warned", "assigned", "no_assign", "gone"]:
+		var m := {}
+		for p in d[key]:
+			if int(p[0]) < live.size():
+				m[live[int(p[0])]] = _t_in(float(p[1]))
+		w.set(key, m)
+	var batch: Array = []
+	for i in d["last_batch"]:
+		if int(i) < live.size():
+			batch.append(live[int(i)])
+	w.last_batch = batch
+
+
+static func _systems_in(s: Dictionary, main) -> void:
 	if s.is_empty():
 		return
 	var e: Dictionary = s["events"]
@@ -351,6 +582,11 @@ static func _systems_in(s: Dictionary) -> void:
 	SupplyScript._k = float(sd["k"])
 	SupplyScript._spawned_at = float(sd["spawned_at"])
 	SupplyScript.rng.state = int(sd["rng"])
+	# Squads first: staff and away refer to squads by index, idle watch to units.
+	_squads_in(s.get("squads", [[], []]))
+	_staff_in(s.get("staff", []))
+	_away_in(s.get("away", []))
+	_idle_in(main, s["idle_watch"])
 
 
 static func _int_pair(a: Array) -> Dictionary:
