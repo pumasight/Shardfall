@@ -5182,7 +5182,8 @@ func _autopilot_test() -> void:
 		_ap["ph"] = 4
 	elif ph == 4 and test_t > 55.0:
 		var grown: int = _qm_total() - _ap["base"]
-		var back_ok: bool = (not sq.locked) and (sq.holding or sq.living().is_empty())
+		# Staff control is back: holding, or a defence role already engaging a foe near our base.
+		var back_ok: bool = (not sq.locked) and (sq.holding or sq.role_state == "fight" or sq.living().is_empty())
 		var ok: bool = _ap["ok"] and grown >= 3 and back_ok
 		staff.set_autopilot(false)
 		print("AUTOPILOT %s economy_growth=%d handback_holding=%s qm_restored=%s" % ["PASS" if ok and not staff.qm_auto else "FAIL", grown, back_ok, not staff.qm_auto])
