@@ -10,6 +10,10 @@
 static var overrides: Dictionary = {}
 static var path := "user://keybinds.cfg"   # tests point this at a scratch file
 static var _loaded := false
+# Job change #97 part 2c: keyboard rebind UI state for the Controls panel (see panel_key).
+static var cursor := 0     # index into rebindable()
+static var waiting := ""   # action id waiting for its new key ("" = none)
+static var notice := ""    # the last result shown in the panel
 
 # [action id, keycode (0 = text only), label, group]
 const ROWS := [
@@ -90,9 +94,12 @@ static func conflicts() -> Array:
 	return out
 
 
-## The Controls screen text: one block per group, the key column padded.
+## The Controls screen text: one block per group, the key column padded. The ">" marks the row
+## the rebind cursor is on; the last lines explain the keys and show the last notice.
 static func text() -> String:
-	var lines := ["CONTROLS  (F1 closes this panel)"]
+	var lines := ["CONTROLS  (F1 or Esc closes this panel)",
+		"Up/Down pick a row, Enter rebinds it, Delete resets the row, Home resets all."]
+	var cur: String = rebindable()[cursor] if cursor < rebindable().size() else ""
 	var group := ""
 	for r in ROWS:
 		if r[3] != group:
@@ -100,7 +107,16 @@ static func text() -> String:
 			lines.append("")
 			lines.append(group.to_upper())
 		var key := key_name(bound_key(r[0])) if r[1] != 0 else "-"
-		lines.append("  %-14s %s" % [key, r[2]])
+		var mark := "> " if r[0] == cur else "  "
+		lines.append("%s%-14s %s" % [mark, key, r[2]])
+	lines.append("")
+	if waiting != "":
+		lines.append("Press the new key for %s (Esc cancels)." % _row(waiting)[2])
+	elif notice != "":
+		lines.append(notice)
+	var c := conflicts()
+	if not c.is_empty():
+		lines.append("Warning: " + "; ".join(c))
 	return "\n".join(lines)
 
 
@@ -170,3 +186,48 @@ static func _row(action: String) -> Array:
 		if r[0] == action:
 			return r
 	return []
+
+
+## Rows the player can rebind (text-only rows, Esc and F1 are fixed).
+static func rebindable() -> Array:
+	var out := []
+	for r in ROWS:
+		if r[1] != 0 and r[0] != "esc" and r[0] != "f1":
+			out.append(r[0])
+	return out
+
+
+## One key while the Controls panel is open. Returns false for Esc (and F1) when nothing is
+## waiting, so the caller closes the panel. Every other key is used here, so it cannot act in the game.
+static func panel_key(raw: int) -> bool:
+	if raw in [KEY_SHIFT, KEY_CTRL, KEY_ALT, KEY_META]:
+		return true
+	var list := rebindable()
+	if list.is_empty():
+		return false
+	if waiting != "":
+		if raw == KEY_ESCAPE:
+			notice = "Rebind cancelled."
+		else:
+			var msg := set_binding(waiting, raw)
+			notice = msg if msg != "" else "%s now uses %s." % [_row(waiting)[2], key_name(raw)]
+		waiting = ""
+		return true
+	match raw:
+		KEY_ESCAPE, KEY_F1:
+			return false
+		KEY_UP:
+			cursor = posmod(cursor - 1, list.size())
+		KEY_DOWN:
+			cursor = posmod(cursor + 1, list.size())
+		KEY_ENTER, KEY_KP_ENTER:
+			waiting = list[cursor]
+			notice = ""
+		KEY_DELETE:
+			overrides.erase(list[cursor])
+			save_overrides()
+			notice = "%s reset to %s." % [_row(list[cursor])[2], key_name(_row(list[cursor])[1])]
+		KEY_HOME:
+			reset_bindings()
+			notice = "All keys reset to the defaults."
+	return true

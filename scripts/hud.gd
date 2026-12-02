@@ -763,13 +763,24 @@ func toggle_help() -> void:
 	help_lbl.text = HELP   # Job change #97: the F1 panel always shows the short help
 	help_panel.visible = not help_panel.visible
 	help_t = 0.0
+	controls_open = false
 
 
 ## Job change #97 part 2a: the pause menu's Controls button shows the full table from keymap.gd.
+## Job change #97 part 2c: while this panel is open main.gd sends keys to the rebind cursor (KM.panel_key).
+var controls_open := false
+
 func show_controls() -> void:
 	help_lbl.text = preload("res://scripts/keymap.gd").text()
 	help_panel.visible = true
 	help_t = 0.0
+	controls_open = true
+
+
+func close_controls() -> void:
+	controls_open = false
+	help_panel.visible = false
+	preload("res://scripts/keymap.gd").waiting = ""
 
 
 func show_end(win: bool, details: String) -> void:

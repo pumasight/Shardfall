@@ -1176,7 +1176,7 @@ func pick(sp: Vector2):
 func _unhandled_input(ev) -> void:
 	if ev is InputEventMouseButton or ev is InputEventKey:
 		_last_input_ms = Time.get_ticks_msec()
-	if ev is InputEventKey and ev.pressed and ev.keycode == KEY_F11:   # Job change #88 slice 3: recap panel
+	if ev is InputEventKey and ev.pressed and preload("res://scripts/keymap.gd").translate(ev.keycode) == KEY_F11:   # Job change #88 slice 3: recap panel
 		G.Recap.toggle_panel(hud)
 		return
 	if G.game_over:
@@ -1265,6 +1265,13 @@ func _unhandled_input(ev) -> void:
 func _key(ev) -> void:
 	# Job change #97 part 2b: a rebound key acts as its action's default key (0 = no action).
 	var k: int = preload("res://scripts/keymap.gd").translate(ev.keycode)
+	# Job change #97 part 2c: the Controls panel takes keys for its rebind cursor. Esc or F1 closes it.
+	if hud.controls_open:
+		if preload("res://scripts/keymap.gd").panel_key(ev.keycode):
+			hud.show_controls()
+		else:
+			hud.close_controls()
+		return
 	# Job change #97: while the pause menu is open only Esc (close) works; other keys wait.
 	if pause_menu != null and pause_menu.is_open():
 		if k == KEY_ESCAPE:
@@ -3916,7 +3923,26 @@ func _keymap_test() -> void:
 	KM.reset_bindings()
 	rb_ok = rb_ok and KM.translate(KEY_X) == KEY_X and KM.translate(KEY_Q) == KEY_Q
 	ok = ok and rb_ok
-	print("KEYMAP %s rows=%d conflicts=%s rebind=%s" % ["PASS" if ok else "FAIL", KM.ROWS.size(), conf, rb_ok])
+	# Part 2c: the rebind cursor. Enter starts a rebind of the cursor row, the next key is the new key,
+	# Esc cancels, Delete resets the row, Home resets all; Esc with nothing waiting asks the caller to close.
+	KM.reset_bindings()
+	KM.cursor = KM.rebindable().find("x")
+	var ui_ok: bool = KM.cursor >= 0 and not KM.rebindable().has("esc") and not KM.rebindable().has("f1")
+	ui_ok = ui_ok and KM.text().contains("> ") and not KM.panel_key(KEY_ESCAPE)
+	KM.panel_key(KEY_ENTER)
+	ui_ok = ui_ok and KM.waiting == "x" and KM.panel_key(KEY_Q) and KM.waiting == "" and KM.translate(KEY_Q) == KEY_X
+	KM.panel_key(KEY_ENTER)
+	KM.panel_key(KEY_ESCAPE)
+	ui_ok = ui_ok and KM.waiting == "" and KM.bound_key("x") == KEY_Q
+	KM.panel_key(KEY_DELETE)
+	ui_ok = ui_ok and KM.bound_key("x") == KEY_X and KM.conflicts().is_empty()
+	KM.panel_key(KEY_ENTER)
+	KM.panel_key(KEY_Q)
+	KM.panel_key(KEY_HOME)
+	ui_ok = ui_ok and KM.bound_key("x") == KEY_X and KM.overrides.is_empty()
+	KM.reset_bindings()
+	ok = ok and ui_ok
+	print("KEYMAP %s rows=%d conflicts=%s rebind=%s cursor=%s" % ["PASS" if ok else "FAIL", KM.ROWS.size(), conf, rb_ok, ui_ok])
 	get_tree().quit()
 
 
