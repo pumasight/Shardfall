@@ -8,7 +8,8 @@ extends RefCounted
 ## Follows the #85 intensity (SHARDFALL_EVENTS=0 or test runs = off) and the `illness` feature switch.
 ## Own seeded RNG (like Events), so games without it keep their old random stream.
 ## Slice 2 adds the sick tint and the squad flag (unit.gd, squad panel). Slice 3: spread to close
-## healthy troopers, capped at MAX_SICK new cases per outbreak. Medics (#27) will cure faster later.
+## healthy troopers, capped at MAX_SICK new cases per outbreak. Slice 4: resting near own buildings halves
+## the time. Medics (#27) will cure faster later (no medic healing exists yet).
 
 const FIRST_MIN := 300.0       # no outbreaks in the first five minutes
 const GAP_MIN := 480.0         # per side: about one outbreak per eight minutes on average
@@ -21,6 +22,7 @@ const SPEED_MULT := 0.75
 const DMG_MULT := 0.8
 const SPREAD_RADIUS := 6.0     # a sick trooper can pass it to a healthy one this close
 const SPREAD_PER_SEC := 0.04   # chance per sick trooper per game second (small, readable)
+const REST_RADIUS := 16.0      # Slice 4: a sick trooper this close to its own building rests and recovers twice as fast
 
 static var rng := RandomNumberGenerator.new()
 static var count := [0, 0]     # outbreaks per side (lab counts)
@@ -143,7 +145,22 @@ static func _spread() -> void:
 				break
 
 
+## Slice 4: troopers resting near their own building (barracks, base) lose one extra second of
+## sickness per second, so the rest is twice as fast. Same rule for both sides; no cost to the owner.
+static func resting(u) -> bool:
+	if not (is_instance_valid(u) and u.sick_until > 0.0):
+		return false
+	for b in G.buildings:
+		if is_instance_valid(b) and b.team == u.team and b.hp > 0.0 and b.position.distance_to(u.position) <= REST_RADIUS:
+			return true
+	return false
+
+
 static func _recover() -> void:
 	for u in G.units:
-		if is_instance_valid(u) and u.sick_until > 0.0 and G.time >= u.sick_until:
+		if not is_instance_valid(u) or u.sick_until <= 0.0:
+			continue
+		if resting(u):
+			u.sick_until -= 1.0
+		if G.time >= u.sick_until:
 			u.sick_until = -1.0

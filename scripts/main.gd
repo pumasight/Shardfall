@@ -6979,6 +6979,26 @@ func _illness_test() -> void:
 	for u in made:
 		u.sick_until = -1.0
 	I.reset(9)
+	# 2c) Slice 4 rest: a sick trooper beside its own building recovers twice as fast; one far away does not.
+	var rest_ok := false
+	var rest_far := false
+	var blds := G.buildings.filter(func(b): return is_instance_valid(b) and b.team == 0 and b.hp > 0.0)
+	if not blds.is_empty() and not made.is_empty():
+		var ru = made[0]
+		ru.position = blds[0].position + Vector3(2.0, 0.0, 2.0)
+		ru.sick_until = G.time + 60.0
+		rest_ok = I.resting(ru)
+		var before: float = ru.sick_until
+		I._recover()
+		rest_ok = rest_ok and absf((before - 1.0) - ru.sick_until) < 0.001
+		ru.position = Vector3(-500.0, 0.0, -500.0)
+		rest_far = not I.resting(ru)
+		ru.sick_until = -1.0
+	ok["rest_faster_at_base"] = rest_ok
+	ok["no_rest_far_away"] = rest_far
+	for u in made:
+		u.sick_until = -1.0
+	I.reset(9)
 	# 3) Switch off: no outbreaks at all.
 	G.Events.force_k = 1.0
 	G.Features.FORCED_OFF = PackedStringArray(["illness"])
