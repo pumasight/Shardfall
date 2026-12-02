@@ -118,7 +118,6 @@ static func roll_general(rng: RandomNumberGenerator) -> String:
 var t := 0.0
 var think := 2.0
 var _probes: Array = []   # probe-and-withdraw pairs (#85 B2): {units, back_t}
-var _buildup: Dictionary = {}  # false build-up (#85 B4): {units, until, real} while the wave gathers
 var income := 0.0
 var wave_t := 120.0
 var wave_n := 0
@@ -438,16 +437,9 @@ func _attack() -> void:
 			if not alive.is_empty():
 				_issue(T, {"type": "move", "units": alive, "pos": home})
 			print("[ai-feint] team=%d kind=%s_back" % [T, p.get("kind", "probe")])
-	# False build-up (#85 B4): once the gathering time is up, the masked wave leaves for the real route.
-	if not _buildup.is_empty() and G.time >= _buildup.until:
-		for u in _buildup.units:
-			if is_instance_valid(u) and u.alive:
-				_issue(T, {"type": "amove", "units": [u], "pos": _buildup.real})
-		print("[ai-feint] team=%d kind=buildup_leave" % T)
-		_buildup = {}
-	# Units that pushed into the player's side keep going to the next target (not the massing wave).
+	# Units that pushed into the player's side keep going to the next target.
 	for u in army:
-		if u.order == "idle" and u.position.distance_to(home) > 55.0 and not (_buildup.has("units") and _buildup.units.has(u)):
+		if u.order == "idle" and u.position.distance_to(home) > 55.0:
 			var tgt = _player_target(u.position)
 			if tgt != null:
 				_issue(T, {"type": "amove", "units": [u], "pos": tgt})
@@ -504,14 +496,7 @@ func _attack() -> void:
 			print("[ai-feint] team=%d wave=%d kind=decoy" % [T, wave_n + 1])
 	# Feint (#85 amendment B2): a pair touches the obvious target, then withdraws (see the top of _attack).
 	# Only when no other feint is running, so the two never fight over the same units.
-	# Feint (#85 amendment B4): the whole wave gathers in plain view near the obvious target, then leaves
-	# for the least-watched route after BUILDUP_TIME (see the top of _attack). Rolled before the others.
-	var masked = null
-	if sneaky == null and real_dest == null and _buildup.is_empty() and group.size() >= Surprise.BUILDUP_MIN_GROUP and Surprise.roll_buildup(T, G.time):
-		masked = _neglected_target()
-		if masked != null:
-			print("[ai-feint] team=%d wave=%d kind=buildup" % [T, wave_n + 1])
-	if sneaky == null and real_dest == null and masked == null and group.size() >= Surprise.PROBE_MIN_GROUP and Surprise.roll_probe(T, G.time):
+	if sneaky == null and real_dest == null and group.size() >= Surprise.PROBE_MIN_GROUP and Surprise.roll_probe(T, G.time):
 		var probe: Array = group.slice(group.size() - Surprise.PROBE_UNITS)
 		group = group.slice(0, group.size() - Surprise.PROBE_UNITS)
 		_issue(T, {"type": "amove", "units": probe, "pos": dest})
@@ -519,7 +504,7 @@ func _attack() -> void:
 		print("[ai-feint] team=%d wave=%d kind=probe" % [T, wave_n + 1])
 	# Feint (#85 amendment B3): the last unit of a big wave runs alone at the player's nearest harvester,
 	# to pull defenders out of position, then withdraws. Skipped while a probe is out, so feints never share units.
-	if sneaky == null and real_dest == null and masked == null and _probes.is_empty() and group.size() >= Surprise.BAIT_MIN_GROUP and Surprise.roll_bait(T, G.time):
+	if sneaky == null and real_dest == null and _probes.is_empty() and group.size() >= Surprise.BAIT_MIN_GROUP and Surprise.roll_bait(T, G.time):
 		var lure = G.nearest_unit_of(O, "harvester", home)
 		if lure != null:
 			var bait: Array = [group[group.size() - 1]]
@@ -541,17 +526,12 @@ func _attack() -> void:
 	var hunters := 2 + (1 if wave_n >= 4 else 0)
 	for i in group.size():
 		var u = group[i]
-		if masked != null:
-			# Gather point: 20 m short of the obvious target, on our side of it (visible to the defender).
-			_issue(T, {"type": "amove", "units": [u], "pos": dest + (home - dest).normalized() * 20.0})
-		elif hv != null and i < hunters:
+		if hv != null and i < hunters:
 			_issue(T, {"type": "amove", "units": [u], "pos": hv.position})
 		else:
 			# Decoy units stay on the obvious route; the main group uses real_dest when a feint is on.
 			var goal: Vector3 = dest if (i >= decoy_from or real_dest == null) else real_dest
 			_issue(T, {"type": "amove", "units": [u], "pos": goal + Vector3(randf_range(-5.0, 5.0), 0.0, randf_range(-5.0, 5.0))})
-	if masked != null:
-		_buildup = {"units": group.duplicate(), "until": G.time + Surprise.BUILDUP_TIME, "real": masked}
 	if G.hud != null:
 		G.hud.alert("Enemy attack wave %d incoming from the %s!" % [wave_n, _compass(home - dest)], Color(1.0, 0.45, 0.35))
 		G.sfx.play("warn", null, -6.0)
