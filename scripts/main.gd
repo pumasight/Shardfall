@@ -78,6 +78,8 @@ var shot_taken := false
 
 
 func _ready() -> void:
+	# fix: quit game. Godot would quit on the window X by itself; _notification routes it through _request_quit().
+	get_tree().auto_accept_quit = false
 	# Seed BEFORE any map or base is built: _make_bases spawns units with randf offsets.
 	# Test runs with SHARDFALL_SEED set use one fixed global RNG seed, so the same seed repeats the same game.
 	# Test runs always use a fixed seed (default 1) so a failing test fails the same way every time.
@@ -1269,6 +1271,10 @@ func _unhandled_input(ev) -> void:
 
 
 func _key(ev) -> void:
+	# fix: quit game. Ctrl+Q always works, even while a panel is open.
+	if ev.keycode == KEY_Q and ev.ctrl_pressed:
+		_request_quit()
+		return
 	# Job change #97 part 2b: a rebound key acts as its action's default key (0 = no action).
 	var k: int = preload("res://scripts/keymap.gd").translate(ev.keycode)
 	# Job change #97 part 2c: the Controls panel takes keys for its rebind cursor. Esc or F1 closes it.
@@ -1912,6 +1918,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "keymap":   # Job change #97 part 2a: the controls table has no duplicate keys
 		_keymap_test()
 		return
+	if test_mode == "quit":   # fix: quit game (menu button, confirm rule, exit code 0)
+		_quit_test()
+		return
 	if test_mode == "saveloadcont":   # Job change #96: continuation (see _cont_test)
 		_cont_test()
 		return
@@ -2177,6 +2186,76 @@ func _close_menu(restore: bool) -> void:
 	pause_menu.close()
 
 
+## fix: quit game. The one way out of the program: menu button, Ctrl+Q, the window X and the start screen.
+## A game in progress with progress since the last save asks first; the menu screen and finished games never ask.
+var _last_save_t := -1.0
+var _quit_dialog: ConfirmationDialog = null
+
+
+func _needs_quit_confirm() -> bool:
+	if G.hud.level_panel != null and G.hud.level_panel.visible:
+		return false
+	return not G.game_over and G.time > 1.0 and G.time > _last_save_t
+
+
+func _request_quit() -> void:
+	if not _needs_quit_confirm():
+		_quit_now()
+		return
+	if _quit_dialog == null:
+		_quit_dialog = ConfirmationDialog.new()
+		_quit_dialog.title = "Quit Shardfall?"
+		_quit_dialog.dialog_text = "Quit? Unsaved progress will be lost."
+		_quit_dialog.ok_button_text = "Quit anyway"
+		_quit_dialog.add_button("Save and quit", true, "save")
+		_quit_dialog.confirmed.connect(_quit_now)
+		_quit_dialog.custom_action.connect(_on_quit_custom)
+		G.hud.add_child(_quit_dialog)
+	_quit_dialog.popup_centered()
+
+
+func _on_quit_custom(act: StringName) -> void:
+	if act == &"save":
+		_quicksave("quick")
+		_quit_now()
+
+
+func _quit_now() -> void:
+	get_tree().quit(0)
+
+
+## Window X goes through the same confirm as the menu (auto-quit is switched off in _ready).
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		_request_quit()
+
+
+## SHARDFALL_TEST=quit: the pause menu has a Quit game button; the confirm asks only for an unsaved game in progress;
+## the quit itself exits with code 0.
+func _quit_test() -> void:
+	var ok := {}
+	_open_menu()
+	var labels := []
+	for c in pause_menu.panel.find_children("*", "Button", true, false):
+		labels.append(c.text)
+	ok["menu_button"] = "Quit game" in labels
+	_close_menu(true)
+	G.hud.level_panel.visible = true
+	ok["menu_no_ask"] = not _needs_quit_confirm()
+	G.hud.level_panel.visible = false
+	G.game_over = false
+	G.time = 5.0
+	_last_save_t = -1.0
+	ok["ask_unsaved"] = _needs_quit_confirm()
+	_last_save_t = G.time
+	ok["no_ask_saved"] = not _needs_quit_confirm()
+	var all_ok := true
+	for k in ok:
+		all_ok = all_ok and ok[k]
+	print("QUIT %s %s" % ["PASS" if all_ok else "FAIL", str(ok)])
+	_quit_now()
+
+
 func _menu_action(act: String) -> void:
 	match act:
 		"resume":
@@ -2193,6 +2272,8 @@ func _menu_action(act: String) -> void:
 		"quit":
 			_close_menu(true)
 			G.hud.level_panel.visible = true
+		"quit_game":
+			_request_quit()
 
 ## Space: freeze the simulation (units, AI, production, timers, projectiles). Camera, HUD and orders keep working.
 ## F5 / F8 and the automatic save when the bunker phase changes (slot "auto"). Loading needs the same level.
@@ -2209,6 +2290,8 @@ func _autosave_check() -> void:
 func _quicksave(slot: String) -> void:
 	var SG = preload("res://scripts/savegame.gd")
 	var ok: bool = SG.write(SG.capture(self), slot)
+	if ok:
+		_last_save_t = G.time   # fix: quit game uses this to tell unsaved progress
 	G.hud.message(("Saved (%s)." if ok else "Save FAILED (%s).") % slot, Color(0.6, 1.0, 0.7) if ok else Color(1.0, 0.5, 0.4))
 
 

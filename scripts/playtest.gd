@@ -6,6 +6,9 @@ extends RefCounted
 ## Each entry: id (unique), title, how (what to do), expect (what you should see), commit (job change tag).
 
 const ITEMS := [
+	{"id": "quit74", "title": "Quit game (start screen, Esc menu, Ctrl+Q, window X)", "commit": "fix",
+		"how": "1) On the start screen click 'Quit game'. 2) Start a level, play 1 minute, press Esc, click 'Quit game' in the menu: expect a 'Quit? Unsaved progress will be lost.' box; Cancel returns to the game. 3) Press Ctrl+Q: same box. 4) Press F5 to save, then Ctrl+Q: no box, the game closes. 5) Close the window with its X during a game: the same box.",
+		"expect": "Quit closes the program with no hang. The box appears only during an unsaved game. Save and quit saves first. Nothing else changes."},
 	{"id": "illness86", "title": "Illness: green + on sick troopers", "commit": "#86",
 		"how": "Play past 5 min with crystal events on (SHARDFALL_EVENTS=high or the events setting). When a 'Fever in <squad>' message shows, look for green '+' marks over a few troopers.",
 		"expect": "Only the sick troopers get a green '+', the squad panel says 'SICK: N', and the marks go away when they recover (about a minute and a half at most)."},

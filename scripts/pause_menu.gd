@@ -13,6 +13,7 @@ const ITEMS := [
 	["options", "Options"],
 	["controls", "Controls"],
 	["quit", "Quit to menu"],
+	["quit_game", "Quit game"],   # fix: quit game; main.gd asks first if progress is unsaved
 ]
 
 var panel: PanelContainer
@@ -20,7 +21,7 @@ var panel: PanelContainer
 var was_paused := false
 
 
-func build(parent: Control) -> void:
+func build(parent: Node) -> void:   # the HUD is a CanvasLayer, not a Control
 	panel = PanelContainer.new()
 	panel.anchor_left = 0.5
 	panel.anchor_right = 0.5
@@ -28,8 +29,8 @@ func build(parent: Control) -> void:
 	panel.anchor_bottom = 0.5
 	panel.offset_left = -150.0
 	panel.offset_right = 150.0
-	panel.offset_top = -180.0
-	panel.offset_bottom = 180.0
+	panel.offset_top = -210.0
+	panel.offset_bottom = 210.0
 	panel.visible = false
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)

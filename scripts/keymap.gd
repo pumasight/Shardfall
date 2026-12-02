@@ -18,6 +18,7 @@ static var notice := ""    # the last result shown in the panel
 # [action id, keycode (0 = text only), label, group]
 const ROWS := [
 	["esc", KEY_ESCAPE, "cancel mode / autopilot; else the pause menu", "Panels and menu"],
+	["quit", 0, "Ctrl+Q or the window X: quit game (asks first if progress is unsaved)", "Panels and menu"],
 	["f1", KEY_F1, "help (this list, short form)", "Panels and menu"],
 	["f2", KEY_F2, "collapse / expand the objective box", "Panels and menu"],
 	["f4", KEY_F4, "features panel", "Panels and menu"],

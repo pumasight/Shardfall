@@ -621,6 +621,11 @@ func _build_level_panel() -> void:
 		b.custom_minimum_size = Vector2(360, 34)
 		b.pressed.connect(_pick_level.bind(e[0]))
 		box.add_child(b)
+	var qgb := _button()   # fix: quit game on the start screen (main asks only when a game is running and unsaved)
+	qgb.text = "Quit game"
+	qgb.tooltip_text = "Leave Shardfall (Ctrl+Q does the same)."
+	qgb.pressed.connect(func(): main._request_quit())
+	box.add_child(qgb)
 	add_child(level_panel)
 	level_panel.visible = not LevelsScript.chosen_set \
 		and OS.get_environment("SHARDFALL_TEST") == "" and OS.get_environment("SHARDFALL_LEVEL") == ""
