@@ -17,6 +17,13 @@ var _why: Label
 var _work: Label
 var _cool: Label
 var _reply: Label
+var _auth: Button
+# Job change #78 slice 5: what each authority level lets the leader do on his own (shown as the tooltip).
+const AUTH_TIPS := [
+	"Cautious: the leader holds his ground. He still withdraws when outnumbered, but waits 90 s between withdrawals.",
+	"Balanced: the leader holds, and pulls back 10 m or to cover when outnumbered (every 45 s).",
+	"Bold: same as Balanced for now; counter-attacks come later.",
+]
 
 
 func _ready() -> void:
@@ -50,6 +57,11 @@ func _ready() -> void:
 	_btn(row, "Praise", _praise)
 	_btn(row, "Encourage", _encourage)
 	_btn(row, "Reprimand", _reprimand)
+	# Job change #78 slice 5: authority button (Cautious / Balanced / Bold), cycles on click.
+	_auth = Button.new()
+	_auth.focus_mode = Control.FOCUS_NONE
+	_auth.pressed.connect(_cycle_authority)
+	box.add_child(_auth)
 	_reply = _text(box)
 
 
@@ -89,6 +101,18 @@ func _refresh() -> void:
 	_why.text = "%s: %s. Confidence %d, trust %d." % [squad.officer, OfficerScript.label(v), int(o["confidence"]), int(o["trust"])]
 	_work.text = "Work record: held %d, lost %d, kills %d, %d in squad" % [int(o["held"]), int(o["lost"]), int(o["kills"]), squad.members.size()]
 	_cool.text = "Next feedback in %d s" % ceili(float(o["cool"])) if float(o["cool"]) > 0.0 else "Feedback ready"
+	_auth.text = "Authority: %s" % squad.authority_name()
+	_auth.tooltip_text = AUTH_TIPS[clampi(squad.authority, 0, AUTH_TIPS.size() - 1)] + "\nClick to change."
+
+
+## Job change #78 slice 5: step the leader's authority and tell the player what changed.
+func _cycle_authority() -> void:
+	if squad == null:
+		return
+	squad.cycle_authority()
+	_refresh()
+	if hud_ref != null:
+		hud_ref.message("%s (Squad %s): authority now %s" % [squad.officer, squad.name, squad.authority_name()])
 
 
 ## Praise after good work (judged by the work record) or poor work.

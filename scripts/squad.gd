@@ -440,6 +440,16 @@ func think(delta: float) -> void:
 		G.issue(team, {"type": "move", "units": back, "pos": hold_pos, "from_squad": true})
 
 
+## Job change #78 slice 5: the squad panel button steps Cautious -> Balanced -> Bold -> Cautious.
+func cycle_authority() -> int:
+	authority = (authority + 1) % AUTHORITY_NAMES.size()
+	return authority
+
+
+func authority_name() -> String:
+	return AUTHORITY_NAMES[clampi(authority, 0, AUTHORITY_NAMES.size() - 1)]
+
+
 ## Job change #78: the squad leader notices it is outnumbered and asks for support (cheap check, once a second).
 func _check_outnumbered(delta: float) -> void:
 	_support_t += delta

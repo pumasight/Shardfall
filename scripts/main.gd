@@ -2804,8 +2804,12 @@ func _leaders_test() -> void:
 	sq._check_outnumbered(1.0)
 	var bal_quiet: float = float(sq._support_quiet.get("pullback", 0.0)) - G.time
 	var fell_back: bool = bal_quiet > 40.0 and bal_quiet < caut_quiet and sq.hold_pos.distance_to(foe_c) > before_d + 5.0
-	var ok: bool = sent_ok and cooled and sq._support_quiet.has("reinforcements") and cautious_ok and fell_back
-	print("LEADERS %s sent_ok=%s cooldown_refused=%s reserve_orders=%s,%s cautious_withdraws=%s cautious_cooldown=%.0f balanced_cooldown=%.0f" % ["PASS" if ok else "FAIL", sent_ok, cooled, reserve[0].order, reserve[1].order, cautious_ok, caut_quiet, bal_quiet])
+	# Job change #78 slice 5: the authority button cycles 0 -> 1 -> 2 -> 0 and sets the squad's authority.
+	sq.authority = 0
+	var cyc: Array = [sq.cycle_authority(), sq.cycle_authority(), sq.cycle_authority()]
+	var wrap_ok: bool = cyc == [1, 2, 0] and sq.authority == 0 and sq.authority_name() == "Cautious"
+	var ok: bool = sent_ok and cooled and sq._support_quiet.has("reinforcements") and cautious_ok and fell_back and wrap_ok
+	print("LEADERS %s sent_ok=%s cooldown_refused=%s reserve_orders=%s,%s cautious_withdraws=%s cautious_cooldown=%.0f balanced_cooldown=%.0f authority_wrap=%s" % ["PASS" if ok else "FAIL", sent_ok, cooled, reserve[0].order, reserve[1].order, cautious_ok, caut_quiet, bal_quiet, wrap_ok])
 	get_tree().quit()
 
 
