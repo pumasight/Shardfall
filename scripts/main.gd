@@ -1871,6 +1871,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "recap":
 		_recap_test()
 		return
+	if test_mode == "illness":
+		_illness_test()
+		return
 	if test_mode == "supplydrop":
 		_supplydrop_test()
 		return
@@ -5913,6 +5916,94 @@ func _repeat_test() -> void:
 
 ## SHARDFALL_TEST=supplydrop (#85 slice 2): a crate lands after 4 min, at most one at a time, the first unit to reach it
 ## (either team) gets the credits, an unclaimed crate expires, and events off means no crate.
+## Illness (#86 slice 1): outbreaks are seeded and repeatable, sick troopers are slower and hit softer,
+## they recover on their own, nobody dies, and the switch off means no outbreaks.
+func _illness_test() -> void:
+	var I = G.Illness
+	var ok := {}
+	var made: Array = []
+	for side in 2:
+		for i in 8:
+			made.append(spawn_unit("trooper", side, Vector3(float(i) * 2.0, 0.0, 30.0 * side)))
+	var hp0 := []
+	for u in made:
+		hp0.append(u.hp)
+	G.Events.force_k = 1.0
+	# 1) Seeded run: outbreaks happen, same seed gives the same history, HP is untouched.
+	I.reset(5)
+	G.time = 0.0
+	for i in 3000:
+		G.time += 1.0
+		I.tick(1.0)
+	var hist_a: Array = I.history.duplicate()
+	ok["outbreaks_happen"] = hist_a.size() > 0
+	var hp_ok := true
+	for k in made.size():
+		if made[k].hp != hp0[k]:
+			hp_ok = false
+	ok["no_deaths_or_damage"] = hp_ok
+	for u in made:
+		u.sick_until = -1.0
+	I.reset(5)
+	G.time = 0.0
+	for i in 3000:
+		G.time += 1.0
+		I.tick(1.0)
+	ok["same_seed_same_outbreak"] = hist_a.size() > 0 and I.history == hist_a
+	# 2) Outbreak effects: capped, slower, weaker, recovers.
+	for u in made:
+		u.sick_until = -1.0
+	I.reset(9)
+	G.time = 400.0
+	var n: int = I.outbreak(0)
+	ok["capped"] = n >= 1 and n <= I.MAX_SICK
+	var sick: Array = []
+	var healthy: Array = []
+	for u in made:
+		if u.team != 0:
+			continue
+		if u.sick_until > 0.0:
+			sick.append(u)
+		else:
+			healthy.append(u)
+	ok["count_matches"] = sick.size() == n and healthy.size() > 0
+	if not sick.is_empty() and not healthy.is_empty():
+		var s = sick[0]
+		ok["slower_weaker"] = absf(I.speed_mult(s) - I.SPEED_MULT) < 0.001 and absf(I.dmg_mult(s) - I.DMG_MULT) < 0.001
+		ok["healthy_normal"] = I.speed_mult(healthy[0]) == 1.0 and I.dmg_mult(healthy[0]) == 1.0
+		var until: float = s.sick_until
+		G.time = until - 1.0
+		I.tick(1.0)
+		ok["still_sick_before_end"] = s.sick_until > 0.0
+		G.time = until + 1.0
+		I.tick(1.0)
+		ok["recovers"] = s.sick_until < 0.0 and I.speed_mult(s) == 1.0
+		ok["duration_1_to_1.5_min"] = until - 400.0 >= I.SICK_MIN and until - 400.0 <= I.SICK_MAX + 0.01
+	# 3) Switch off: no outbreaks at all.
+	G.Events.force_k = 1.0
+	G.Features.FORCED_OFF = PackedStringArray(["illness"])
+	I.reset(5)
+	G.time = 0.0
+	for i in 3000:
+		G.time += 1.0
+		I.tick(1.0)
+	ok["switch_off_no_outbreak"] = I.history.is_empty()
+	G.Features.FORCED_OFF = PackedStringArray()
+	# Cleanup: restore the old defaults for the rest of the game.
+	G.Events.force_k = -1.0
+	for u in made:
+		G.units.erase(u)
+		u.queue_free()
+	I.reset()
+	G.time = 0.0
+	var good := true
+	for k in ok:
+		if not ok[k]:
+			good = false
+	print("ILLNESS %s %s" % ["PASS" if good else "FAIL", ok])
+	get_tree().quit()
+
+
 func _supplydrop_test() -> void:
 	var E = G.Events
 	var SD = G.Events.SupplyDrop

@@ -15,6 +15,7 @@ var reach := 10.0
 var sight := 15.0
 var _chevron: Label3D = null  # high-ground marker, created on first use
 var dmg := 10.0
+var sick_until := -1.0      # illness (#86): game time the troopers recover; -1 = healthy
 var rof := 1.0
 var cooldown := 0.0
 ## Change #44 sniper: seconds left before it may fire again after it last moved (moving resets it to 1 s).
@@ -761,7 +762,7 @@ func _fire_at(delta: float) -> void:
 		aimed = absf(wrapf(want - rotation.y, -PI, PI)) < 0.3
 	if aimed and cooldown <= 0.0 and aim_t <= 0.0:
 		cooldown = rof * randf_range(0.9, 1.1)
-		G.fx.fire(weapon, muzzle.global_position, target, dmg, self)
+		G.fx.fire(weapon, muzzle.global_position, target, dmg * G.Illness.dmg_mult(self), self)
 
 
 func _on_damaged(attacker) -> void:
@@ -1001,7 +1002,7 @@ func _follow(delta: float) -> bool:
 		return path_i >= path.size()
 	var dir := to / d
 	var want := atan2(dir.x, dir.z)
-	var step := speed * delta * G.RoadBuild.speed_mult(position, armor != "infantry")
+	var step := speed * delta * G.RoadBuild.speed_mult(position, armor != "infantry") * G.Illness.speed_mult(self)
 	if armor == "infantry" or d < 2.5:
 		# People (and any unit doing its final small adjustment) walk straight at the point.
 		rotation.y = lerp_angle(rotation.y, want, minf(1.0, turn_rate * delta))

@@ -189,6 +189,7 @@ const Weather = preload("res://scripts/weather.gd")
 const Phantom = preload("res://scripts/phantom.gd")
 const Breakthrough = preload("res://scripts/breakthrough.gd")
 const Events = preload("res://scripts/events.gd")
+const Illness = preload("res://scripts/illness.gd")  # #86 slice 1
 const Recap = preload("res://scripts/recap.gd")
 const Fatigue = preload("res://scripts/fatigue.gd")
 const Info = preload("res://scripts/info.gd")
@@ -251,6 +252,7 @@ func reset() -> void:
 	Fatigue.reset()
 	Breakthrough.reset()
 	Events.reset()
+	Illness.reset()
 	Weather.reset()
 	Recap.reset()   # game recap timeline (#88)
 	Phantom.reset()
@@ -778,6 +780,7 @@ func tick(delta: float) -> void:
 	Phantom.tick(delta, hud)
 	Breakthrough.tick(delta)
 	Events.tick(delta)
+	Illness.tick(delta)
 	if not road_jobs.is_empty():
 		RoadBuild.tick(delta)
 	for team in 2:
