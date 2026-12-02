@@ -425,6 +425,7 @@ func think(delta: float) -> void:
 	_role_think(delta)
 	_defend_think(delta)
 	_check_outnumbered(delta)
+	_check_sick(delta)
 	_check_wounded(delta)
 	if not holding or members.is_empty():
 		return
@@ -471,6 +472,43 @@ func _counter_slack() -> int:
 	for t in rec.get("traits", []):
 		slack = maxi(slack, int(COUNTER_SLACK.get(t, 0)))
 	return slack
+
+
+## Job change #86 slice 5: a squad with SICK_SQUAD_MIN or more sick members withdraws to its nearest own building
+## when the leader is Cautious or Careful/Anxious. Bold leaders push on. Sickness is not an officer failure,
+## so nothing is written to the officer's work record here. The cooldown keeps it readable.
+const SICK_SQUAD_MIN := 2
+const SICK_SQUAD_COOLDOWN := 60.0
+const SICK_WITHDRAW_GAP := 4.0   # metres from the building, on the squad's side, so it does not stand inside it
+var _sick_t := 0.0
+var _sick_quiet := -INF
+
+
+func _check_sick(delta: float) -> void:
+	_sick_t += delta
+	if _sick_t < 1.0 or members.is_empty():
+		return
+	_sick_t = 0.0
+	var sick := 0
+	for m in members:
+		if m.sick_until > 0.0:
+			sick += 1
+	var cautious := authority == 0 or _pulls_back_early()
+	if sick < SICK_SQUAD_MIN or not cautious or authority == 2 or G.time < _sick_quiet:
+		return
+	var c := _centre()
+	var b = G.nearest_building(team, "", c)
+	var dest := c
+	if b != null:
+		var away := Vector3(c.x - b.position.x, 0.0, c.z - b.position.z)
+		if away.length() > 0.01:
+			dest = Vector3(b.position.x, 0.0, b.position.z) + away.normalized() * SICK_WITHDRAW_GAP
+	_sick_quiet = G.time + SICK_SQUAD_COOLDOWN
+	last_decision = "withdrew: fever"
+	_go_hold(dest)
+	if team == G.PLAYER and G.hud != null:
+		var who := officer if officer != "" else "Squad " + name
+		G.hud.alert("%s (Squad %s): %d sick, pulling back to base" % [who, name, sick], Color(0.6, 1.0, 0.6), c)
 
 
 ## Job change #78: the squad leader notices it is outnumbered and asks for support (cheap check, once a second).

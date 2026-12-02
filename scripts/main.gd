@@ -6996,6 +6996,36 @@ func _illness_test() -> void:
 		ru.sick_until = -1.0
 	ok["rest_faster_at_base"] = rest_ok
 	ok["no_rest_far_away"] = rest_far
+	# 2d) Slice 5 squad withdrawal: two sick members make a Cautious squad fall back to a building; a Bold one pushes on.
+	G.squads[G.PLAYER] = []
+	G.time = 500.0
+	var sq_home: Vector3 = blds[0].position + Vector3(20.0, 0.0, 20.0) if not blds.is_empty() else Vector3(60.0, 0.0, 60.0)
+	var sq_units: Array = []
+	for i in 3:
+		sq_units.append(spawn_unit("trooper", G.PLAYER, sq_home + Vector3(float(i) * 2.0, 0.0, 0.0)))
+	for u in sq_units:
+		G.join_squad(u)
+	var squad = G.squads[G.PLAYER][0]
+	squad.members = squad.living()
+	for i in 2:
+		sq_units[i].sick_until = G.time + 60.0
+	squad.authority = 0
+	squad._sick_quiet = -INF
+	squad._sick_t = 1.0
+	squad.last_decision = ""
+	squad._check_sick(1.0)
+	ok["squad_withdraws_fever"] = squad.last_decision == "withdrew: fever"
+	squad.authority = 2
+	squad._sick_quiet = -INF
+	squad._sick_t = 1.0
+	squad.last_decision = ""
+	squad._check_sick(1.0)
+	ok["squad_bold_pushes_on"] = squad.last_decision == ""
+	for u in sq_units:
+		u.sick_until = -1.0
+		G.units.erase(u)
+		u.queue_free()
+	G.squads[G.PLAYER] = []
 	for u in made:
 		u.sick_until = -1.0
 	I.reset(9)
