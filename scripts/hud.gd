@@ -69,9 +69,14 @@ func _ready() -> void:
 	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(overlay)
 	# Truce / war frame (#73): above the game view, under the menu panels built below.
+	# Job change #99b: the frame sits in its own CanvasLayer above the HUD, so the side panel
+	# (added below) cannot cover its right edge.
+	var frame_layer := CanvasLayer.new()
+	frame_layer.layer = layer + 1
+	add_child(frame_layer)
 	truce_border = TruceBorderScript.new()
 	truce_border.hud_ref = self
-	add_child(truce_border)
+	frame_layer.add_child(truce_border)
 
 	var side := PanelContainer.new()
 	side.anchor_left = 1.0

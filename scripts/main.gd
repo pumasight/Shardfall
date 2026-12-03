@@ -4156,6 +4156,10 @@ func _truce_border_test() -> void:
 	var vr: Vector2 = G.hud.get_viewport().get_visible_rect().size
 	if b.size != vr or b.position != Vector2.ZERO:
 		problems.append("frame does not cover the window (size %s vs %s)" % [b.size, vr])
+	# Job change #99b: the frame must draw above the HUD (and so above the side panel).
+	var fl = b.get_parent()
+	if not (fl is CanvasLayer and fl.layer > G.hud.layer):
+		problems.append("frame is not above the HUD layer")
 	G.hud.level_panel.visible = true
 	b.step(0.0)
 	if b.state != "":
