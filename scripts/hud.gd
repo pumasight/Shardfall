@@ -42,6 +42,9 @@ var features_panel: PanelContainer
 var playtest_panel: PanelContainer   # Job change #79
 var playtest_focus := 0   # Job change #79 part 3c: index of the item marked ">" in the F10 panel
 var level_panel: PanelContainer   # level select, see _build_level_panel()
+# Job change #102 step 2: the M panel is a page in the right panel. It replaces the cards while open.
+var mission_page: ScrollContainer
+var side_cards: VBoxContainer
 var help_t := 25.0
 var help_lbl: Label   # Job change #97: shows the Controls table (pause menu)
 var help_sheet: Control   # the F1 help sheet (helppanel.gd, generated from the keymap)
@@ -94,6 +97,11 @@ func _ready() -> void:
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 10)   # Job change #106: gap between cards
 	side.add_child(vb)
+	side_cards = vb
+	mission_page = ScrollContainer.new()
+	mission_page.set_anchors_preset(Control.PRESET_FULL_RECT)
+	mission_page.visible = false
+	side.add_child(mission_page)
 	# Job change #106 step 5: the title, money and power bar sit in a STATUS card like the others.
 	var st := VBoxContainer.new()
 	st.add_theme_constant_override("separation", 6)
@@ -718,7 +726,11 @@ func _build_level_panel() -> void:
 	level_panel.add_theme_stylebox_override("panel", _style(Color(0.08, 0.1, 0.14, 0.95)))
 	var box := VBoxContainer.new()
 	level_panel.add_child(box)
-	box.add_child(_label("Choose a mission (M to close)", 18, Color(1.0, 0.95, 0.7)))
+	var back := _button()   # Job change #102 step 2: Back returns to the status and build cards
+	back.text = "< Back (M)"
+	back.pressed.connect(close_mission_page)
+	box.add_child(back)
+	box.add_child(_label("Choose a mission", 18, Color(1.0, 0.95, 0.7)))
 	box.add_child(_label(G.Features.notes_line() + "  (F4: features)", 12, Color(0.7, 0.8, 0.9)))
 	var entries := [[0, "Sandbox", "Skirmish map with everything unlocked."]]
 	var ids: Array = LevelsScript.ids()
@@ -807,7 +819,7 @@ func _build_level_panel() -> void:
 		b.set_meta("level_entry", true)   # the self-test counts these only
 		b.text = e[1]
 		b.tooltip_text = e[2]
-		b.custom_minimum_size = Vector2(360, 34)
+		b.custom_minimum_size = Vector2(0, 34)   # Job change #102 step 2: fills the page width
 		b.pressed.connect(_pick_level.bind(e[0]))
 		box.add_child(b)
 	var qgb := _button()   # fix: quit game on the start screen (main asks only when a game is running and unsaved)
@@ -952,7 +964,30 @@ func _playtest_export(pt) -> void:
 
 
 func toggle_level_panel() -> void:
-	level_panel.visible = not level_panel.visible
+	if mission_page.visible:
+		close_mission_page()
+	else:
+		open_mission_page()
+
+
+## Job change #102 step 2: the mission panel opens inside the right panel (no centre overlay).
+func open_mission_page() -> void:
+	if level_panel.get_parent() != mission_page:
+		level_panel.reparent(mission_page, false)
+	level_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	level_panel.custom_minimum_size = Vector2(SIDEBAR_W - 24, 0)
+	for c in level_panel.get_child(0).get_children():   # long notes wrap instead of widening the page
+		if c is Label:
+			c.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	level_panel.visible = true
+	side_cards.visible = false
+	mission_page.visible = true
+
+
+func close_mission_page() -> void:
+	mission_page.visible = false
+	level_panel.visible = false
+	side_cards.visible = true
 
 
 ## Picking a mission reloads the scene; main.gd reads LevelsScript.chosen at start.
@@ -1025,7 +1060,7 @@ func show_scoreboard(d: Dictionary) -> void:
 		"continue": func(): _pick_level(id + 1 if next_ok else id),
 		"replay": func(): _pick_level(id),
 		"menu": func():
-			panel_hide(); level_panel.visible = true})
+			panel_hide(); open_mission_page()})
 	panel.set_anchors_preset(Control.PRESET_CENTER)
 	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	panel.grow_vertical = Control.GROW_DIRECTION_BOTH

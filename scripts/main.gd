@@ -2182,6 +2182,8 @@ func _test_tick(delta: float) -> void:
 		return
 	if test_mode == "badges":
 		_badges_test()
+	elif test_mode == "missionpage":
+		_missionpage_test()
 		return
 	if test_mode == "survival":
 		_survival_test()
@@ -4811,6 +4813,36 @@ func _badges_test() -> void:
 	ok = ok and h.badge_mode.text == "STRATEGIC" and h.badge_idle.text == "Idle 0"
 	print("badges: mode %s idle %s chip_visible %s" % [h.badge_mode.text, h.badge_idle.text, str(h.chip.visible)])
 	print("badges: PASS" if ok else "badges: FAIL")
+	get_tree().quit()
+
+
+## Job change #102 step 2 SHARDFALL_TEST=missionpage: M opens the mission list inside the right panel
+## (not a centre overlay), it fits the panel width, and closing returns the status and build cards.
+var _mp_started := false
+
+
+func _missionpage_test() -> void:
+	if _mp_started:   # the test loop calls this each frame; run it once
+		return
+	_mp_started = true
+	var h = G.hud
+	h.close_mission_page()
+	h.toggle_level_panel()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var lp: Control = h.level_panel
+	var ok: bool = h.mission_page.visible and not h.side_cards.visible and lp.get_parent() == h.mission_page
+	var pr: Rect2 = h.mission_page.get_global_rect()
+	var lr: Rect2 = lp.get_global_rect()
+	var fits: bool = lr.position.x >= pr.position.x - 1.0 and lr.end.x <= pr.end.x + 1.0
+	ok = ok and fits
+	print("missionpage: open page %s cards_hidden %s fits %s (panel %.0f, list %.0f px)" % [
+		str(h.mission_page.visible), str(not h.side_cards.visible), str(fits), pr.size.x, lr.size.x])
+	h.toggle_level_panel()
+	await get_tree().process_frame
+	ok = ok and not h.mission_page.visible and h.side_cards.visible and not lp.visible
+	print("missionpage: closed, cards back %s" % str(h.side_cards.visible))
+	print("missionpage: PASS" if ok else "missionpage: FAIL")
 	get_tree().quit()
 
 
