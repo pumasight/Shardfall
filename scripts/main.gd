@@ -1182,13 +1182,27 @@ func _end(win: bool) -> void:
 		var f := FileAccess.open(G.Features.dir + "last-scoreboard.txt", FileAccess.WRITE)
 		if f != null:
 			f.store_string(G.Scoreboard.text(d))
-		hud.show_scoreboard(d)
-		# Job change #105 step 2: a short banner and a sound so the end never appears unannounced.
-		hud.show_feedback("VICTORY" if win else "DEFEAT", win)
-		if G.sfx != null:
-			G.sfx.play("victory" if win else "defeat", null, -4.0)
+		_announce_end(win, d)
 		return
 	hud.show_end(win, "Time %d:%02d     Your losses: %d     Enemy losses: %d" % [t / 60, t % 60, G.lost[0], G.lost[1]])
+
+
+const RESULT_DELAY := 2.0   # Job change #105 step 4: seconds between the outcome line and the result page
+var _end_tween: Tween = null
+
+## Job change #105 steps 2 and 4: the outcome is announced at once (log line, banner, cue);
+## the result page follows after RESULT_DELAY so the player sees what happened first.
+func _announce_end(win: bool, d: Dictionary) -> void:
+	hud.log_line("Objective complete" if win else "Objective failed",
+		Color(0.6, 1.0, 0.6) if win else Color(1.0, 0.55, 0.45))
+	hud.show_feedback("VICTORY" if win else "DEFEAT", win)
+	if G.sfx != null:
+		G.sfx.play("victory" if win else "defeat", null, -4.0)
+	if _end_tween != null and _end_tween.is_valid():
+		_end_tween.kill()
+	_end_tween = create_tween()
+	_end_tween.tween_interval(RESULT_DELAY)
+	_end_tween.tween_callback(hud.show_scoreboard.bind(d))
 
 
 # ---------------------------------------------------------------- input
@@ -6784,6 +6798,21 @@ func _resultpage_test() -> void:
 	hud.panel_hide()
 	if hud.result_page.visible or hud.result_page.get_node_or_null("Scoreboard") != null:
 		problems.append("panel_hide did not clear the page")
+	# Job change #105 step 4: the outcome line goes to the log now, the page waits RESULT_DELAY seconds.
+	_announce_end(true, d)
+	var logged := false
+	for row in hud.log_box.get_children():
+		if row is Label and "Objective complete" in row.text:
+			logged = true
+	if not logged:
+		problems.append("no 'Objective complete' line in the message log")
+	if hud.result_page.visible:
+		problems.append("result page shown before the delay")
+	if _end_tween == null or not _end_tween.is_valid():
+		problems.append("no delayed result page scheduled")
+	if _end_tween != null:
+		_end_tween.kill()
+	hud.panel_hide()
 	if not hud.side_cards.visible:
 		problems.append("status cards not back after hide")
 	var ok := problems.is_empty()
