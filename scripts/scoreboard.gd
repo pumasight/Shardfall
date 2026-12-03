@@ -17,6 +17,10 @@ const STAR3 := 2200
 const DEFAULT_PAR_MIN := 10
 
 
+## Job change #105 step 3: Time and Score count up from 0 over this many seconds on the result page.
+const COUNT_UP_SECS := 1.5
+
+
 static func new_stats() -> Dictionary:
 	var s := {}
 	for k in ["units_built", "units_lost", "bldgs_built", "bldgs_lost"]:
@@ -87,15 +91,16 @@ static func _mmss(t: float) -> String:
 
 
 ## Plain-text version (used by the lab, the test and as the panel's body text).
-static func text(d: Dictionary) -> String:
+## prog = 0..1 is the count-up progress (the result page animates it); 1.0 is the final text.
+static func text(d: Dictionary, prog: float = 1.0) -> String:
 	var L := []
 	L.append("%s - %s (%s)" % ["VICTORY" if d["win"] else "DEFEAT", d["level_name"], "*".repeat(d["stars"]) if d["stars"] > 0 else "no stars"])
 	var best := ""
-	if d["new_best_score"]:
+	if prog >= 1.0 and d["new_best_score"]:
 		best += "  NEW BEST SCORE"
-	if d["new_best_time"]:
+	if prog >= 1.0 and d["new_best_time"]:
 		best += "  NEW BEST TIME"
-	L.append("Time %s (par %s)   Score %d%s" % [_mmss(d["time"]), _mmss(d["par"]), d["score"], best])
+	L.append("Time %s (par %s)   Score %d%s" % [_mmss(d["time"] * prog), _mmss(d["par"]), int(d["score"] * prog), best])
 	L.append("%-18s %8s %8s" % ["", "You", "Enemy"])
 	var rows := [["Units built", "units_built"], ["Units lost", "units_lost"], ["Buildings built", "bldgs_built"],
 		["Buildings lost", "bldgs_lost"], ["Destroyed", "kills"], ["Credits earned", "earned"], ["Credits left", "credits_left"]]
@@ -121,10 +126,13 @@ static func build_panel(d: Dictionary, callbacks: Dictionary) -> PanelContainer:
 	box.add_theme_constant_override("separation", 6)
 	p.add_child(box)
 	var head := Label.new()
-	head.text = text(d)
+	head.text = text(d, 0.0)   # count-up starts at zero (#105 step 3)
 	head.add_theme_font_size_override("font_size", 15)
 	head.add_theme_color_override("font_color", Color(0.5, 1.0, 0.6) if d["win"] else Color(1.0, 0.5, 0.45))
 	box.add_child(head)
+	var tw := p.create_tween()
+	tw.tween_method(func(k: float): head.text = text(d, k), 0.0, 1.0, COUNT_UP_SECS).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	p.set_meta("countup", tw)   # the test steps it; the game lets it run
 	if not d["features"].is_empty():
 		var t := Label.new()
 		t.text = "Adjust features for the next level (Add = force on, Keep = steward decides, Drop = force off):"

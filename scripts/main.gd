@@ -6741,7 +6741,7 @@ func _steward_test() -> void:
 
 
 ## SHARDFALL_TEST=scoreboard (Job change #54): fake finished games in a scratch folder.
-## SHARDFALL_TEST=resultpage (#105 step 1): the level result screen lives in the right panel, not over the map.
+## SHARDFALL_TEST=resultpage (#105 steps 1-3): the level result screen lives in the right panel, not over the map; Time/Score count up.
 func _resultpage_test() -> void:
 	var problems: Array = []
 	var S = G.Scoreboard
@@ -6769,6 +6769,18 @@ func _resultpage_test() -> void:
 	for cue in ["victory", "defeat"]:
 		if not G.sfx.has_cue(cue) or G.sfx.cue_length(cue) < 0.3:
 			problems.append("end cue missing or silent: " + cue)
+	# Job change #105 step 3: Time and Score count up from zero, then land on the final text.
+	var panel: Node = hud.result_page.get_node_or_null("Scoreboard")
+	if panel != null:
+		var head: Label = panel.get_child(0).get_child(0)
+		if head.text == S.text(d) or not head.text.contains("Score 0"):
+			problems.append("count-up does not start at zero: " + head.text)
+		var tw: Tween = panel.get_meta("countup")
+		tw.custom_step(S.COUNT_UP_SECS + 0.1)
+		if head.text != S.text(d):
+			problems.append("count-up did not land on the final text: " + head.text)
+	else:
+		problems.append("no scoreboard for count-up check")
 	hud.panel_hide()
 	if hud.result_page.visible or hud.result_page.get_node_or_null("Scoreboard") != null:
 		problems.append("panel_hide did not clear the page")
