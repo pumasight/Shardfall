@@ -238,6 +238,10 @@ var _trickle := [0.0, 0.0]
 var terrain_level := {}
 # Change #57 step 1: plateau plans placed at game start (scripts/hills.gd); empty unless SHARDFALL_HILLS=1.
 var hills: Array = []
+# Change #103: true while the plateaus are drawn raised. Drawing only; the sim never reads heights.
+var relief := false
+const Lift = preload("res://scripts/lift.gd")
+var _hills_script: GDScript
 ## Change #50: forest Unknown territories (dictionaries, see unknowns.gd). Empty off the forest map.
 var unknowns: Array = []
 
@@ -254,6 +258,7 @@ func reset() -> void:
 	tree_idx.clear()
 	road_jobs.clear()
 	hills.clear()
+	relief = false
 	unknowns.clear()
 	Truce.reset()
 	Fatigue.reset()
@@ -342,6 +347,20 @@ func set_level(c0: Vector2i, size: Vector2i, level: int) -> void:
 			var c := Vector2i(x, y)
 			if astar.is_in_boundsv(c):
 				terrain_level[c] = level
+
+
+## Drawn ground height under p (0 unless the relief is shown).
+func ground_y(p: Vector3) -> float:
+	if not relief:
+		return 0.0
+	if _hills_script == null:
+		_hills_script = load("res://scripts/hills.gd")
+	return _hills_script.height_at(hills, p)
+
+
+## A flat sim point moved up to where it is drawn.
+func lifted(p: Vector3) -> Vector3:
+	return p + Vector3(0.0, ground_y(p), 0.0)
 
 
 func level_at(p: Vector3) -> int:

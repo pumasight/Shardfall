@@ -801,7 +801,7 @@ func _fire_at(delta: float) -> void:
 		aimed = absf(wrapf(want - rotation.y, -PI, PI)) < 0.3
 	if aimed and cooldown <= 0.0 and aim_t <= 0.0:
 		cooldown = rof * G.grng.randf_range(0.9, 1.1)
-		G.fx.fire(weapon, muzzle.global_position, target, dmg * G.Illness.dmg_mult(self), self)
+		G.fx.fire(weapon, G.Lift.flat_global(muzzle), target, dmg * G.Illness.dmg_mult(self), self)
 
 
 func _on_damaged(attacker) -> void:

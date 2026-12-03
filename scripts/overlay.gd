@@ -24,7 +24,7 @@ func _draw() -> void:
 		var wp: Vector3 = e.position + Vector3(0.0, e.height + 0.8, 0.0)
 		if cam.is_position_behind(wp):
 			continue
-		var sp := cam.unproject_position(wp)
+		var sp := cam.unproject_position(G.lifted(wp))
 		var w := 50.0 if e.is_building else clampf(e.radius * 22.0, 22.0, 40.0)
 		var frac := clampf(e.hp / e.max_hp, 0.0, 1.0)
 		var col := Color(0.3, 0.9, 0.3)
@@ -43,8 +43,8 @@ func _draw() -> void:
 			var a: Vector3 = e.exit_point()
 			var b: Vector3 = e.rally
 			if not cam.is_position_behind(a) and not cam.is_position_behind(b):
-				var sa := cam.unproject_position(a)
-				var sb := cam.unproject_position(b)
+				var sa := cam.unproject_position(G.lifted(a))
+				var sb := cam.unproject_position(G.lifted(b))
 				draw_line(sa, sb, Color(0.4, 1.0, 0.5, 0.8), 2.0)
 				draw_circle(sb, 5.0, Color(0.4, 1.0, 0.5, 0.9))
 	for e in main.selected:
@@ -58,8 +58,8 @@ func _draw() -> void:
 		for i in range(pts.size()):
 			var p: Vector3 = pts[i]
 			if not cam.is_position_behind(prev) and not cam.is_position_behind(p):
-				var sa := cam.unproject_position(prev)
-				var sb := cam.unproject_position(p)
+				var sa := cam.unproject_position(G.lifted(prev))
+				var sb := cam.unproject_position(G.lifted(p))
 				draw_line(sa, sb, Color(0.6, 0.85, 1.0, 0.7), 1.5)
 				draw_circle(sb, 4.0, Color(0.6, 0.85, 1.0, 0.9))
 				draw_string(font, sb + Vector2(6.0, -6.0), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.85, 0.95, 1.0))
@@ -77,12 +77,12 @@ func _draw() -> void:
 			var pa: Vector3 = pts[i]
 			var pb: Vector3 = pts[(i + 1) % n]
 			if not cam.is_position_behind(pa) and not cam.is_position_behind(pb):
-				draw_line(cam.unproject_position(pa), cam.unproject_position(pb), Color(0.6, 1.0, 0.8, 0.6), 1.5)
+				draw_line(cam.unproject_position(G.lifted(pa)), cam.unproject_position(G.lifted(pb)), Color(0.6, 1.0, 0.8, 0.6), 1.5)
 		for i in range(n):
 			var pp: Vector3 = pts[i]
 			if cam.is_position_behind(pp):
 				continue
-			var sp := cam.unproject_position(pp)
+			var sp := cam.unproject_position(G.lifted(pp))
 			draw_circle(sp, 4.0, Color(0.6, 1.0, 0.8, 0.9))
 			draw_string(font, sp + Vector2(6.0, -6.0), "P%d" % (i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.8, 1.0, 0.9))
 	# Change #13 (sight ring): a selected sensor draws its sight range on the ground,
@@ -97,7 +97,7 @@ func _draw() -> void:
 			var gp: Vector3 = e.position + Vector3(cos(a), 0.0, sin(a)) * r
 			if cam.is_position_behind(gp):
 				continue
-			ring.append(cam.unproject_position(gp))
+			ring.append(cam.unproject_position(G.lifted(gp)))
 		if ring.size() > 2:
 			draw_polyline(ring, Color(0.6, 0.85, 1.0, 0.5), 1.5)
 	if main.dragging:
@@ -143,7 +143,7 @@ func _draw_guard_shields(cam: Camera3D) -> void:
 		var wp: Vector3 = t.position + Vector3(0.0, t.height + 1.6, 0.0)
 		if cam.is_position_behind(wp):
 			continue
-		var c := cam.unproject_position(wp) + Vector2(0.0, -14.0)
+		var c := cam.unproject_position(G.lifted(wp)) + Vector2(0.0, -14.0)
 		var shield := PackedVector2Array([
 			c + Vector2(-6, -7), c + Vector2(6, -7), c + Vector2(6, 0), c + Vector2(0, 8), c + Vector2(-6, 0)])
 		draw_colored_polygon(shield, Color(0.6, 0.9, 1.0, 0.9))
@@ -168,7 +168,7 @@ func _draw_groups(cam: Camera3D) -> void:
 			var wp: Vector3 = u.position + Vector3(0.0, u.height + 1.6, 0.0)
 			if cam.is_position_behind(wp):
 				continue
-			var sp := cam.unproject_position(wp)
+			var sp := cam.unproject_position(G.lifted(wp))
 			draw_rect(Rect2(sp.x - 9.0, sp.y - 9.0, 18.0, 16.0), Color(0, 0, 0, 0.6))
 			draw_string(font, Vector2(sp.x - 7.0, sp.y + 4.0), str(n), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, col)
 		var line := "[%d] %d unit%s: %s" % [n, alive.size(), "" if alive.size() == 1 else "s", GroupTools.label(alive)]

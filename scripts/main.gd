@@ -10,6 +10,7 @@ const BuildingScript = preload("res://scripts/building.gd")
 const CrystalScript = preload("res://scripts/crystal.gd")
 const Forest = preload("res://scripts/forest.gd")
 const Hills = preload("res://scripts/hills.gd")
+const Lift = preload("res://scripts/lift.gd")
 const FxScript = preload("res://scripts/fx.gd")
 const CamScript = preload("res://scripts/rts_camera.gd")
 const HudScript = preload("res://scripts/hud.gd")
@@ -352,6 +353,8 @@ func _make_map() -> void:
 		G.hills = Hills.make(field_cells, base_cells, rng)
 		if _relief_on():
 			Hills.draw_relief(self, G.hills)
+			G.relief = true
+			add_child(Lift.new())
 		else:
 			Hills.draw(self, G.hills)
 
@@ -8185,8 +8188,37 @@ func _terrain3d_test() -> void:
 		problems.append("unknown value not reset to 3d")
 	G.Features.dir = saved_dir
 	_terrain3d_mesh_checks(problems)
+	_terrain3d_lift_checks(problems)
 	print("TERRAIN3D %s problems=%s" % ["PASS" if problems.is_empty() else "FAIL", str(problems)])
 	get_tree().quit()
+
+
+## Change #103 step 2: lifting moves only the drawn children, survives repeat passes and outside height writes,
+## and flat_global gives the exact unlifted muzzle point.
+func _terrain3d_lift_checks(problems: Array) -> void:
+	var e := Node3D.new()
+	var body := Node3D.new()
+	var tip := Node3D.new()
+	body.position.y = 0.5
+	tip.position = Vector3(0.0, 1.0, 1.0)
+	body.add_child(tip)
+	e.add_child(body)
+	add_child(e)
+	var flat := tip.global_position
+	Lift.raise(e, 2.8)
+	Lift.raise(e, 2.8)
+	if not is_equal_approx(body.position.y, 3.3) or e.position.y != 0.0:
+		problems.append("lift wrong (%.2f)" % body.position.y)
+	if Lift.flat_global(tip) != flat or not is_equal_approx(body.position.y, 3.3):
+		problems.append("flat_global differs")
+	body.position.y = 0.1
+	Lift.raise(e, 2.8)
+	if not is_equal_approx(body.position.y, 2.9):
+		problems.append("outside write not taken as new base (%.2f)" % body.position.y)
+	Lift.raise(e, 0.0)
+	if not is_equal_approx(body.position.y, 0.1):
+		problems.append("lift not removed (%.2f)" % body.position.y)
+	e.queue_free()
 
 
 ## Change #103 step 1: plateau heights are flat on top, fall steadily down the ramp, are zero away from the hill,

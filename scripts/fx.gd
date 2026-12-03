@@ -52,7 +52,7 @@ func _mesh(mesh: Mesh, pos: Vector3, m: Material, scl: float) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	mi.material_override = m
-	mi.position = pos
+	mi.position = G.lifted(pos)
 	mi.scale = Vector3.ONE * scl
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
@@ -61,7 +61,7 @@ func _mesh(mesh: Mesh, pos: Vector3, m: Material, scl: float) -> MeshInstance3D:
 
 func _light(pos: Vector3, col: Color, energy: float, rng: float, life: float) -> void:
 	var l := OmniLight3D.new()
-	l.position = pos
+	l.position = G.lifted(pos)
 	l.light_color = col
 	l.light_energy = energy
 	l.omni_range = rng
@@ -109,6 +109,8 @@ func fire(weapon: String, from: Vector3, target, dmg: float, shooter) -> void:
 func _projectile(from: Vector3, target, aim: Vector3, spd: float, dmg: float, weapon: String, shooter, team: int, homing: bool) -> void:
 	var p = ProjectileScript.new()
 	p.position = from
+	p.set_meta("from", from)
+	p.add_to_group("projectiles")
 	p.target = target
 	p.aim = aim
 	p.spd = spd
@@ -144,8 +146,11 @@ func _flash(pos: Vector3, s: float) -> void:
 
 ## Job change (guard feedback): a thin line from a guard to its target that fades out over `life` seconds.
 func line_flash(a: Vector3, b: Vector3, col: Color, life: float) -> void:
+	a = G.lifted(a)
+	b = G.lifted(b)
 	var m := _fade_mat(col, 2.0)
-	var mi := _mesh(_box, (a + b) * 0.5 + Vector3(0.0, 0.3, 0.0), m, 1.0)
+	var mi := _mesh(_box, Vector3.ZERO, m, 1.0)
+	mi.position = (a + b) * 0.5 + Vector3(0.0, 0.3, 0.0)
 	var len := a.distance_to(b)
 	if len > 0.05:
 		mi.basis = _orient(b - a) * Basis.from_scale(Vector3(0.05, 0.05, len))
@@ -155,8 +160,11 @@ func line_flash(a: Vector3, b: Vector3, col: Color, life: float) -> void:
 
 
 func _tracer(a: Vector3, b: Vector3) -> void:
+	a = G.lifted(a)
+	b = G.lifted(b)
 	var m := _fade_mat(Color(1.0, 0.85, 0.4), 4.0)
-	var mi := _mesh(_box, (a + b) * 0.5, m, 1.0)
+	var mi := _mesh(_box, Vector3.ZERO, m, 1.0)
+	mi.position = (a + b) * 0.5
 	var len := a.distance_to(b)
 	if len > 0.05:
 		mi.basis = _orient(b - a) * Basis.from_scale(Vector3(0.06, 0.06, len))
@@ -172,7 +180,7 @@ func puff(pos: Vector3, size: float, col: Color, life: float) -> void:
 	var mi := _mesh(_sphere, pos, m, size)
 	var tw := create_tween().set_parallel(true)
 	tw.tween_property(mi, "scale", Vector3.ONE * size * 2.6, life)
-	tw.tween_property(mi, "position", pos + Vector3(G.vis_rng.randf_range(-0.5, 0.5), 1.6, G.vis_rng.randf_range(-0.5, 0.5)), life)
+	tw.tween_property(mi, "position", mi.position + Vector3(G.vis_rng.randf_range(-0.5, 0.5), 1.6, G.vis_rng.randf_range(-0.5, 0.5)), life)
 	tw.tween_property(m, "albedo_color:a", 0.0, life)
 	tw.chain().tween_callback(mi.queue_free)
 
@@ -198,7 +206,7 @@ func explosion(pos: Vector3, s: float, big: bool) -> void:
 
 func _debris(pos: Vector3, s: float) -> void:
 	var p := CPUParticles3D.new()
-	p.position = pos
+	p.position = G.lifted(pos)
 	p.amount = int(8 * s) + 6
 	p.lifetime = 1.2
 	p.one_shot = true
@@ -236,7 +244,7 @@ func sparkle(pos: Vector3) -> void:
 	var start := pos + Vector3(G.vis_rng.randf_range(-0.6, 0.6), 0.8, G.vis_rng.randf_range(-0.6, 0.6))
 	var mi := _mesh(_box, start, m, 0.18)
 	var tw := create_tween().set_parallel(true)
-	tw.tween_property(mi, "position", start + Vector3(0, 1.5, 0), 0.5)
+	tw.tween_property(mi, "position", mi.position + Vector3(0, 1.5, 0), 0.5)
 	tw.tween_property(m, "albedo_color:a", 0.0, 0.5)
 	tw.chain().tween_callback(mi.queue_free)
 
@@ -246,7 +254,7 @@ func repair_spark(pos: Vector3) -> void:
 	var start := pos + Vector3(G.vis_rng.randf_range(-0.8, 0.8), G.vis_rng.randf_range(0.0, 0.6), G.vis_rng.randf_range(-0.8, 0.8))
 	var mi := _mesh(_box, start, m, 0.12)
 	var tw := create_tween().set_parallel(true)
-	tw.tween_property(mi, "position", start + Vector3(G.vis_rng.randf_range(-0.6, 0.6), 0.8, G.vis_rng.randf_range(-0.6, 0.6)), 0.35)
+	tw.tween_property(mi, "position", mi.position + Vector3(G.vis_rng.randf_range(-0.6, 0.6), 0.8, G.vis_rng.randf_range(-0.6, 0.6)), 0.35)
 	tw.tween_property(m, "albedo_color:a", 0.0, 0.35)
 	tw.chain().tween_callback(mi.queue_free)
 
