@@ -205,6 +205,27 @@ static func next_fanfare(cur: String) -> String:
 	return FANFARE_MODES[(i + 1) % FANFARE_MODES.size()]
 
 
+## Terrain look (Job change #103 step 5). "3d" = relief terrain (default), "flat" = the old plane, for slow PCs.
+## Step 5 only stores the choice; the drawing change comes in later steps.
+const TERRAIN_MODES := ["3d", "flat"]
+
+
+static func terrain_look() -> String:
+	var v := str(load_state().get("terrain_look", "3d"))
+	return v if v in TERRAIN_MODES else "3d"
+
+
+static func set_terrain_look(v: String) -> void:
+	var d := load_state()
+	d["terrain_look"] = v
+	save_state(d)
+
+
+static func next_terrain_look(cur: String) -> String:
+	var i := TERRAIN_MODES.find(cur)   # unknown value -> -1 -> wraps to "3d"
+	return TERRAIN_MODES[(i + 1) % TERRAIN_MODES.size()]
+
+
 ## Presets (Job change #94): one choice sets many switches at once.
 ## Classic = original rules only; Standard = the tested set (the default); Chaos = everything built, events High.
 ## Tutorial levels (TUTORIAL_LEVELS) always run Classic, for that game only.

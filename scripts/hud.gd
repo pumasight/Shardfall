@@ -805,6 +805,15 @@ func _build_level_panel() -> void:
 		G.Features.set_fanfare(v)
 		fab.text = "Victory fanfare: %s" % v)
 	box.add_child(fab)
+	# Job change #103 step 5: terrain look. 3D relief is the default; Flat is the old plane (slow PCs).
+	var tlb := _button()
+	tlb.text = "Terrain: %s" % ("3D relief" if G.Features.terrain_look() == "3d" else "Flat")
+	tlb.tooltip_text = "3D relief shows hills and plateaus with height. Flat keeps the old plain ground, for slow computers."
+	tlb.pressed.connect(func():
+		var tv: String = G.Features.next_terrain_look(G.Features.terrain_look())
+		G.Features.set_terrain_look(tv)
+		tlb.text = "Terrain: %s" % ("3D relief" if tv == "3d" else "Flat"))
+	box.add_child(tlb)
 	var CamScript = preload("res://scripts/rts_camera.gd")
 	# Job change #98 step 5b: edge scroll options (switch, band width, speed). Saved in camera.cfg.
 	var esb := _button()

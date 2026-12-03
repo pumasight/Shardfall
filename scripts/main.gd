@@ -2082,6 +2082,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "resultpage":
 		_resultpage_test()
 		return
+	if test_mode == "terrain3d":
+		_terrain3d_test()
+		return
 	if test_mode == "scoreboard":
 		_scoreboard_test()
 		return
@@ -8145,3 +8148,32 @@ func _replay_finish() -> void:
 	print("REPLAY %s frames=%d checked=%d diverged_at=%d seed_match=%s game_over=%s" % ["PASS" if ok else "FAIL",
 		f, ReplayRec.checked, ReplayRec.diverged_at, str(not ReplayRec.seed_mismatch), str(G.game_over)])
 	get_tree().quit(0 if ok else 1)
+
+
+## Job change #103 step 5 SHARDFALL_TEST=terrain3d: the Terrain look option cycles 3d -> flat -> 3d and is saved.
+## Uses a scratch features folder so the player's features.json is never touched.
+var _terrain3d_done := false
+
+func _terrain3d_test() -> void:
+	if _terrain3d_done:
+		return
+	_terrain3d_done = true
+	var problems: Array = []
+	var saved_dir: String = G.Features.dir
+	G.Features.dir = "user://terrain3d_test/"
+	DirAccess.make_dir_recursive_absolute(G.Features.dir)
+	G.Features.set_terrain_look("3d")
+	if G.Features.terrain_look() != "3d":
+		problems.append("default not 3d")
+	var nxt: String = G.Features.next_terrain_look(G.Features.terrain_look())
+	G.Features.set_terrain_look(nxt)
+	if G.Features.terrain_look() != "flat":
+		problems.append("cycle 3d->flat failed (%s)" % G.Features.terrain_look())
+	if G.Features.next_terrain_look("flat") != "3d":
+		problems.append("cycle flat->3d failed")
+	G.Features.set_terrain_look("bogus")
+	if G.Features.terrain_look() != "3d":
+		problems.append("unknown value not reset to 3d")
+	G.Features.dir = saved_dir
+	print("TERRAIN3D %s problems=%s" % ["PASS" if problems.is_empty() else "FAIL", str(problems)])
+	get_tree().quit()
