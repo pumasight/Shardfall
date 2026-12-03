@@ -88,20 +88,24 @@ func _ready() -> void:
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 10)   # Job change #106: gap between cards
 	side.add_child(vb)
-	vb.add_child(_label("SHARDFALL", 22, Color(0.5, 0.95, 0.9)))
+	# Job change #106 step 5: the title, money and power bar sit in a STATUS card like the others.
+	var st := VBoxContainer.new()
+	st.add_theme_constant_override("separation", 6)
+	st.add_child(_label("SHARDFALL", 22, Color(0.5, 0.95, 0.9)))
 	credits_lbl = _label("", 22, Color(1.0, 0.85, 0.35))
-	vb.add_child(credits_lbl)
+	st.add_child(credits_lbl)
 	# Job change #106 step 2: power as a bar. The numbers text sits on the bar; fill colour says the state.
 	power_bar = ProgressBar.new()
 	power_bar.show_percentage = false
 	power_bar.custom_minimum_size = Vector2(0, 22)
 	power_bar.add_theme_stylebox_override("background", _bar_box(Color(0.15, 0.16, 0.19)))
-	vb.add_child(power_bar)
+	st.add_child(power_bar)
 	power_lbl = _label("", 13, Color.WHITE)
 	power_lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	power_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	power_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	power_bar.add_child(power_lbl)
+	vb.add_child(_card("STATUS", Color(1.0, 0.8, 0.35), st))
 	var g1 := GridContainer.new()
 	g1.columns = 2
 	vb.add_child(_card("STRUCTURES", Color(0.45, 0.7, 1.0), g1))

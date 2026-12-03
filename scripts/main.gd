@@ -4721,7 +4721,7 @@ func _panelcards_test() -> void:
 			styled += 1
 		if not card.find_children("*", "Button", true, false).is_empty():
 			wraps += 1
-	var ok: bool = titles == ["STRUCTURES", "UNITS", "GAME"] and styled == 3 and wraps == 3
+	var ok: bool = titles == ["STATUS", "STRUCTURES", "UNITS", "GAME"] and styled == 4 and wraps == 4
 	# Job change #106 step 2: the power readout is a bar, and its label sits on the bar.
 	var bar_ok: bool = hud.power_bar != null and hud.power_lbl.get_parent() == hud.power_bar
 	bar_ok = bar_ok and hud.power_bar.max_value >= 1.0
@@ -4739,6 +4739,11 @@ func _panelcards_test() -> void:
 	var fold_ok: bool = not hud.card_bodies["UNITS"].visible
 	hud.set_card_folded("UNITS", false)
 	fold_ok = fold_ok and hud.card_bodies["UNITS"].visible
+	# Job change #106 step 5: the STATUS card folds too (its body holds the money and power bar).
+	hud.set_card_folded("STATUS", true)
+	fold_ok = fold_ok and not hud.card_bodies["STATUS"].visible
+	hud.set_card_folded("STATUS", false)
+	fold_ok = fold_ok and hud.card_bodies["STATUS"].visible
 	ok = ok and fold_ok
 	print("panelcards: fold %s" % str(fold_ok))
 	print("panelcards: button look %s" % str(btn_ok))
