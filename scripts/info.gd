@@ -53,8 +53,6 @@ const TABLE := {
 
 ## Hover tag (#104): the mouse rests this long before a tag shows (no key needed).
 const HOVER_DWELL := 0.4
-## Feature switch for the hover tag. A real "tag / off" option is not built yet; this constant is the switch.
-const HOVER_ON := true
 const SCENERY_NAMES := {"tree": "Tree", "rock": "Rock", "crystal": "Shard crystals", "wreck": "Scrap wreck"}
 
 ## Text for a weather/day-night key (TABLE key, not a unit or building), or "" if unknown.

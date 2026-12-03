@@ -226,6 +226,27 @@ static func next_terrain_look(cur: String) -> String:
 	return TERRAIN_MODES[(i + 1) % TERRAIN_MODES.size()]
 
 
+## Hover info (Job change #104 option). "tag" = name tag after a short rest (default), "off" = none.
+## A "panel only" mode is not built yet (it needs the right-panel info area).
+const HOVER_MODES := ["tag", "off"]
+
+
+static func hover_mode() -> String:
+	var v := str(load_state().get("hover_mode", "tag"))
+	return v if v in HOVER_MODES else "tag"
+
+
+static func set_hover_mode(v: String) -> void:
+	var d := load_state()
+	d["hover_mode"] = v
+	save_state(d)
+
+
+static func next_hover_mode(cur: String) -> String:
+	var i := HOVER_MODES.find(cur)   # unknown value -> -1 -> wraps to "tag"
+	return HOVER_MODES[(i + 1) % HOVER_MODES.size()]
+
+
 ## Presets (Job change #94): one choice sets many switches at once.
 ## Classic = original rules only; Standard = the tested set (the default); Chaos = everything built, events High.
 ## Tutorial levels (TUTORIAL_LEVELS) always run Classic, for that game only.

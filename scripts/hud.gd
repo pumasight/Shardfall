@@ -814,6 +814,15 @@ func _build_level_panel() -> void:
 		G.Features.set_terrain_look(tv)
 		tlb.text = "Terrain: %s" % ("3D relief" if tv == "3d" else "Flat"))
 	box.add_child(tlb)
+	# Job change #104 option: hover name tag on / off (the tag shows after a short rest, no key).
+	var hvb := _button()
+	hvb.text = "Hover info: %s" % G.Features.hover_mode()
+	hvb.tooltip_text = "Tag: a short name after the mouse rests on a unit, building or object. Off: no hover tag (press I for the full info box)."
+	hvb.pressed.connect(func():
+		var hv: String = G.Features.next_hover_mode(G.Features.hover_mode())
+		G.Features.set_hover_mode(hv)
+		hvb.text = "Hover info: %s" % hv)
+	box.add_child(hvb)
 	var CamScript = preload("res://scripts/rts_camera.gd")
 	# Job change #98 step 5b: edge scroll options (switch, band width, speed). Saved in camera.cfg.
 	var esb := _button()

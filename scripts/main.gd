@@ -1036,7 +1036,7 @@ func _process(_delta: float) -> void:
 	var mp := get_viewport().get_mouse_position()
 	if info_on:
 		hud.show_info(_info_text_at(mp, false), mp)
-	elif test_mode == "" and G.Info.HOVER_ON:
+	elif test_mode == "" and G.Features.hover_mode() == "tag":
 		_hover_tick(_delta, mp)
 	if mode == "place" and ghost != null:
 		var s: Vector2i = G.BUILDINGS[place_kind]["size"]
@@ -4837,8 +4837,16 @@ func _hoverinfo_test() -> void:
 	var foe_tag: String = G.Info.tag_text(G.Info.text_for(foe))
 	var tag_ok: bool = foe_tag.split("\n").size() == 2 and not foe_tag.contains("HP") and foe_tag.contains("(enemy)")
 	var tag_lines_ok: bool = crystal_tag.split("\n").size() == 2 and crystal_tag.begins_with("Shard crystals")
-	var ok: bool = tree_ok and rock_ok and crystal_ok and empty_ok and hidden_ok and tag_ok and tag_lines_ok
-	print("hoverinfo: trees %s rocks %s crystal %s empty %s hidden %s tag %s" % [tree_ok, rock_ok, crystal_ok, empty_ok, hidden_ok, tag_ok and tag_lines_ok])
+	# Job change #104 option: the setting cycles tag -> off -> tag; the default is tag (saved value restored after).
+	var saved_hover: String = G.Features.hover_mode()
+	G.Features.set_hover_mode("tag")
+	var opt_default: bool = G.Features.hover_mode() == "tag"
+	var opt_cycle: bool = G.Features.next_hover_mode("tag") == "off" and G.Features.next_hover_mode("off") == "tag"
+	var opt_bogus: bool = G.Features.next_hover_mode("bogus") == "tag"
+	G.Features.set_hover_mode(saved_hover)
+	var opt_ok: bool = opt_default and opt_cycle and opt_bogus
+	var ok: bool = tree_ok and rock_ok and crystal_ok and empty_ok and hidden_ok and tag_ok and tag_lines_ok and opt_ok
+	print("hoverinfo: trees %s rocks %s crystal %s empty %s hidden %s tag %s option %s" % [tree_ok, rock_ok, crystal_ok, empty_ok, hidden_ok, tag_ok and tag_lines_ok, opt_ok])
 	print("hoverinfo: PASS" if ok else "hoverinfo: FAIL")
 	get_tree().quit()
 
