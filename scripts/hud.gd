@@ -44,6 +44,7 @@ var playtest_focus := 0   # Job change #79 part 3c: index of the item marked ">"
 var level_panel: PanelContainer   # level select, see _build_level_panel()
 # Job change #102 step 2: the M panel is a page in the right panel. It replaces the cards while open.
 var mission_page: ScrollContainer
+var features_page: ScrollContainer   # #102 step 3: holds features_panel inside the right panel
 var side_cards: VBoxContainer
 var help_t := 25.0
 var help_lbl: Label   # Job change #97: shows the Controls table (pause menu)
@@ -102,6 +103,11 @@ func _ready() -> void:
 	mission_page.set_anchors_preset(Control.PRESET_FULL_RECT)
 	mission_page.visible = false
 	side.add_child(mission_page)
+	# Job change #102 step 3: the F4 features panel is a right-panel page too (same pattern as the mission page).
+	features_page = ScrollContainer.new()
+	features_page.set_anchors_preset(Control.PRESET_FULL_RECT)
+	features_page.visible = false
+	side.add_child(features_page)
 	# Job change #106 step 5: the title, money and power bar sit in a STATUS card like the others.
 	var st := VBoxContainer.new()
 	st.add_theme_constant_override("separation", 6)
@@ -833,22 +839,24 @@ func _build_level_panel() -> void:
 
 
 ## Features screen (F4): one row per feature with Auto / Force on / Force off. Changes apply from the next game.
+## F4 features panel, shown in the right panel (#102 step 3). Closing it returns the status cards.
 func toggle_features_panel() -> void:
 	if features_panel != null:
-		features_panel.queue_free()
-		features_panel = null
+		_hide_features_page()
 		return
+	if mission_page.visible:   # one right-panel page at a time
+		close_mission_page()
 	features_panel = PanelContainer.new()
-	features_panel.anchor_left = 0.5
-	features_panel.anchor_right = 0.5
-	features_panel.offset_left = -330
-	features_panel.offset_right = 330
-	features_panel.offset_top = 80
+	features_panel.custom_minimum_size = Vector2(SIDEBAR_W - 24, 0)
 	features_panel.add_theme_stylebox_override("panel", _style(Color(0.08, 0.1, 0.14, 0.96)))
 	var box := VBoxContainer.new()
 	features_panel.add_child(box)
-	box.add_child(_label("Features (F4 closes). Changes apply from the next game.", 16, Color(1.0, 0.95, 0.7)))
-	box.add_child(_label(G.Features.notes_line(), 13, Color(0.7, 0.8, 0.9)))
+	var back := _button()
+	back.text = "< Back (F4)"
+	back.pressed.connect(_hide_features_page)
+	box.add_child(back)
+	box.add_child(_wrap_label("Features (F4 closes). Changes apply from the next game.", 16, Color(1.0, 0.95, 0.7)))
+	box.add_child(_wrap_label(G.Features.notes_line(), 13, Color(0.7, 0.8, 0.9)))
 	# Presets (#94): one click sets every switch; the button shows Custom once any switch is changed by hand.
 	var prow := HBoxContainer.new()
 	var pbtn := _button()
@@ -856,21 +864,41 @@ func toggle_features_panel() -> void:
 	pbtn.pressed.connect(_cycle_preset)
 	prow.add_child(pbtn)
 	box.add_child(prow)
-	box.add_child(_label(G.Features.preset_info(), 13, Color(0.7, 0.8, 0.9)))
+	box.add_child(_wrap_label(G.Features.preset_info(), 13, Color(0.7, 0.8, 0.9)))
 	for r in G.Features.rows():
-		var row := HBoxContainer.new()
+		# Name on one line, the three switches in a flow box so they wrap in the narrow page.
+		var row := VBoxContainer.new()
 		var txt := "%s - %s%s" % [r["name"], r["state"].to_upper(), " (switched off by steward)" if r["disabled"] and r["state"] == "auto" else ""]
-		var lb := _label(txt, 13, Color.WHITE)
-		lb.custom_minimum_size = Vector2(300, 0)
+		var lb := _wrap_label(txt, 13, Color.WHITE)
 		lb.tooltip_text = "Last game: %s. %s" % [r["verdict"], r["why"]]
 		row.add_child(lb)
+		var flow := HFlowContainer.new()
 		for st in ["auto", "on", "off"]:
 			var b := _button()
 			b.text = {"auto": "Auto", "on": "Force on", "off": "Force off"}[st]
 			b.pressed.connect(_set_feature.bind(r["id"], st))
-			row.add_child(b)
+			flow.add_child(b)
+		row.add_child(flow)
 		box.add_child(row)
-	add_child(features_panel)
+	features_page.add_child(features_panel)
+	features_page.visible = true
+	side_cards.visible = false
+
+
+## Label that wraps inside a narrow right-panel page.
+func _wrap_label(t: String, sz: int, c: Color) -> Label:
+	var l := _label(t, sz, c)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return l
+
+
+func _hide_features_page() -> void:
+	if features_panel != null:
+		features_page.remove_child(features_panel)   # remove now, so a rebuild never stacks two panels
+		features_panel.queue_free()
+		features_panel = null
+	features_page.visible = false
+	side_cards.visible = true
 
 
 func _set_feature(id: String, st: String) -> void:
@@ -972,6 +1000,7 @@ func toggle_level_panel() -> void:
 
 ## Job change #102 step 2: the mission panel opens inside the right panel (no centre overlay).
 func open_mission_page() -> void:
+	_hide_features_page()   # one right-panel page at a time
 	if level_panel.get_parent() != mission_page:
 		level_panel.reparent(mission_page, false)
 	level_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
