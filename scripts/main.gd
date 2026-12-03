@@ -4724,8 +4724,8 @@ func _panelcards_test() -> void:
 			styled += 1
 		if not card.find_children("*", "Button", true, false).is_empty():
 			wraps += 1
-	# Job change #100 step 1: the MESSAGES log card joins the four cards (its scroll list has no buttons).
-	var ok: bool = titles == ["STATUS", "STRUCTURES", "UNITS", "GAME", "MESSAGES"] and styled == 5 and wraps == 4
+	# Job change #100 step 1: the MESSAGES log card joins the four cards. Every card has a fold head button, so 5.
+	var ok: bool = titles == ["STATUS", "STRUCTURES", "UNITS", "GAME", "MESSAGES"] and styled == 5 and wraps == 5
 	# Job change #106 step 2: the power readout is a bar, and its label sits on the bar.
 	var bar_ok: bool = hud.power_bar != null and hud.power_lbl.get_parent() == hud.power_bar
 	bar_ok = bar_ok and hud.power_bar.max_value >= 1.0
@@ -4774,10 +4774,14 @@ func _messagelog_test() -> void:
 		ok = ok and kids[1].get_theme_color("font_color").is_equal_approx(Color(1, 0, 0))
 	var pop_hidden: bool = not h.msgs.get_child(h.msgs.get_child_count() - 1).visible
 	ok = ok and pop_hidden
+	# Job change #100 step 2: a campaign hint goes into the log and its on-map pop-up stays hidden by default
+	h.show_hint("HINT-TEST")
+	var hint_ok: bool = h.log_box.get_child(0).text.ends_with("Hint: HINT-TEST") and (h.hint_panel == null or not h.hint_panel.visible)
+	ok = ok and hint_ok
 	for i in range(h.MESSAGE_LOG_MAX + 5):
 		h.log_line("FILL %d" % i)
 	ok = ok and h.log_box.get_child_count() == h.MESSAGE_LOG_MAX
-	print("messagelog: lines %d pop_hidden %s" % [h.log_box.get_child_count(), str(pop_hidden)])
+	print("messagelog: lines %d pop_hidden %s hint_logged %s" % [h.log_box.get_child_count(), str(pop_hidden), str(hint_ok)])
 	print("messagelog: PASS" if ok else "messagelog: FAIL")
 	get_tree().quit()
 

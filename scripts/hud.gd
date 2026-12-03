@@ -590,6 +590,9 @@ func show_info(text: String, at: Vector2) -> void:
 
 ## Campaign hint pop-up (top centre). Click it to dismiss; it also fades after 20 s.
 func show_hint(text: String) -> void:
+	log_line("Hint: " + text, Color(1.0, 0.95, 0.7))   # Job change #100 step 2: hints live in the message log
+	if not old_places:
+		return   # the on-map pop-up is an old place; off by default
 	if hint_panel == null:
 		hint_panel = PanelContainer.new()
 		hint_panel.anchor_left = 0.5
