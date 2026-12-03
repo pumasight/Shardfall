@@ -85,6 +85,8 @@ var test_mode := ""
 var test_t := 0.0
 var _edge_cue_cool := 0.0  # Job #98c: seconds until the next "Map edge" note
 const SkyView = preload("res://scripts/skyview.gd")
+const FogBanks = preload("res://scripts/fogbanks.gd")   # Job change #101 step 2: patchy heavy fog (visual only)
+var fog_banks: Node3D = null
 var sky_env: Environment = null       # Job change #81 step 3: sky/light visuals (scripts/skyview.gd)
 var sky_sun: DirectionalLight3D = null
 var sky_t := 0.0
@@ -142,6 +144,7 @@ func _ready() -> void:
 	rng.seed = 7
 	_make_environment()
 	_make_ground()
+	fog_banks = FogBanks.build(self, G.MAP)
 	G.sfx = SfxScript.new()
 	add_child(G.sfx)
 	G.fx = FxScript.new()
@@ -217,6 +220,9 @@ func _ready() -> void:
 		test_limit = int(OS.get_environment("SHARDFALL_TEST_LIMIT"))
 	shot_path = OS.get_environment("SHARDFALL_SHOT")
 	shot_at = float(OS.get_environment("SHARDFALL_SHOT_AT")) if OS.get_environment("SHARDFALL_SHOT_AT") != "" else 3.0
+	# Screenshot aid only (fog-look review): SHARDFALL_SHOT_WEATHER=fog starts the game in heavy fog.
+	if OS.get_environment("SHARDFALL_SHOT_WEATHER") == "fog":
+		G.Weather.state = G.Weather.HEAVY_FOG
 	hud.message("Build up, harvest crystals, and destroy the enemy base!", Color(0.6, 1.0, 0.9))
 
 
@@ -1033,6 +1039,7 @@ func _process(_delta: float) -> void:
 		if sky_t <= 0.0:
 			sky_t = 0.5
 			SkyView.update(sky_env, sky_sun)
+			FogBanks.update(fog_banks, G.Weather.on() and G.Weather.state == G.Weather.HEAVY_FOG)
 	var mp := get_viewport().get_mouse_position()
 	if info_on:
 		hud.show_info(_info_text_at(mp, false), mp)
@@ -2171,6 +2178,9 @@ func _test_tick(delta: float) -> void:
 		return
 	if test_mode == "daynight":
 		_daynight_test()
+		return
+	if test_mode == "fogbanks":
+		_fogbanks_test()
 		return
 	if test_mode == "weather":
 		_weather_test()
@@ -5794,6 +5804,44 @@ func _daynight_test() -> void:
 ## Job change #81 step 2 SHARDFALL_TEST=weather: sight multipliers per state (ground, air, sensor unchanged),
 ## bombers grounded in rain, same rule for the enemy, feature switch gives exact old sight, the weather
 ## sequence is the same for the same seed, and a forecast fires 20-40 s before each change.
+## Job change #101 step 2 SHARDFALL_TEST=fogbanks: the patchy banks cover about a third of the map (with gaps),
+## the layout is the same every run, they are shown only in heavy fog, and they drift only a little.
+func _fogbanks_test() -> void:
+	var W = G.Weather
+	var spots: Array = FogBanks.layout(G.MAP)
+	var same: bool = spots == FogBanks.layout(G.MAP)
+	var cover: float = float(spots.size()) / float(FogBanks.GRID * FogBanks.GRID)
+	var cover_ok: bool = cover >= 0.3 and cover <= 0.4
+	var inside := true
+	for p in spots:
+		if p.x <= 0.0 or p.y <= 0.0 or p.x >= G.MAP or p.y >= G.MAP:
+			inside = false
+	var root: Node3D = FogBanks.build(self, G.MAP)
+	var kids_ok: bool = root.get_child_count() == FogBanks.FILL
+	W.state = W.CLEAR
+	FogBanks.update(root, W.on() and W.state == W.HEAVY_FOG)
+	var hidden_clear: bool = not root.visible
+	W.state = W.HEAVY_FOG
+	FogBanks.update(root, W.on() and W.state == W.HEAVY_FOG)
+	var shown_fog: bool = root.visible
+	var moved := 0
+	var max_off := 0.0
+	for child in root.get_children():
+		var base: Vector3 = child.get_meta("base")
+		var off: float = Vector2(child.position.x - base.x, child.position.z - base.z).length()
+		max_off = maxf(max_off, off)
+		if off > 0.001:
+			moved += 1
+	var drift_ok: bool = moved > 0 and max_off <= FogBanks.DRIFT * 1.5
+	root.queue_free()
+	W.state = W.CLEAR
+	var ok: bool = same and cover_ok and inside and kids_ok and hidden_clear and shown_fog and drift_ok
+	print("FOGBANKS banks=%d cover=%.2f same=%s inside=%s kids=%s hidden_clear=%s shown_fog=%s moved=%d max_off=%.1f" % [
+		spots.size(), cover, same, inside, kids_ok, hidden_clear, shown_fog, moved, max_off])
+	print("%s fogbanks" % ["PASS" if ok else "FAIL"])
+	get_tree().quit()
+
+
 func _weather_test() -> void:
 	for u in G.units:
 		if u.team == G.PLAYER or u.team == G.ENEMY:
