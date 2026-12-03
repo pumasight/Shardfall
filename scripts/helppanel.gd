@@ -117,8 +117,23 @@ static func covered_ids() -> Array:
 
 
 ## Builds the scrolling panel. `mono` is the monospace font the HUD uses; `max_h` caps the height.
-static func build(mono: Font, max_h: float) -> ScrollContainer:
+static func build(mono: Font, max_h: float, narrow_w: float = 0.0) -> ScrollContainer:
 	var scroll := ScrollContainer.new()
+	if narrow_w > 0.0:
+		# Job change #102 step 4: one wrapping column for the right-panel page (no fixed 2-column width).
+		scroll.custom_minimum_size = Vector2(narrow_w, max_h)
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		scroll.mouse_filter = Control.MOUSE_FILTER_STOP
+		var col := VBoxContainer.new()
+		col.custom_minimum_size.x = narrow_w
+		col.add_theme_constant_override("separation", 4)
+		scroll.add_child(col)
+		for sec in entries():
+			col.add_child(_wrapped(_text(sec["title"], 15, HEAD_COLOR, null, 0.0)))
+			for r in sec["resolved"]:
+				col.add_child(_wrapped(_text(r[0], 14, KEY_COLOR, mono, 0.0)))
+				col.add_child(_wrapped(_text(r[1], 14, TEXT_COLOR, null, 0.0)))
+		return scroll
 	scroll.custom_minimum_size = Vector2(COL_W * 2.0 + 40.0, max_h)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -143,6 +158,11 @@ static func build(mono: Font, max_h: float) -> ScrollContainer:
 				grid.add_child(_text(r[0], 14, KEY_COLOR, mono, KEY_W))
 				grid.add_child(_text(r[1], 14, TEXT_COLOR, null, DESC_W))
 	return scroll
+
+
+static func _wrapped(l: Label) -> Label:
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return l
 
 
 static func _text(t: String, sz: int, c: Color, font: Font, min_w: float) -> Label:

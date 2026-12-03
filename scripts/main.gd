@@ -2188,6 +2188,9 @@ func _test_tick(delta: float) -> void:
 	elif test_mode == "sidepage":
 		_sidepage_test()
 		return
+	elif test_mode == "helppage":
+		_helppage_test()
+		return
 	if test_mode == "survival":
 		_survival_test()
 		return
@@ -4893,6 +4896,50 @@ func _sidepage_test() -> void:
 	ok = ok and back
 	print("sidepage: F4 closes, cards back %s" % str(back))
 	print("sidepage: PASS" if ok else "sidepage: FAIL")
+	get_tree().quit()
+
+
+## Job change #102 step 4 SHARDFALL_TEST=helppage: F1 help opens in the right panel, shares one path with
+## the mission and features pages, and the Controls screen still floats over the map.
+var _hp_started := false
+
+
+func _helppage_test() -> void:
+	if _hp_started:
+		return
+	_hp_started = true
+	var h = G.hud
+	h.close_side_pages()
+	h.toggle_help()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var pr: Rect2 = h.help_page.get_global_rect()
+	var hr: Rect2 = h.help_sheet.get_global_rect()
+	var fits: bool = hr.position.x >= pr.position.x - 1.0 and hr.end.x <= pr.end.x + 1.0
+	var ok: bool = h.help_page.visible and not h.side_cards.visible and h.help_panel.get_parent() == h.help_page and fits
+	print("helppage: F1 in page %s cards_hidden %s fits %s (page %.0f, sheet %.0f px)" % [
+		str(h.help_panel.get_parent() == h.help_page), str(not h.side_cards.visible), str(fits), pr.size.x, hr.size.x])
+	h.toggle_level_panel()   # the mission page takes the right panel and help closes
+	await get_tree().process_frame
+	var swapped: bool = h.mission_page.visible and not h.help_page.visible and h.help_panel.get_parent() != h.help_page
+	ok = ok and swapped
+	print("helppage: mission replaces help %s" % str(swapped))
+	h.toggle_level_panel()   # back to the cards
+	await get_tree().process_frame
+	h.toggle_help()   # F1 opens help again (the mission page closed it)
+	await get_tree().process_frame
+	h.toggle_help()   # F1 again closes
+	await get_tree().process_frame
+	var back: bool = not h.help_page.visible and h.side_cards.visible and h.help_panel.get_parent() == h
+	ok = ok and back
+	print("helppage: F1 closes, cards back %s" % str(back))
+	h.show_controls()   # Controls stays a floating panel on the map
+	await get_tree().process_frame
+	var floats: bool = h.help_panel.visible and h.help_panel.get_parent() == h and not h.help_page.visible
+	h.close_controls()
+	ok = ok and floats
+	print("helppage: Controls floats %s" % str(floats))
+	print("helppage: PASS" if ok else "helppage: FAIL")
 	get_tree().quit()
 
 

@@ -45,6 +45,7 @@ var level_panel: PanelContainer   # level select, see _build_level_panel()
 # Job change #102 step 2: the M panel is a page in the right panel. It replaces the cards while open.
 var mission_page: ScrollContainer
 var features_page: ScrollContainer   # #102 step 3: holds features_panel inside the right panel
+var help_page: ScrollContainer       # #102 step 4: F1 help sheet inside the right panel
 var side_cards: VBoxContainer
 var help_t := 25.0
 var help_lbl: Label   # Job change #97: shows the Controls table (pause menu)
@@ -108,6 +109,10 @@ func _ready() -> void:
 	features_page.set_anchors_preset(Control.PRESET_FULL_RECT)
 	features_page.visible = false
 	side.add_child(features_page)
+	help_page = ScrollContainer.new()
+	help_page.set_anchors_preset(Control.PRESET_FULL_RECT)
+	help_page.visible = false
+	side.add_child(help_page)
 	# Job change #106 step 5: the title, money and power bar sit in a STATUS card like the others.
 	var st := VBoxContainer.new()
 	st.add_theme_constant_override("separation", 6)
@@ -224,9 +229,9 @@ func _ready() -> void:
 	help_panel.position = Vector2(14, 150)
 	help_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	help_panel.add_theme_stylebox_override("panel", _style(Color(0.05, 0.06, 0.08, 0.85)))
-	# F1 shows the sheet built from keymap.gd (helppanel.gd); the Controls screen uses help_lbl.
+	# F1 shows the sheet built from keymap.gd (helppanel.gd) in the right panel (#102 step 4); the Controls screen uses help_lbl.
 	var sheet_h := minf(620.0, get_viewport().get_visible_rect().size.y - 190.0)
-	help_sheet = HelpPanelScript.build(_mono(), sheet_h)
+	help_sheet = HelpPanelScript.build(_mono(), sheet_h, SIDEBAR_W - 40.0)   # panel margins add ~16 px
 	help_panel.add_child(help_sheet)
 	help_lbl = _label("", 15, Color(0.9, 0.92, 0.95))
 	help_lbl.add_theme_font_override("font", _mono())
@@ -844,8 +849,7 @@ func toggle_features_panel() -> void:
 	if features_panel != null:
 		_hide_features_page()
 		return
-	if mission_page.visible:   # one right-panel page at a time
-		close_mission_page()
+	close_side_pages()   # one right-panel page at a time
 	features_panel = PanelContainer.new()
 	features_panel.custom_minimum_size = Vector2(SIDEBAR_W - 24, 0)
 	features_panel.add_theme_stylebox_override("panel", _style(Color(0.08, 0.1, 0.14, 0.96)))
@@ -898,7 +902,7 @@ func _hide_features_page() -> void:
 		features_panel.queue_free()
 		features_panel = null
 	features_page.visible = false
-	side_cards.visible = true
+	_refresh_side_cards()
 
 
 func _set_feature(id: String, st: String) -> void:
@@ -1000,7 +1004,7 @@ func toggle_level_panel() -> void:
 
 ## Job change #102 step 2: the mission panel opens inside the right panel (no centre overlay).
 func open_mission_page() -> void:
-	_hide_features_page()   # one right-panel page at a time
+	close_side_pages()   # one right-panel page at a time
 	if level_panel.get_parent() != mission_page:
 		level_panel.reparent(mission_page, false)
 	level_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
@@ -1016,7 +1020,7 @@ func open_mission_page() -> void:
 func close_mission_page() -> void:
 	mission_page.visible = false
 	level_panel.visible = false
-	side_cards.visible = true
+	_refresh_side_cards()
 
 
 ## Picking a mission reloads the scene; main.gd reads LevelsScript.chosen at start.
@@ -1037,11 +1041,50 @@ func _load_slot(slot: String) -> void:
 
 
 func toggle_help() -> void:
-	help_sheet.visible = true
-	help_lbl.visible = false
-	help_panel.visible = not help_panel.visible
+	var was_open: bool = help_panel.visible
+	close_help_page()
 	help_t = 0.0
 	controls_open = false
+	if not was_open:
+		open_help_page()
+
+
+## Job change #102 step 4: F1 help opens in the right panel. Only one right-panel page is open at a time.
+func close_side_pages() -> void:
+	_hide_features_page()
+	close_mission_page()
+	close_help_page()
+
+
+func open_help_page() -> void:
+	close_side_pages()
+	help_sheet.visible = true
+	help_lbl.visible = false
+	if help_panel.get_parent() != help_page:
+		help_panel.reparent(help_page, false)
+	help_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	help_panel.custom_minimum_size = Vector2(SIDEBAR_W - 24, 0)
+	help_panel.visible = true
+	help_page.visible = true
+	_refresh_side_cards()
+
+
+## Puts the help panel back on the map (the Controls screen floats there) and hides the page.
+func close_help_page() -> void:
+	if help_panel.get_parent() == help_page:
+		help_page.remove_child(help_panel)
+		add_child(help_panel)
+		help_panel.position = Vector2(14, 150)
+		help_panel.custom_minimum_size = Vector2.ZERO
+	help_panel.visible = false
+	help_page.visible = false
+	_refresh_side_cards()
+
+
+## The status cards come back only when no right-panel page is open.
+func _refresh_side_cards() -> void:
+	side_cards.visible = not (mission_page.visible or features_page.visible or help_page.visible)
+
 
 
 ## Job change #97 part 2a: the pause menu's Controls button shows the full table from keymap.gd.
@@ -1049,6 +1092,7 @@ func toggle_help() -> void:
 var controls_open := false
 
 func show_controls() -> void:
+	close_help_page()   # Controls stays a floating panel on the map
 	help_lbl.text = preload("res://scripts/keymap.gd").text()
 	help_sheet.visible = false
 	help_lbl.visible = true
@@ -1071,7 +1115,7 @@ func close_controls() -> void:
 
 
 func show_end(win: bool, details: String) -> void:
-	help_panel.visible = false
+	close_help_page()
 	end_lbl.text = "%s\n\n%s\n\nPress R to play again" % ["VICTORY" if win else "DEFEAT", details]
 	end_lbl.add_theme_color_override("font_color", Color(0.5, 1.0, 0.6) if win else Color(1.0, 0.45, 0.4))
 	end_panel.visible = true
