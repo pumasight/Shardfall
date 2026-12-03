@@ -92,6 +92,21 @@ static func _mmss(t: float) -> String:
 
 ## Plain-text version (used by the lab, the test and as the panel's body text).
 ## prog = 0..1 is the count-up progress (the result page animates it); 1.0 is the final text.
+## Stars row, e.g. "**-  2 of 3 stars" (filled = *, empty = -).
+static func star_line(d: Dictionary) -> String:
+	var n := clampi(int(d["stars"]), 0, 3)
+	return "Stars: %s%s   %d of 3 stars" % ["*".repeat(n), "-".repeat(3 - n), n]
+
+
+## One-line comment for the star count (text only, no sound or numbers).
+static func star_comment(stars: int) -> String:
+	match clampi(stars, 0, 3):
+		3: return "Flawless."
+		2: return "Solid."
+		1: return "Held on."
+	return "Lost the field."
+
+
 static func text(d: Dictionary, prog: float = 1.0) -> String:
 	var L := []
 	L.append("%s - %s (%s)" % ["VICTORY" if d["win"] else "DEFEAT", d["level_name"], "*".repeat(d["stars"]) if d["stars"] > 0 else "no stars"])
@@ -130,6 +145,16 @@ static func build_panel(d: Dictionary, callbacks: Dictionary) -> PanelContainer:
 	head.add_theme_font_size_override("font_size", 15)
 	head.add_theme_color_override("font_color", Color(0.5, 1.0, 0.6) if d["win"] else Color(1.0, 0.5, 0.45))
 	box.add_child(head)
+	# Job change #105 step 6: stars row and one-line comment under the score.
+	var stars := Label.new()
+	stars.text = star_line(d)
+	stars.add_theme_font_size_override("font_size", 14)
+	box.add_child(stars)
+	p.set_meta("stars_label", stars)
+	var comment := Label.new()
+	comment.text = star_comment(int(d["stars"]))
+	comment.add_theme_color_override("font_color", Color(0.75, 0.78, 0.85))
+	box.add_child(comment)
 	var tw := p.create_tween()
 	tw.tween_method(func(k: float): head.text = text(d, k), 0.0, 1.0, COUNT_UP_SECS).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	p.set_meta("countup", tw)   # the test steps it; the game lets it run

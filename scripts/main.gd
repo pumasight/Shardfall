@@ -6796,6 +6796,12 @@ func _resultpage_test() -> void:
 		tw.custom_step(S.COUNT_UP_SECS + 0.1)
 		if head.text != S.text(d):
 			problems.append("count-up did not land on the final text: " + head.text)
+		# Job change #105 step 6: stars label and comment line.
+		var stars_lbl: Label = panel.get_meta("stars_label")
+		if stars_lbl.text != S.star_line(d) or not stars_lbl.text.contains("of 3 stars"):
+			problems.append("stars label wrong: " + stars_lbl.text)
+		if S.star_comment(int(d["stars"])) == "" or not stars_lbl.get_parent().get_child(2).text.begins_with(S.star_comment(int(d["stars"]))):
+			problems.append("stars comment line missing")
 	else:
 		problems.append("no scoreboard for count-up check")
 	hud.panel_hide()
