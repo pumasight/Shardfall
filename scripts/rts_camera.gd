@@ -21,14 +21,25 @@ var edge_dwell := 0.0
 ## Job change #98 step 2: main.gd sets this to a function that returns true while a panel is open or a
 ## drag is in progress. The edge pan stays off then, so a panel near the border never moves the map.
 var blocked := Callable()
+## Job change #98c: same check, but returns the reason text ("" when free) for the debug line.
+var blocked_why := Callable()
 ## Job change #98 step 5a: feature switch for edge scrolling, saved in user://camera.cfg (default ON).
 ## Tests set `edge_scroll_on` directly; `load_settings()` reads the file in _ready().
 static var edge_scroll_on := true
 const SETTINGS_PATH := "user://camera.cfg"
 
 
+## Job change #98c step 1: SHARDFALL_DEBUG_EDGE=1 prints one edge-scroll status line per second (window,
+## viewport and screen mouse, factor, blocked, clamp). Off in normal play.
+var debug_edge := false
+var _debug_next := 0.0
+## True on a frame where the camera pivot was held back by the map clamp (the view is at the map edge).
+var edge_clamped := false
+
+
 func _ready() -> void:
 	load_settings()
+	debug_edge = OS.get_environment("SHARDFALL_DEBUG_EDGE") == "1"
 	cam = Camera3D.new()
 	cam.fov = 50.0
 	cam.far = 800.0
@@ -114,22 +125,41 @@ func _process(delta: float) -> void:
 	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
 		mv.x += 1.0
 	var vp := get_viewport()
+	var mp := vp.get_mouse_position()
+	var vs := vp.get_visible_rect().size
+	var ep := Vector2.ZERO
 	if DisplayServer.window_is_focused() and edge_active():
-		var mp := vp.get_mouse_position()
-		var vs := vp.get_visible_rect().size
-		mv += edge_step(edge_pan(mp, vs), delta)
+		ep = edge_pan(mp, vs)
+		mv += edge_step(ep, delta)
 	else:
 		edge_dwell = 0.0
+	if debug_edge:
+		_debug_edge(delta, mp, vs, ep)
 	var v := _vectors()
 	position += (v[1] * mv.x + v[0] * mv.y) * dist * 1.1 * delta
 	if Input.is_key_pressed(KEY_Q):
 		yaw += 1.6 * delta
 	if Input.is_key_pressed(KEY_E):
 		yaw -= 1.6 * delta
+	var pre := position
 	position.x = clampf(position.x, 0.0, G.MAP)
 	position.z = clampf(position.z, 0.0, G.MAP)
+	edge_clamped = pre.x != position.x or pre.z != position.z
 	shake = move_toward(shake, 0.0, delta * 2.5)
 	_apply()
+
+
+## Debug line for the real window (SHARDFALL_DEBUG_EDGE=1): compare the viewport mouse with the screen mouse.
+func _debug_edge(delta: float, mp: Vector2, vs: Vector2, ep: Vector2) -> void:
+	_debug_next -= delta
+	if _debug_next > 0.0:
+		return
+	_debug_next = 1.0
+	var why: String = str(blocked_why.call()) if blocked_why.is_valid() else "?"
+	print("EDGE why=[%s] focus=%s on=%s blocked=%s win_pos=%s win_size=%s vp_size=%s mouse_vp=%s mouse_screen=%s pan=%s dwell=%.2f clamped=%s pos=%s" % [
+		why, DisplayServer.window_is_focused(), edge_scroll_on, edge_blocked(),
+		DisplayServer.window_get_position(), DisplayServer.window_get_size(), vs,
+		mp, DisplayServer.mouse_get_position(), ep, edge_dwell, edge_clamped, position])
 
 
 func _apply() -> void:

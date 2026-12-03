@@ -147,6 +147,7 @@ func _ready() -> void:
 	add_child(cam)
 	G.cam = cam
 	cam.blocked = _edge_blocked
+	cam.blocked_why = _edge_block_reason
 	_make_map()
 	_make_bases()
 	add_child(VignetteScript.new())
@@ -2936,18 +2937,27 @@ func _clear_stuck_mouse() -> void:
 
 
 func _edge_blocked() -> bool:
-	if G.game_over or mouse_down:
-		return true
+	return _edge_block_reason() != ""
+
+
+## Job change #98c step 1: why edge scrolling is off right now ("" = not blocked). Shown by the debug line.
+func _edge_block_reason() -> String:
+	if G.game_over:
+		return "game over"
+	if mouse_down:
+		return "mouse drag"
 	if pause_menu != null and pause_menu.is_open():
-		return true
+		return "pause menu"
 	if hud == null:
-		return false
+		return ""
 	if hud.controls_open:
-		return true
-	for p in [hud.help_panel, hud.playtest_panel, hud.level_panel, hud.end_panel]:
+		return "controls open"
+	var names := {"help_panel": "help", "playtest_panel": "playtest", "level_panel": "level panel", "end_panel": "end panel"}
+	for k in names:
+		var p = hud.get(k)
 		if is_instance_valid(p) and p.visible:
-			return true
-	return false
+			return names[k]
+	return ""
 
 
 func _edgescroll_test() -> void:

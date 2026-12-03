@@ -185,6 +185,9 @@ func _ready() -> void:
 	help_lbl.add_theme_font_override("font", _mono())
 	help_lbl.visible = false
 	help_panel.add_child(help_lbl)
+	# Job change #98c: a new PanelContainer is visible by default, which left the F1 panel open (and
+	# edge scrolling blocked) from the first frame. Start hidden; F1 / Controls show it.
+	help_panel.visible = false
 	add_child(help_panel)
 	overview_panel = PanelContainer.new()
 	overview_panel.position = Vector2(14, 150)
