@@ -220,9 +220,11 @@ func _ready() -> void:
 		test_limit = int(OS.get_environment("SHARDFALL_TEST_LIMIT"))
 	shot_path = OS.get_environment("SHARDFALL_SHOT")
 	shot_at = float(OS.get_environment("SHARDFALL_SHOT_AT")) if OS.get_environment("SHARDFALL_SHOT_AT") != "" else 3.0
-	# Screenshot aid only (fog-look review): SHARDFALL_SHOT_WEATHER=fog starts the game in heavy fog.
-	if OS.get_environment("SHARDFALL_SHOT_WEATHER") == "fog":
-		G.Weather.state = G.Weather.HEAVY_FOG
+	# Screenshot aid only (fog/rain/storm look review): SHARDFALL_SHOT_WEATHER=fog|rain|storm starts in that weather.
+	var shot_weather := {"fog": G.Weather.HEAVY_FOG, "rain": G.Weather.RAIN, "storm": G.Weather.STORM}
+	var sw := OS.get_environment("SHARDFALL_SHOT_WEATHER")
+	if shot_weather.has(sw):
+		G.Weather.state = shot_weather[sw]
 	hud.message("Build up, harvest crystals, and destroy the enemy base!", Color(0.6, 1.0, 0.9))
 
 
