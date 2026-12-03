@@ -64,6 +64,7 @@ var chip: Label   # control-mode chip: STRATEGIC / AUTOPILOT / DIRECT: <squad>
 var badge_mode: Label
 var badge_time: Label
 var badge_wx: Label
+var badge_truce: Label   # Job change #102: truce countdown or "War"
 var badge_idle: Label
 var _badge_last := ""
 var end_panel: PanelContainer
@@ -147,6 +148,8 @@ func _ready() -> void:
 	bg.add_child(badge_time)
 	badge_wx = _badge()
 	bg.add_child(badge_wx)
+	badge_truce = _badge()
+	bg.add_child(badge_truce)
 	st.add_child(bg)
 	vb.add_child(_card("STATUS", Color(1.0, 0.8, 0.35), st))
 	var g1 := GridContainer.new()
@@ -1234,7 +1237,14 @@ func _refresh_badges() -> void:
 	var wx_on: bool = Features.on("weather")
 	var t_name: String = Daynight.phase_name() if day_on else ""
 	var w_name: String = Weather.state_name() if wx_on else ""
-	var key := "%s|%s|%s|%d" % [mode, t_name, w_name, _idle_last]
+	# Job change #102: truce/war badge and the weather forecast countdown (tooltip).
+	var tr_txt := "War"
+	if G.Truce.active:
+		tr_txt = "Truce %ds" % int(maxf(0.0, G.Truce.end_at - G.time))
+	var fc_txt := ""
+	if wx_on and Weather.forecast_done and Weather.change_at < INF:
+		fc_txt = "Forecast: %s in %ds" % [Weather.NAMES[Weather.next_state], int(maxf(0.0, Weather.change_at - G.time))]
+	var key := "%s|%s|%s|%d|%s|%s" % [mode, t_name, w_name, _idle_last, tr_txt, fc_txt]
 	if key == _badge_last:
 		return
 	_badge_last = key
@@ -1253,7 +1263,10 @@ func _refresh_badges() -> void:
 	badge_wx.visible = wx_on
 	badge_wx.text = w_name
 	badge_wx.modulate = dim if w_name == "Clear" else bright
-	badge_wx.tooltip_text = "Weather"
+	badge_wx.tooltip_text = "Weather" if fc_txt == "" else "Weather. " + fc_txt
+	badge_truce.text = tr_txt
+	badge_truce.modulate = bright if G.Truce.active else dim
+	badge_truce.tooltip_text = "Truce: green frame, no attacks until it ends" if G.Truce.active else "War: no truce is running"
 
 
 func _card(title: String, accent: Color, body: Control) -> PanelContainer:

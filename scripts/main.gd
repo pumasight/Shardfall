@@ -4824,6 +4824,16 @@ func _badges_test() -> void:
 	h.set_idle_count(0)
 	h._refresh_badges()
 	ok = ok and h.badge_mode.text == "STRATEGIC" and h.badge_idle.text == "Idle 0"
+	# Job change #102 step 8: truce/war badge follows the truce state (War when none runs).
+	ok = ok and h.badge_truce.text == "War"
+	G.Truce.active = true
+	G.Truce.end_at = G.time + 42.0
+	h._refresh_badges()
+	ok = ok and h.badge_truce.text.begins_with("Truce") and h.badge_truce.text.contains("s")
+	G.Truce.active = false
+	h._refresh_badges()
+	ok = ok and h.badge_truce.text == "War"
+	print("badges: truce badge %s" % h.badge_truce.text)
 	print("badges: mode %s idle %s chip_visible %s" % [h.badge_mode.text, h.badge_idle.text, str(h.chip.visible)])
 	print("badges: PASS" if ok else "badges: FAIL")
 	get_tree().quit()
