@@ -101,6 +101,7 @@ var scout_fled := 0          # flee legs made (tests / debug)
 var cover_resume = null      # amove goal to resume after a cover move (null = none)
 var guard_of = null          # Job change #83: friendly unit or building this unit guards (null = none)
 var guard_pt := Vector3.ZERO # Job change #83: fixed post next to a guarded building
+var guard_bearing := 0.0     # Job change #115: side of a guarded unit this guard stands on (radians)
 var guard_moving := false    # Job change #83: true while walking to follow a guarded unit
 
 
@@ -288,7 +289,10 @@ func _patrol_next() -> bool:
 
 ## Job change #83: kinds that never guard (harvesters run their own loop; the rest are not fighters or are special).
 const GUARD_KINDS_OFF := ["harvester", "bomber", "spy", "lure", "sensor", "scout", "airscout"]
-const GUARD_HOLD_UNIT := 4.0       # m: a guard this close to the unit it guards stays put
+const GUARD_HOLD_UNIT := 2.5       # m: a guard this close to its post stays put
+# Job change #115: guards keep a standoff ring so a harvester has room to work.
+const GUARD_RING_HARVESTER := 10.0 # m: guards of a harvester stand this far off it
+const GUARD_RING_UNIT := 5.0       # m: guards of a mobile unit keep a smaller gap
 const GUARD_HOLD_BLDG := 5.0       # m: post next to a guarded building
 
 
@@ -307,6 +311,8 @@ func cmd_guard(e) -> void:
 		var away: Vector3 = position - e.position
 		away.y = 0.0
 		guard_pt = e.position + (away.normalized() if away.length() > 0.1 else Vector3.BACK) * GUARD_HOLD_BLDG
+	else:
+		guard_bearing = _guard_bearing_for(e)
 	patrol.clear()
 	retreating = false
 	cover_resume = null
@@ -317,9 +323,31 @@ func cmd_guard(e) -> void:
 	order = "idle"
 
 
-## Job change #83: where a guard should stand: beside a building, or on top of the unit it guards.
+## Job change #115: pick the side of a unit this guard stands on. Guards already on that unit are spread
+## about 50 degrees apart, and a harvester's refinery side is kept free so its trips are not blocked.
+func _guard_bearing_for(e) -> float:
+	var v: Vector3 = position - e.position
+	v.y = 0.0
+	var b := atan2(v.x, v.z) if v.length() > 0.1 else 0.0
+	var k := 0
+	for u in G.units:
+		if u != self and u.guard_of == e:
+			k += 1
+	b += k * 0.9
+	if e.kind == "harvester" and e.refinery != null and is_instance_valid(e.refinery):
+		var toward := Vector3(e.refinery.position.x - e.position.x, 0.0, e.refinery.position.z - e.position.z)
+		if Vector3(sin(b), 0.0, cos(b)).dot(toward) > 0.3 * toward.length():
+			b += PI
+	return b
+
+
+## Job change #83: where a guard should stand: beside a building, or at a standoff ring round the unit it guards
+## (Job change #115: a ring, not on top of it, so a harvester can work).
 func _guard_anchor() -> Vector3:
-	return guard_pt if guard_of.is_building else guard_of.position
+	if guard_of.is_building:
+		return guard_pt
+	var ring: float = GUARD_RING_HARVESTER if guard_of.kind == "harvester" else GUARD_RING_UNIT
+	return guard_of.position + Vector3(sin(guard_bearing), 0.0, cos(guard_bearing)) * ring
 
 
 ## Job change #83: keeps the guard post. Runs at the end of _think, so a fight picked this tick wins.

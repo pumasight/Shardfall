@@ -13,7 +13,7 @@ const FIELDS := [
 	"cooldown", "aim_t", "sick_until", "hstate", "htimer", "crystal", "refinery",
 	"hwatch_state", "hwatch_d", "hwatch_t", "hwatch_pi", "hold_ground", "phantom_stop", "garrison",
 	"retreating", "last_order_t", "react_resume", "react_anchor", "react_t", "hurt_t", "threat", "cover_t",
-	"cover_moves", "cover_resume", "guard_of", "guard_pt", "guard_moving", "scout_wait", "scout_msg_t",
+	"cover_moves", "cover_resume", "guard_of", "guard_pt", "guard_bearing", "guard_moving", "scout_wait", "scout_msg_t",
 	"flying", "scout_fled", "patrol", "patrol_loop", "patrol_i", "patrol_dir", "waypoints",
 	"auto_fixing", "auto_fix_home", "auto_fix_t",
 ]
