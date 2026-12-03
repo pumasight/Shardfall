@@ -63,7 +63,7 @@ func _menu_open() -> bool:
 	for p in [hud_ref.level_panel, hud_ref.features_panel, hud_ref.end_panel]:   # F1 help is a reference card, not a menu
 		if p != null and p.visible:
 			return true
-	return hud_ref.has_node("Scoreboard")
+	return hud_ref.result_page != null and hud_ref.result_page.visible   # #105: result page sits in the right panel
 
 
 ## Colour for a state. cb = colourblind palette (blue / orange).

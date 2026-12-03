@@ -2058,6 +2058,9 @@ func _test_tick(delta: float) -> void:
 	if sec % 30 == 0 and sec != test_last:
 		test_last = sec
 		_report()
+	if test_mode == "resultpage":
+		_resultpage_test()
+		return
 	if test_mode == "scoreboard":
 		_scoreboard_test()
 		return
@@ -6734,6 +6737,40 @@ func _steward_test() -> void:
 
 
 ## SHARDFALL_TEST=scoreboard (Job change #54): fake finished games in a scratch folder.
+## SHARDFALL_TEST=resultpage (#105 step 1): the level result screen lives in the right panel, not over the map.
+func _resultpage_test() -> void:
+	var problems: Array = []
+	var S = G.Scoreboard
+	var lvl := {"id": 2, "name": "Keep the Lights On", "par_minutes": 8}
+	G.stats = S.new_stats()
+	G.time = 300.0
+	G.lost = [1, 2]
+	G.earned = [900, 100]
+	var d: Dictionary = S.collect(G, true, lvl)
+	d["level_id"] = 2
+	hud.show_scoreboard(d)
+	if not hud.result_page.visible:
+		problems.append("result page not shown")
+	if hud.result_page.get_node_or_null("Scoreboard") == null:
+		problems.append("no scoreboard panel in the page")
+	if hud.end_panel.visible:
+		problems.append("old end panel still shown")
+	if not hud.any_side_page_open():
+		problems.append("side page not counted as open")
+	if hud.side_cards.visible:
+		problems.append("status cards not hidden under the result page")
+	if not hud.truce_border._menu_open():
+		problems.append("menu lock (truce border) does not see the result")
+	hud.panel_hide()
+	if hud.result_page.visible or hud.result_page.get_node_or_null("Scoreboard") != null:
+		problems.append("panel_hide did not clear the page")
+	if not hud.side_cards.visible:
+		problems.append("status cards not back after hide")
+	var ok := problems.is_empty()
+	print("RESULTPAGE %s problems=%s" % ["PASS" if ok else "FAIL", str(problems)])
+	get_tree().quit()
+
+
 func _scoreboard_test() -> void:
 	var F = G.Features
 	var S = G.Scoreboard

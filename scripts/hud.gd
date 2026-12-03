@@ -47,6 +47,7 @@ var mission_page: ScrollContainer
 var features_page: ScrollContainer   # #102 step 3: holds features_panel inside the right panel
 var help_page: ScrollContainer       # #102 step 4: F1 help sheet inside the right panel
 var playtest_page: ScrollContainer  # #102 step 6: F10 playtest checklist inside the right panel
+var result_page: ScrollContainer  # #105 step 1: level-complete / defeat screen inside the right panel
 var side_cards: VBoxContainer
 var help_t := 25.0
 var help_lbl: Label   # Job change #97: shows the Controls table (pause menu)
@@ -119,6 +120,10 @@ func _ready() -> void:
 	playtest_page.set_anchors_preset(Control.PRESET_FULL_RECT)
 	playtest_page.visible = false
 	side.add_child(playtest_page)
+	result_page = ScrollContainer.new()
+	result_page.set_anchors_preset(Control.PRESET_FULL_RECT)
+	result_page.visible = false
+	side.add_child(result_page)
 	# Job change #106 step 5: the title, money and power bar sit in a STATUS card like the others.
 	var st := VBoxContainer.new()
 	st.add_theme_constant_override("separation", 6)
@@ -1084,11 +1089,12 @@ func close_side_pages() -> void:
 	close_mission_page()
 	close_help_page()
 	_hide_playtest_page()
+	panel_hide()
 
 
 ## Job change #102 step 5: Esc asks this first, so it closes a right-panel page before it opens the pause menu.
 func any_side_page_open() -> bool:
-	return mission_page.visible or features_page.visible or help_page.visible or playtest_page.visible
+	return mission_page.visible or features_page.visible or help_page.visible or playtest_page.visible or result_page.visible
 
 
 func open_help_page() -> void:
@@ -1118,7 +1124,7 @@ func close_help_page() -> void:
 
 ## The status cards come back only when no right-panel page is open.
 func _refresh_side_cards() -> void:
-	side_cards.visible = not (mission_page.visible or features_page.visible or help_page.visible or playtest_page.visible)
+	side_cards.visible = not any_side_page_open()
 
 
 
@@ -1161,25 +1167,31 @@ func show_end(win: bool, details: String) -> void:
 
 
 ## Scoreboard screen (Job change #54), shown instead of the plain end text.
+## #105 step 1: it lives in the right panel (result_page), like the other side pages, not over the map.
 func show_scoreboard(d: Dictionary) -> void:
 	var id: int = d["level_id"]
 	var next_ok: bool = d["win"] and LevelsScript.ids().has(id + 1)
+	close_side_pages()
 	var panel := G.Scoreboard.build_panel(d, {
 		"continue": func(): _pick_level(id + 1 if next_ok else id),
 		"replay": func(): _pick_level(id),
 		"menu": func():
 			panel_hide(); open_mission_page()})
-	panel.set_anchors_preset(Control.PRESET_CENTER)
-	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 	panel.name = "Scoreboard"
-	add_child(panel)
+	panel.custom_minimum_size = Vector2(SIDEBAR_W - 24, 0)
+	result_page.add_child(panel)
+	result_page.visible = true
+	_refresh_side_cards()
 
 
 func panel_hide() -> void:
-	var n := get_node_or_null("Scoreboard")
+	var n := result_page.get_node_or_null("Scoreboard") if result_page != null else null
 	if n != null:
+		result_page.remove_child(n)   # detach now; queue_free alone keeps it in the tree until the frame ends
 		n.queue_free()
+	if result_page != null and result_page.visible:
+		result_page.visible = false
+		_refresh_side_cards()
 
 
 ## Campaign levels show only what their data unlocks (scripts/levels.gd). Skirmish (no level) shows everything.
