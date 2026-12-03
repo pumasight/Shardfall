@@ -7,6 +7,10 @@
 #   JOBS=4                 modes run in parallel (the lab measured 6 as the knee on its box; 4 is kinder to a desktop)
 #   TIMEOUT=120            seconds per mode before it counts as a timeout
 #   KEEP=1                 keep the per-mode logs and print where they are
+# Switch:
+#   --long                 also run the slow modes (saveloop, scout; each takes 150 s or more)
+#                          with 3x TIMEOUT. Same PASS/FAIL table. Use before a release or a big save/replay change.
+# The table has a "time" column (wall seconds per mode), so the slowest modes are easy to spot.
 
 GODOT="${GODOT:-godot}"
 JOBS="${JOBS:-4}"
@@ -27,15 +31,26 @@ recap fatigue fallcover info ranged phantom keymap sensor colourblind playtest o
 roadbuild squadattack waypoints71 bldpanel alerts hierarchy squadcover repeat levels sniper sound
 scoreboard weather away presets quit sidepanel modefeedback helpsync trucerules waypoints events officer ied staff canopy saveloadcont replay replaymenu prisoners wheelzoom edgescroll rockcolour hoverinfo panelcards messagelog badges missionpage sidepage helppage playpage fogbanks squadjoin leaderbubble leaderobjective"
 
+# Slow modes, run only with --long (each takes over the default timeout).
+LONG_MODES="saveloop scout"
+
 # Left out on purpose ("name:reason"), printed at the end.
 SKIPPED="aivai:lab batch, run by tools/aivai.sh
 perf:frame-time budget, run on its own
 play:normal game, nothing to check
-replay:takes over ${TIMEOUT} s
-saveloop:takes over ${TIMEOUT} s
-scout:takes over ${TIMEOUT} s
+saveloop:takes over ${TIMEOUT} s (run with --long)
+scout:takes over ${TIMEOUT} s (run with --long)
 salvage:prints numbers, no PASS line
 steer:prints numbers, no PASS line"
+
+LONG=0
+if [ "$1" = "--long" ]; then
+	LONG=1
+	shift
+	MODES="$MODES $LONG_MODES"
+	# Hide the long modes from the skipped list, they run now.
+	SKIPPED=$(echo "$SKIPPED" | grep -v -E '^(saveloop|scout):')
+fi
 
 # Extra environment for a mode, from the "run with" text in its own FAIL message.
 env_for() {
@@ -86,7 +101,10 @@ run_one() {
 	# shellcheck disable=SC2046
 	# airscout plays 120 s of game time, so it gets twice the usual limit.
 	mt="$TIMEOUT"
-	case "$mode" in airscout) mt=$((TIMEOUT * 2)) ;; esac
+	case "$mode" in
+		airscout) mt=$((TIMEOUT * 2)) ;;
+		saveloop|scout) mt=$((TIMEOUT * 3)) ;;
+	esac
 	timeout "$mt" env $(env_for "$mode") SHARDFALL_TEST="$mode" "$GODOT" --headless --path . > "$log" 2>&1
 	rc=$?
 	if [ $rc -eq 124 ]; then
@@ -103,7 +121,10 @@ run_one() {
 }
 
 if [ "$1" = "--one" ]; then
+	# Wall seconds for this mode, shown in the table's time column.
+	t0=$(date +%s)
 	run_one "$2"
+	echo $(( $(date +%s) - t0 )) > "$RES/$2.time"
 	exit 0
 fi
 
@@ -114,15 +135,16 @@ for m in $MODES; do echo "$m"; done |
 wall=$(( $(date +%s) - start ))
 
 pass=0; fail=0
-echo "mode                result"
-echo "------------------- ------"
+echo "mode                result  secs"
+echo "------------------- ------  ----"
 for m in $MODES; do
 	line=$(cat "$RES/$m.txt" 2>/dev/null || echo "FAIL $m did not run")
 	status=${line%% *}
 	rest=${line#* }
 	rest=${rest#* }
+	secs=$(cat "$RES/$m.time" 2>/dev/null || echo "-")
 	if [ "$status" = PASS ]; then pass=$((pass + 1)); else fail=$((fail + 1)); fi
-	printf '%-19s %s %s\n' "$m" "$status" "$rest" | cut -c1-200
+	printf '%-19s %s %4s %s\n' "$m" "$status" "$secs" "$rest" | cut -c1-200
 done
 echo ""
 echo "Skipped (not run here):"
