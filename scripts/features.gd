@@ -247,6 +247,27 @@ static func next_hover_mode(cur: String) -> String:
 	return HOVER_MODES[(i + 1) % HOVER_MODES.size()]
 
 
+## Heavy-fog look (Job change #101 step 3). "patchy" = soft fog banks on the ground (default),
+## "classic" = the older plain heavy haze with no banks. Visual only: the sim never reads it.
+const FOG_LOOKS := ["patchy", "classic"]
+
+
+static func fog_look() -> String:
+	var v := str(load_state().get("fog_look", "patchy"))
+	return v if v in FOG_LOOKS else "patchy"
+
+
+static func set_fog_look(v: String) -> void:
+	var d := load_state()
+	d["fog_look"] = v
+	save_state(d)
+
+
+static func next_fog_look(cur: String) -> String:
+	var i := FOG_LOOKS.find(cur)   # unknown value -> -1 -> wraps to "patchy"
+	return FOG_LOOKS[(i + 1) % FOG_LOOKS.size()]
+
+
 ## Presets (Job change #94): one choice sets many switches at once.
 ## Classic = original rules only; Standard = the tested set (the default); Chaos = everything built, events High.
 ## Tutorial levels (TUTORIAL_LEVELS) always run Classic, for that game only.

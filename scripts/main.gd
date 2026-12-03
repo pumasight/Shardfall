@@ -1039,7 +1039,7 @@ func _process(_delta: float) -> void:
 		if sky_t <= 0.0:
 			sky_t = 0.5
 			SkyView.update(sky_env, sky_sun)
-			FogBanks.update(fog_banks, G.Weather.on() and G.Weather.state == G.Weather.HEAVY_FOG)
+			FogBanks.update(fog_banks, G.Weather.on() and G.Weather.state == G.Weather.HEAVY_FOG and G.Features.fog_look() == "patchy")
 	var mp := get_viewport().get_mouse_position()
 	if info_on:
 		hud.show_info(_info_text_at(mp, false), mp)
@@ -5835,9 +5835,16 @@ func _fogbanks_test() -> void:
 	var drift_ok: bool = moved > 0 and max_off <= FogBanks.DRIFT * 1.5
 	root.queue_free()
 	W.state = W.CLEAR
-	var ok: bool = same and cover_ok and inside and kids_ok and hidden_clear and shown_fog and drift_ok
-	print("FOGBANKS banks=%d cover=%.2f same=%s inside=%s kids=%s hidden_clear=%s shown_fog=%s moved=%d max_off=%.1f" % [
-		spots.size(), cover, same, inside, kids_ok, hidden_clear, shown_fog, moved, max_off])
+	# Job change #101 step 3: the look option cycles patchy -> classic -> patchy; unknown values reset to patchy.
+	var saved_look: String = G.Features.fog_look()
+	G.Features.set_fog_look("patchy")
+	var look_cycle: bool = G.Features.next_fog_look("patchy") == "classic" and G.Features.next_fog_look("classic") == "patchy"
+	var look_bogus: bool = G.Features.next_fog_look("bogus") == "patchy"
+	G.Features.set_fog_look(saved_look)
+	var look_ok: bool = look_cycle and look_bogus
+	var ok: bool = same and cover_ok and inside and kids_ok and hidden_clear and shown_fog and drift_ok and look_ok
+	print("FOGBANKS banks=%d cover=%.2f same=%s inside=%s kids=%s hidden_clear=%s shown_fog=%s moved=%d max_off=%.1f look=%s" % [
+		spots.size(), cover, same, inside, kids_ok, hidden_clear, shown_fog, moved, max_off, look_ok])
 	print("%s fogbanks" % ["PASS" if ok else "FAIL"])
 	get_tree().quit()
 

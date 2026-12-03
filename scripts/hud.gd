@@ -823,6 +823,15 @@ func _build_level_panel() -> void:
 		G.Features.set_hover_mode(hv)
 		hvb.text = "Hover info: %s" % hv)
 	box.add_child(hvb)
+	# Job change #101 step 3: heavy-fog look (patchy banks / classic haze). Visual only.
+	var fgb := _button()
+	fgb.text = "Fog look: %s" % G.Features.fog_look()
+	fgb.tooltip_text = "Heavy fog: 'patchy' shows soft fog banks on the ground with gaps; 'classic' is the plain haze with no banks."
+	fgb.pressed.connect(func():
+		var fv: String = G.Features.next_fog_look(G.Features.fog_look())
+		G.Features.set_fog_look(fv)
+		fgb.text = "Fog look: %s" % fv)
+	box.add_child(fgb)
 	var CamScript = preload("res://scripts/rts_camera.gd")
 	# Job change #98 step 5b: edge scroll options (switch, band width, speed). Saved in camera.cfg.
 	var esb := _button()
