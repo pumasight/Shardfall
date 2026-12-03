@@ -1228,7 +1228,35 @@ func ground_at(sp: Vector2) -> Vector3:
 	var d := c.project_ray_normal(sp)
 	if absf(d.y) < 0.0001:
 		return o
-	return o + d * (-o.y / d.y)
+	var flat := o + d * (-o.y / d.y)
+	if not G.relief:
+		return flat
+	return _hill_hit(o, d, flat)
+
+
+## Change #103 step 3: the first point where the ray meets a raised plateau, returned flat (y=0) for the sim.
+## Walks down from plateau height to the ground in small steps, then narrows the last step.
+func _hill_hit(o: Vector3, d: Vector3, flat: Vector3) -> Vector3:
+	if d.y >= 0.0:
+		return flat
+	var t0 := maxf(0.0, (Hills.HEIGHT + 0.01 - o.y) / d.y)
+	var t1 := -o.y / d.y
+	var prev := t0
+	for i in range(1, 49):
+		var t := lerpf(t0, t1, i / 48.0)
+		var p := o + d * t
+		if p.y <= G.ground_y(p):
+			for k in 8:
+				var mid := (prev + t) * 0.5
+				var m := o + d * mid
+				if m.y <= G.ground_y(m):
+					t = mid
+				else:
+					prev = mid
+			p = o + d * t
+			return Vector3(p.x, 0.0, p.z)
+		prev = t
+	return flat
 
 
 ## #104 hover tag: after the mouse rests HOVER_DWELL seconds, show a two-line tag. Off while placing or dragging.
@@ -1296,7 +1324,7 @@ func pick(sp: Vector2):
 	for u in G.units:
 		if not u.visible:
 			continue
-		var oc: Vector3 = u.center() - o
+		var oc: Vector3 = G.lifted(u.center()) - o
 		var t := oc.dot(d)
 		if t < 0.0:
 			continue
@@ -1311,7 +1339,7 @@ func pick(sp: Vector2):
 			continue
 		var hx: float = b.size.x * G.CELL * 0.5
 		var hz: float = b.size.y * G.CELL * 0.5
-		var box := AABB(b.position - Vector3(hx, 0.0, hz), Vector3(hx * 2.0, b.height + 1.0, hz * 2.0))
+		var box := AABB(G.lifted(b.position) - Vector3(hx, 0.0, hz), Vector3(hx * 2.0, b.height + 1.0, hz * 2.0))
 		if box.intersects_ray(o, d) != null:
 			return b
 	return null
@@ -1647,7 +1675,7 @@ func _click_select(sp: Vector2, add: bool, dbl: bool) -> void:
 		var vr := get_viewport().get_visible_rect()
 		for u in G.units:
 			if u.team == G.PLAYER and u.kind == e.kind and not cam.cam.is_position_behind(u.position):
-				if vr.has_point(cam.cam.unproject_position(u.position)):
+				if vr.has_point(cam.cam.unproject_position(G.lifted(u.position))):
 					_add_sel(u)
 		return
 	if e.is_building or not add or _sel_building() != null:
@@ -1665,7 +1693,7 @@ func _box_select(r: Rect2, add: bool) -> void:
 	for u in G.units:
 		if u.team != G.PLAYER or cam.cam.is_position_behind(u.position):
 			continue
-		if r.has_point(cam.cam.unproject_position(u.position + Vector3(0, 0.8, 0))):
+		if r.has_point(cam.cam.unproject_position(G.lifted(u.position + Vector3(0, 0.8, 0)))):
 			_add_sel(u)
 
 
@@ -3204,7 +3232,7 @@ func _click_right_at(p: Vector3) -> void:
 	var ev := InputEventMouseButton.new()
 	ev.button_index = MOUSE_BUTTON_RIGHT
 	ev.pressed = true
-	ev.position = cam.cam.unproject_position(p)
+	ev.position = cam.cam.unproject_position(G.lifted(p))
 	_unhandled_input(ev)
 
 
@@ -8189,6 +8217,7 @@ func _terrain3d_test() -> void:
 	G.Features.dir = saved_dir
 	_terrain3d_mesh_checks(problems)
 	_terrain3d_lift_checks(problems)
+	_terrain3d_pick_checks(problems)
 	print("TERRAIN3D %s problems=%s" % ["PASS" if problems.is_empty() else "FAIL", str(problems)])
 	get_tree().quit()
 
@@ -8219,6 +8248,22 @@ func _terrain3d_lift_checks(problems: Array) -> void:
 	if not is_equal_approx(body.position.y, 0.1):
 		problems.append("lift not removed (%.2f)" % body.position.y)
 	e.queue_free()
+
+
+## Change #103 step 3: a slanted ray at a plateau top lands on that spot, not on the ground behind it.
+func _terrain3d_pick_checks(problems: Array) -> void:
+	if G.hills.is_empty():
+		return
+	var was := G.relief
+	G.relief = true
+	var d := Vector3(0.0, -1.0, -0.8).normalized()
+	for p in G.hills:
+		var want := G.cell_center(p["hill"])
+		var o := want + Vector3(0.0, Hills.HEIGHT, 0.0) - d * 30.0
+		var got := _hill_hit(o, d, o + d * (-o.y / d.y))
+		if got.distance_to(want) > 0.2 or got.y != 0.0:
+			problems.append("pick on hill off by %.2f" % got.distance_to(want))
+	G.relief = was
 
 
 ## Change #103 step 1: plateau heights are flat on top, fall steadily down the ramp, are zero away from the hill,
