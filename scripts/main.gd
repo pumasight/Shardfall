@@ -1195,8 +1195,11 @@ var _end_tween: Tween = null
 func _announce_end(win: bool, d: Dictionary) -> void:
 	hud.log_line("Objective complete" if win else "Objective failed",
 		Color(0.6, 1.0, 0.6) if win else Color(1.0, 0.55, 0.45))
-	hud.show_feedback("VICTORY" if win else "DEFEAT", win)
-	if G.sfx != null:
+	# Job change #105 step 5: the fanfare option. The log line and result page always happen.
+	var fan: String = G.Features.fanfare()
+	if fan != "off":
+		hud.show_feedback("VICTORY" if win else "DEFEAT", win)
+	if G.sfx != null and fan == "on":
 		G.sfx.play("victory" if win else "defeat", null, -4.0)
 	if _end_tween != null and _end_tween.is_valid():
 		_end_tween.kill()
@@ -6812,6 +6815,29 @@ func _resultpage_test() -> void:
 		problems.append("no delayed result page scheduled")
 	if _end_tween != null:
 		_end_tween.kill()
+	# Job change #105 step 5: the fanfare option. on = banner + cue, quiet = banner only, off = neither.
+	# The log line is written in every mode. The saved value is restored afterwards.
+	var saved_fan: String = G.Features.fanfare()
+	var fan_problems: Array = []
+	for mode in ["on", "quiet", "off"]:
+		G.Features.set_fanfare(mode)
+		hud.mode_feedback.text = ""
+		G.sfx.last_played = ""
+		_announce_end(false, d)
+		var banner_shown: bool = hud.mode_feedback.text == "DEFEAT"
+		var cue_played: bool = G.sfx.last_played == "defeat"
+		var want_banner: bool = mode != "off"
+		var want_cue: bool = mode == "on"
+		if banner_shown != want_banner:
+			fan_problems.append("%s: banner %s" % [mode, banner_shown])
+		if cue_played != want_cue:
+			fan_problems.append("%s: cue %s" % [mode, cue_played])
+		if _end_tween != null:
+			_end_tween.kill()
+	G.Features.set_fanfare(saved_fan)
+	if G.Features.fanfare() != saved_fan:
+		fan_problems.append("option not restored")
+	problems.append_array(fan_problems)
 	hud.panel_hide()
 	if not hud.side_cards.visible:
 		problems.append("status cards not back after hide")

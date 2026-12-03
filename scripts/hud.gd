@@ -795,6 +795,14 @@ func _build_level_panel() -> void:
 		G.TEAM_COLORS = G.TEAM_COLORS_CB if v else G.TEAM_COLORS_NORMAL
 		cbb.text = "Colourblind palette: %s" % ("on" if v else "off"))
 	box.add_child(cbb)
+	var fab := _button()   # Job change #105 step 5: end-of-level fanfare on / quiet / off
+	fab.text = "Victory fanfare: %s" % G.Features.fanfare()
+	fab.tooltip_text = "What happens when a level ends. On: banner and fanfare. Quiet: banner, no sound. Off: no banner, no sound. The message log line and result card always appear."
+	fab.pressed.connect(func():
+		var v: String = G.Features.next_fanfare(G.Features.fanfare())
+		G.Features.set_fanfare(v)
+		fab.text = "Victory fanfare: %s" % v)
+	box.add_child(fab)
 	var CamScript = preload("res://scripts/rts_camera.gd")
 	# Job change #98 step 5b: edge scroll options (switch, band width, speed). Saved in camera.cfg.
 	var esb := _button()

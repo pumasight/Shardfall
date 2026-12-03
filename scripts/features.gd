@@ -185,6 +185,26 @@ static func set_colourblind(v: bool) -> void:
 	save_state(d)
 
 
+## End-of-level fanfare (Job change #105 step 5). "on" = banner + cue, "quiet" = banner only, "off" = neither.
+const FANFARE_MODES := ["on", "quiet", "off"]
+
+
+static func fanfare() -> String:
+	var v := str(load_state().get("fanfare", "on"))
+	return v if v in FANFARE_MODES else "on"
+
+
+static func set_fanfare(v: String) -> void:
+	var d := load_state()
+	d["fanfare"] = v
+	save_state(d)
+
+
+static func next_fanfare(cur: String) -> String:
+	var i := FANFARE_MODES.find(cur)   # unknown value -> -1 -> wraps to "on"
+	return FANFARE_MODES[(i + 1) % FANFARE_MODES.size()]
+
+
 ## Presets (Job change #94): one choice sets many switches at once.
 ## Classic = original rules only; Standard = the tested set (the default); Chaos = everything built, events High.
 ## Tutorial levels (TUTORIAL_LEVELS) always run Classic, for that game only.
