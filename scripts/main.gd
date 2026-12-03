@@ -2978,6 +2978,9 @@ func _edge_block_reason() -> String:
 		return ""
 	if hud.controls_open:
 		return "controls open"
+	# Job change #102 step 7: a right-panel page is open, so the mouse at the screen edge is for the page, not the map.
+	if hud.any_side_page_open():
+		return "side page open"
 	var names := {"help_panel": "help", "playtest_panel": "playtest", "level_panel": "level panel", "end_panel": "end panel"}
 	for k in names:
 		var p = hud.get(k)
@@ -4981,6 +4984,10 @@ func _playpage_test() -> void:
 	print("playpage: F10 in page %s cards_hidden %s fits %s (page %.0f, panel %.0f px)" % [
 		str(in_page), str(not h.side_cards.visible), str(fits), h.playtest_page.size.x, h.playtest_panel.size.x])
 	var ok: bool = in_page and fits
+	# Step 7: while the page is open, edge scroll is off (the mouse at the right edge does not move the map).
+	var edge_off: bool = cam.edge_blocked() and not cam.edge_active() and _edge_block_reason() == "side page open"
+	print("playpage: edge scroll off while page open %s" % str(edge_off))
+	ok = ok and edge_off
 	h.toggle_level_panel()   # the mission list replaces the checklist
 	await get_tree().process_frame
 	var swapped: bool = h.mission_page.visible and not h.playtest_page.visible and h.playtest_panel == null
@@ -4994,7 +5001,7 @@ func _playpage_test() -> void:
 	await get_tree().process_frame
 	var closed: bool = not h.playtest_page.visible and h.side_cards.visible and h.playtest_panel == null
 	print("playpage: F10 closes, cards back %s" % str(closed))
-	ok = ok and closed
+	ok = ok and closed and not cam.edge_blocked()
 	h.toggle_playtest_panel(pt)
 	await get_tree().process_frame
 	var ev := InputEventKey.new()
