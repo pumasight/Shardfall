@@ -2180,6 +2180,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "messagelog":
 		_messagelog_test()
 		return
+	if test_mode == "badges":
+		_badges_test()
+		return
 	if test_mode == "survival":
 		_survival_test()
 		return
@@ -4788,6 +4791,26 @@ func _messagelog_test() -> void:
 	ok = ok and h.log_box.get_child_count() == h.MESSAGE_LOG_MAX
 	print("messagelog: lines %d pop_hidden %s hint_logged %s idle_logged %s" % [h.log_box.get_child_count(), str(pop_hidden), str(hint_ok), str(idle_ok)])
 	print("messagelog: PASS" if ok else "messagelog: FAIL")
+	get_tree().quit()
+
+
+## Job change #102 step 1 SHARDFALL_TEST=badges: the STATUS card badges follow the control mode and the idle count;
+## the old top-left chip is hidden by default (it is an old place now).
+func _badges_test() -> void:
+	var h = G.hud
+	h.old_places = false
+	h.set_chip("DIRECT: Alpha")
+	h.set_idle_count(2)
+	h._refresh_badges()
+	var ok: bool = h.badge_mode.text == "DIRECT" and h.badge_mode.modulate.is_equal_approx(Color(1.0, 0.75, 0.3))
+	ok = ok and h.badge_idle.text == "Idle 2"
+	ok = ok and not h.chip.visible
+	h.set_chip("STRATEGIC")
+	h.set_idle_count(0)
+	h._refresh_badges()
+	ok = ok and h.badge_mode.text == "STRATEGIC" and h.badge_idle.text == "Idle 0"
+	print("badges: mode %s idle %s chip_visible %s" % [h.badge_mode.text, h.badge_idle.text, str(h.chip.visible)])
+	print("badges: PASS" if ok else "badges: FAIL")
 	get_tree().quit()
 
 

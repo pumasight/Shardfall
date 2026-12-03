@@ -54,6 +54,12 @@ var obj_lose_lbl: Label
 var obj_collapsed := false
 var obj_intro_t := 7.0   # seconds the big centred intro shows at level start
 var chip: Label   # control-mode chip: STRATEGIC / AUTOPILOT / DIRECT: <squad>
+# Job change #102 step 1: status badges in the STATUS card (mode, time, weather, idle). The chip is an old place now.
+var badge_mode: Label
+var badge_time: Label
+var badge_wx: Label
+var badge_idle: Label
+var _badge_last := ""
 var end_panel: PanelContainer
 var end_lbl: Label
 var truce_border   # #73 truce / war frame (truce_border.gd)
@@ -105,6 +111,19 @@ func _ready() -> void:
 	power_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	power_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	power_bar.add_child(power_lbl)
+	# Job change #102 step 1: one compact grid of words; normal = dim, abnormal = bright.
+	var bg := GridContainer.new()
+	bg.columns = 2
+	bg.add_theme_constant_override("h_separation", 8)
+	badge_mode = _badge()
+	bg.add_child(badge_mode)
+	badge_idle = _badge()
+	bg.add_child(badge_idle)
+	badge_time = _badge()
+	bg.add_child(badge_time)
+	badge_wx = _badge()
+	bg.add_child(badge_wx)
+	st.add_child(bg)
 	vb.add_child(_card("STATUS", Color(1.0, 0.8, 0.35), st))
 	var g1 := GridContainer.new()
 	g1.columns = 2
@@ -241,6 +260,7 @@ func _process(delta: float) -> void:
 	var m: int = G.money[0]
 	shown_money = move_toward(shown_money, m, maxf(300.0, absf(m - shown_money) * 4.0) * delta)
 	credits_lbl.text = "$ %d" % int(shown_money)
+	_refresh_badges()
 	var made := G.power_made(0)
 	var used := G.power_used(0)
 	var state := 0
@@ -1054,6 +1074,46 @@ func _unit_btn_input(ev, k: String) -> void:
 ## accent header with a thin bar under it). The body is the grid of buttons. Cards are listed in
 ## section_cards so the SHARDFALL_TEST=panelcards check can find them.
 var section_cards: Array = []   # [title, PanelContainer]
+
+
+## Job change #102 step 1: a small status word for the STATUS card.
+func _badge() -> Label:
+	var l := _label("", 13, Color(0.6, 0.65, 0.7))
+	l.mouse_filter = Control.MOUSE_FILTER_PASS   # hover shows the tooltip
+	return l
+
+
+## Job change #102 step 1: badges follow mode, time of day, weather and idle count.
+## Normal values are dim, abnormal ones bright, so a change catches the eye.
+func _refresh_badges() -> void:
+	if chip == null or badge_mode == null:
+		return
+	chip.visible = old_places   # the top-left chip is an old place now
+	var mode := chip.text.split(":")[0].split(" - ")[0].strip_edges()
+	var day_on: bool = Features.on("daynight")
+	var wx_on: bool = Features.on("weather")
+	var t_name: String = Daynight.phase_name() if day_on else ""
+	var w_name: String = Weather.state_name() if wx_on else ""
+	var key := "%s|%s|%s|%d" % [mode, t_name, w_name, _idle_last]
+	if key == _badge_last:
+		return
+	_badge_last = key
+	var dim := Color(0.6, 0.65, 0.7)
+	var bright := Color(1.0, 0.75, 0.3)
+	badge_mode.text = mode
+	badge_mode.modulate = dim if mode == "STRATEGIC" else bright
+	badge_mode.tooltip_text = "Control mode: " + chip.text
+	badge_idle.text = "Idle %d" % _idle_last
+	badge_idle.modulate = bright if _idle_last > 0 else dim
+	badge_idle.tooltip_text = "Units waiting for orders. Press [.] to jump to them."
+	badge_time.visible = day_on
+	badge_time.text = t_name
+	badge_time.modulate = dim if t_name == "Day" else bright
+	badge_time.tooltip_text = "Time of day"
+	badge_wx.visible = wx_on
+	badge_wx.text = w_name
+	badge_wx.modulate = dim if w_name == "Clear" else bright
+	badge_wx.tooltip_text = "Weather"
 
 
 func _card(title: String, accent: Color, body: Control) -> PanelContainer:
