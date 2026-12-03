@@ -4783,6 +4783,8 @@ func _panelcards_test() -> void:
 	# Job change #106 step 4: folding a card hides its body; unfolding shows it again.
 	hud.set_card_folded("UNITS", true)
 	var fold_ok: bool = not hud.card_bodies["UNITS"].visible
+	# Job change #106 step 4 (default): the GAME card starts folded.
+	fold_ok = fold_ok and hud.card_bodies.has("GAME") and not hud.card_bodies["GAME"].visible
 	hud.set_card_folded("UNITS", false)
 	fold_ok = fold_ok and hud.card_bodies["UNITS"].visible
 	# Job change #106 step 5: the STATUS card folds too (its body holds the money and power bar).

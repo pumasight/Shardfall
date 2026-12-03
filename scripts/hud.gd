@@ -178,6 +178,8 @@ func _ready() -> void:
 	# Request 1: game buttons (same actions as the Esc menu; the action table is pause_menu.gd SIDE_ITEMS).
 	var g3 := GridContainer.new()
 	g3.columns = 2
+	# Job change #106 step 4: the game buttons start folded (click the GAME header to open them).
+	card_folded["GAME"] = true
 	vb.add_child(_card("GAME", Color(0.7, 0.72, 0.78), g3))
 	for item in PauseMenuScript.SIDE_ITEMS:
 		var gb := _button()
