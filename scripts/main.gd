@@ -2177,6 +2177,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "panelcards":
 		_panelcards_test()
 		return
+	if test_mode == "messagelog":
+		_messagelog_test()
+		return
 	if test_mode == "survival":
 		_survival_test()
 		return
@@ -4721,7 +4724,8 @@ func _panelcards_test() -> void:
 			styled += 1
 		if not card.find_children("*", "Button", true, false).is_empty():
 			wraps += 1
-	var ok: bool = titles == ["STATUS", "STRUCTURES", "UNITS", "GAME"] and styled == 4 and wraps == 4
+	# Job change #100 step 1: the MESSAGES log card joins the four cards (its scroll list has no buttons).
+	var ok: bool = titles == ["STATUS", "STRUCTURES", "UNITS", "GAME", "MESSAGES"] and styled == 5 and wraps == 4
 	# Job change #106 step 2: the power readout is a bar, and its label sits on the bar.
 	var bar_ok: bool = hud.power_bar != null and hud.power_lbl.get_parent() == hud.power_bar
 	bar_ok = bar_ok and hud.power_bar.max_value >= 1.0
@@ -4749,6 +4753,32 @@ func _panelcards_test() -> void:
 	print("panelcards: button look %s" % str(btn_ok))
 	print("panelcards: sections %s styled %d with buttons %d power_bar %s" % [str(titles), styled, wraps, str(bar_ok)])
 	print("panelcards: PASS" if ok else "panelcards: FAIL")
+	get_tree().quit()
+
+
+## Job change #100 step 1 SHARDFALL_TEST=messagelog: message() and alert() each add one line to the side-panel
+## log, newest on top, colour kept; the old on-map pop-up is hidden by default; the log is capped.
+func _messagelog_test() -> void:
+	var h = G.hud
+	for c in h.log_box.get_children():
+		h.log_box.remove_child(c)
+		c.free()
+	h.old_places = false
+	h.message("LOG-TEST-ONE", Color(1, 0, 0))
+	h.alert("LOG-TEST-TWO", Color(0, 1, 0), Vector3.INF)
+	var kids: Array = h.log_box.get_children()
+	var ok := kids.size() == 2
+	if ok:
+		ok = kids[0].text.ends_with("LOG-TEST-TWO") and kids[1].text.ends_with("LOG-TEST-ONE")   # newest on top
+		ok = ok and kids[0].get_theme_color("font_color").is_equal_approx(Color(0, 1, 0))
+		ok = ok and kids[1].get_theme_color("font_color").is_equal_approx(Color(1, 0, 0))
+	var pop_hidden: bool = not h.msgs.get_child(h.msgs.get_child_count() - 1).visible
+	ok = ok and pop_hidden
+	for i in range(h.MESSAGE_LOG_MAX + 5):
+		h.log_line("FILL %d" % i)
+	ok = ok and h.log_box.get_child_count() == h.MESSAGE_LOG_MAX
+	print("messagelog: lines %d pop_hidden %s" % [h.log_box.get_child_count(), str(pop_hidden)])
+	print("messagelog: PASS" if ok else "messagelog: FAIL")
 	get_tree().quit()
 
 
@@ -6075,6 +6105,7 @@ func _alerts_test() -> void:
 	_al_done = true
 	var h = G.hud
 	var problems: Array = []
+	h.old_places = true   # the calm list is an old on-map place; Job change #100 hides it by default
 	h.digest_items.clear()
 	var at := Vector3(12.0, 0.0, -30.0)
 	var m0: int = h.msgs.get_child_count()

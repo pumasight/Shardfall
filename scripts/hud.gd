@@ -136,6 +136,15 @@ func _ready() -> void:
 		gb.set_meta("side_action", item[0])   # the sidepanel self-test finds these
 		gb.pressed.connect(Callable(main, "_menu_action").bind(item[0]))
 		g3.add_child(gb)
+	# Job change #100 step 1: one message log in the side panel (newest on top, colour coded, time stamp).
+	log_scroll = ScrollContainer.new()
+	log_scroll.custom_minimum_size = Vector2(0, 120)
+	log_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	log_box = VBoxContainer.new()
+	log_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	log_box.add_theme_constant_override("separation", 2)
+	log_scroll.add_child(log_box)
+	vb.add_child(_card("MESSAGES", Color(0.6, 0.8, 1.0), log_scroll))
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	vb.add_child(spacer)
@@ -175,6 +184,7 @@ func _ready() -> void:
 	digest_box.offset_right = -SIDEBAR_W - 10.0
 	digest_box.offset_top = 10.0
 	digest_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	digest_box.visible = old_places
 	add_child(digest_box)
 
 	help_panel = PanelContainer.new()
@@ -430,11 +440,39 @@ func show_feedback(text: String, ok: bool) -> void:
 			mode_feedback.visible = false)
 
 
+## Job change #100 step 1: every message goes through here. It always lands in the side-panel log;
+## the old on-map pop-up stack is only shown when old_places is on (default off).
+const MESSAGE_LOG_MAX := 60
+var log_box: VBoxContainer
+var log_scroll: ScrollContainer
+var old_places := false   # Options "Messages: Old places" will set this; off = right panel only
+
+
+func log_line(text: String, col: Color = Color.WHITE) -> void:
+	if log_box == null:
+		return
+	var ms := Time.get_ticks_msec()
+	var l := _label("%d:%02d  %s" % [ms / 60000, (ms / 1000) % 60, text], 14, col)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	log_box.add_child(l)
+	log_box.move_child(l, 0)   # newest on top
+	while log_box.get_child_count() > MESSAGE_LOG_MAX:
+		# queue_free() alone leaves the node in the tree until the frame ends, so the count never drops and this
+		# loop never ends (it ate 24 GB and got the job OOM-killed). Take it out of the box first.
+		var old := log_box.get_child(log_box.get_child_count() - 1)
+		log_box.remove_child(old)
+		old.queue_free()
+	log_scroll.scroll_vertical = 0
+
+
 func message(text: String, col: Color = Color.WHITE) -> void:
+	log_line(text, col)
 	var l := _label(text, 19, col)
 	l.add_theme_color_override("font_outline_color", Color.BLACK)
 	l.add_theme_constant_override("outline_size", 5)
 	l.set_meta("t", 4.5)
+	l.visible = old_places
 	msgs.add_child(l)
 	if G.sfx != null:
 		G.sfx.play("blip", null, -12.0)
@@ -445,6 +483,9 @@ func message(text: String, col: Color = Color.WHITE) -> void:
 ## Job change #76: non-urgent news (waves, truces, sightings, idle reminders, staff notes) goes into the
 ## calm list instead of covering the screen. Urgent news keeps using message(). `at` = where to jump on click.
 func alert(text: String, col: Color = Color.WHITE, at: Vector3 = Vector3.INF) -> void:
+	log_line(text, col)
+	if not old_places:
+		return   # right-panel log only (Job change #100 step 1)
 	if digest_mode == 2:
 		message(text, col)
 		return
