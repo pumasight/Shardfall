@@ -331,18 +331,30 @@ func ping_minimap(pos: Vector3) -> void:
 var idle_lbl: Label = null   # Job change #74: amber "N idle" count under the objective box
 
 ## Job change #74: shows how many idle units are waiting for orders (0 hides it).
+## Job change #100 step 3: the count goes to the message log (rate-limited: at most one line per 20 s).
+## The on-map label is an old place, so it shows only when old_places is on.
+var _idle_last := -1
+var _idle_log_ms := -999999
+
 func set_idle_count(n: int) -> void:
+	if n != _idle_last and n > 0:
+		var ms := Time.get_ticks_msec()
+		if ms - _idle_log_ms > 20000:
+			_idle_log_ms = ms
+			log_line("%d idle units wait for orders  [.]" % n, Color(1.0, 0.85, 0.4))
+	_idle_last = n
 	if idle_lbl == null:
-		if n <= 0:
+		if n <= 0 or not old_places:
 			return
 		idle_lbl = _label("", 16, Color(1.0, 0.85, 0.4))
 		idle_lbl.position = Vector2(get_viewport().get_visible_rect().size.x * 0.5 - 60.0, 96.0)
 		add_child(idle_lbl)
 	idle_lbl.text = "%d idle  [.]" % n
-	idle_lbl.visible = n > 0
+	idle_lbl.visible = n > 0 and old_places
 
 
 var env_lbl: Label = null   # Job change #81 step 2b: "Night - Rain" line under the idle count
+var _env_last := ""
 
 ## Job change #81 step 2b: time of day and weather in one small line (hidden when both features are off).
 func _update_env_label() -> void:
@@ -363,7 +375,10 @@ func _update_env_label() -> void:
 	if wx_on:
 		parts.append(Weather.state_name())
 	env_lbl.text = " - ".join(parts)
-	env_lbl.visible = true
+	env_lbl.visible = old_places   # Job change #100 step 3: the line goes to the log, the on-map text is an old place
+	if env_lbl.text != _env_last:
+		_env_last = env_lbl.text
+		log_line("Sky: " + env_lbl.text, Color(0.8, 0.9, 1.0))
 	var tips: Array = []
 	if day_on:
 		tips.append(G.Info.env_text(Daynight.phase_name().to_lower()))
@@ -642,6 +657,8 @@ func _update_objective(delta: float) -> void:
 	obj_panel.offset_top = 150 if big else 4
 
 
+var _obj_last_title := ""
+
 ## Rebuilds the box text from the live game state.
 func obj_text_refresh() -> void:
 	var d: Dictionary = ObjectiveScript.describe(main.level, G)
@@ -653,6 +670,10 @@ func obj_text_refresh() -> void:
 	else:
 		obj_lbl.text = "%s\n%s" % [d["title"], d["goal"]]
 	obj_lose_lbl.text = d["lose"]
+	# Job change #100 step 3: an objective change is news, so it also goes to the log.
+	if str(d["title"]) != _obj_last_title:
+		_obj_last_title = str(d["title"])
+		log_line("Objective: " + _obj_last_title + " - " + str(d["goal"]), Color(0.9, 1.0, 0.85))
 
 
 func toggle_objective() -> void:

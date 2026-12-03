@@ -4778,10 +4778,15 @@ func _messagelog_test() -> void:
 	h.show_hint("HINT-TEST")
 	var hint_ok: bool = h.log_box.get_child(0).text.ends_with("Hint: HINT-TEST") and (h.hint_panel == null or not h.hint_panel.visible)
 	ok = ok and hint_ok
+	# Job change #100 step 3: the idle count is a log line and its on-map label stays hidden by default
+	h.set_idle_count(0)
+	h.set_idle_count(3)
+	var idle_ok: bool = h.log_box.get_child(0).text.contains("3 idle units") and (h.idle_lbl == null or not h.idle_lbl.visible)
+	ok = ok and idle_ok
 	for i in range(h.MESSAGE_LOG_MAX + 5):
 		h.log_line("FILL %d" % i)
 	ok = ok and h.log_box.get_child_count() == h.MESSAGE_LOG_MAX
-	print("messagelog: lines %d pop_hidden %s hint_logged %s" % [h.log_box.get_child_count(), str(pop_hidden), str(hint_ok)])
+	print("messagelog: lines %d pop_hidden %s hint_logged %s idle_logged %s" % [h.log_box.get_child_count(), str(pop_hidden), str(hint_ok), str(idle_ok)])
 	print("messagelog: PASS" if ok else "messagelog: FAIL")
 	get_tree().quit()
 
