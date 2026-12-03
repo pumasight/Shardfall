@@ -99,6 +99,8 @@ static func officer_name(n: int) -> String:
 func add(u) -> void:
 	if members.has(u):
 		return
+	if u.squad != null and u.squad != self:
+		u.squad.remove(u)   # a unit is in one squad only (#108: it may have auto-joined another)
 	members.append(u)
 	u.squad = self
 	_alive_prev = -1

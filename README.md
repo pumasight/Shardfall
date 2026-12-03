@@ -65,6 +65,7 @@ SHARDFALL_TEST=truce godot --headless --path .
 SHARDFALL_TEST=trucerules godot --headless --path .
 SHARDFALL_TEST=leaders godot --headless --path .
 SHARDFALL_TEST=fallcover godot --headless --path .   # #78 slice 3: outnumbered squad falls back behind a friendly building
+SHARDFALL_TEST=squadjoin godot --headless --path .   # #108: new units join a nearby squad of their own class
 SHARDFALL_TEST=breakthrough godot --headless --path .
 SHARDFALL_TEST=newsdelay godot --headless --path .   # #66: intel report delay (30-90 s), sensor shortens it
 SHARDFALL_TEST=fatigue godot --headless --path .      # #67: war fatigue after the midgame, capped at 15%, truce recovers

@@ -959,16 +959,34 @@ func issue(team: int, cmd: Dictionary) -> void:
 			push_warning("G.issue: unknown order type '%s'" % str(cmd.get("type", "")))
 
 
-## Put a combat unit into a squad of its team: the last squad with room, else a new one (Job change #35).
+## Put a combat unit into a squad of its team (Job change #35). Job change #108 step 1: it joins the nearest
+## squad of its own class within JOIN_RADIUS, else the nearest same-class squad anywhere, else an empty squad,
+## else a new one, so squads are not scattered over the map or a mix of slow guns and tanks.
 ## Harvesters and other unarmed units never join.
 func join_squad(u) -> void:
 	if u.weapon == "" or u.kind == "harvester":
 		return
 	var list: Array = squads[u.team]
+	var cls := squad_class(u)
 	var sq = null
+	var empty = null
+	var best := INF    # distance to the nearest member; anything within JOIN_RADIUS beats anything outside
 	for s in list:
-		if s.members.size() < SquadScript.MAX_MEMBERS:
+		var alive: Array = s.living()
+		if alive.is_empty():
+			if empty == null:
+				empty = s
+			continue
+		if alive.size() >= SquadScript.MAX_MEMBERS or alive.any(func(m): return squad_class(m) != cls):
+			continue
+		var d := INF
+		for m in alive:
+			d = minf(d, m.position.distance_to(u.position))
+		if d < best:
+			best = d
 			sq = s
+	if sq == null:
+		sq = empty
 	if sq == null:
 		var n: int = list.size()
 		var nm: String = SquadScript.NAMES[n % SquadScript.NAMES.size()]
@@ -979,6 +997,13 @@ func join_squad(u) -> void:
 		sq.rec = OfficerScript.make(n)   # traits, confidence, trust, work record (Job change #36 part 2)
 		list.append(sq)
 	sq.add(u)
+
+
+## The class a unit squads up with (#108). Long-range guns that need guarding are "support".
+func squad_class(u) -> String:
+	if u.weapon == "mortar" or u.weapon == "sniper":
+		return "support"
+	return "vehicle" if UNITS[u.kind].armor == "vehicle" else "infantry"
 
 
 ## Spread a group into a loose block so they don't all fight over one spot (moved here from main.gd).
