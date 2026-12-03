@@ -2393,6 +2393,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "squadjoin":
 		_squadjoin_test()
 		return
+	if test_mode == "leaderbubble":
+		_leaderbubble_test()
+		return
 	if test_mode == "difficulty":
 		_difficulty_test()
 		return
@@ -3831,6 +3834,33 @@ func _squadjoin_test() -> void:
 	var far_ok: bool = tank2.squad == tank.squad and sniper.squad == mortar.squad
 	var ok: bool = near_ok and class_ok and far_ok
 	print("SQUADJOIN %s near=%s classes_apart=%s same_class_reused=%s squads=%d" % ["PASS" if ok else "FAIL", near_ok, class_ok, far_ok, G.squads[G.PLAYER].size()])
+	get_tree().quit()
+
+
+## Job change #111 step 1 SHARDFALL_TEST=leaderbubble: a pending leader proposal waits for an answer for 10 game
+## seconds, then the leader does it (the squad takes the Hold). Instant; uses game time only.
+func _leaderbubble_test() -> void:
+	var a = spawn_unit("trooper", G.PLAYER, Vector3(20.0, 0.0, 20.0))
+	spawn_unit("trooper", G.ENEMY, Vector3(26.0, 0.0, 20.0))   # the foe in contact the proposal is about
+	var sq = a.squad
+	var st = G.staff[G.PLAYER]
+	st.pending = {"sq": sq, "pos": Vector3(20.0, 0.0, 20.0), "expires": G.time + 30.0,
+		"auto_at": G.time + 10.0, "text": "test"}
+	G.time += 5.0
+	st.think(0.0)
+	var waiting: bool = not st.pending.is_empty()
+	G.time += 6.0
+	st.think(0.0)
+	var acted: bool = st.pending.is_empty() and sq.holding
+	# A squad with a man on the march is never planted by an unanswered bubble.
+	sq.holding = false
+	a.order = "move"
+	st.pending = {"sq": sq, "pos": a.position, "expires": G.time + 30.0, "auto_at": G.time + 10.0, "text": "test"}
+	G.time += 11.0
+	st.think(0.0)
+	var march_left_alone: bool = not sq.holding and a.order == "move"
+	var ok: bool = waiting and acted and march_left_alone
+	print("LEADERBUBBLE %s waiting_at_5s=%s leader_acts_after_10s=%s marching_left_alone=%s" % ["PASS" if ok else "FAIL", waiting, acted, march_left_alone])
 	get_tree().quit()
 
 

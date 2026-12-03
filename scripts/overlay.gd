@@ -15,6 +15,7 @@ func _draw() -> void:
 	var cam: Camera3D = main.cam.cam
 	_draw_groups(cam)
 	_draw_guard_shields(cam)
+	_draw_leader_bubble(cam)
 	for e in G.units + G.buildings:
 		if not is_instance_valid(e) or not e.alive or not e.visible:
 			continue
@@ -133,6 +134,29 @@ static func guard_target_of(list: Array):
 
 
 ## Job change (guard feedback): a small shield over every unit or building that has a guard on it.
+## Job change #111 step 1: the squad leader's bubble over the pending proposal (Y yes / N no, auto after DECIDE_SECS).
+## It counts game time, so it freezes while paused.
+func _draw_leader_bubble(cam: Camera3D) -> void:
+	var st = G.staff[G.PLAYER]
+	if st == null or st.pending.is_empty() or not st.pending.has("auto_at"):
+		return
+	var ld = st.pending["sq"].leader
+	if ld == null or not is_instance_valid(ld) or not ld.alive or not ld.visible:
+		return
+	var wp: Vector3 = ld.position + Vector3(0.0, ld.height + 2.4, 0.0)
+	if cam.is_position_behind(wp):
+		return
+	var secs := int(ceil(maxf(0.0, st.pending["auto_at"] - G.time)))
+	var text := "%s [Y yes / N no: auto in %ds]" % [st.pending.get("text", ""), secs]
+	var font := ThemeDB.fallback_font
+	var c := cam.unproject_position(G.lifted(wp))
+	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 16.0
+	var box := Rect2(c + Vector2(-w * 0.5, -30.0), Vector2(w, 22.0))
+	draw_rect(box, Color(0.05, 0.08, 0.14, 0.9))
+	draw_rect(box, Color(1.0, 0.85, 0.4), false, 1.5)
+	draw_string(font, box.position + Vector2(8.0, 15.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
+
+
 func _draw_guard_shields(cam: Camera3D) -> void:
 	if not G.Features.on("guard"):
 		return

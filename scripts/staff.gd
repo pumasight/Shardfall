@@ -9,6 +9,7 @@ const THINK_EVERY := 2.0       # seconds between proposal checks
 const CONTACT_RANGE := 20.0    # metres from a member to an enemy unit that counts as contact
 const EXPIRE_AFTER := 30.0     # a proposal not answered in this many seconds is dropped
 const QUIET_AFTER_NO := 120.0  # after a rejection, do not re-propose for this squad
+const DECIDE_SECS := 10.0     # Job change #111 step 1: the leader's bubble waits this long, then the leader does it
 const ASK_WAIT := 20.0         # Job change #78: a reserves question waits this long for Y/N, then doctrine decides
 
 var team: int
@@ -179,6 +180,26 @@ func think(delta: float) -> void:
 		var asked: Dictionary = pending
 		pending = {}
 		asked["sq"].send_reinforcements(asked["pos"], asked["foes"], doctrine_sends(), " (doctrine decided)")
+	# Job change #111 step 1: nobody answered the leader's bubble in time, so the leader goes ahead.
+	# Only if the situation still holds: an idle squad still idle (role), or a hold while the foe is still in contact.
+	# Otherwise (a repair run, a new order, men still moving or fighting back) the proposal is dropped,
+	# so the leader never overrides the player, a repair or a march.
+	# Player team only for now: the enemy's staff has no player to ask, and its holds would stall its own attacks.
+	if team == G.PLAYER and not pending.is_empty() and pending.has("auto_at") and G.time > pending["auto_at"]:
+		var due: Dictionary = pending
+		pending = {}
+		var dsq = due["sq"]
+		var living: Array = dsq.living()
+		var still: bool = not living.is_empty() and not dsq.locked and (
+			living.all(func(m): return m.order == "idle") if due.has("role")
+			else _enemy_in_contact(dsq) and not living.any(func(m): return m.order == "move" or m.order == "react"))
+		if still:
+			pending = due
+			approve()
+			G.hud.alert("%s: no answer, the leader goes ahead." % dsq.name, Color(0.8, 0.9, 1.0))
+		else:
+			G.hud.alert("Operations: %s: the situation changed, proposal dropped." % dsq.name, Color(0.7, 0.7, 0.7))
+			_quiet_until[dsq] = G.time + EXPIRE_AFTER   # do not ask again straight away
 	if not pending.is_empty() and G.time > pending["expires"]:
 		G.hud.alert("Operations: proposal expired.", Color(0.7, 0.7, 0.7))
 		pending = {}
@@ -192,6 +213,9 @@ func think(delta: float) -> void:
 			continue
 		if _enemy_in_contact(sq):
 			pending = {"sq": sq, "pos": _centroid(sq), "expires": G.time + EXPIRE_AFTER}
+			if G.Features.on("leader_auto"):   # off = no bubble, no auto-act: the proposal just expires
+				pending["auto_at"] = G.time + DECIDE_SECS
+				pending["text"] = "%s: in contact, taking hold here?" % sq.name
 			G.hud.alert("Operations: %s is in contact. Hold here? Y = yes, N = no" % sq.name, Color(1.0, 0.85, 0.4))
 			return
 	# Idle and without a role for a while (player team only): propose one.
@@ -209,6 +233,7 @@ func think(delta: float) -> void:
 		if G.time - _idle_since[sq] < IDLE_BEFORE_PROPOSAL or G.time < _quiet_until.get(sq, 0.0):
 			continue
 		var r: String = suggest_role(sq)
+		# No auto_at: a role change moves the squad, so only the player answers it (it expires as before).
 		pending = {"sq": sq, "role": r, "expires": G.time + EXPIRE_AFTER}
 		G.hud.alert("Operations: %s is idle, assign %s? Y = yes, N = no" % [sq.name, G.SquadScript.ROLE_NAMES[r]], Color(1.0, 0.85, 0.4))
 		return

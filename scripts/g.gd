@@ -910,6 +910,10 @@ func issue(team: int, cmd: Dictionary) -> void:
 	# Job change #75: a player order takes its squad back from away mode (staff orders carry from_squad).
 	if team == PLAYER and not cmd.get("from_squad", false) and staff[PLAYER] != null:
 		staff[PLAYER].away.player_order(list)
+		# Job change #111 step 1: a player order to a squad's members drops its leader's pending bubble (the order wins).
+		var st = staff[PLAYER]
+		if st != null and not st.pending.is_empty() and st.pending["sq"].living().any(func(m): return list.has(m)):
+			st.pending = {}
 	var append: bool = cmd.get("append", false)
 	# Job change #82: any order other than patrol or clear_waypoints ends the patrol of those units.
 	if cmd.get("type", "") != "patrol" and cmd.get("type", "") != "clear_waypoints":
