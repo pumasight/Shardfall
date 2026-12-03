@@ -101,6 +101,7 @@ and `autopilot`. Some need a map or level set in another variable, for example
 - `scripts/squad.gd`, `scripts/staff.gd`: squads, the staff and autopilot.
 - `scripts/roads.gd`, `scripts/road_build.gd`: road planner and road building.
 - `scripts/hills.gd`, `scripts/forest.gd`, `scripts/bridge.gd`, `scripts/ferry.gd`: terrain features.
+- `scripts/lift.gd`: draws units and effects on top of the raised hills (the simulation stays flat).
 - `scripts/levels.gd`: campaign level data.
 - `scripts/features.gd`: feature switches (F4 in the game).
 - `scripts/hud.gd`, `scripts/minimap.gd`, `scripts/overlay.gd`: interface.
@@ -108,9 +109,9 @@ and `autopilot`. Some need a map or level set in another variable, for example
 - `tools/`: `sheet.tscn`, a contact-sheet viewer for the asset folders
   (`SHEET_DIR=chars godot --path . res://tools/sheet.tscn`).
 
-Feature switches are listed in `scripts/features.gd` (press F4 in the game to see them). Some
-terrain features are opt-in through environment variables such as `SHARDFALL_HILLS=1`; check
-`scripts/main.gd` for the current defaults.
+Feature switches are listed in `scripts/features.gd` (press F4 in the game to see them). Hills are on
+by default and drawn raised; Options has "Terrain: 3D relief / Flat". For a single run,
+`SHARDFALL_HILLS=0` removes the hills and `SHARDFALL_RELIEF=0` draws them flat.
 
 ## License
 

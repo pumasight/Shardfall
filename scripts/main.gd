@@ -39,6 +39,7 @@ var idle_watch = IdleWatch.new()   # Job change #74: idle reminder + auto-assign
 var groups := {}            # control groups: number -> Array of units (Job change #72, rules in group_tools.gd)
 var group_flags := true     # C toggles the group number flags over units (Job change #72)
 var obstacle_cells: Array = []
+var scenery_nodes := {}   # #103: obstacle cell -> its rock/tree node, so plateaus can clear it
 var forest_info := {}  # result of Forest.generate when SHARDFALL_MAP=forest
 var mode := ""
 # Mode feedback (Tim 2026-12-02): banner text per click-mode, and the reason the last click in a mode failed.
@@ -351,6 +352,7 @@ func _make_map() -> void:
 			field_cells.append(G.cell_of(Vector3(f.x, 0, f.y)))
 		var base_cells: Array = [G.cell_of(Vector3(PLAYER_BASE.x, 0, PLAYER_BASE.y)), G.cell_of(Vector3(ENEMY_BASE.x, 0, ENEMY_BASE.y))]
 		G.hills = Hills.make(field_cells, base_cells, rng)
+		_clear_hill_scenery()
 		if _relief_on():
 			Hills.draw_relief(self, G.hills)
 			G.relief = true
@@ -359,10 +361,23 @@ func _make_map() -> void:
 			Hills.draw(self, G.hills)
 
 
-## Change #103: raised plateaus. Until units are lifted onto them (step 2) they would be buried in the mesh,
-## so the relief also needs SHARDFALL_RELIEF=1. Step 2 drops that condition.
+## Change #103: raised plateaus, chosen in Options. SHARDFALL_RELIEF=0 forces the flat look for one run.
 func _relief_on() -> bool:
-	return G.Features.terrain_look() == "3d" and OS.get_environment("SHARDFALL_RELIEF") == "1"
+	return G.Features.terrain_look() == "3d" and OS.get_environment("SHARDFALL_RELIEF") != "0"
+
+
+## Change #103: a plateau rewrites its cells (top and ramp walkable, ring a cliff), so the rocks and trees
+## drawn there earlier would be wrong, or buried in the relief. Drawing only; the cells are already set.
+func _clear_hill_scenery() -> void:
+	for p in G.hills:
+		for c in p["top"] + p["ramp"] + p["ring"]:
+			if scenery_nodes.has(c):
+				scenery_nodes[c].queue_free()
+				scenery_nodes.erase(c)
+				scenery_kind.erase(c)
+				obstacle_cells.erase(c)
+			if G.tree_mm != null and G.tree_idx.has(c):
+				G.tree_mm.set_instance_transform(G.tree_idx[c], Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
 
 
 ## Change #47: SHARDFALL_MAP=forest. Every cell that is not a road or a clearing becomes a solid tree cell.
@@ -777,6 +792,7 @@ func _cluster(origin: Vector2i, shape: Array, is_rock: bool, mirrored: bool) -> 
 		var holder := Node3D.new()
 		holder.position = base
 		add_child(holder)
+		scenery_nodes[c] = holder
 		if is_rock:
 			for i in rng.randi_range(1, 2):
 				var rp := Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4))
@@ -1026,7 +1042,7 @@ func _process(_delta: float) -> void:
 		var s: Vector2i = G.BUILDINGS[place_kind]["size"]
 		var gp := ground_at(get_viewport().get_mouse_position())
 		place_c0 = Vector2i(roundi(gp.x / G.CELL - s.x * 0.5), roundi(gp.z / G.CELL - s.y * 0.5))
-		ghost.position = Vector3((place_c0.x + s.x * 0.5) * G.CELL, 0.75, (place_c0.y + s.y * 0.5) * G.CELL)
+		ghost.position = G.lifted(Vector3((place_c0.x + s.x * 0.5) * G.CELL, 0.0, (place_c0.y + s.y * 0.5) * G.CELL)) + Vector3(0.0, 0.75, 0.0)
 		place_ok = _valid_place(place_kind, place_c0)
 		ghost_mat.albedo_color = Color(0.3, 1.0, 0.4, 0.4) if place_ok else Color(1.0, 0.3, 0.3, 0.4)
 
@@ -2319,6 +2335,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "trooperlook":   # Job change #12: a tank, a trooper and a rocket side by side, for the look shots
 		_trooperlook_test()
 		return
+	if test_mode == "hilllook":   # Job change #103: units on a plateau and its ramp, for the look shots
+		_hilllook_test()
+		return
 	if test_mode == "orderfeedback":
 		_orderfeedback_test()
 		return
@@ -3139,6 +3158,35 @@ func _trooperlook_test() -> void:
 	if hud.obj_panel != null:
 		hud.obj_panel.modulate.a = 0.0
 	if shot_taken and test_t > shot_at + 1.0:   # the shot is saved over the next frames
+		get_tree().quit()
+
+
+## Change #103: puts a tank (selected) and troopers on the first plateau, one trooper on its ramp and one on
+## the flat below, and points the camera there. The shot is taken by SHARDFALL_SHOT; then the game quits.
+func _hilllook_test() -> void:
+	if _scn.is_empty():
+		var p: Dictionary = G.hills[0]
+		var top := G.cell_center(p["hill"])
+		var dir := Hills.ramp_dir(p)
+		var down := Vector3(dir.x, 0.0, dir.y) * G.CELL
+		var tank = spawn_unit("tank", G.PLAYER, top)
+		spawn_unit("trooper", G.PLAYER, top + Vector3(3.0, 0.0, 2.0))
+		spawn_unit("trooper", G.PLAYER, G.cell_center(p["ramp"][0]))
+		spawn_unit("rocket", G.PLAYER, top + down * 8.0)
+		tank.hp -= 20.0   # shows its health bar
+		tank.cmd_stop()
+		_add_sel(tank)
+		cam.position = top
+		cam.dist = 30.0
+		cam._apply()
+		hud.help_panel.visible = false
+		_scn = {"top": top}
+		return
+	if hud.obj_panel != null:
+		hud.obj_panel.modulate.a = 0.0
+	for e in G.units:   # keep the fog from hiding the shot
+		e.visible = true
+	if shot_taken and test_t > shot_at + 1.0:
 		get_tree().quit()
 
 
@@ -8272,7 +8320,12 @@ func _terrain3d_mesh_checks(problems: Array) -> void:
 	if G.hills.is_empty():
 		problems.append("no hills on the map")
 		return
+	if not G.relief:
+		problems.append("relief not on by default")
 	for p in G.hills:
+		for c in p["top"] + p["ramp"] + p["ring"]:
+			if scenery_nodes.has(c):
+				problems.append("scenery left on a plateau")
 		var top := G.cell_center(p["hill"])
 		var dir := Hills.ramp_dir(p)
 		var step := Vector3(dir.x, 0.0, dir.y) * G.CELL
