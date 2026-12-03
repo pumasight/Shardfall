@@ -20,6 +20,8 @@ const SIDEBAR_W := 250
 var main
 var credits_lbl: Label
 var power_lbl: Label
+var power_bar: ProgressBar
+var power_state := -1   # 0 ok, 1 tight, 2 low: which fill colour is showing
 var sel_lbl: Label
 var bld_panel   # Job change #68: command panel for one selected player building
 var squad_panel   # Job change #36 part 3: officer panel for one selected squad
@@ -84,8 +86,17 @@ func _ready() -> void:
 	vb.add_child(_label("SHARDFALL", 22, Color(0.5, 0.95, 0.9)))
 	credits_lbl = _label("", 22, Color(1.0, 0.85, 0.35))
 	vb.add_child(credits_lbl)
-	power_lbl = _label("", 14, Color.WHITE)
-	vb.add_child(power_lbl)
+	# Job change #106 step 2: power as a bar. The numbers text sits on the bar; fill colour says the state.
+	power_bar = ProgressBar.new()
+	power_bar.show_percentage = false
+	power_bar.custom_minimum_size = Vector2(0, 22)
+	power_bar.add_theme_stylebox_override("background", _bar_box(Color(0.15, 0.16, 0.19)))
+	vb.add_child(power_bar)
+	power_lbl = _label("", 13, Color.WHITE)
+	power_lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	power_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	power_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	power_bar.add_child(power_lbl)
 	var g1 := GridContainer.new()
 	g1.columns = 2
 	vb.add_child(_card("STRUCTURES", Color(0.45, 0.7, 1.0), g1))
@@ -210,12 +221,22 @@ func _process(delta: float) -> void:
 	credits_lbl.text = "$ %d" % int(shown_money)
 	var made := G.power_made(0)
 	var used := G.power_used(0)
+	var state := 0
 	if used > made:
+		state = 2
 		power_lbl.text = "Power %d / %d   LOW POWER - build a Power Plant" % [used, made]
-		power_lbl.modulate = Color(1.0, 0.45, 0.35)
 	else:
 		power_lbl.text = "Power %d / %d" % [used, made]
-		power_lbl.modulate = Color(0.75, 1.0, 0.75)
+		if used * 10 > made * 9 and made > 0:
+			state = 1   # above 90% of supply
+	power_lbl.modulate = Color.WHITE
+	power_bar.max_value = maxf(1.0, float(maxi(made, used)))
+	power_bar.value = used
+	if state != power_state:
+		power_state = state
+		var fills: Array[Color] = [Color(0.3, 0.75, 0.4), Color(0.9, 0.7, 0.2), Color(0.85, 0.3, 0.25)]
+		var fill: Color = fills[state]
+		power_bar.add_theme_stylebox_override("fill", _bar_box(fill))
 	if G.Fatigue.percent(0) > 0:
 		power_lbl.text += "   War fatigue %d%%" % G.Fatigue.percent(0)
 	for k in build_btns:
@@ -981,6 +1002,14 @@ func _card(title: String, accent: Color, body: Control) -> PanelContainer:
 	inner.add_child(body)
 	section_cards.append([title, card])
 	return card
+
+
+## Flat box for the power bar (fill and background). Rounded so it matches the cards.
+func _bar_box(c: Color) -> StyleBoxFlat:
+	var b := StyleBoxFlat.new()
+	b.bg_color = c
+	b.set_corner_radius_all(4)
+	return b
 
 
 func _label(t: String, sz: int, c: Color) -> Label:

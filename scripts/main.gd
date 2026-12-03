@@ -4694,7 +4694,11 @@ func _panelcards_test() -> void:
 		if not card.find_children("*", "Button", true, false).is_empty():
 			wraps += 1
 	var ok: bool = titles == ["STRUCTURES", "UNITS", "GAME"] and styled == 3 and wraps == 3
-	print("panelcards: sections %s styled %d with buttons %d" % [str(titles), styled, wraps])
+	# Job change #106 step 2: the power readout is a bar, and its label sits on the bar.
+	var bar_ok: bool = hud.power_bar != null and hud.power_lbl.get_parent() == hud.power_bar
+	bar_ok = bar_ok and hud.power_bar.max_value >= 1.0
+	ok = ok and bar_ok
+	print("panelcards: sections %s styled %d with buttons %d power_bar %s" % [str(titles), styled, wraps, str(bar_ok)])
 	print("panelcards: PASS" if ok else "panelcards: FAIL")
 	get_tree().quit()
 
