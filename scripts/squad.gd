@@ -6,6 +6,7 @@ extends RefCounted
 
 const MAX_MEMBERS := 8
 const HOLD_RADIUS := 4.0      # a member further than this from the hold point (and idle) is pulled back
+const OBJECTIVE_RADIUS := 9.0 # the same for a self-chosen objective: a whole squad needs the room (#111)
 const THINK_EVERY := 1.0      # seconds of game time between squad decisions
 const NAMES := ["Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf", "Hotel"]
 const OfficerScript = preload("res://scripts/officer.gd")
@@ -76,6 +77,10 @@ var authority := AUTHORITY_DEFAULT
 var last_decision := ""
 var _support_t := 0.0
 var role := "none"
+const Goals = preload("res://scripts/leader_goals.gd")
+var objective: Dictionary = {}  # Job change #111 step 2: what the leader chose to do (leader_goals.gd)
+var escort_pref = null          # the harvester that objective guards
+var calm_t := 0.0
 var role_state := ""            # "", "gather", "assault", "retreat", "fight", "set" (debug / tests)
 var role_anchor = null          # optional Vector3 chosen by the player (high ground search centre)
 var role_note := ""             # e.g. "no terrain heights: nearest point used"
@@ -128,6 +133,7 @@ func living() -> Array:
 
 ## Player/AI Hold order: an explicit order, so it ends any defend duty.
 func hold(p: Vector3) -> void:
+	_drop_objective()
 	defend_b = null
 	_go_hold(p)
 
@@ -138,12 +144,23 @@ func _go_hold(p: Vector3) -> void:
 	_t = THINK_EVERY
 	var list := living()
 	if not list.is_empty():
-		G.issue(team, {"type": "move", "units": list, "pos": p, "from_squad": true})
+		G.issue(team, {"type": _march(), "units": list, "pos": p, "from_squad": true})
+
+
+## A squad on its own objective fights on the way; an ordered Hold marches as before.
+func _march() -> String:
+	return "move" if objective.is_empty() else "amove"
+
+
+## Where a defending squad stands: its home-guard post, else the base itself.
+func _post() -> Vector3:
+	return objective["pos"] if objective.get("kind", "") == "home" else _home()
 
 
 ## Attack: attack-move the whole squad to a point and drop any hold (Job change #35 part 3).
 ## An explicit order, so it ends any defend duty.
 func attack(p: Vector3) -> void:
+	_drop_objective()
 	defend_b = null
 	_go_attack(p)
 
@@ -158,6 +175,7 @@ func _go_attack(p: Vector3) -> void:
 ## Defend a friendly building: hold beside it; if it takes damage, attack-move onto the nearby enemy;
 ## when the fight is over, go back to holding beside it.
 func defend(b) -> void:
+	_drop_objective()
 	defend_b = b
 	_defend_hp = b.hp
 	_fighting = false
@@ -222,6 +240,7 @@ func set_role(r: String, anchor = null) -> void:
 	if not ROLES.has(r) or not G.Features.on("squad_roles"):
 		return
 	G.feat_used["squad_roles"] = G.feat_used.get("squad_roles", 0) + 1
+	_drop_objective()
 	role = r
 	role_anchor = anchor
 	role_state = ""
@@ -232,6 +251,13 @@ func set_role(r: String, anchor = null) -> void:
 	_role_t0 = G.time
 	if r != "none":
 		defend_b = null
+
+
+## A new order replaces whatever the leader had chosen.
+func _drop_objective() -> void:
+	objective = {}
+	escort_pref = null
+	calm_t = 0.0
 
 
 func cycle_role() -> void:
@@ -346,10 +372,10 @@ func _think_defense() -> void:
 			if b.team == team and b.alive and G.find_enemy(team, b.position, DEFEND_RANGE, false) != null:
 				return
 		role_state = "set"
-		_go_hold(_home())
+		_go_hold(_post())
 	elif not holding:
 		role_state = "set"
-		_go_hold(_home())
+		_go_hold(_post())
 
 
 func _think_strike() -> void:
@@ -396,6 +422,9 @@ func _think_highground() -> void:
 func _think_escort() -> void:
 	var h = null
 	var bd := INF
+	if escort_pref != null and is_instance_valid(escort_pref) and escort_pref.alive:
+		h = escort_pref
+		bd = -1.0
 	for u in G.units:
 		if u.team == team and u.alive and u.kind == "harvester":
 			var d: float = u.position.distance_squared_to(_centre())
@@ -423,8 +452,11 @@ func think(delta: float) -> void:
 	members = living()
 	_pick_leader()
 	_record_work(delta)
+	if members.is_empty() and not objective.is_empty():
+		_drop_objective()   # a wiped-out squad frees its objective
 	if locked:
 		return
+	Goals.check(self, delta)
 	_role_think(delta)
 	_defend_think(delta)
 	_check_outnumbered(delta)
@@ -441,10 +473,10 @@ func think(delta: float) -> void:
 	var hp := Vector3(hold_pos.x, 0.0, hold_pos.z)
 	for m in members:
 		var mp := Vector3(m.position.x, 0.0, m.position.z)
-		if m.order == "idle" and mp.distance_to(hp) > HOLD_RADIUS:
+		if m.order == "idle" and mp.distance_to(hp) > (HOLD_RADIUS if objective.is_empty() else OBJECTIVE_RADIUS):
 			back.append(m)
 	if not back.is_empty():
-		G.issue(team, {"type": "move", "units": back, "pos": hold_pos, "from_squad": true})
+		G.issue(team, {"type": _march(), "units": back, "pos": hold_pos, "from_squad": true})
 
 
 ## Job change #78 slice 5: the squad panel button steps Cautious -> Balanced -> Bold -> Cautious.

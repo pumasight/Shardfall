@@ -25,7 +25,7 @@ general patrol squadretreat breakthrough hills leaders saveload truce autopilot 
 popup unknowns airscout lure newsdelay reactive uiscale bridge levelselect pause roles save ferry mud
 recap fatigue fallcover info ranged phantom keymap sensor colourblind playtest orderfeedback supplydrop
 roadbuild squadattack waypoints71 bldpanel alerts hierarchy squadcover repeat levels sniper sound
-scoreboard weather away presets quit sidepanel modefeedback helpsync trucerules waypoints events officer ied staff canopy saveloadcont replay replaymenu prisoners wheelzoom edgescroll rockcolour hoverinfo panelcards messagelog badges missionpage sidepage helppage playpage fogbanks squadjoin leaderbubble"
+scoreboard weather away presets quit sidepanel modefeedback helpsync trucerules waypoints events officer ied staff canopy saveloadcont replay replaymenu prisoners wheelzoom edgescroll rockcolour hoverinfo panelcards messagelog badges missionpage sidepage helppage playpage fogbanks squadjoin leaderbubble leaderobjective"
 
 # Left out on purpose ("name:reason"), printed at the end.
 SKIPPED="aivai:lab batch, run by tools/aivai.sh
@@ -45,6 +45,8 @@ env_for() {
 		bridge) echo "SHARDFALL_MAP=forest SHARDFALL_RIVER=1 SHARDFALL_BRIDGE=1" ;;
 		ferry) echo "SHARDFALL_MAP=forest SHARDFALL_RIVER=1 SHARDFALL_FERRY=1" ;;
 		levelwin|levels) echo "SHARDFALL_LEVEL=1" ;;
+		# Repair alone: a leader's new home-guard post (#111) can make the parked tank pull over.
+		autorepair) echo "SHARDFALL_FEATURES_OFF=leader_auto" ;;
 		*) echo "" ;;
 	esac
 }

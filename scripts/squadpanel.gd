@@ -115,6 +115,8 @@ func _refresh() -> void:
 	_auth.tooltip_text = AUTH_TIPS[clampi(squad.authority, 0, AUTH_TIPS.size() - 1)] + "\nClick to change."
 	# Job change #78 slice 6: what the leader last did without being asked.
 	_decision.text = "Last decision: %s" % squad.last_decision if squad.last_decision != "" else "Last decision: none yet"
+	if not squad.objective.is_empty():
+		_decision.text = "Objective: %s" % squad.objective["label"]
 
 
 ## Job change #78 slice 7: centre the camera on the squad (same jump the "." key makes to idle units).

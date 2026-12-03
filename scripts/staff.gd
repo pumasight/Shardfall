@@ -5,6 +5,7 @@ extends RefCounted
 ## or N (reject). Proposals expire, and a rejected squad is left alone for a while, so the staff does not nag.
 ## Team-neutral: the team is a parameter. Orders go through G.issue (inside squad.hold), like everything else.
 
+const Goals = preload("res://scripts/leader_goals.gd")
 const THINK_EVERY := 2.0       # seconds between proposal checks
 const CONTACT_RANGE := 20.0    # metres from a member to an enemy unit that counts as contact
 const EXPIRE_AFTER := 30.0     # a proposal not answered in this many seconds is dropped
@@ -156,7 +157,7 @@ func _assign_roles(delta: float) -> void:
 		return
 	_role_t = 0.0
 	for sq in G.squads[team]:
-		if sq.role == "none" and not sq.locked and not sq.living().is_empty():
+		if sq.role == "none" and sq.objective.is_empty() and not sq.locked and not sq.living().is_empty():
 			var r: String = suggest_role(sq)
 			sq.set_role(r)
 			G.hud.alert("Operations: %s takes the %s role." % [sq.name, sq.role_name()], Color(0.7, 0.9, 1.0))
@@ -181,7 +182,7 @@ func think(delta: float) -> void:
 		pending = {}
 		asked["sq"].send_reinforcements(asked["pos"], asked["foes"], doctrine_sends(), " (doctrine decided)")
 	# Job change #111 step 1: nobody answered the leader's bubble in time, so the leader goes ahead.
-	# Only if the situation still holds: an idle squad still idle (role), or a hold while the foe is still in contact.
+	# Only if the situation still holds: a squad still free for its objective, or a hold while the foe is still in contact.
 	# Otherwise (a repair run, a new order, men still moving or fighting back) the proposal is dropped,
 	# so the leader never overrides the player, a repair or a march.
 	# Player team only for now: the enemy's staff has no player to ask, and its holds would stall its own attacks.
@@ -190,9 +191,12 @@ func think(delta: float) -> void:
 		pending = {}
 		var dsq = due["sq"]
 		var living: Array = dsq.living()
-		var still: bool = not living.is_empty() and not dsq.locked and (
-			living.all(func(m): return m.order == "idle") if due.has("role")
-			else _enemy_in_contact(dsq) and not living.any(func(m): return m.order == "move" or m.order == "react"))
+		var still: bool = false
+		if due.has("obj"):
+			still = Goals.fit(dsq) and Goals.unclaimed(dsq, due["obj"])
+		else:
+			still = not living.is_empty() and not dsq.locked and _enemy_in_contact(dsq) \
+				and not living.any(func(m): return m.order == "move" or m.order == "react")
 		if still:
 			pending = due
 			approve()
@@ -224,7 +228,7 @@ func think(delta: float) -> void:
 	for sq in G.squads[team]:
 		var list: Array = sq.living()
 		var idle: bool = sq.role == "none" and not sq.locked and not list.is_empty() and sq.defend_b == null \
-			and list.all(func(m): return m.order == "idle")
+			and sq.objective.is_empty() and not sq.holding and list.all(func(m): return m.order == "idle")
 		if not idle:
 			_idle_since.erase(sq)
 			continue
@@ -232,6 +236,14 @@ func think(delta: float) -> void:
 			_idle_since[sq] = G.time
 		if G.time - _idle_since[sq] < IDLE_BEFORE_PROPOSAL or G.time < _quiet_until.get(sq, 0.0):
 			continue
+		# Job change #111 step 2: the leader picks an objective and goes unless told no.
+		if G.Features.on("leader_auto") and Goals.fit(sq):
+			var o: Dictionary = Goals.choose(sq)
+			if not o.is_empty():
+				pending = {"sq": sq, "obj": o, "expires": G.time + EXPIRE_AFTER,
+					"auto_at": G.time + DECIDE_SECS, "text": Goals.line(sq, o)}
+				G.hud.alert("%s. Y = yes, N = no" % Goals.line(sq, o), Color(1.0, 0.85, 0.4))
+				return
 		var r: String = suggest_role(sq)
 		# No auto_at: a role change moves the squad, so only the player answers it (it expires as before).
 		pending = {"sq": sq, "role": r, "expires": G.time + EXPIRE_AFTER}
@@ -249,6 +261,13 @@ func approve() -> void:
 		yes["sq"].send_reinforcements(yes["pos"], yes["foes"], true, "")
 		return
 	var sq = pending["sq"]
+	if pending.has("obj"):
+		var o: Dictionary = pending["obj"]
+		pending = {}
+		if not sq.living().is_empty() and Goals.unclaimed(sq, o):
+			Goals.take(sq, o)
+			G.hud.alert("%s." % Goals.line(sq, o), Color(0.6, 1.0, 0.7))
+		return
 	var pending_role: String = pending.get("role", "")
 	var p: Vector3 = pending.get("pos", Vector3.ZERO)
 	pending = {}

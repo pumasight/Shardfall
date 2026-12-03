@@ -343,9 +343,40 @@ static func _squads_out() -> Array:
 			if sq.defend_b != null and is_instance_valid(sq.defend_b):
 				db = [sq.defend_b.cell0.x, sq.defend_b.cell0.y]
 			list.append({"name": sq.name, "officer": sq.officer, "rec": sq.rec.duplicate(true), "members": mem,
-				"holding": sq.holding, "hold_pos": _v_out(sq.hold_pos), "defend": db, "role": sq.role, "locked": sq.locked})
+				"holding": sq.holding, "hold_pos": _v_out(sq.hold_pos), "defend": db, "role": sq.role, "locked": sq.locked, "objective": _obj_out(sq.objective, live)})
 		out.append(list)
 	return out
+
+
+## Job change #111 step 2: a leader's objective; its target is saved as a unit index or a building cell.
+static func _obj_out(o: Dictionary, live: Array) -> Dictionary:
+	if o.is_empty():
+		return {}
+	var t = o["target"]
+	var ref = null
+	if t != null and is_instance_valid(t):
+		if o["kind"] == "harvester":
+			ref = live.find(t)
+		else:
+			ref = [t.cell0.x, t.cell0.y]
+	return {"kind": o["kind"], "label": o["label"], "pos": _v_out(o["pos"]), "target": ref}
+
+
+static func _obj_in(e: Dictionary, team: int, live: Array) -> Dictionary:
+	if e.is_empty():
+		return {}
+	var target = null
+	var ref = e["target"]
+	if ref is Array:
+		var cell := Vector2i(int(ref[0]), int(ref[1]))
+		for b in G.buildings:
+			if is_instance_valid(b) and b.alive and b.cell0 == cell and (b.team == team or e["kind"] == "crossing"):
+				target = b
+	elif ref != null and int(ref) >= 0 and int(ref) < live.size():
+		target = live[int(ref)]
+	if target == null and not (e["kind"] in ["home", "hill"]):
+		return {}
+	return {"kind": str(e["kind"]), "label": str(e["label"]), "pos": _v_in(e["pos"]), "target": target}
 
 
 static func _squads_in(arr: Array) -> void:
@@ -364,6 +395,9 @@ static func _squads_in(arr: Array) -> void:
 			sq.hold_pos = _v_in(e["hold_pos"])
 			sq.role = str(e["role"])
 			sq.locked = bool(e["locked"])
+			sq.objective = _obj_in(e.get("objective", {}), team, live)
+			if sq.objective.get("kind", "") == "harvester":
+				sq.escort_pref = sq.objective["target"]
 			if e["defend"] != null:
 				var cell := Vector2i(int(e["defend"][0]), int(e["defend"][1]))
 				for b in G.buildings:
@@ -431,6 +465,8 @@ static func _pend_out(p: Dictionary, sqs: Array) -> Dictionary:
 		var v = p[k]
 		if k == "sq":
 			out["sq"] = sqs.find(v)
+		elif k == "obj":
+			out["obj"] = _obj_out(v, _live_units())
 		elif v is Vector3:
 			out[k] = _v_out(v)
 		elif v is float:
@@ -452,7 +488,11 @@ static func _pend_in(o: Dictionary, team: int) -> Dictionary:
 			out["sq"] = G.squads[team][i]
 		elif k == "pos":
 			out[k] = _v_in(v)
-		elif k == "expires" or k == "doctrine_at":
+		elif k == "obj":
+			out[k] = _obj_in(v, team, _live_units())
+			if out[k].is_empty():
+				return {}
+		elif k == "expires" or k == "doctrine_at" or k == "auto_at":
 			out[k] = _t_in(float(v))
 		else:
 			out[k] = v
