@@ -3986,14 +3986,18 @@ func _update_chip() -> void:
 			var t: String = "%s: %s" % [u.squad.name, u.squad.role_name()]
 			if not roles.has(t):
 				roles.append(t)
-	if G.staff[G.PLAYER].away.on:
-		if not G.staff[G.PLAYER].away.trouble:
+	# Campaign levels do not create a staff object, so guard every access.
+	var st = G.staff[G.PLAYER]
+	var away_on: bool = st != null and st.away.on
+	var autopilot_on: bool = st != null and st.autopilot
+	if away_on:
+		if not st.away.trouble:
 			G.hud.set_chip("AWAY MODE - staff in command")
 	elif not roles.is_empty():
 		G.hud.set_chip("ROLE  " + ", ".join(roles))
 	elif not taken.is_empty():
-		G.hud.set_chip("DIRECT: " + ", ".join(taken) + ("  (autopilot on)" if G.staff[G.PLAYER].autopilot else ""))
-	elif G.staff[G.PLAYER].autopilot:
+		G.hud.set_chip("DIRECT: " + ", ".join(taken) + ("  (autopilot on)" if autopilot_on else ""))
+	elif autopilot_on:
 		G.hud.set_chip("AUTOPILOT (Esc = cancel)")
 	else:
 		G.hud.set_chip("STRATEGIC")
