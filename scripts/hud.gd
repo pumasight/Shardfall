@@ -1056,6 +1056,11 @@ func close_side_pages() -> void:
 	close_help_page()
 
 
+## Job change #102 step 5: Esc asks this first, so it closes a right-panel page before it opens the pause menu.
+func any_side_page_open() -> bool:
+	return mission_page.visible or features_page.visible or help_page.visible
+
+
 func open_help_page() -> void:
 	close_side_pages()
 	help_sheet.visible = true

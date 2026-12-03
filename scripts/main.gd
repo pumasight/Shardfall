@@ -1419,6 +1419,8 @@ func _key(ev) -> void:
 			G.staff[G.PLAYER].set_autopilot(false)
 		elif mode != "":
 			_cancel_mode()
+		elif hud.any_side_page_open():
+			hud.close_side_pages()   # Job change #102 step 5: close the page first, the menu next Esc
 		else:
 			_open_menu()
 	elif k == KEY_X and mode == "":
@@ -4939,6 +4941,20 @@ func _helppage_test() -> void:
 	h.close_controls()
 	ok = ok and floats
 	print("helppage: Controls floats %s" % str(floats))
+	# Step 5: Esc closes an open side page and does not open the pause menu.
+	h.toggle_help()
+	await get_tree().process_frame
+	var esc_open: bool = h.any_side_page_open()
+	var ev := InputEventKey.new()
+	ev.keycode = KEY_ESCAPE
+	ev.physical_keycode = KEY_ESCAPE
+	ev.pressed = true
+	_key(ev)
+	await get_tree().process_frame
+	var menu_shut: bool = pause_menu == null or not pause_menu.is_open()
+	var esc_closed: bool = esc_open and not h.any_side_page_open() and h.side_cards.visible and menu_shut
+	ok = ok and esc_closed
+	print("helppage: Esc closes page %s (page was open %s, menu stayed shut %s)" % [str(esc_closed), str(esc_open), str(menu_shut)])
 	print("helppage: PASS" if ok else "helppage: FAIL")
 	get_tree().quit()
 
