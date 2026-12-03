@@ -46,6 +46,7 @@ var level_panel: PanelContainer   # level select, see _build_level_panel()
 var mission_page: ScrollContainer
 var features_page: ScrollContainer   # #102 step 3: holds features_panel inside the right panel
 var help_page: ScrollContainer       # #102 step 4: F1 help sheet inside the right panel
+var playtest_page: ScrollContainer  # #102 step 6: F10 playtest checklist inside the right panel
 var side_cards: VBoxContainer
 var help_t := 25.0
 var help_lbl: Label   # Job change #97: shows the Controls table (pause menu)
@@ -113,6 +114,10 @@ func _ready() -> void:
 	help_page.set_anchors_preset(Control.PRESET_FULL_RECT)
 	help_page.visible = false
 	side.add_child(help_page)
+	playtest_page = ScrollContainer.new()
+	playtest_page.set_anchors_preset(Control.PRESET_FULL_RECT)
+	playtest_page.visible = false
+	side.add_child(playtest_page)
 	# Job change #106 step 5: the title, money and power bar sit in a STATUS card like the others.
 	var st := VBoxContainer.new()
 	st.add_theme_constant_override("separation", 6)
@@ -920,27 +925,23 @@ func _cycle_preset() -> void:
 
 ## Playtest checklist panel (F10, job change #79). Works / Broken / Clear per item, saved to user://,
 ## and Export writes reports/playtest-<date>.md. Keys 1/2 and notes are not built yet.
+## Job change #102 step 6: the checklist is a right-panel page (narrow, wrapping), like help and the mission list.
 func toggle_playtest_panel(pt) -> void:
 	if playtest_panel != null:
-		playtest_panel.queue_free()
-		playtest_panel = null
+		_hide_playtest_page()
 		return
+	close_side_pages()
 	playtest_panel = PanelContainer.new()
-	playtest_panel.anchor_left = 0.5
-	playtest_panel.anchor_right = 0.5
-	playtest_panel.offset_left = -370
-	playtest_panel.offset_right = 370
-	playtest_panel.offset_top = 50
-	playtest_panel.offset_bottom = 650
+	playtest_panel.custom_minimum_size = Vector2(0, 0)
 	playtest_panel.add_theme_stylebox_override("panel", _style(Color(0.08, 0.1, 0.14, 0.96)))
 	var outer := VBoxContainer.new()
 	playtest_panel.add_child(outer)
-	outer.add_child(_label("Playtest checklist (F10 closes). Try each item, then press Works or Broken.", 16, Color(1.0, 0.95, 0.7)))
+	outer.add_child(_wrap(_label("Playtest checklist (F10 closes). Try each item, then press Works or Broken.", 16, Color(1.0, 0.95, 0.7))))
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(720, 520)
+	scroll.custom_minimum_size = Vector2(SIDEBAR_W - 44, 360)   # panel padding adds ~20 px
 	outer.add_child(scroll)
 	var box := VBoxContainer.new()
-	box.custom_minimum_size = Vector2(700, 0)
+	box.custom_minimum_size = Vector2(SIDEBAR_W - 64, 0)
 	scroll.add_child(box)
 	for i in pt.ITEMS.size():
 		var it = pt.ITEMS[i]
@@ -949,23 +950,48 @@ func toggle_playtest_panel(pt) -> void:
 		var status := "BROKEN" if res == "broken" else ("WORKS" if res == "works" else ("tried" if r.get("tried", false) else "untested"))
 		var col := Color(1.0, 0.5, 0.45) if res == "broken" else (Color(0.6, 1.0, 0.6) if res == "works" else Color(0.85, 0.85, 0.9))
 		var mark := "> " if i == playtest_focus else "  "
-		box.add_child(_label("%s[%s] %s (%s)" % [mark, status, it.title, it.commit], 14, col))
-		box.add_child(_label("Try: " + it.how, 12, Color(0.75, 0.85, 0.95)))
-		box.add_child(_label("Expect: " + it.expect, 12, Color(0.6, 0.7, 0.8)))
+		box.add_child(_wrap(_label("%s[%s] %s (%s)" % [mark, status, it.title, it.commit], 14, col)))
+		box.add_child(_wrap(_label("Try: " + it.how, 12, Color(0.75, 0.85, 0.95))))
+		box.add_child(_wrap(_label("Expect: " + it.expect, 12, Color(0.6, 0.7, 0.8))))
 		var row := HBoxContainer.new()
 		for choice in [["works", "Works"], ["broken", "Broken"], ["", "Clear"]]:
 			var b := _button()
 			b.text = choice[1]
+			_fit_button(b)
 			b.pressed.connect(_playtest_set.bind(pt, it.id, choice[0]))
 			row.add_child(b)
 		box.add_child(row)
 	var foot := HBoxContainer.new()
 	var ex := _button()
 	ex.text = "Export report"
+	_fit_button(ex)
 	ex.pressed.connect(_playtest_export.bind(pt))
 	foot.add_child(ex)
 	outer.add_child(foot)
-	add_child(playtest_panel)
+	playtest_page.add_child(playtest_panel)
+	playtest_page.visible = true
+	_refresh_side_cards()
+
+
+## Removes the checklist and its page (F10 again, another page opening, or Esc).
+func _hide_playtest_page() -> void:
+	if playtest_panel != null:
+		playtest_panel.queue_free()
+		playtest_panel = null
+	playtest_page.visible = false
+	_refresh_side_cards()
+
+
+## Side-page buttons share the row width instead of keeping the 112 px HUD minimum.
+func _fit_button(b: Button) -> void:
+	b.custom_minimum_size = Vector2(0, 40)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+
+## Labels in the narrow side page wrap instead of pushing the sheet wider than the panel.
+func _wrap(l: Label) -> Label:
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return l
 
 
 ## Keys while the panel is open (called from main.gd): Up/Down move the focus, 1 = Works, 2 = Broken.
@@ -1054,11 +1080,12 @@ func close_side_pages() -> void:
 	_hide_features_page()
 	close_mission_page()
 	close_help_page()
+	_hide_playtest_page()
 
 
 ## Job change #102 step 5: Esc asks this first, so it closes a right-panel page before it opens the pause menu.
 func any_side_page_open() -> bool:
-	return mission_page.visible or features_page.visible or help_page.visible
+	return mission_page.visible or features_page.visible or help_page.visible or playtest_page.visible
 
 
 func open_help_page() -> void:
@@ -1088,7 +1115,7 @@ func close_help_page() -> void:
 
 ## The status cards come back only when no right-panel page is open.
 func _refresh_side_cards() -> void:
-	side_cards.visible = not (mission_page.visible or features_page.visible or help_page.visible)
+	side_cards.visible = not (mission_page.visible or features_page.visible or help_page.visible or playtest_page.visible)
 
 
 

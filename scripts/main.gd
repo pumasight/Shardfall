@@ -2192,6 +2192,8 @@ func _test_tick(delta: float) -> void:
 		return
 	elif test_mode == "helppage":
 		_helppage_test()
+	elif test_mode == "playpage":
+		_playpage_test()
 		return
 	if test_mode == "survival":
 		_survival_test()
@@ -4956,6 +4958,56 @@ func _helppage_test() -> void:
 	ok = ok and esc_closed
 	print("helppage: Esc closes page %s (page was open %s, menu stayed shut %s)" % [str(esc_closed), str(esc_open), str(menu_shut)])
 	print("helppage: PASS" if ok else "helppage: FAIL")
+	get_tree().quit()
+
+
+## Job change #102 step 6 SHARDFALL_TEST=playpage: F10 checklist opens in the right panel, shares one path with
+## the other side pages, F10 and Esc close it, and the status cards come back.
+var _pp_started := false
+
+
+func _playpage_test() -> void:
+	if _pp_started:
+		return
+	_pp_started = true
+	var h = G.hud
+	var pt = playtest_list()
+	h.close_side_pages()
+	h.toggle_playtest_panel(pt)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var in_page: bool = h.playtest_page.visible and h.playtest_panel != null and h.playtest_panel.get_parent() == h.playtest_page and not h.side_cards.visible
+	var fits: bool = h.playtest_panel.size.x <= h.playtest_page.size.x + 1.0
+	print("playpage: F10 in page %s cards_hidden %s fits %s (page %.0f, panel %.0f px)" % [
+		str(in_page), str(not h.side_cards.visible), str(fits), h.playtest_page.size.x, h.playtest_panel.size.x])
+	var ok: bool = in_page and fits
+	h.toggle_level_panel()   # the mission list replaces the checklist
+	await get_tree().process_frame
+	var swapped: bool = h.mission_page.visible and not h.playtest_page.visible and h.playtest_panel == null
+	print("playpage: mission replaces checklist %s" % str(swapped))
+	ok = ok and swapped
+	h.toggle_level_panel()   # back to the cards
+	await get_tree().process_frame
+	h.toggle_playtest_panel(pt)   # F10 opens again
+	await get_tree().process_frame
+	h.toggle_playtest_panel(pt)   # F10 closes
+	await get_tree().process_frame
+	var closed: bool = not h.playtest_page.visible and h.side_cards.visible and h.playtest_panel == null
+	print("playpage: F10 closes, cards back %s" % str(closed))
+	ok = ok and closed
+	h.toggle_playtest_panel(pt)
+	await get_tree().process_frame
+	var ev := InputEventKey.new()
+	ev.keycode = KEY_ESCAPE
+	ev.physical_keycode = KEY_ESCAPE
+	ev.pressed = true
+	_key(ev)
+	await get_tree().process_frame
+	var menu_shut: bool = pause_menu == null or not pause_menu.is_open()
+	var esc_closed: bool = not h.any_side_page_open() and h.side_cards.visible and menu_shut and h.playtest_panel == null
+	print("playpage: Esc closes checklist %s (menu stayed shut %s)" % [str(esc_closed), str(menu_shut)])
+	ok = ok and esc_closed
+	print("playpage: PASS" if ok else "playpage: FAIL")
 	get_tree().quit()
 
 
