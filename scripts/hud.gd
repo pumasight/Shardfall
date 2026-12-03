@@ -1028,7 +1028,25 @@ func _button() -> Button:
 	b.add_theme_font_size_override("font_size", 12)
 	# Every HUD button gives the same soft tick (the "click" cue was unused before).
 	b.pressed.connect(_button_click)
+	# Job change #106 step 3: thin border, a clear hover, a visible disabled state.
+	b.add_theme_stylebox_override("normal", _btn_box(Color(0.15, 0.17, 0.21), Color(0.3, 0.34, 0.42)))
+	b.add_theme_stylebox_override("hover", _btn_box(Color(0.22, 0.26, 0.33), Color(0.6, 0.68, 0.8)))
+	b.add_theme_stylebox_override("pressed", _btn_box(Color(0.1, 0.12, 0.15), Color(0.7, 0.78, 0.9)))
+	b.add_theme_stylebox_override("focus", _btn_box(Color(0.15, 0.17, 0.21), Color(0.6, 0.68, 0.8)))
+	b.add_theme_stylebox_override("disabled", _btn_box(Color(0.1, 0.11, 0.13), Color(0.2, 0.21, 0.24)))
+	b.add_theme_color_override("font_disabled_color", Color(0.5, 0.52, 0.56))
 	return b
+
+
+## Button box: flat fill, 1 px border, rounded like the cards.
+func _btn_box(bg: Color, border: Color) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = bg
+	s.border_color = border
+	s.set_border_width_all(1)
+	s.set_corner_radius_all(4)
+	s.set_content_margin_all(6)
+	return s
 
 
 func _button_click() -> void:

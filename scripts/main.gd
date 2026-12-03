@@ -4698,6 +4698,15 @@ func _panelcards_test() -> void:
 	var bar_ok: bool = hud.power_bar != null and hud.power_lbl.get_parent() == hud.power_bar
 	bar_ok = bar_ok and hud.power_bar.max_value >= 1.0
 	ok = ok and bar_ok
+	# Job change #106 step 3: a unit button has a bordered normal box and a hover box that differs from it.
+	var btn_ok := false
+	var sample: Button = hud.unit_btns.values()[0] if not hud.unit_btns.is_empty() else null
+	if sample != null:
+		var n = sample.get_theme_stylebox("normal")
+		var h = sample.get_theme_stylebox("hover")
+		btn_ok = n is StyleBoxFlat and h is StyleBoxFlat and n.border_width_top > 0 and h.bg_color != n.bg_color
+	ok = ok and btn_ok
+	print("panelcards: button look %s" % str(btn_ok))
 	print("panelcards: sections %s styled %d with buttons %d power_bar %s" % [str(titles), styled, wraps, str(bar_ok)])
 	print("panelcards: PASS" if ok else "panelcards: FAIL")
 	get_tree().quit()
