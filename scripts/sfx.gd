@@ -31,6 +31,9 @@ func _ready() -> void:
 	_streams["click"] = _tone([1800.0], 0.012, 0.2)
 	_streams["rustle"] = _make(0.4, 6.0, 0.2, 0.0, 0.0, 0.35)
 	_streams["mortar"] = _make(0.7, 6.0, 0.1, 50.0, 30.0, 0.8)
+	# Job change #105 step 2: end-of-level cues. Victory = rising major fanfare, defeat = low falling sting.
+	_streams["victory"] = _tone([523.0, 659.0, 784.0, 1046.0], 0.2, 0.25)
+	_streams["defeat"] = _tone([392.0, 311.0], 0.3, 0.3)
 	for i in VOICES:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
@@ -82,6 +85,17 @@ func _wav(data: PackedByteArray) -> AudioStreamWAV:
 	w.stereo = false
 	w.data = data
 	return w
+
+
+## True when a named cue exists (tests use this; avoids reaching into _streams).
+func has_cue(name: String) -> bool:
+	return _streams.has(name)
+
+
+## Length in seconds of a generated cue (0 if missing). Tests check it is not silent.
+func cue_length(name: String) -> float:
+	var s = _streams.get(name)
+	return s.get_length() if s != null else 0.0
 
 
 func toggle_mute() -> bool:

@@ -1183,6 +1183,10 @@ func _end(win: bool) -> void:
 		if f != null:
 			f.store_string(G.Scoreboard.text(d))
 		hud.show_scoreboard(d)
+		# Job change #105 step 2: a short banner and a sound so the end never appears unannounced.
+		hud.show_feedback("VICTORY" if win else "DEFEAT", win)
+		if G.sfx != null:
+			G.sfx.play("victory" if win else "defeat", null, -4.0)
 		return
 	hud.show_end(win, "Time %d:%02d     Your losses: %d     Enemy losses: %d" % [t / 60, t % 60, G.lost[0], G.lost[1]])
 
@@ -6761,6 +6765,10 @@ func _resultpage_test() -> void:
 		problems.append("status cards not hidden under the result page")
 	if not hud.truce_border._menu_open():
 		problems.append("menu lock (truce border) does not see the result")
+	# Job change #105 step 2: both end cues exist and are audible (not silent).
+	for cue in ["victory", "defeat"]:
+		if not G.sfx.has_cue(cue) or G.sfx.cue_length(cue) < 0.3:
+			problems.append("end cue missing or silent: " + cue)
 	hud.panel_hide()
 	if hud.result_page.visible or hud.result_page.get_node_or_null("Scoreboard") != null:
 		problems.append("panel_hide did not clear the page")
