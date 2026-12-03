@@ -35,6 +35,13 @@ var debug_edge := false
 var _debug_next := 0.0
 ## True on a frame where the camera pivot was held back by the map clamp (the view is at the map edge).
 var edge_clamped := false
+## Set on a frame where the clamp held the camera while the cursor pushed; main.gd shows the "Map edge" note.
+var edge_cue_pending := false
+
+
+## True when the map clamp held the camera while the cursor was still pushing (edge pan non-zero).
+static func edge_cue_due(clamped: bool, ep: Vector2) -> bool:
+	return clamped and ep != Vector2.ZERO
 
 
 func _ready() -> void:
@@ -145,6 +152,7 @@ func _process(delta: float) -> void:
 	position.x = clampf(position.x, 0.0, G.MAP)
 	position.z = clampf(position.z, 0.0, G.MAP)
 	edge_clamped = pre.x != position.x or pre.z != position.z
+	edge_cue_pending = edge_cue_due(edge_clamped, ep)
 	shake = move_toward(shake, 0.0, delta * 2.5)
 	_apply()
 

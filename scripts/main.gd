@@ -81,6 +81,7 @@ var skirmish_roll := ""  # Job change #31 step 5: end-screen line about the enem
 # self-test / screenshot support (environment variables, used by the developer)
 var test_mode := ""
 var test_t := 0.0
+var _edge_cue_cool := 0.0  # Job #98c: seconds until the next "Map edge" note
 const SkyView = preload("res://scripts/skyview.gd")
 var sky_env: Environment = null       # Job change #81 step 3: sky/light visuals (scripts/skyview.gd)
 var sky_sun: DirectionalLight3D = null
@@ -992,6 +993,13 @@ func _process(_delta: float) -> void:
 	if test_mode == "":
 		_clear_stuck_mouse()
 	_refresh_mode_banner()
+	# Job #98c: one "Map edge" note per 4 s when the camera hits the map clamp while the cursor pushes.
+	_edge_cue_cool = maxf(_edge_cue_cool - _delta, 0.0)
+	if cam.edge_cue_pending:
+		cam.edge_cue_pending = false
+		if _edge_cue_cool <= 0.0 and test_mode == "":
+			hud.message("Map edge", Color(0.7, 0.8, 1.0))
+			_edge_cue_cool = 4.0
 	if sky_env != null and test_mode == "":
 		sky_t -= _delta
 		if sky_t <= 0.0:
@@ -3010,6 +3018,8 @@ func _edgescroll_test() -> void:
 	ok["dwell_holds_then_moves"] = first == Vector2.ZERO and second == tl
 	cam.edge_step(Vector2.ZERO, 0.1)
 	ok["dwell_resets_outside"] = cam.edge_dwell == 0.0
+	# Job #98c map-edge cue: the flag needs the clamp to have held AND the cursor to push.
+	ok["clamp_cue"] = cam.edge_cue_due(true, tl) and not cam.edge_cue_due(false, tl) and not cam.edge_cue_due(true, Vector2.ZERO)
 	var all_ok := true
 	for k in ok:
 		all_ok = all_ok and ok[k]
