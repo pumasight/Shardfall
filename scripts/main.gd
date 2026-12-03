@@ -350,7 +350,16 @@ func _make_map() -> void:
 			field_cells.append(G.cell_of(Vector3(f.x, 0, f.y)))
 		var base_cells: Array = [G.cell_of(Vector3(PLAYER_BASE.x, 0, PLAYER_BASE.y)), G.cell_of(Vector3(ENEMY_BASE.x, 0, ENEMY_BASE.y))]
 		G.hills = Hills.make(field_cells, base_cells, rng)
-		Hills.draw(self, G.hills)
+		if _relief_on():
+			Hills.draw_relief(self, G.hills)
+		else:
+			Hills.draw(self, G.hills)
+
+
+## Change #103: raised plateaus. Until units are lifted onto them (step 2) they would be buried in the mesh,
+## so the relief also needs SHARDFALL_RELIEF=1. Step 2 drops that condition.
+func _relief_on() -> bool:
+	return G.Features.terrain_look() == "3d" and OS.get_environment("SHARDFALL_RELIEF") == "1"
 
 
 ## Change #47: SHARDFALL_MAP=forest. Every cell that is not a road or a clearing becomes a solid tree cell.
@@ -8175,5 +8184,36 @@ func _terrain3d_test() -> void:
 	if G.Features.terrain_look() != "3d":
 		problems.append("unknown value not reset to 3d")
 	G.Features.dir = saved_dir
+	_terrain3d_mesh_checks(problems)
 	print("TERRAIN3D %s problems=%s" % ["PASS" if problems.is_empty() else "FAIL", str(problems)])
 	get_tree().quit()
+
+
+## Change #103 step 1: plateau heights are flat on top, fall steadily down the ramp, are zero away from the hill,
+## and every plan gives a mesh that reaches full height.
+func _terrain3d_mesh_checks(problems: Array) -> void:
+	if G.hills.is_empty():
+		problems.append("no hills on the map")
+		return
+	for p in G.hills:
+		var top := G.cell_center(p["hill"])
+		var dir := Hills.ramp_dir(p)
+		var step := Vector3(dir.x, 0.0, dir.y) * G.CELL
+		if not is_equal_approx(Hills.height_at(G.hills, top), Hills.HEIGHT):
+			problems.append("top not at full height")
+		var last := Hills.HEIGHT
+		for i in 25:
+			var h := Hills.plan_height(p, top + step * (i * 0.25))
+			if h > last + 0.001:
+				problems.append("ramp not monotone")
+				break
+			last = h
+		if last > 0.001 or Hills.plan_height(p, top - step * 7.0) > 0.001:
+			problems.append("height not zero off the hill")
+		for c in p["ramp"]:
+			var rh := Hills.plan_height(p, G.cell_center(c))
+			if rh <= 0.0 or rh >= Hills.HEIGHT:
+				problems.append("ramp cell %s not on the slope (%.2f)" % [str(c - p["hill"]), rh])
+		var mesh := Hills.build_mesh(p)
+		if mesh.get_surface_count() != 1 or not is_equal_approx(mesh.get_aabb().end.y, Hills.HEIGHT):
+			problems.append("bad plateau mesh")

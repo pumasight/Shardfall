@@ -14,6 +14,10 @@ const RAMP_REACH := 1.2    # ramp cells lie within this many cells of the ramp p
 const BASE_CLEAR := 6.0    # keep plateaus at least this many cells from a base
 const TOP_LEVEL := 2
 const RAMP_LEVEL := 1
+const HEIGHT := 2.8        # visual height of a plateau top in metres (the sim stays flat 2D cells)
+const SLOPE_IN := 3.5      # ramp slope: full height up to this many cells from the centre...
+const SLOPE_OUT := 6.0     # ...and down to ground level here
+const SUB := 6             # mesh vertices per cell
 const DIRS4 := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 
 
@@ -221,3 +225,87 @@ static func _mat(col: Color) -> StandardMaterial3D:
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	return m
+
+
+## Change #103: visual height in metres of one plateau at a world position (0 outside it).
+## Steep cliff all round, except a straight slope down the ramp side. Visual only: no sim rule reads this.
+static func plan_height(p: Dictionary, pos: Vector3) -> float:
+	var centre := G.cell_center(p["hill"])
+	var rel := Vector2(pos.x - centre.x, pos.z - centre.z) / G.CELL
+	var d := rel.length()
+	if d >= SLOPE_OUT:
+		return 0.0
+	var cliff := HEIGHT * (1.0 - smoothstep(RADIUS + 0.2, RING + 0.1, d))
+	var dir := ramp_dir(p)
+	var along := rel.dot(dir)
+	if along <= 0.0:
+		return cliff
+	var slope := HEIGHT * clampf((SLOPE_OUT - along) / (SLOPE_OUT - SLOPE_IN), 0.0, 1.0)
+	return lerpf(slope, cliff, smoothstep(RAMP_REACH, RAMP_REACH + 0.5, absf(rel.cross(dir))))
+
+
+## Highest plateau surface at a world position.
+static func height_at(plans: Array, pos: Vector3) -> float:
+	var h := 0.0
+	for p in plans:
+		h = maxf(h, plan_height(p, pos))
+	return h
+
+
+## Unit vector (cell space) from the plateau centre to the middle of its ramp cells. Works for mirrored plans too.
+static func ramp_dir(p: Dictionary) -> Vector2:
+	var sum := Vector2.ZERO
+	for c in p["ramp"]:
+		sum += Vector2(c - p["hill"])
+	return sum.normalized()
+
+
+## One mesh per plateau, laid over the flat ground plane. Colour shows the surface: grass top, rock cliff, dirt ramp.
+static func build_mesh(p: Dictionary) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var centre := G.cell_center(p["hill"])
+	var step := G.CELL / SUB
+	var n := int(ceil(SLOPE_OUT)) * SUB
+	for ix in range(-n, n):
+		for iz in range(-n, n):
+			var q: Array = []
+			for o in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]:
+				var v := centre + Vector3((ix + o.x) * step, 0.0, (iz + o.y) * step)
+				v.y = plan_height(p, v)
+				q.append(v)
+			if maxf(maxf(q[0].y, q[1].y), maxf(q[2].y, q[3].y)) <= 0.001:
+				continue  # flat: the ground plane already draws it
+			for k in [0, 1, 2, 0, 2, 3]:  # clockwise from above = front face
+				st.set_color(_surface_colour(p, q[k]))
+				st.add_vertex(q[k])
+	st.generate_normals()
+	return st.commit()
+
+
+static func _surface_colour(p: Dictionary, v: Vector3) -> Color:
+	var e := 0.25
+	var gx := plan_height(p, v + Vector3(e, 0, 0)) - plan_height(p, v - Vector3(e, 0, 0))
+	var gz := plan_height(p, v + Vector3(0, 0, e)) - plan_height(p, v - Vector3(0, 0, e))
+	var steep := Vector2(gx, gz).length() / (2.0 * e)  # rise per metre
+	var grass := Color(0.42, 0.45, 0.24).lerp(Color(0.55, 0.52, 0.31), v.y / HEIGHT)
+	# Blend by steepness (no hard thresholds: those drew zigzag bands across the triangles).
+	var col := grass.lerp(Color(0.56, 0.44, 0.27), smoothstep(0.1, 0.45, steep))  # trodden dirt ramp
+	col = col.lerp(Color(0.33, 0.28, 0.24), smoothstep(0.65, 1.1, steep))  # rock face
+	# Cheap, repeatable speckle from the position (no RNG: the game RNG must not move).
+	var speck := fposmod(sin(v.x * 12.9898 + v.z * 78.233) * 43758.5453, 1.0)
+	return col * (0.9 + 0.2 * speck)
+
+
+## Change #103 step 1: draw the plateaus as raised ground instead of the flat disc of draw().
+static func draw_relief(parent: Node3D, plans: Array) -> void:
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true
+	m.roughness = 0.95
+	for p in plans:
+		var mi := MeshInstance3D.new()
+		mi.mesh = build_mesh(p)
+		mi.material_override = m
+		mi.add_to_group("relief")
+		parent.add_child(mi)
