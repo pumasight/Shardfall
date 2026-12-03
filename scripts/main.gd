@@ -4706,6 +4706,13 @@ func _panelcards_test() -> void:
 		var h = sample.get_theme_stylebox("hover")
 		btn_ok = n is StyleBoxFlat and h is StyleBoxFlat and n.border_width_top > 0 and h.bg_color != n.bg_color
 	ok = ok and btn_ok
+	# Job change #106 step 4: folding a card hides its body; unfolding shows it again.
+	hud.set_card_folded("UNITS", true)
+	var fold_ok: bool = not hud.card_bodies["UNITS"].visible
+	hud.set_card_folded("UNITS", false)
+	fold_ok = fold_ok and hud.card_bodies["UNITS"].visible
+	ok = ok and fold_ok
+	print("panelcards: fold %s" % str(fold_ok))
 	print("panelcards: button look %s" % str(btn_ok))
 	print("panelcards: sections %s styled %d with buttons %d power_bar %s" % [str(titles), styled, wraps, str(bar_ok)])
 	print("panelcards: PASS" if ok else "panelcards: FAIL")

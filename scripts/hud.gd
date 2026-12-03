@@ -993,15 +993,49 @@ func _card(title: String, accent: Color, body: Control) -> PanelContainer:
 	inner.add_theme_constant_override("separation", 4)
 	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.add_child(inner)
-	inner.add_child(_label(title, 13, accent.lightened(0.25)))
+	# Job change #106 step 4: the header folds the card body (click). State is kept for this session only.
+	var head := Button.new()
+	head.flat = true
+	head.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	head.add_theme_font_size_override("font_size", 13)
+	head.add_theme_color_override("font_color", accent.lightened(0.25))
+	head.add_theme_color_override("font_hover_color", accent.lightened(0.5))
+	head.text = _fold_mark(title, not card_folded.get(title, false))
+	head.pressed.connect(_toggle_card.bind(title))
+	inner.add_child(head)
 	var bar := ColorRect.new()   # thin accent rule under the header
 	bar.color = accent
 	bar.custom_minimum_size = Vector2(0, 2)
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	inner.add_child(bar)
 	inner.add_child(body)
+	body.visible = not card_folded.get(title, false)
 	section_cards.append([title, card])
+	card_heads[title] = head
+	card_bodies[title] = body
 	return card
+
+
+## Job change #106 step 4: fold/unfold a card. Titles stay in section_cards, so tests still find them.
+var card_folded: Dictionary = {}   # title -> true when folded (session only, not saved)
+var card_heads: Dictionary = {}    # title -> header Button
+var card_bodies: Dictionary = {}   # title -> body Control
+
+
+func _fold_mark(title: String, open: bool) -> String:
+	return ("v  " if open else ">  ") + title
+
+
+func _toggle_card(title: String) -> void:
+	set_card_folded(title, not card_folded.get(title, false))
+
+
+func set_card_folded(title: String, folded: bool) -> void:
+	if not card_bodies.has(title):
+		return
+	card_folded[title] = folded
+	card_bodies[title].visible = not folded
+	card_heads[title].text = _fold_mark(title, not folded)
 
 
 ## Flat box for the power bar (fill and background). Rounded so it matches the cards.
