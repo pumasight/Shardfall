@@ -2,7 +2,11 @@ extends Control
 const GroupTools = preload("res://scripts/group_tools.gd")
 ## Screen-space drawing: health bars, build progress, harvester cargo, rally lines, drag box, mode hints.
 
+const Labels = preload("res://scripts/labels.gd")
 var main
+var _tip := ""        # #139: hover tooltip for a map marker, drawn at the end of _draw
+var _tip_at := Vector2.ZERO
+var _tip_seen := false   # the one-time "what are these rings" message
 
 
 func _process(_delta: float) -> void:
@@ -13,6 +17,8 @@ func _draw() -> void:
 	if main == null or main.cam == null:
 		return
 	var cam: Camera3D = main.cam.cam
+	_tip = ""
+	Labels.begin_frame(main.hud)
 	_draw_groups(cam)
 	_draw_guard_shields(cam)
 	_draw_leader_bubble(cam)
@@ -20,6 +26,8 @@ func _draw() -> void:
 	_draw_spot_hints(cam)
 	_draw_unit_spots(cam)
 	_draw_sensor_cones(cam)
+	if _tip != "":
+		Labels.pill(self, ThemeDB.fallback_font, _tip_at + Vector2(0.0, -34.0), _tip, 15, Color(1, 1, 0.85), Rect2(Vector2.ZERO, size))
 	for e in G.units + G.buildings:
 		if not is_instance_valid(e) or not e.alive or not e.visible:
 			continue
@@ -67,7 +75,7 @@ func _draw() -> void:
 				var sb := cam.unproject_position(G.lifted(p))
 				draw_line(sa, sb, Color(0.6, 0.85, 1.0, 0.7), 1.5)
 				draw_circle(sb, 4.0, Color(0.6, 0.85, 1.0, 0.9))
-				draw_string(font, sb + Vector2(6.0, -6.0), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.85, 0.95, 1.0))
+				Labels.backed(self, font, sb + Vector2(6.0, -6.0), str(i + 1), 14, Color(0.85, 0.95, 1.0))
 			prev = p
 	# Job change #82: the patrol route of each selected unit (points P1, P2, ...; a loop closes back to P1).
 	for e in main.selected:
@@ -89,7 +97,7 @@ func _draw() -> void:
 				continue
 			var sp := cam.unproject_position(G.lifted(pp))
 			draw_circle(sp, 4.0, Color(0.6, 1.0, 0.8, 0.9))
-			draw_string(font, sp + Vector2(6.0, -6.0), "P%d" % (i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.8, 1.0, 0.9))
+			Labels.backed(self, font, sp + Vector2(6.0, -6.0), "P%d" % (i + 1), 14, Color(0.8, 1.0, 0.9))
 	# Change #13 (sight ring): a selected sensor draws its sight range on the ground,
 	# so the player can see what it covers and when deploying (V) widens it.
 	for e in main.selected:
@@ -112,9 +120,9 @@ func _draw() -> void:
 	var mp := get_local_mouse_position()
 	var font := ThemeDB.fallback_font
 	if main.mode == "amove":
-		draw_string(font, mp + Vector2(18, -6), "ATTACK-MOVE", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1.0, 0.4, 0.3))
+		Labels.backed(self, font, mp + Vector2(18, -6), "ATTACK-MOVE", 15, Color(1.0, 0.5, 0.4))
 	elif main.mode == "place":
-		draw_string(font, mp + Vector2(18, -6), "Click to place   (Shift: place more, right-click: cancel)", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)
+		Labels.backed(self, font, mp + Vector2(18, -6), "Click to place   (Shift: place more, right-click: cancel)", 14, Color.WHITE)
 
 
 ## Control groups (Job change #72): a numbered flag over each grouped unit (C toggles), and a bar listing
@@ -203,7 +211,7 @@ func _draw_groups(cam: Camera3D) -> void:
 		var gt = guard_target_of(alive)
 		if gt != null:   # Job change (guard feedback): say what the group guards
 			line += " - guarding %s" % main._entity_name(gt)
-		draw_string(font, Vector2(14.0, size.y - 60.0 - 22.0 * bar), line, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, col)
+		Labels.backed(self, font, Vector2(14.0, size.y - 60.0 - 22.0 * bar), line, 15, col)
 		bar += 1
 
 
@@ -264,12 +272,35 @@ func _draw_spot_hints(cam: Camera3D) -> void:
 		var scr := cam.unproject_position(wp)
 		var col := Color(1.0, 0.85, 0.2, 0.95) if i == 0 else Color(0.5, 0.9, 1.0, 0.9)
 		draw_arc(scr, 16.0, 0.0, TAU, 24, col, 3.0)
-		draw_string(font, scr + Vector2(-5, 6), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, col)
-		draw_string(font, scr + Vector2(22, 5), "%d: %s" % [i + 1, sp["reason"]], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.95))
+		_spot_text(font, scr, i, sp, col, 16.0, 18)
 		if i == 0:
 			_draw_range_ring(cam, sp["pos"], rng, Color(1.0, 0.85, 0.2, 0.5))
 	if main.ghost != null:
 		_draw_range_ring(cam, main.ghost.position, rng, Color(0.4, 1.0, 0.5, 0.5))
+
+
+## #139: ring number on a dark disc, the reason in a readable pill (mode all / selected = first + hovered / off),
+## and a hover tooltip saying what the marker is. Pills stack instead of overlapping each other or the HUD cards.
+const SPOT_TIP := "Suggested position %d: %s. Click the ring to send your selected tanks/mortars there (numpad %d)."
+
+
+func _spot_text(font: Font, scr: Vector2, i: int, sp: Dictionary, col: Color, ring_r: float, fs: int, units := false) -> void:
+	var cd: float = main.cam.dist
+	var size_f := Labels.font_size(fs, cd)
+	draw_circle(scr, ring_r - 1.0, Color(0.05, 0.07, 0.1, 0.55))
+	var num := str(i + 1)
+	draw_string(font, scr + Vector2(-size_f * 0.3, size_f * 0.35), num, HORIZONTAL_ALIGNMENT_LEFT, -1, size_f, col)
+	var hover: bool = scr.distance_to(get_local_mouse_position()) < ring_r + 8.0
+	var m := Labels.mode()
+	var show_text: bool = m == "all" or (m == "selected" and (i == 0 or hover))
+	if show_text:
+		Labels.pill(self, font, scr + Vector2(ring_r + 6.0, 0.0), "%d: %s" % [i + 1, sp["reason"]], size_f - 2, Color(1, 1, 1, 0.97), Rect2(Vector2.ZERO, size), scr.x - ring_r - 6.0)
+	if hover:
+		_tip = SPOT_TIP % [i + 1, sp["reason"], i + 1] if units else "Placement idea %d: %s. Click it to build there." % [i + 1, sp["reason"]]
+		_tip_at = scr
+	if not _tip_seen and show_text:
+		_tip_seen = true
+		main.hud.message("Numbered rings are suggested positions. Hover one to read what it is.", Color(0.8, 0.95, 1.0))
 
 
 func _draw_range_ring(cam: Camera3D, centre: Vector3, r: float, col: Color) -> void:
@@ -299,8 +330,7 @@ func _draw_unit_spots(cam: Camera3D) -> void:
 		var scr := cam.unproject_position(wp)
 		var col := Color(1.0, 0.85, 0.2, 0.95) if i == 0 else Color(0.5, 0.9, 1.0, 0.9)
 		draw_arc(scr, 14.0, 0.0, TAU, 24, col, 2.5)
-		draw_string(font, scr + Vector2(-5, 6), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, col)
-		draw_string(font, scr + Vector2(20, 5), "%d: %s" % [i + 1, sp["reason"]], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 1, 1, 0.95))
+		_spot_text(font, scr, i, sp, col, 14.0, 16, true)
 
 
 ## Job change #114: the player's Sensor Drones show a faint full-circle edge (it sees all round) and a slowly

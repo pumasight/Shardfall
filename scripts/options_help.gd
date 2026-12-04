@@ -29,6 +29,8 @@ const HELP := {
 	"show_hidden": ["Brings back every card you hid from its header menu.", "-", "everyone", "A button: click once.", ""],
 	"hit_arrow_size": ["Sets the size of the red arrows that show where enemy fire comes from.", "normal", "everyone",
 		"Click to cycle: small, normal, big.", ""],
+	"label_mode": ["Sets the text next to numbered map rings (suggested positions): all of it, only the best one, or just the numbers.", "all", "everyone",
+		"Click to cycle: all, selected (best ring + the one under the mouse), off (numbers only).", ""],
 	"preset": ["One click sets many switches at once. Shows Custom after you change one by hand.", "standard", "everyone",
 		"classic: original rules only. standard: the tested set. chaos: everything built, events high.", ""],
 

@@ -1175,6 +1175,14 @@ func toggle_features_panel() -> void:
 		_fx_now("hit_arrow_size", G.HitArc.size_name()))
 	_fx_add("Display", hs, "hit arrow size red arrows damage direction", "hit_arrow_size")
 	_fx_now("hit_arrow_size", G.HitArc.size_name())
+	var lm := _button()   # #139: map label text
+	lm.text = "Map order labels: %s (click)" % G.Labels.mode()
+	lm.tooltip_text = "Text beside numbered rings on the map: all, selected (best + hovered), off."
+	lm.pressed.connect(func():
+		lm.text = "Map order labels: %s (click)" % G.Labels.cycle()
+		_fx_now("label_mode", G.Labels.mode()))
+	_fx_add("Display", lm, "map order labels text rings squad station suggestions", "label_mode")
+	_fx_now("label_mode", G.Labels.mode())
 	# Presets (#94): one click sets every switch; the button shows Custom once any switch is changed by hand.
 	var prow := HBoxContainer.new()
 	var pbtn := _button()

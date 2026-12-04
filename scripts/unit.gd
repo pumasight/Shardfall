@@ -508,6 +508,8 @@ func _update_chevron() -> void:
 		_chevron.pixel_size = 0.012
 		_chevron.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		_chevron.no_depth_test = true
+		_chevron.outline_size = 14   # #139: dark edge, readable on sand
+		_chevron.outline_modulate = Color(0.05, 0.05, 0.08, 0.95)
 		_chevron.modulate = Color(0.95, 0.85, 0.35)
 		_chevron.position = Vector3(0.0, 2.4, 0.0)
 		add_child(_chevron)
@@ -525,6 +527,8 @@ func _update_sick_mark() -> void:
 		_sick_mark.pixel_size = 0.012
 		_sick_mark.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		_sick_mark.no_depth_test = true
+		_sick_mark.outline_size = 14   # #139: dark edge, readable on sand
+		_sick_mark.outline_modulate = Color(0.05, 0.05, 0.08, 0.95)
 		_sick_mark.modulate = Color(0.45, 1.0, 0.45)
 		_sick_mark.position = Vector3(0.6, 2.4, 0.0)
 		add_child(_sick_mark)
