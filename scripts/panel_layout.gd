@@ -243,6 +243,8 @@ static func parse(text: String) -> Dictionary:
 			var v = d[k]
 			if v is Array and v.size() == 2 and (v[0] is float or v[0] is int) and (v[1] is float or v[1] is int):
 				out[str(k)] = [clampf(float(v[0]), -1.0, 2.0), clampf(float(v[1]), -1.0, 2.0)]
+			elif str(k).begins_with("dock:") and v is Array and v.size() == 1 and (v[0] is float or v[0] is int):
+				out[str(k)] = [clampi(int(v[0]), 0, 20)]   # dock slot index (one number)
 	return out
 
 
@@ -313,6 +315,12 @@ func save_as_mine() -> void:
 ## Puts every card where the saved dictionary says (after a layout switch).
 func _apply_all() -> void:
 	var w := win()
+	var q := _quiet
+	_quiet = true   # docking must not turn a shipped layout into "My layout"
+	for t in cards.keys():
+		if saved.has("dock:" + t):
+			_restore_dock(t)
+	_quiet = q
 	for t in cards.keys():
 		_apply_saved(t)
 		_apply_look(t)

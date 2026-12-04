@@ -36,13 +36,13 @@ static func problems(h, paused0: bool, hidden0: int) -> Array:
 	var win: Vector2 = h.get_viewport().get_visible_rect().size
 	for t in h.panel_layout.cards.keys():
 		var c: Control = h.panel_layout.cards[t]["card"]
-		if not c.visible:
+		if not c.visible or h.panel_layout.is_docked(t):   # docked cards scroll with the column (#129 step 7)
 			continue
 		var r := c.get_global_rect()
 		if r.position.y < -1.0 or r.position.y > win.y - 20.0 or r.end.x < 30.0 or r.position.x > win.x - 30.0:
 			out.append("card %s off screen %s" % [t, r])
 	# #129 step 2: the top bar is only a see-through holder now; the per-card on-screen check above is what matters.
-	var side: Control = h.side_cards.get_parent()
+	var side: Control = h.side_cards.get_parent().get_parent()   # column > scroll > panel
 	var sr: Rect2 = side.get_global_rect()
 	if absf(sr.end.x - win.x) > 1.0 or sr.size.x > 480.0:
 		out.append("side panel moved/grew %s" % sr)

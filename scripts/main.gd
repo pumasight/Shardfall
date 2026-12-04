@@ -233,6 +233,8 @@ func _ready() -> void:
 	if OS.get_environment("SHARDFALL_TEST_LIMIT") != "":
 		test_limit = int(OS.get_environment("SHARDFALL_TEST_LIMIT"))
 	shot_path = OS.get_environment("SHARDFALL_SHOT")
+	if shot_path != "" and OS.get_environment("SHARDFALL_SHOT_TITLE") != "":   # label screenshot windows as tests
+		DisplayServer.window_set_title("TEST - " + OS.get_environment("SHARDFALL_SHOT_TITLE"))
 	shot_at = float(OS.get_environment("SHARDFALL_SHOT_AT")) if OS.get_environment("SHARDFALL_SHOT_AT") != "" else 3.0
 	# Screenshot aid only (fog/rain/storm look review): SHARDFALL_SHOT_WEATHER=fog|rain|storm starts in that weather.
 	var shot_weather := {"fog": G.Weather.HEAVY_FOG, "rain": G.Weather.RAIN, "storm": G.Weather.STORM}

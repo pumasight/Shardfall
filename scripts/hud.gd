@@ -112,7 +112,13 @@ func _ready() -> void:
 	add_child(side)
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 10)   # Job change #106: gap between cards
-	side.add_child(vb)
+	# #129 step 7: the column scrolls when the docked cards are taller than the window (wheel over it scrolls).
+	var col_scroll := ScrollContainer.new()
+	col_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	col_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	side.add_child(col_scroll)
+	col_scroll.add_child(vb)
+	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	side_cards = vb
 	panel_layout.dock_target = vb
 	panel_layout.dock_rect = func(): return side.get_global_rect()

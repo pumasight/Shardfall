@@ -8,6 +8,16 @@ static func run(main: Node) -> void:
 	var PL = preload("res://scripts/panel_layout.gd")
 	var ok := true
 	var res := {}
+	# 0. #129 step 4: the shipped Default docks STRUCTURES, SELECTED, UNITS in the column in that order
+	pl.choose_layout("Default")
+	var order := []
+	for ch in G.hud.side_cards.get_children():
+		for t in pl.cards:
+			if pl.cards[t]["card"] == ch:
+				order.append(t)
+	print("layouts: column order ", order)
+	var iS: int = order.find("STRUCTURES")
+	res["default_order"] = iS >= 0 and order.find("SELECTED") == iS + 1 and order.find("UNITS") == iS + 2
 	# 1. corrupt / out-of-range text falls back to a clean dictionary
 	res["corrupt"] = PL.parse("{not json").is_empty() and PL.parse("[1,2]").is_empty()
 	var clamped: Dictionary = PL.parse('{"STRUCTURES":[9,-9],"bad":"x","one":[1]}')
