@@ -163,6 +163,39 @@ func float_card(title: String) -> void:
 		save_saved()
 
 
+## Thin line in the column showing where a dragged card will land. Hidden when the pointer is not over the column.
+var _indicator: ColorRect
+
+
+func update_drop_indicator(m: Vector2, dragging: bool) -> void:
+	var show_it := dragging and dock_target != null and free_layer != null and _drop_over_dock(m)
+	if not show_it:
+		if _indicator:
+			_indicator.visible = false
+		return
+	if _indicator == null:
+		_indicator = ColorRect.new()
+		_indicator.color = Color(0.4, 0.9, 1.0, 0.95)
+		_indicator.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_indicator.z_index = 100
+		free_layer.add_child(_indicator)
+	var idx := dock_index_at(m.y)
+	var kids: Array = dock_target.get_children().filter(func(n): return n is Control and n.visible)
+	var rect: Rect2 = dock_rect.call()
+	var y := rect.position.y
+	if idx > 0 and idx <= kids.size():
+		y = kids[idx - 1].global_position.y + kids[idx - 1].size.y
+	elif idx == 0 and not kids.is_empty():
+		y = kids[0].global_position.y
+	_indicator.global_position = Vector2(rect.position.x, y - 1.5)
+	_indicator.size = Vector2(rect.size.x, 3.0)
+	_indicator.visible = true
+
+
+func drop_indicator_visible() -> bool:
+	return _indicator != null and _indicator.visible
+
+
 func _drop_over_dock(m: Vector2) -> bool:
 	return dock_rect.is_valid() and dock_target != null and (dock_rect.call() as Rect2).has_point(m)
 
@@ -400,6 +433,7 @@ func _on_head_input(ev: InputEvent, title: String) -> void:
 				_press[title] = cards[title]["head"].get_global_mouse_position()
 			else:
 				just_dragged = _drag.has(title)
+				update_drop_indicator(Vector2.ZERO, false)
 				if just_dragged:
 					var mp: Vector2 = cards[title]["head"].get_global_mouse_position()
 					if _drop_over_dock(mp):
@@ -417,6 +451,7 @@ func _on_head_input(ev: InputEvent, title: String) -> void:
 			var card: Control = cards[title]["card"]
 			_drag[title] = _press[title] - card.global_position
 		move_card(title, m - _drag[title])
+		update_drop_indicator(m, true)
 
 
 ## Header click handler: true when the click was really the end of a drag (so it must not fold the card).

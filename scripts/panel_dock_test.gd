@@ -20,6 +20,13 @@ static func run(main: Node) -> void:
 	# a drop over the column rectangle docks it at the slot under the pointer
 	pl.dock_rect = func(): return Rect2(1300, 0, 300, 900)
 	r["over"] = pl._drop_over_dock(Vector2(1400, 300)) and not pl._drop_over_dock(Vector2(200, 300))
+	pl.update_drop_indicator(Vector2(1400, 300), true)
+	r["line_on"] = pl.drop_indicator_visible()
+	pl.update_drop_indicator(Vector2(200, 300), true)
+	r["line_off_outside"] = not pl.drop_indicator_visible()
+	pl.update_drop_indicator(Vector2(1400, 300), true)
+	pl.update_drop_indicator(Vector2.ZERO, false)
+	r["line_off_release"] = not pl.drop_indicator_visible()
 	pl.dock_card("UNITS", 1)
 	await main.get_tree().process_frame
 	await main.get_tree().process_frame
