@@ -44,6 +44,8 @@ func register(title: String, card: Control, head: Control) -> void:
 		load_saved()
 	if saved.has(title):
 		call_deferred("_apply_saved", title)
+	if saved.has("opacity:" + title) or saved.has("hidden:" + title):
+		call_deferred("_apply_look", title)
 
 
 func is_free(title: String) -> bool:
@@ -129,6 +131,8 @@ func _apply_saved(title: String) -> void:
 ## Forget every saved position and put all cards home ("Reset all panels").
 func reset_all_saved() -> void:
 	reset_all()
+	for t in cards.keys():
+		reset_look(t)
 	for t in shifts.keys():
 		shifts[t] = Vector2.ZERO
 	widths = {}
@@ -202,9 +206,13 @@ func attach_shift_drag(title: String, panel: Control) -> void:
 func _on_head_input(ev: InputEvent, title: String) -> void:
 	if ev is InputEventMouseButton:
 		if ev.button_index == MOUSE_BUTTON_RIGHT and ev.pressed:
-			reset_card(title)
+			if on_menu.is_valid():
+				on_menu.call(title)
+			else:
+				reset_card(title)
 		elif ev.button_index == MOUSE_BUTTON_LEFT:
 			if ev.pressed:
+				bring_to_front(title)
 				_press[title] = cards[title]["head"].get_global_mouse_position()
 			else:
 				just_dragged = _drag.has(title)
@@ -331,3 +339,75 @@ func reset_body_size(title: String) -> void:
 	b.custom_minimum_size = Vector2(z["def"].x, z["def"].y if z["use_h"] else 0.0)
 	if is_free(title):
 		cards[title]["card"].size = Vector2.ZERO
+
+
+## Step 4: panels can overlap, so a pressed header brings its card to the front; each card also has an opacity
+## (100/75/50/25 %) and can be hidden. Hidden cards always come back with show_all() or "Reset all panels".
+const OPACITIES := [1.0, 0.75, 0.5, 0.25]
+var on_menu := Callable()   # hud sets this to open the right-click menu; without it right-click resets
+
+
+func bring_to_front(title: String) -> void:
+	if is_free(title):
+		free_layer.move_child(cards[title]["card"], -1)
+
+
+func opacity_of(title: String) -> float:
+	return clampf(saved["opacity:" + title][0], 0.25, 1.0) if saved.has("opacity:" + title) else 1.0
+
+
+func set_opacity(title: String, a: float) -> void:
+	if not cards.has(title):
+		return
+	a = clampf(a, 0.25, 1.0)
+	cards[title]["card"].modulate.a = a
+	if a >= 1.0:
+		saved.erase("opacity:" + title)
+	else:
+		saved["opacity:" + title] = [a, 0.0]
+	save_saved()
+
+
+func is_hidden(title: String) -> bool:
+	return saved.has("hidden:" + title)
+
+
+func set_hidden(title: String, hide: bool) -> void:
+	if not cards.has(title):
+		return
+	cards[title]["card"].visible = not hide
+	if hide:
+		saved["hidden:" + title] = [1.0, 0.0]
+	else:
+		saved.erase("hidden:" + title)
+	save_saved()
+
+
+func hidden_titles() -> Array:
+	var out := []
+	for t in cards.keys():
+		if is_hidden(t):
+			out.append(t)
+	return out
+
+
+func show_all() -> void:
+	for t in hidden_titles():
+		set_hidden(t, false)
+
+
+func reset_look(title: String) -> void:
+	if not cards.has(title):
+		return
+	cards[title]["card"].modulate.a = 1.0
+	cards[title]["card"].visible = true
+	saved.erase("opacity:" + title)
+	saved.erase("hidden:" + title)
+	save_saved()
+
+
+func _apply_look(title: String) -> void:
+	if not cards.has(title):
+		return
+	cards[title]["card"].modulate.a = opacity_of(title)
+	cards[title]["card"].visible = not is_hidden(title)

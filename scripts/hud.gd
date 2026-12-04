@@ -346,6 +346,7 @@ func _ready() -> void:
 	free_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(free_layer)
 	panel_layout.setup(free_layer)
+	panel_layout.on_menu = _open_panel_menu   # #120 step 4
 	_apply_unlocks()
 	_build_level_panel()
 	shown_money = G.money[0]
@@ -1015,6 +1016,11 @@ func toggle_features_panel() -> void:
 	rp.tooltip_text = "Put every dragged card back in the side panel and forget saved positions."
 	rp.pressed.connect(func(): panel_layout.reset_all_saved())
 	box.add_child(rp)
+	var sp2 := _button()   # #120 step 4: way back for hidden cards
+	sp2.text = "Show hidden panels"
+	sp2.tooltip_text = "Bring back every card hidden with the header right-click menu."
+	sp2.pressed.connect(func(): panel_layout.show_all())
+	box.add_child(sp2)
 	# Presets (#94): one click sets every switch; the button shows Custom once any switch is changed by hand.
 	var prow := HBoxContainer.new()
 	var pbtn := _button()
@@ -1446,7 +1452,7 @@ func _card(title: String, accent: Color, body: Control, resize_min := Vector2.ZE
 	head.add_theme_color_override("font_hover_color", accent.lightened(0.5))
 	head.text = _fold_mark(title, not card_folded.get(title, false))
 	head.pressed.connect(_on_card_head.bind(title))
-	head.tooltip_text = "Click: fold. Drag: move the card. Right-click: put it back."
+	head.tooltip_text = "Click: fold. Drag: move the card. Right-click: reset, opacity, hide."
 	panel_layout.register(title, card, head)
 	inner.add_child(head)
 	var bar := ColorRect.new()   # thin accent rule under the header
@@ -1598,3 +1604,30 @@ func _join(a: Array, sep: String = ", ") -> String:
 	for i in a.size():
 		out += ("" if i == 0 else sep) + str(a[i])
 	return out
+
+
+## #120 step 4: right-click on a card header opens reset / opacity / hide. Hidden cards come back from F4.
+var _panel_menu: PopupMenu
+var _panel_menu_title := ""
+
+
+func _open_panel_menu(title: String) -> void:
+	if _panel_menu == null:
+		_panel_menu = PopupMenu.new()
+		for t in ["Reset position and look", "Opacity 100%", "Opacity 75%", "Opacity 50%", "Opacity 25%", "Hide (F4 > Show hidden panels)"]:
+			_panel_menu.add_item(t)
+		_panel_menu.id_pressed.connect(_on_panel_menu)
+		add_child(_panel_menu)
+	_panel_menu_title = title
+	_panel_menu.popup(Rect2i(Vector2i(get_viewport().get_mouse_position()), Vector2i.ZERO))
+
+
+func _on_panel_menu(id: int) -> void:
+	var t := _panel_menu_title
+	if id == 0:
+		panel_layout.reset_card(t)
+		panel_layout.reset_look(t)
+	elif id <= 4:
+		panel_layout.set_opacity(t, panel_layout.OPACITIES[id - 1])
+	else:
+		panel_layout.set_hidden(t, true)

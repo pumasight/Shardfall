@@ -5470,6 +5470,31 @@ func _panelmove_test() -> void:
 	var c25: bool = hud.card_grips.has("UNITS") and hud.card_grips.has("MESSAGES")
 	print("panelmove: resize_flow %s resize_min %s resize_log %s resize_saved %s resize_reset %s grips %s" % [c20, c21, c22, c23, c24, c25])
 	var c14: bool = pl.shift_of("OBJECTIVE") == Vector2.ZERO
+	# step 4: front, opacity, hide/show, saved, reset
+	pl.move_card("STRUCTURES", Vector2(100, 100))
+	pl.move_card("UNITS", Vector2(120, 120))
+	var uc: Control = hud.card_heads["UNITS"].get_parent().get_parent()
+	pl.bring_to_front("STRUCTURES")
+	var d1: bool = pl.free_layer.get_child(pl.free_layer.get_child_count() - 1) == card
+	pl.set_opacity("STRUCTURES", 0.5)
+	var d2: bool = absf(card.modulate.a - 0.5) < 0.001
+	pl.set_opacity("STRUCTURES", 0.01)
+	var d3: bool = absf(card.modulate.a - 0.25) < 0.001
+	pl.set_hidden("UNITS", true)
+	var d4: bool = not uc.visible and pl.hidden_titles() == ["UNITS"]
+	pl.persist = true
+	pl.path = "user://layout_test.json"
+	pl.save_saved()
+	pl.saved = {}
+	pl.load_saved()
+	var d5: bool = pl.is_hidden("UNITS") and absf(pl.opacity_of("STRUCTURES") - 0.25) < 0.001
+	pl.show_all()
+	var d6: bool = uc.visible and pl.hidden_titles().is_empty()
+	pl.set_hidden("MESSAGES", true)
+	pl.reset_all_saved()
+	var d7: bool = card.modulate.a == 1.0 and hud.card_bodies["MESSAGES"].get_parent().get_parent().visible and not pl.saved.has("hidden:MESSAGES")
+	print("panelmove: front %s opacity %s opacity_clamp %s hide %s look_saved %s show_all %s reset_look %s" % [d1, d2, d3, d4, d5, d6, d7])
+	c14 = c14 and d1 and d2 and d3 and d4 and d5 and d6 and d7
 	pl.persist = false
 	DirAccess.remove_absolute("user://layout_test.json")
 	print("panelmove: shift_clamp %s shift_saved %s shift_reset %s reset_all_shift %s" % [c11, c12, c13, c14])
