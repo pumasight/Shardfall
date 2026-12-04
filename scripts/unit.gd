@@ -46,6 +46,10 @@ var stuck_t := 0.0
 var blocked_t := 0.0
 var lure_unseen := 0.0   # change #46: seconds a chased lure has been out of sight
 var back_t := 0.0
+var wait_t := 0.0   # seconds spent waiting for a vehicle in front (head-on jam breaker)
+var side_t := 0.0   # >0: sidestepping to get out of a jam
+var side_dir := Vector3.ZERO
+var stall_log_cd := 0.0   # harvest-stall message at most once per 10 s per unit
 var last_pos := Vector3.ZERO
 var moving := false
 var anim_t := 0.0
@@ -1107,7 +1111,15 @@ func _follow(delta: float) -> bool:
 		# Vehicles drive where they point: turn first, then go.
 		rotation.y = lerp_angle(rotation.y, want, minf(1.0, turn_rate * delta))
 		var f := cos(wrapf(want - rotation.y, -PI, PI)) * _room_ahead()
+		if side_t > 0.0:
+			# Jam breaker: slide sideways for a moment, then _follow re-paths from the new spot.
+			side_t -= delta
+			_try_move(side_dir * step * 0.8)
+			if side_t <= 0.0:
+				_set_path(path[path.size() - 1])
+			return false
 		if f > 0.35:
+			wait_t = maxf(0.0, wait_t - delta)
 			if _try_move(_forward() * minf(step * f, d), false):
 				blocked_t = 0.0
 			else:
@@ -1117,6 +1129,17 @@ func _follow(delta: float) -> bool:
 					back_t = 0.7
 		else:
 			moving = true   # turning in place
+			if _room_ahead() < 0.35:
+				# Head-on with another vehicle that is not going to move: both wait forever
+				# unless one side steps aside (the harvester stalls seen in the player base).
+				wait_t += delta
+				if wait_t > 3.0:
+					wait_t = 0.0
+					var fw := _forward()
+					side_dir = Vector3(fw.z, 0.0, -fw.x) * (1.0 if G.grng.randf() < 0.5 else -1.0)
+					if not _walkable(position + side_dir * 2.0):
+						side_dir = -side_dir
+					side_t = 1.0
 	stuck_t += delta
 	if stuck_t > 1.0:
 		if position.distance_to(last_pos) < 0.5:
@@ -1313,6 +1336,7 @@ func _go_return() -> void:
 func _do_harvest(delta: float) -> void:
 	# Stall watchdog (job change #2): if a harvester heading to the refinery or a crystal
 	# gets no closer for 6 s, re-route it once and log the case.
+	stall_log_cd -= delta
 	if hstate != hwatch_state:
 		hwatch_state = hstate
 		hwatch_d = 1e9
@@ -1336,7 +1360,9 @@ func _do_harvest(delta: float) -> void:
 				hwatch_t = 0.0
 				hwatch_d = 1e9
 				var dock_open := G.is_open(G.cell_of(tgt))
-				print("[harvest-stall] team %d %s at (%.0f,%.0f) dock_open=%s, re-routing" % [team, hstate, position.x, position.z, str(dock_open)])
+				if stall_log_cd <= 0.0:
+					stall_log_cd = 10.0
+					print("[harvest-stall] team %d %s at (%.0f,%.0f) dock_open=%s, re-routing" % [team, hstate, position.x, position.z, str(dock_open)])
 				if hstate == "to_ref":
 					_go_return()
 				else:

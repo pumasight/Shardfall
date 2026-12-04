@@ -2445,6 +2445,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "survival":
 		_survival_test()
 		return
+	if test_mode == "jam":
+		_jam_test()
+		return
 	if test_mode == "roles":
 		_roles_test()
 		return
@@ -3139,6 +3142,37 @@ func _survival_test() -> void:
 	var ok: bool = retreat_ok and hold_ok
 	print("SURVIVAL %s retreat=%s hold_stays=%s | t: order=%s hp=%.1f hurt_t=%.2f retreating=%s pos=(%.1f,%.1f) goal=(%.1f,%.1f) | t2: order=%s pos=(%.1f,%.1f)" % ["PASS" if ok else "FAIL", retreat_ok, hold_ok, t.order, t.hp, t.hurt_t, t.retreating, t.position.x, t.position.z, t.goal.x, t.goal.z, t2.order, t2.position.x, t2.position.z])
 	get_tree().quit()
+
+
+var _jam := {}
+
+## SHARDFALL_TEST=jam: two tanks nose to nose are ordered to swap places. Both must get there
+## (the head-on jam breaker in unit.gd); before it, both waited for each other forever.
+func _jam_test() -> void:
+	if _jam.is_empty():
+		for u in G.units:
+			if u.team == G.PLAYER:
+				u.cmd_stop()
+		var base = G.nearest_building(G.PLAYER, "", Vector3(18.0, 0.0, 153.0))
+		var bp: Vector3 = base.position if base != null else Vector3(18.0, 0.0, 153.0)
+		var pa: Vector3 = bp + Vector3(30.0, 0.0, 0.0)
+		var pb: Vector3 = pa + Vector3(8.0, 0.0, 0.0)
+		var a = spawn_unit("tank", G.PLAYER, pa)
+		var b = spawn_unit("tank", G.PLAYER, pb)
+		a.rotation.y = PI / 2.0
+		b.rotation.y = -PI / 2.0
+		a.cmd_move(pb + Vector3(6.0, 0.0, 0.0))
+		b.cmd_move(pa - Vector3(6.0, 0.0, 0.0))
+		_jam = {"a": a, "b": b, "ga": pb + Vector3(6.0, 0.0, 0.0), "gb": pa - Vector3(6.0, 0.0, 0.0), "t0": test_t}
+		return
+	var a = _jam["a"]
+	var b = _jam["b"]
+	var da: float = a.position.distance_to(_jam["ga"])
+	var db: float = b.position.distance_to(_jam["gb"])
+	var done: bool = da < 5.0 and db < 5.0
+	if done or test_t - _jam["t0"] > 40.0:
+		print("JAM %s a=%.1f b=%.1f m from goal after %.0f s" % ["PASS" if done else "FAIL", da, db, test_t - _jam["t0"]])
+		get_tree().quit()
 
 
 var _scn := {}
