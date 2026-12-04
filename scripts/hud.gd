@@ -146,16 +146,18 @@ func _ready() -> void:
 	top.offset_left = -600.0
 	top.offset_right = 600.0
 	top.offset_top = 6.0
-	top.add_theme_stylebox_override("panel", _style(Color(0.07, 0.08, 0.1, 0.9)))
+	# Job change #129 step 1: the top bar is now only a see-through holder for the STRUCTURES/UNITS cards;
+	# money and power moved into the STATUS card. It cannot be dragged or resized itself any more.
+	top.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(top)
-	panel_layout.attach_shift_drag("TOPBAR", top)   # #120 step 3a
 	var top_vb := VBoxContainer.new()   # Job change #116 step 2: row 1 credits+power, row 2 the build cards
 	top_vb.add_theme_constant_override("separation", 6)
 	top.add_child(top_vb)
-	var top_hb := HBoxContainer.new()
-	top_hb.add_theme_constant_override("separation", 16)
-	top_hb.alignment = BoxContainer.ALIGNMENT_CENTER
-	top_vb.add_child(top_hb)
+	var top_hb := HBoxContainer.new()   # credits + power: first rows of the STATUS card (added to `st` below)
+	top_hb.add_theme_constant_override("separation", 12)
+	st.add_child(top_hb)
+	st.move_child(top_hb, 1)   # right under the title
 	var top_cards := HBoxContainer.new()
 	top_cards.add_theme_constant_override("separation", 8)
 	top_cards.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -265,9 +267,6 @@ func _ready() -> void:
 				sc[1].get_parent().remove_child(sc[1])
 				vb.add_child(sc[1])
 				vb.move_child(sc[1], vb.get_child_count() - 3)
-		top_hb.get_parent().remove_child(top_hb)   # credits + power back into the STATUS card
-		st.add_child(top_hb)
-		st.move_child(top_hb, 1)
 		left.visible = false
 		top.visible = false
 
@@ -784,31 +783,7 @@ func _update_objective(delta: float) -> void:
 	obj_panel.offset_right = 330 if big else 170
 	# The top bar (new layout) is about 200 px tall and centred, so the box goes just under it, never on it.
 	var below := 4.0
-	var ts_now := Vector2.ZERO
-	if top_bar != null:   # #120 step 3a: Tim's drag shift of the top bar
-		var ts: Vector2 = panel_layout.shift_of("TOPBAR")
-		ts_now = ts
-		var tw: float = panel_layout.width_of("TOPBAR", 1200.0)   # #120 step 3b: Tim's resize
-		top_bar.offset_left = -600.0 + ts.x
-		top_bar.offset_right = -600.0 + ts.x + tw
-		top_bar.offset_top = 6.0 + ts.y
-		if top_handle == null:
-			top_handle = ColorRect.new()
-			top_handle.color = Color(0.5, 0.95, 0.9, 0.5)
-			top_handle.size = Vector2(16, 16)
-			top_handle.tooltip_text = "Drag to resize the top bar (right-click the bar to reset)"
-			panel_layout.attach_resize_handle("TOPBAR", top_handle, 1200.0, 500.0)
-			top_handle.z_index = 50
-			top_handle.mouse_entered.connect(func(): top_handle.color = Color(0.7, 1.0, 0.95, 0.9))
-			top_handle.mouse_exited.connect(func(): top_handle.color = Color(0.5, 0.95, 0.9, 0.5))
-			add_child(top_handle)
-			panel_layout.register_edge("TOPBAR", top_bar, false, func(): return Vector2(panel_layout.width_of("TOPBAR", 1200.0), 0.0),
-				func(v: Vector2): panel_layout.set_width("TOPBAR", v.x, 500.0))
-		top_handle.visible = top_bar.visible
-		top_handle.position = top_bar.position + top_bar.size - Vector2(16, 16)
-	if top_bar != null and top_bar.visible:
-		if ts_now != Vector2.ZERO or panel_layout.widths.has("TOPBAR"):
-			panel_layout.set_shift("TOPBAR", top_bar, ts_now)   # keep the whole bar in the window even when its height changed
+	if top_bar != null and top_bar.visible:   # #129 step 1: the holder only carries the build cards now
 		below = top_bar.position.y + top_bar.size.y + 6.0
 	obj_panel.offset_top = maxf(150.0, below + 10.0) if big else below
 	# #120 step 3a: Tim's drag shift (the big intro stays put in the middle)
@@ -823,7 +798,6 @@ func _update_objective(delta: float) -> void:
 		idle_lbl.position.x = get_viewport().get_visible_rect().size.x * 0.5 - 60.0 + os.x
 
 
-var top_handle: ColorRect
 var _obj_last_title := ""
 
 ## Rebuilds the box text from the live game state.

@@ -86,8 +86,6 @@ static func run(main: Node) -> void:
 			var r: Rect2 = h.top_bar.get_global_rect()
 			pts.append(r.position + Vector2(8, 8))
 			pts.append(r.end - Vector2(6, 6))
-		if h.top_handle != null:
-			pts.append(h.top_handle.get_global_rect().get_center())
 		for t in pl._bz.keys():
 			var g = pl._bz[t].get("grip")
 			if g != null and g.is_visible_in_tree():

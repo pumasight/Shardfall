@@ -7,6 +7,7 @@ extends RefCounted
 static func run(main: Node) -> void:
 	var pl = G.hud.panel_layout
 	pl.window_size = func(): return Vector2(1600, 900)
+	main.get_window().size = Vector2i(1600, 900)   # headless windows start at 64x64, which makes cards overlap
 	await main.get_tree().process_frame
 	await main.get_tree().process_frame
 	var r := {}
@@ -40,20 +41,6 @@ static func run(main: Node) -> void:
 		pl.reset_body_size(t)
 		await main.get_tree().process_frame
 	r["cards_found"] = n >= 2
-	var tb: Control = G.hud.top_bar
-	if tb != null and tb.is_visible_in_tree():
-		var rect := tb.get_global_rect()
-		var w0: float = pl.width_of("TOPBAR", 1200.0)
-		var p := Vector2(rect.end.x - 2.0, rect.position.y + rect.size.y * 0.5)
-		var ok3: bool = pl.edge_press(p)
-		pl.edge_motion(p - Vector2(100, 0))
-		var w1: float = pl.width_of("TOPBAR", 1200.0)
-		pl.edge_release()
-		r["topbar_edge"] = ok3 and w1 < w0 - 50.0
-		r["topbar_handle16"] = G.hud.top_handle != null and G.hud.top_handle.size.x >= 16.0 and G.hud.top_handle.size.y >= 16.0
-		pl.reset_width("TOPBAR") if pl.has_method("reset_width") else pl.widths.erase("TOPBAR")
-	else:
-		r["topbar_edge"] = false
 	pl.window_size = Callable()
 	var ok := true
 	for k in r:

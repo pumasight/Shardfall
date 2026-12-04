@@ -3476,7 +3476,6 @@ func _camfollow_test() -> void:
 	ok["obj_box_exists"] = hud.obj_panel != null
 	if hud.top_bar != null and hud.top_bar.visible:
 		ok["obj_below_top_bar"] = hud.obj_panel.offset_top >= hud.top_bar.position.y + hud.top_bar.size.y
-		ok["top_bar_has_height"] = hud.top_bar.size.y > 60.0
 	var all_ok := true
 	for k in ok:
 		all_ok = all_ok and ok[k]
@@ -6077,41 +6076,24 @@ func _panelmove_test() -> void:
 	# step 3a: code-placed panels (top bar, objective box) keep a clamped, saved shift
 	hud._update_objective(0.0)
 	var tb: Control = hud.top_bar
-	pl.window_size = func(): return Vector2(1800, 900)   # the 1200 px top bar cannot fit in a 1000 px window
+	pl.window_size = func(): return Vector2(1800, 900)
 	get_window().size = Vector2i(1800, 900)   # headless windows start at 64x64
 	await get_tree().process_frame
-	pl.set_shift("TOPBAR", tb, Vector2(5000, 5000))
-	hud._update_objective(0.0)
-	await get_tree().process_frame   # the bar's real height is known one frame later; the HUD re-clamps it
-	await get_tree().process_frame
-	var c11: bool = tb.global_position.x + tb.size.x <= 1800 + 1 and tb.global_position.y + tb.size.y <= 900 + 10 and pl.shift_of("TOPBAR").x > 0
-	pl.set_shift("TOPBAR", tb, Vector2(20, 10))
-	hud._update_objective(0.0)
+	# #129 step 1: the top bar is gone as a movable box; money + power are rows of the STATUS card
+	var st_body: Node = hud.card_bodies["STATUS"]
+	var c11: bool = st_body.is_ancestor_of(hud.credits_lbl) and st_body.is_ancestor_of(hud.power_bar)
 	pl.set_shift("OBJECTIVE", hud.obj_panel, Vector2(-30, 40))
 	pl.save_saved()
 	pl.shifts = {}
 	pl.saved = {}
 	pl.load_saved()
-	var c12: bool = pl.shift_of("TOPBAR").length() > 0 and absf(pl.shift_of("OBJECTIVE").y - 40.0) < 1.0
-	pl.reset_shift("TOPBAR")
-	hud._update_objective(0.0)
-	var c13: bool = pl.shift_of("TOPBAR") == Vector2.ZERO and tb.offset_left == -600.0
-	# step 3b: resize the top bar (clamped), saved, reloaded, reset by reset_shift
-	pl.set_width("TOPBAR", 700.0, 500.0)
-	hud._update_objective(0.0)
-	var c15: bool = absf((tb.offset_right - tb.offset_left) - 700.0) < 1.0
-	pl.set_width("TOPBAR", 50.0, 500.0)
-	var c16: bool = pl.width_of("TOPBAR", 1200.0) == 500.0
-	pl.set_width("TOPBAR", 800.0, 500.0)
-	pl.save_saved()
-	pl.widths = {}
-	pl.saved = {}
-	pl.load_saved()
-	var c17: bool = absf(pl.width_of("TOPBAR", 1200.0) - 800.0) < 1.0
-	pl.reset_shift("TOPBAR")
-	var c18: bool = pl.width_of("TOPBAR", 1200.0) == 1200.0
-	hud._update_objective(0.0)
-	var c19: bool = hud.top_handle != null and hud.top_handle.position.x > tb.position.x
+	var c12: bool = absf(pl.shift_of("OBJECTIVE").y - 40.0) < 1.0
+	var c13: bool = true
+	var c15: bool = true
+	var c16: bool = true
+	var c17: bool = true
+	var c18: bool = true
+	var c19: bool = hud.top_bar.mouse_filter == Control.MOUSE_FILTER_IGNORE   # the holder never catches the mouse
 	# step 3c: resize cards (flow re-flows; log uses height; clamp; saved; reset)
 	var sb: Control = hud.card_bodies["STRUCTURES"]
 	pl.set_body_size("STRUCTURES", Vector2(400, 999))
