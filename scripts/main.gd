@@ -6065,7 +6065,7 @@ func _panelcards_test() -> void:
 func _panel_positions() -> Array:
 	var out := []
 	for t in hud.card_bodies:
-		if t != "MESSAGES":
+		if t != "MESSAGES" and t != "SELECTED":
 			out.append(hud.card_bodies[t].get_global_rect())
 	return out
 
@@ -6124,19 +6124,27 @@ func _panelstate_test() -> void:
 	# SELECTED: kept visible while empty, it folds when the selection empties and opens when something is selected.
 	hud.panel_layout.saved["showempty:SELECTED"] = [1.0, 0.0]
 	var hq = G.nearest_building(G.PLAYER, "hq", Vector3(18.0, 0.0, 153.0))
+	hud.set_card_folded("SELECTED", true)
+	hud._process(0.0)   # the folded SELECTED card is now visible (showempty); snapshot with it in place
+	await get_tree().process_frame
+	var snap2 := _panel_positions()   # #131 point 3: auto-open floats; no other card moves
 	selected = [hq]
 	hud._process(0.0)
-	var d: bool = not hud.card_folded.get("SELECTED", false)
+	await get_tree().process_frame
+	hud._process(0.0)
+	var d: bool = hud.sel_overlay and hud.card_bodies["SELECTED"].top_level and hud.card_bodies["SELECTED"].visible and snap2 == _panel_positions()
 	selected = []
 	hud._process(0.0)
 	d = d and hud.card_folded.get("SELECTED", false) and hud.sel_card.visible
 	selected = [hq]
 	hud._process(0.0)
-	d = d and not hud.card_folded.get("SELECTED", false)
+	d = d and hud.sel_overlay and hud.card_folded.get("SELECTED", false)
 	hud.panel_layout.saved["noautoopen:SELECTED"] = [1.0, 0.0]
 	selected = []
 	hud._process(0.0)
-	d = d and not hud.card_folded.get("SELECTED", false)   # switch off: no change
+	d = d and hud.sel_overlay   # switch off: no change
+	hud._toggle_card("SELECTED")   # deliberate header click: unfolds? it was folded: opens in place, overlay gone
+	d = d and not hud.sel_overlay and not hud.card_bodies["SELECTED"].top_level and not hud.card_folded["SELECTED"]
 	hud.panel_layout.saved.erase("noautoopen:SELECTED")
 	hud.panel_layout.saved.erase("showempty:SELECTED")
 	selected = []

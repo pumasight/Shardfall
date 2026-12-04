@@ -1500,7 +1500,69 @@ func _update_sel_card() -> void:
 	if empty != _sel_was_empty:
 		_sel_was_empty = empty
 		if not panel_layout.saved.has("noautoopen:SELECTED"):
-			set_card_folded("SELECTED", empty)
+			if empty:
+				set_card_folded("SELECTED", true)
+			else:
+				_begin_sel_overlay()
+	if sel_overlay:
+		_place_sel_overlay()
+
+
+## #131 point 3: auto-opening SELECTED floats its body over the cards below (the card keeps its folded slot, nothing moves).
+## Clicking the header (deliberate open) or an empty selection ends the overlay.
+var sel_overlay := false
+var _sel_bg: Panel
+
+
+func _begin_sel_overlay() -> void:
+	if not card_folded.get("SELECTED", false) or sel_overlay:
+		set_card_folded("SELECTED", false)
+		return
+	var body: Control = card_bodies["SELECTED"]
+	if _sel_bg == null:
+		_sel_bg = Panel.new()
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.1, 0.11, 0.14, 0.98)
+		sb.set_corner_radius_all(5)
+		sb.shadow_color = Color(0, 0, 0, 0.55)
+		sb.shadow_size = 10
+		_sel_bg.add_theme_stylebox_override("panel", sb)
+		_sel_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_sel_bg.show_behind_parent = true
+		body.add_child(_sel_bg)
+		body.move_child(_sel_bg, 0)
+	_sel_bg.visible = true
+	sel_overlay = true
+	body.top_level = true
+	body.z_index = 60
+	body.visible = true
+	card_heads["SELECTED"].text = _fold_mark("SELECTED", true)
+	_place_sel_overlay()
+
+
+func _place_sel_overlay() -> void:
+	var body: Control = card_bodies["SELECTED"]
+	var head: Control = card_heads["SELECTED"]
+	var hr := head.get_global_rect()
+	var win := get_viewport().get_visible_rect().size
+	var sz := body.get_combined_minimum_size()
+	body.size = Vector2(maxf(hr.size.x, sz.x), sz.y)
+	var y := hr.end.y + 4.0
+	if y + sz.y > win.y:   # no room below: grow upward from the header, inside the window
+		y = maxf(0.0, hr.position.y - sz.y)
+	body.global_position = Vector2(hr.position.x, y)
+	_sel_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
+func _end_sel_overlay() -> void:
+	if not sel_overlay:
+		return
+	sel_overlay = false
+	var body: Control = card_bodies["SELECTED"]
+	body.top_level = false
+	body.z_index = 0
+	if _sel_bg != null:
+		_sel_bg.visible = false
 
 
 ## #130 step 1: TO TEST card shows only with items to test (menu switch keeps it visible when empty).
@@ -1747,6 +1809,8 @@ func _toggle_card(title: String) -> void:
 func set_card_folded(title: String, folded: bool) -> void:
 	if not card_bodies.has(title):
 		return
+	if title == "SELECTED":
+		_end_sel_overlay()
 	card_folded[title] = folded
 	card_bodies[title].visible = not folded
 	if card_grips.has(title):
