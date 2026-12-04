@@ -265,6 +265,7 @@ func _ready() -> void:
 	add_child(left)
 	left_panel = left
 	left.add_child(_card("MESSAGES", Color(0.6, 0.8, 1.0), log_scroll, Vector2(150, 60), true))
+	_setup_msg_states()
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	vb.add_child(spacer)
@@ -392,6 +393,7 @@ func _process(delta: float) -> void:
 	bld_panel.show_for(one)
 	_update_sel_card()
 	_update_pt_card()
+	_tick_msg_state(delta)
 	squad_panel.show_for(main.selected)
 	digest_tick(delta)
 	var m: int = G.money[0]
@@ -644,6 +646,9 @@ func log_line(text: String, col: Color = Color.WHITE) -> void:
 		log_box.remove_child(old)
 		old.queue_free()
 	log_scroll.scroll_vertical = 0
+	if card_folded.get("MESSAGES", false):
+		msg_unread += 1
+		set_card_folded("MESSAGES", true)   # refreshes the header counter
 
 
 func message(text: String, col: Color = Color.WHITE) -> void:
@@ -1484,10 +1489,18 @@ func _refresh_badges() -> void:
 	badge_truce.tooltip_text = "Truce: green frame, no attacks until it ends" if G.Truce.active else "War: no truce is running"
 
 
+var _sel_was_empty := true
+
+
 ## #129 step 3: the SELECTED card hides itself when nothing is selected (menu switch turns that off).
 func _update_sel_card() -> void:
 	var empty: bool = main.selected.is_empty()
 	sel_card.visible = not panel_layout.is_hidden("SELECTED") and (not empty or panel_layout.saved.has("showempty:SELECTED"))
+	# #130 step 2: when the card is kept visible while empty, it folds with the selection and opens with it (switch in the card menu).
+	if empty != _sel_was_empty:
+		_sel_was_empty = empty
+		if not panel_layout.saved.has("noautoopen:SELECTED"):
+			set_card_folded("SELECTED", empty)
 
 
 ## #130 step 1: TO TEST card shows only with items to test (menu switch keeps it visible when empty).
@@ -1555,6 +1568,80 @@ func _card(title: String, accent: Color, body: Control, resize_min := Vector2.ZE
 	return card
 
 
+## #130 step 2: MESSAGES size states. FOLDED (header only, counts new lines), NORMAL (saved size), EXPANDED (tall,
+## about 20 lines). Click the log body to expand; it returns to NORMAL ~1 s after the mouse leaves unless pinned.
+## Hover-to-expand is a card-menu switch (default off). Only changes the body's minimum height; never touches camera or focus.
+const MSG_AWAY_SECS := 1.0
+const MSG_HOVER_SECS := 0.4
+var msg_expanded := false
+var msg_pinned := false
+var msg_unread := 0
+var msg_normal_h := 200.0
+var _msg_away := 0.0
+var _msg_hover := 0.0
+var msg_pin_btn: Button
+
+
+func _setup_msg_states() -> void:
+	log_scroll.gui_input.connect(func(ev: InputEvent):
+		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+			set_msg_expanded(true))
+	msg_pin_btn = Button.new()
+	msg_pin_btn.text = "pin"
+	msg_pin_btn.flat = true
+	msg_pin_btn.toggle_mode = true
+	msg_pin_btn.focus_mode = Control.FOCUS_NONE
+	msg_pin_btn.add_theme_font_size_override("font_size", 11)
+	msg_pin_btn.tooltip_text = "Keep the message log expanded"
+	msg_pin_btn.toggled.connect(func(on: bool): set_msg_pinned(on))
+	card_heads["MESSAGES"].add_child(msg_pin_btn)
+	msg_pin_btn.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
+
+
+func set_msg_pinned(on: bool) -> void:
+	msg_pinned = on
+	if msg_pin_btn != null and msg_pin_btn.button_pressed != on:
+		msg_pin_btn.set_pressed_no_signal(on)
+	if on:
+		set_msg_expanded(true)
+	_msg_away = 0.0
+
+
+func set_msg_expanded(on: bool) -> void:
+	if on == msg_expanded or log_scroll == null:
+		return
+	if on:
+		if card_folded.get("MESSAGES", false):
+			set_card_folded("MESSAGES", false)
+		msg_normal_h = log_scroll.custom_minimum_size.y
+		var win_h := get_viewport().get_visible_rect().size.y
+		log_scroll.custom_minimum_size.y = maxf(clampf(win_h - 200.0, 200.0, 520.0), msg_normal_h + 120.0)
+	else:
+		log_scroll.custom_minimum_size.y = msg_normal_h
+	msg_expanded = on
+	_msg_away = 0.0
+
+
+func _tick_msg_state(delta: float) -> void:
+	if log_scroll == null:
+		return
+	if msg_unread > 0 and card_folded.get("MESSAGES", false):   # blink the header while lines wait
+		card_heads["MESSAGES"].modulate.a = 0.55 + 0.45 * sin(Time.get_ticks_msec() * 0.008)
+	var over := false
+	if card_bodies["MESSAGES"].visible:
+		over = card_bodies["MESSAGES"].get_global_rect().has_point(get_viewport().get_mouse_position())
+	if msg_expanded:
+		_msg_away = 0.0 if (over or msg_pinned or panel_layout.busy()) else _msg_away + delta
+		if _msg_away >= MSG_AWAY_SECS:
+			set_msg_expanded(false)
+	elif over and panel_layout.saved.has("hoverexpand") and not panel_layout.busy():
+		_msg_hover += delta
+		if _msg_hover >= MSG_HOVER_SECS:
+			set_msg_expanded(true)
+	else:
+		_msg_hover = 0.0
+
+
 ## Job change #106 step 4: fold/unfold a card. Titles stay in section_cards, so tests still find them.
 var card_folded: Dictionary = {}   # title -> true when folded (session only, not saved)
 var card_heads: Dictionary = {}    # title -> header Button
@@ -1583,7 +1670,10 @@ func set_card_folded(title: String, folded: bool) -> void:
 	card_bodies[title].visible = not folded
 	if card_grips.has(title):
 		card_grips[title].visible = not folded
-	card_heads[title].text = _fold_mark(title, not folded)
+	if title == "MESSAGES" and not folded:
+		msg_unread = 0
+		card_heads[title].modulate = Color.WHITE
+	card_heads[title].text = _fold_mark(title, not folded) + (" (%d new)" % msg_unread if title == "MESSAGES" and folded and msg_unread > 0 else "")
 
 
 ## Flat box for the power bar (fill and background). Rounded so it matches the cards.
@@ -1685,10 +1775,12 @@ var _panel_menu_title := ""
 func _open_panel_menu(title: String) -> void:
 	if _panel_menu == null:
 		_panel_menu = PopupMenu.new()
-		for t in ["Reset position and look", "Opacity 100%", "Opacity 75%", "Opacity 50%", "Opacity 25%", "Hide (F4 > Show hidden panels)", "Scale contents with panel", "Dock in side panel / Float", "Hide when nothing is selected", "Fit to contents"]:
+		for t in ["Reset position and look", "Opacity 100%", "Opacity 75%", "Opacity 50%", "Opacity 25%", "Hide (F4 > Show hidden panels)", "Scale contents with panel", "Dock in side panel / Float", "Hide when nothing is selected", "Fit to contents", "Keep expanded (pin)", "Hover to expand", "Auto-open when something is selected"]:
 			_panel_menu.add_item(t)
 		_panel_menu.set_item_as_checkable(6, true)
 		_panel_menu.set_item_as_checkable(8, true)
+		for i in [10, 11, 12]:
+			_panel_menu.set_item_as_checkable(i, true)
 		_panel_menu.id_pressed.connect(_on_panel_menu)
 		add_child(_panel_menu)
 	_panel_menu_title = title
@@ -1696,6 +1788,12 @@ func _open_panel_menu(title: String) -> void:
 	_panel_menu.set_item_disabled(8, title != "SELECTED" and title != "TO TEST")
 	_panel_menu.set_item_text(8, "Hide when nothing to test" if title == "TO TEST" else "Hide when nothing is selected")
 	_panel_menu.set_item_checked(8, not panel_layout.saved.has("showempty:" + title))
+	_panel_menu.set_item_disabled(10, title != "MESSAGES")
+	_panel_menu.set_item_disabled(11, title != "MESSAGES")
+	_panel_menu.set_item_disabled(12, title != "SELECTED")
+	_panel_menu.set_item_checked(10, msg_pinned)
+	_panel_menu.set_item_checked(11, panel_layout.saved.has("hoverexpand"))
+	_panel_menu.set_item_checked(12, not panel_layout.saved.has("noautoopen:SELECTED"))
 	_panel_menu.popup(Rect2i(Vector2i(get_viewport().get_mouse_position()), Vector2i.ZERO))
 
 
@@ -1712,6 +1810,15 @@ func _on_panel_menu(id: int) -> void:
 		panel_layout.set_scale_on(t, not panel_layout.scale_on(t))
 	elif id == 9:
 		panel_layout.fit_to_contents(t)
+	elif id == 10:
+		set_msg_pinned(not msg_pinned)
+	elif id == 11 or id == 12:
+		var k2 := "hoverexpand" if id == 11 else "noautoopen:SELECTED"
+		if panel_layout.saved.has(k2):
+			panel_layout.saved.erase(k2)
+		else:
+			panel_layout.saved[k2] = [1.0, 0.0]
+		panel_layout.save_saved()
 	elif id == 8:
 		var key := "showempty:" + t
 		if panel_layout.saved.has(key):

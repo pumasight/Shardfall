@@ -2418,6 +2418,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "panelcards":
 		_panelcards_test()
 		return
+	if test_mode == "panelstate":
+		_panelstate_test()
+		return
 	if test_mode == "panelmove" or test_mode == "panelfuzz" or test_mode == "layouts" or test_mode == "panelscale" or test_mode == "paneldock" or test_mode == "paneledge":   # these tests await, so start them once
 		if not _async_test_started:
 			_async_test_started = true
@@ -3301,7 +3304,9 @@ func _wheelzoom_test() -> void:
 	_scn = {"done": true}
 	var ok := {}
 	var vp := get_viewport()
+	get_window().size = Vector2i(1280, 720)   # the headless window is 64x64; the side column and top bar need room
 	await get_tree().process_frame   # let the layout settle, or the rects below are still zero
+	await get_tree().process_frame
 	await get_tree().process_frame
 	var field := vp.get_visible_rect().size * Vector2(0.4, 0.45)
 	var mm: Rect2 = hud.minimap.get_global_rect()
@@ -6052,6 +6057,62 @@ func _panelcards_test() -> void:
 	print("panelcards: button look %s" % str(btn_ok))
 	print("panelcards: sections %s styled %d with buttons %d power_bar %s" % [str(titles), styled, wraps, str(bar_ok)])
 	print("panelcards: PASS" if ok else "panelcards: FAIL")
+	get_tree().quit()
+
+
+## Job change #130 step 2 SHARDFALL_TEST=panelstate: MESSAGES expand/collapse/pin, unread counter while folded,
+## SELECTED auto-open with the selection, and a frame-time budget for the state tick.
+func _panelstate_test() -> void:
+	var ok := true
+	var base: float = hud.log_scroll.custom_minimum_size.y
+	hud.set_msg_expanded(true)
+	var a: bool = hud.msg_expanded and hud.log_scroll.custom_minimum_size.y > base
+	hud._tick_msg_state(0.5)
+	a = a and hud.msg_expanded
+	hud._tick_msg_state(0.6)
+	a = a and not hud.msg_expanded and is_equal_approx(hud.log_scroll.custom_minimum_size.y, base)
+	hud.set_msg_pinned(true)
+	hud._tick_msg_state(5.0)
+	var b: bool = hud.msg_expanded
+	hud.set_msg_pinned(false)
+	hud._tick_msg_state(1.2)
+	b = b and not hud.msg_expanded and is_equal_approx(hud.log_scroll.custom_minimum_size.y, base)
+	hud.set_card_folded("MESSAGES", true)
+	hud.log_line("one")
+	hud.log_line("two")
+	hud.log_line("three")
+	var c: bool = hud.msg_unread == 3 and hud.card_heads["MESSAGES"].text.contains("(3 new)")
+	hud.set_msg_expanded(true)   # expanding a folded card unfolds it and clears the counter
+	c = c and not hud.card_folded["MESSAGES"] and hud.msg_unread == 0 and not hud.card_heads["MESSAGES"].text.contains("new")
+	hud.set_msg_expanded(false)
+	# SELECTED: kept visible while empty, it folds when the selection empties and opens when something is selected.
+	hud.panel_layout.saved["showempty:SELECTED"] = [1.0, 0.0]
+	var hq = G.nearest_building(G.PLAYER, "hq", Vector3(18.0, 0.0, 153.0))
+	selected = [hq]
+	hud._process(0.0)
+	var d: bool = not hud.card_folded.get("SELECTED", false)
+	selected = []
+	hud._process(0.0)
+	d = d and hud.card_folded.get("SELECTED", false) and hud.sel_card.visible
+	selected = [hq]
+	hud._process(0.0)
+	d = d and not hud.card_folded.get("SELECTED", false)
+	hud.panel_layout.saved["noautoopen:SELECTED"] = [1.0, 0.0]
+	selected = []
+	hud._process(0.0)
+	d = d and not hud.card_folded.get("SELECTED", false)   # switch off: no change
+	hud.panel_layout.saved.erase("noautoopen:SELECTED")
+	hud.panel_layout.saved.erase("showempty:SELECTED")
+	selected = []
+	# Frame budget: 1000 state ticks must be cheap (well under a frame each).
+	var t0 := Time.get_ticks_usec()
+	for i in 1000:
+		hud._tick_msg_state(0.016)
+	var per_us := float(Time.get_ticks_usec() - t0) / 1000.0
+	var e: bool = per_us < 200.0
+	ok = a and b and c and d and e
+	print("panelstate: expand/collapse %s pin %s unread %s selected %s tick %.1f us %s" % [str(a), str(b), str(c), str(d), per_us, str(e)])
+	print("panelstate: PASS" if ok else "panelstate: FAIL")
 	get_tree().quit()
 
 
