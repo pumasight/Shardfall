@@ -81,6 +81,10 @@ const Goals = preload("res://scripts/leader_goals.gd")
 var objective: Dictionary = {}  # Job change #111 step 2: what the leader chose to do (leader_goals.gd)
 var escort_pref = null          # the harvester that objective guards
 var calm_t := 0.0
+var gathering := false          # #111 step 3: the leader is rallying the squad before setting off
+var gather_pos := Vector3.ZERO
+var gather_t0 := 0.0
+var paced := false              # the group walks at its slowest member's speed (leader_goals.gd)
 var role_state := ""            # "", "gather", "assault", "retreat", "fight", "set" (debug / tests)
 var role_anchor = null          # optional Vector3 chosen by the player (high ground search centre)
 var role_note := ""             # e.g. "no terrain heights: nearest point used"
@@ -115,6 +119,7 @@ func add(u) -> void:
 ## Called by G.issue for any direct order (player, AI or test) that is not from a squad.
 func remove(u) -> void:
 	members.erase(u)
+	Goals.unpace([u])   # a unit leaving the squad walks at its own speed again
 	_alive_prev = -1   # a unit leaving on an order is not a loss
 	if u.squad == self:
 		u.squad = null
@@ -255,6 +260,10 @@ func set_role(r: String, anchor = null) -> void:
 
 ## A new order replaces whatever the leader had chosen.
 func _drop_objective() -> void:
+	if paced or gathering:
+		Goals.unpace(members)
+	gathering = false
+	paced = false
 	objective = {}
 	escort_pref = null
 	calm_t = 0.0

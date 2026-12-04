@@ -13,6 +13,10 @@ const HILL_FORWARD := 0.3      # how far from home toward the enemy the leader l
 const CALM_SECS := 20.0        # an attacked building with no foe for this long = objective done
 const POST_DIST := 10.0        # how far in front of the Command Center the home guard stands
 const NO_TARGET := ["home", "hill"]   # objectives that are a place, not a thing; one squad each
+const RALLY_RANGE := 20.0      # loose armed units this close to the leader are gathered in (hen and chicks)
+const GATHER_RADIUS := 7.0     # everyone this close to the squad centre = gathered
+const GATHER_MAX := 15.0       # seconds the leader waits for stragglers (game time)
+const ARRIVE_RADIUS := 12.0    # this close to the objective = arrived: the group stops pacing itself
 
 
 ## True when the squad is free, rested and big enough to choose something to do.
@@ -57,8 +61,29 @@ static func unclaimed(sq, o: Dictionary) -> bool:
 	return true
 
 
-## The squad takes the objective with its ordinary orders.
+## The leader takes the objective: first gathers the squad and loose units nearby, then goes (step 3).
 static func take(sq, o: Dictionary) -> void:
+	sq.objective = o   # claimed at once so no other squad picks it while this one gathers
+	sq.last_decision = "gathering: %s" % o["label"]
+	var list: Array = sq.living()
+	var c: Vector3 = sq._centre()
+	for u in G.units:
+		if u.team == sq.team and u.alive and u.squad == null and u.weapon != "" and u.kind != "harvester" \
+				and u.order == "idle" and u.position.distance_to(c) <= RALLY_RANGE \
+				and sq.members.size() < sq.MAX_MEMBERS and (list.is_empty() or G.squad_class(u) == G.squad_class(list[0])):
+			sq.add(u)
+	list = sq.living()
+	sq.gather_pos = G.cell_center(G.nearest_open(G.cell_of(c)))
+	sq.gather_t0 = G.time
+	sq.gathering = true
+	var far: Array = list.filter(func(m): return m.position.distance_to(sq.gather_pos) > 3.0)
+	if not far.is_empty():
+		G.issue(sq.team, {"type": "move", "units": far, "pos": sq.gather_pos, "from_squad": true})
+
+
+## The squad has gathered (or waited long enough): the ordinary orders for this objective.
+static func _launch(sq, o: Dictionary) -> void:
+	sq.gathering = false
 	match o["kind"]:
 		"building":
 			sq.defend(o["target"])
@@ -73,6 +98,27 @@ static func take(sq, o: Dictionary) -> void:
 			sq.hold(o["pos"])
 	sq.objective = o   # set last: the orders above clear any earlier objective
 	sq.last_decision = o["label"]
+	sq.paced = true
+	pace(sq)
+
+
+## Everyone walks at the slowest member's speed so nobody trails. A deployed unit (speed 0) is left alone.
+static func pace(sq) -> void:
+	var slow := INF
+	var list: Array = sq.living()
+	for m in list:
+		if m.speed > 0.0:
+			slow = minf(slow, float(m.stats["speed"]))
+	for m in list:
+		if m.speed > 0.0 and slow < INF:
+			m.speed = slow
+
+
+## Back to each unit's own speed (objective done, dropped, or the player gave an order).
+static func unpace(units: Array) -> void:
+	for m in units:
+		if is_instance_valid(m) and m.speed > 0.0:
+			m.speed = float(m.stats["speed"])
 
 
 ## Called on the squad tick: report and drop an objective that is finished or gone.
@@ -83,6 +129,14 @@ static func check(sq, delta: float) -> void:
 	var why := ""
 	if not (o["kind"] in NO_TARGET) and not _exists(o):
 		why = "is gone"
+	elif sq.gathering:
+		var c: Vector3 = sq.gather_pos
+		var all_here: bool = sq.living().all(func(m): return m.position.distance_to(c) <= GATHER_RADIUS)
+		if all_here or G.time - sq.gather_t0 >= GATHER_MAX:
+			_launch(sq, o)
+		return
+	elif sq.paced:
+		_pace_check(sq, o)
 	elif o["kind"] == "building":
 		if G.find_enemy(sq.team, o["target"].position, ATTACK_RANGE + 5.0, false) != null:
 			sq.calm_t = 0.0
@@ -93,6 +147,9 @@ static func check(sq, delta: float) -> void:
 	if why == "":
 		return
 	sq.objective = {}
+	sq.gathering = false
+	unpace(sq.members)
+	sq.paced = false
 	sq.defend_b = null
 	sq.holding = false
 	if sq.role != "none":
@@ -100,6 +157,17 @@ static func check(sq, delta: float) -> void:
 	sq.last_decision = "objective %s, looking for the next one" % why
 	if sq.team == G.PLAYER:
 		G.hud.alert("%s: objective %s." % [_speaker(sq), why], Color(0.8, 0.9, 1.0))
+
+
+## Keep the group's pace while it marches; stop pacing once most of it has arrived.
+static func _pace_check(sq, o: Dictionary) -> void:
+	var list: Array = sq.living()
+	var near: int = list.filter(func(m): return m.position.distance_to(o["pos"]) <= ARRIVE_RADIUS).size()
+	if near * 2 >= list.size():
+		unpace(list)
+		sq.paced = false
+	else:
+		pace(sq)
 
 
 ## "Varga: guarding the harvester on its crystal run"
