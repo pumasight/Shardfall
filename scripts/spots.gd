@@ -153,3 +153,116 @@ static func suggest(kind: String, team: int, valid: Callable) -> Array:
 			if out.size() >= MAX_SPOTS:
 				break
 	return out
+
+
+# --- Job change #112 step 3: where to station heavy units (tanks, mortars) -----------------------------------
+const UNIT_RING := 14          # cells around own buildings that are sampled
+const UNIT_STEP := 3
+const TANK_FRONT := 20.0       # m in front of an asset, toward the threat
+const MORTAR_BACK := 4.0       # m: mortars sit near the asset, not out front
+const MORTAR_FAR := 0.85       # target must be inside this fraction of the mortar range
+const MORTAR_NEAR := 1.5       # ...and farther than minrange times this (blind zone respected)
+const SCREEN_BONUS := 0.7      # a friendly building or non-mortar unit stands between the spot and the threat
+const SCREEN_DIST := 25.0
+const IN_REACH_BONUS := 0.9    # the spot reaches the threat with its weapon
+const HEAVY_KINDS := ["tank", "mortar"]
+
+
+## "mortar" if most of the selected heavy units are mortars, "tank" if tanks, "" if none are heavy.
+static func role_of(units: Array) -> String:
+	var m := 0
+	var t := 0
+	for u in units:
+		if u.kind == "mortar":
+			m += 1
+		elif u.kind == "tank":
+			t += 1
+	if m + t == 0:
+		return ""
+	return "mortar" if m >= t else "tank"
+
+
+## Up to MAX_SPOTS {pos, score, reason} for a heavy unit role. Pure scoring, never moves anything.
+static func suggest_units(role: String, team: int) -> Array:
+	var st: Dictionary = G.UNITS[role]
+	var rng: float = float(st.get("range", 15.0))
+	var minr: float = float(st.get("minrange", 0.0))
+	var thr := threats(team)
+	var ast := assets(team)
+	var guards: Array = []   # things that can screen a mortar
+	for b in G.buildings:
+		if b.team == team:
+			guards.append(b.position)
+	for u in G.units:
+		if u.team == team and u.alive and u.kind != "mortar" and u.kind in HEAVY_KINDS + ["trooper", "rocket", "buggy"]:
+			guards.append(u.position)
+	var seen := {}
+	var scored: Array = []
+	for b in G.buildings:
+		if b.team != team:
+			continue
+		for dx in range(-UNIT_RING, b.size.x + UNIT_RING + 1, UNIT_STEP):
+			for dy in range(-UNIT_RING, b.size.y + UNIT_RING + 1, UNIT_STEP):
+				var c: Vector2i = b.cell0 + Vector2i(dx, dy)
+				if seen.has(c) or not G.is_open(c):
+					continue
+				seen[c] = true
+				var p: Vector3 = G.cell_center(c)
+				var nt: Vector3 = thr[0]
+				for t in thr:
+					if t.distance_to(p) < nt.distance_to(p):
+						nt = t
+				var dt := nt.distance_to(p)
+				var score := 0.0
+				var best_gain := 0.0
+				var reason := "near your base"
+				for a in ast:
+					var ap: Vector3 = a["pos"]
+					var tp: Vector3 = thr[0]
+					for t in thr:
+						if t.distance_to(ap) < tp.distance_to(ap):
+							tp = t
+					var dir: Vector3 = tp - ap
+					dir.y = 0.0
+					dir = dir.normalized()
+					var ideal: Vector3 = ap + dir * (TANK_FRONT if role == "tank" else MORTAR_BACK)
+					var gain: float = float(a["w"]) * clampf(1.0 - p.distance_to(ideal) / (rng * 1.2 + 10.0), 0.0, 1.0)
+					score += gain
+					if gain > best_gain:
+						best_gain = gain
+						var nm: String = a["name"]
+						reason = ("holds the %s side of %s" % [_compass(ap, tp), nm]) if role == "tank" \
+								else ("behind %s, covering the %s" % [nm, _compass(ap, tp)])
+				if role == "mortar":
+					if dt >= minr * MORTAR_NEAR and dt <= rng * MORTAR_FAR:
+						score += IN_REACH_BONUS
+					else:
+						score -= 0.8
+					var screened := false
+					for g in guards:
+						if g.distance_to(p) < SCREEN_DIST and g.distance_to(nt) < dt - 3.0:
+							screened = true
+							break
+					if screened:
+						score += SCREEN_BONUS
+						reason += ", screened"
+				else:
+					if dt <= rng * 1.3 and dt >= rng * 0.4:
+						score += IN_REACH_BONUS
+				if _high(p) > 0.5:
+					score += HILL_BONUS
+					reason = "hill, " + reason
+				scored.append({"pos": p, "score": score, "reason": reason})
+	scored.sort_custom(func(a, b): return a["score"] > b["score"])
+	var out: Array = []
+	for s in scored:
+		var far := true
+		for o in out:
+			if o["pos"].distance_to(s["pos"]) < SEP:
+				far = false
+				break
+		if far:
+			out.append(s)
+			if out.size() >= MAX_SPOTS:
+				break
+	return out

@@ -66,6 +66,8 @@ var place_ok := false
 var ghost: MeshInstance3D
 var spot_list: Array = []   # Job change #112 step 2: suggested defense spots (see spots.gd), refreshed ~1 s while placing
 var _spot_t := 0.0
+var unit_spots: Array = []   # #112 step 3: suggested stations for selected tanks/mortars
+var _uspot_t := 0.0
 var ghost_mat: StandardMaterial3D
 var drag_start := Vector2.ZERO
 var dragging := false
@@ -1088,6 +1090,13 @@ func _process(_delta: float) -> void:
 		if _spot_t <= 0.0:
 			_spot_t = 1.0
 			refresh_spots()
+	if mode == "":
+		_uspot_t -= _delta
+		if _uspot_t <= 0.0:
+			_uspot_t = 1.0
+			refresh_unit_spots()
+	elif not unit_spots.is_empty():
+		unit_spots = []
 
 
 func _update_fog() -> void:
@@ -1453,6 +1462,11 @@ func _unhandled_input(ev) -> void:
 	if ev is InputEventMouseButton:   # the wheel zooms in _input (see there)
 		if ev.button_index == MOUSE_BUTTON_LEFT:
 			if ev.pressed:
+				if mode == "" and not unit_spots.is_empty():
+					var ui := _unit_spot_at(ev.position)
+					if ui >= 0:
+						_send_to_unit_spot(ui)
+						return
 				if mode == "place":
 					_spot_pick_at(ev.position)
 					_try_place()
@@ -1540,6 +1554,9 @@ func _key(ev) -> void:
 	# Job change #79 part 3c: while the playtest panel is open, Up/Down/1/2 act on its focused item.
 	if hud.playtest_panel != null and not ev.ctrl_pressed and not ev.shift_pressed and (k == KEY_UP or k == KEY_DOWN or k == KEY_1 or k == KEY_2):
 		hud.playtest_key(playtest_list(), k)
+		return
+	if mode == "" and ev.pressed and not ev.echo and ev.keycode >= KEY_KP_1 and ev.keycode <= KEY_KP_3 and not unit_spots.is_empty():
+		_send_to_unit_spot(ev.keycode - KEY_KP_1)
 		return
 	if mode == "place" and ev.keycode >= KEY_KP_1 and ev.keycode <= KEY_KP_3 and not spot_list.is_empty():
 		# Job change #112 step 2: numpad 1-3 places at suggestion 1-3 (1-9 are control groups)
@@ -2012,6 +2029,41 @@ func _spot_pick_at(screen: Vector2) -> void:
 			best = d
 			place_c0 = sp["c0"]
 			place_ok = _valid_place(place_kind, place_c0)
+
+
+## Job change #112 step 3: ranked stations for the selected tanks / mortars (shown as markers, never moves by itself).
+func refresh_unit_spots() -> void:
+	unit_spots = []
+	if not G.Features.on("spot_hints"):
+		return
+	var Spots = preload("res://scripts/spots.gd")
+	var role: String = Spots.role_of(_sel_units())
+	if role != "":
+		unit_spots = Spots.suggest_units(role, G.PLAYER)
+
+
+func _unit_spot_at(screen: Vector2) -> int:
+	var best := 28.0
+	var idx := -1
+	for i in unit_spots.size():
+		var wp: Vector3 = G.lifted(unit_spots[i]["pos"])
+		if cam.cam.is_position_behind(wp):
+			continue
+		var d: float = cam.cam.unproject_position(wp).distance_to(screen)
+		if d < best:
+			best = d
+			idx = i
+	return idx
+
+
+func _send_to_unit_spot(i: int) -> void:
+	if i < 0 or i >= unit_spots.size():
+		return
+	var units := _sel_units()
+	if units.is_empty():
+		return
+	G.issue(G.PLAYER, {"type": "move", "units": units, "pos": unit_spots[i]["pos"]})
+	hud.message("Heavy units sent to suggestion %d: %s" % [i + 1, unit_spots[i]["reason"]], Color(0.6, 1.0, 0.8))
 
 
 func _cancel_mode() -> void:
@@ -4424,7 +4476,33 @@ func _spots_test() -> void:
 	var ui_other: bool = spot_list.is_empty()
 	_cancel_mode()
 	var ui_ok: bool = ui_on and ui_clear and ui_other
-	var ok: bool = no_peek and all_valid and sorted_ok and side_ok and reason_ok and gap_ok and fast and ui_ok
+	# step 3: heavy-unit stations
+	var centre := Vector3(G.MAP * 0.5, 0.0, G.MAP * 0.5)
+	var tk = spawn_unit("tank", G.PLAYER, G.cell_center(G.nearest_open(G.cell_of(base + toward * 8.0))))
+	var mz = spawn_unit("mortar", G.PLAYER, G.cell_center(G.nearest_open(G.cell_of(base + toward * 6.0))))
+	selected = [tk]
+	refresh_unit_spots()
+	var tank_n: int = unit_spots.size()
+	var tank_face: float = (unit_spots[0]["pos"] - base).normalized().dot(toward) if tank_n > 0 else -1.0
+	var tank_pos: Vector3 = unit_spots[0]["pos"] if tank_n > 0 else base
+	selected = [mz]
+	refresh_unit_spots()
+	var mz_n: int = unit_spots.size()
+	var mst: Dictionary = G.UNITS["mortar"]
+	var mz_d: float = unit_spots[0]["pos"].distance_to(centre) if mz_n > 0 else 0.0
+	var mz_range_ok: bool = mz_n > 0 and mz_d >= float(mst["minrange"]) and mz_d <= float(mst["range"])
+	var mz_behind: bool = mz_n > 0 and unit_spots[0]["pos"].distance_to(centre) >= tank_pos.distance_to(centre) - 1.0
+	var mz_sorted: bool = mz_n < 2 or unit_spots[1]["score"] <= unit_spots[0]["score"]
+	selected = [tk]
+	refresh_unit_spots()
+	_send_to_unit_spot(0)
+	var sent: bool = tk.order == "move" and tk.goal.distance_to(tank_pos) < 1.0
+	selected = []
+	refresh_unit_spots()
+	var none_sel: bool = unit_spots.is_empty()
+	var heavy_ok: bool = tank_n > 0 and tank_face > 0.3 and mz_range_ok and mz_behind and mz_sorted and sent and none_sel
+	print("SPOTS_HEAVY ok=%s tank_n=%d face=%.2f mortar_n=%d mz_d=%.1f range_ok=%s behind=%s sorted=%s sent=%s none_sel=%s" % [heavy_ok, tank_n, tank_face, mz_n, mz_d, mz_range_ok, mz_behind, mz_sorted, sent, none_sel])
+	var ok: bool = no_peek and all_valid and sorted_ok and side_ok and reason_ok and gap_ok and fast and ui_ok and heavy_ok
 	print("SPOTS_UI ui_on=%s clear=%s other=%s" % [ui_on, ui_clear, ui_other])
 	print("SPOTS %s n=%d facing=%.2f no_peek=%s valid=%s sorted=%s reason=\"%s\" second=\"%s\" gap=%s ms=%.1f" % ["PASS" if ok else "FAIL", a.size(), facing, no_peek, all_valid, sorted_ok, a[0]["reason"] if a.size() > 0 else "", second, gap_ok, ms])
 	get_tree().quit()

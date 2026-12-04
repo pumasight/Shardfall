@@ -18,6 +18,7 @@ func _draw() -> void:
 	_draw_leader_bubble(cam)
 	_draw_hit_arcs(cam)
 	_draw_spot_hints(cam)
+	_draw_unit_spots(cam)
 	for e in G.units + G.buildings:
 		if not is_instance_valid(e) or not e.alive or not e.visible:
 			continue
@@ -282,3 +283,20 @@ func _draw_range_ring(cam: Camera3D, centre: Vector3, r: float, col: Color) -> v
 		if k > 0 and prev != Vector2.ZERO:
 			draw_line(prev, scr, col, 2.0)
 		prev = scr
+
+
+## Job change #112 step 3: ranked station markers for selected tanks/mortars (numpad 1-3 or click sends them).
+func _draw_unit_spots(cam: Camera3D) -> void:
+	if main.mode != "" or main.unit_spots.is_empty():
+		return
+	var font := ThemeDB.fallback_font
+	for i in main.unit_spots.size():
+		var sp: Dictionary = main.unit_spots[i]
+		var wp: Vector3 = G.lifted(sp["pos"])
+		if cam.is_position_behind(wp):
+			continue
+		var scr := cam.unproject_position(wp)
+		var col := Color(1.0, 0.85, 0.2, 0.95) if i == 0 else Color(0.5, 0.9, 1.0, 0.9)
+		draw_arc(scr, 14.0, 0.0, TAU, 24, col, 2.5)
+		draw_string(font, scr + Vector2(-5, 6), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, col)
+		draw_string(font, scr + Vector2(20, 5), "%d: %s" % [i + 1, sp["reason"]], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 1, 1, 0.95))
