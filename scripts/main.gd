@@ -2394,6 +2394,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "hunter":
 		_hunter_test()
 		return
+	if test_mode == "spots":
+		_spots_test()
+		return
 	if test_mode == "rangedreact":
 		_rangedreact_test()
 		return
@@ -4307,6 +4310,46 @@ func _leadergather_test() -> void:
 ## Job change #119 step 3 SHARDFALL_TEST=hunter: a squad whose team has SEEN an enemy mortar sets off to hunt it
 ## (after the reaction delay), gets inside its blind zone and kills it; one hunter squad at a time; the enemy
 ## side never records a shooter it cannot see and has a reaction floor of 3 s.
+## Job change #112 step 1 SHARDFALL_TEST=spots: defense suggestions are valid, ranked, on the threatened side,
+## use only what the team sees, and a second suggestion fills a gap instead of stacking on the first turret.
+func _spots_test() -> void:
+	if not _scn.is_empty():
+		return
+	_scn = {"running": true}
+	await get_tree().physics_frame
+	var Spots = preload("res://scripts/spots.gd")
+	var hq = G.nearest_building(G.PLAYER, "hq", Vector3.ZERO)
+	var base: Vector3 = hq.position
+	var toward := (Vector3(G.MAP * 0.5, 0.0, G.MAP * 0.5) - base).normalized()
+	var valid := func(c0: Vector2i) -> bool: return _valid_place("turret", c0)
+	var no_peek: bool = Spots.threats(G.PLAYER).size() == 1 and Spots.threats(G.PLAYER)[0].distance_to(Vector3(G.MAP * 0.5, 0.0, G.MAP * 0.5)) < 1.0
+	var t0 := Time.get_ticks_usec()
+	var a: Array = Spots.suggest("turret", G.PLAYER, valid)
+	var ms: float = (Time.get_ticks_usec() - t0) / 1000.0
+	var all_valid := a.size() > 0 and a.size() <= 3
+	for s in a:
+		if not _valid_place("turret", s["c0"]):
+			all_valid = false
+	var sorted_ok := true
+	for i in range(1, a.size()):
+		if a[i]["score"] > a[i - 1]["score"]:
+			sorted_ok = false
+	var facing: float = (a[0]["pos"] - base).normalized().dot(toward) if a.size() > 0 else -1.0
+	var side_ok: bool = facing > 0.3
+	var reason_ok: bool = a.size() > 0 and String(a[0]["reason"]) != ""
+	var gap_ok := false
+	var second := ""
+	if a.size() > 0:
+		spawn_building("turret", G.PLAYER, a[0]["c0"], true)
+		var b: Array = Spots.suggest("turret", G.PLAYER, valid)
+		gap_ok = b.size() > 0 and b[0]["pos"].distance_to(a[0]["pos"]) >= Spots.SEP * 0.5
+		second = String(b[0]["reason"]) if b.size() > 0 else ""
+	var fast: bool = ms < 50.0
+	var ok: bool = no_peek and all_valid and sorted_ok and side_ok and reason_ok and gap_ok and fast
+	print("SPOTS %s n=%d facing=%.2f no_peek=%s valid=%s sorted=%s reason=\"%s\" second=\"%s\" gap=%s ms=%.1f" % ["PASS" if ok else "FAIL", a.size(), facing, no_peek, all_valid, sorted_ok, a[0]["reason"] if a.size() > 0 else "", second, gap_ok, ms])
+	get_tree().quit()
+
+
 func _hunter_test() -> void:
 	if not _scn.is_empty():
 		return
