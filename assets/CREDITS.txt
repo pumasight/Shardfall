@@ -19,6 +19,7 @@ Canopus III Low Poly Sci-Fi Desert Units (Job change #122 step 2, the "new" art 
 Canopus III buildings (Job change #122 step 3)
   Files: assets/canopus/models/struct_Construction_Yard_A.FBX, struct_Windtrap_A.FBX, struct_Refinery_A.FBX,
          struct_Barracks_A.FBX, struct_Factory_Light_A.FBX (same pack, author and CC-BY licence as the Canopus units above)
+  Rocks (step 3b): assets/canopus/models/env_Desert_Rock_Large_A-D.FBX, env_Desert_Rock_Small_A-D.FBX (same pack and licence)
 
 Music (Job change #123 step 3): Kevin MacLeod, incompetech.com. Downloaded 2026-12-04 from
 https://incompetech.com/music/royalty-free/ ; licence verified on the site (every track CC BY 4.0, page and

@@ -822,8 +822,9 @@ func _cluster(origin: Vector2i, shape: Array, is_rock: bool, mirrored: bool) -> 
 		if is_rock:
 			for i in rng.randi_range(1, 2):
 				var rp := Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4))
-				var rn: String = ROCKS[rng.randi() % ROCKS.size()]
-				if Models.rock_model(holder, "nature/%s.glb" % rn, rng.randf_range(2.0, 2.9), rp, rng.randf() * TAU) == null:
+				var ri: int = rng.randi() % ROCKS.size()
+				var rn: String = ROCKS[ri]
+				if Models.rock_model(holder, "nature/%s.glb" % rn, rng.randf_range(2.0, 2.9), rp, rng.randf() * TAU, ri) == null:
 					var r := Models.ball(holder, 1.0, rp + Vector3(0, 0.3, 0), rock_m if rng.randf() < 0.6 else rock_m2, 6)
 					r.scale = Vector3(rng.randf_range(0.9, 1.5), rng.randf_range(0.6, 1.6), rng.randf_range(0.9, 1.5))
 		else:

@@ -260,7 +260,16 @@ static func _aabb(n: Node, xf: Transform3D) -> AABB:
 
 ## #104: the Kenney rock models ship with a salmon/teal "ore" material (they looked pink in play).
 ## Paint every mesh in a placed rock with one neutral rock colour so they read as rock, not as a resource.
-static func rock_model(parent: Node3D, path: String, fit: float, pos: Vector3, rot_y: float = 0.0) -> Node3D:
+## Job change #122 step 3b: Canopus desert rocks for the art look "new" (picked by the same index as the classic rock).
+const CANOPUS_ROCKS := ["env_Desert_Rock_Large_A", "env_Desert_Rock_Large_B", "env_Desert_Rock_Large_C",
+	"env_Desert_Rock_Large_D", "env_Desert_Rock_Small_A", "env_Desert_Rock_Small_B"]
+
+
+static func rock_model(parent: Node3D, path: String, fit: float, pos: Vector3, rot_y: float = 0.0, idx: int = -1) -> Node3D:
+	if idx >= 0 and art_look() == "new":
+		var cn := model(parent, "canopus/models/%s.FBX" % CANOPUS_ROCKS[idx % CANOPUS_ROCKS.size()], fit * 1.1, pos, rot_y)
+		if cn != null:
+			return cn
 	var n := model(parent, path, fit, pos, rot_y)
 	if n != null:
 		paint_all(n, mat(Color(0.42, 0.4, 0.37), 0.05, 0.95))
