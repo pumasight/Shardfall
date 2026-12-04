@@ -1183,6 +1183,38 @@ func toggle_features_panel() -> void:
 		_fx_now("label_mode", G.Labels.mode()))
 	_fx_add("Display", lm, "map order labels text rings squad station suggestions", "label_mode")
 	_fx_now("label_mode", G.Labels.mode())
+	for spec in [["brightness", "Brightness", G.Display.MIN_B, G.Display.MAX_B, G.Display.brightness()],
+			["contrast", "Contrast", G.Display.MIN_C, G.Display.MAX_C, G.Display.contrast()]]:   # #140
+		var srow := HBoxContainer.new()
+		var slab := Label.new()
+		slab.text = "%s: %d%%" % [spec[1], roundi(spec[4] * 100.0)]
+		slab.custom_minimum_size = Vector2(130, 0)
+		var sl := HSlider.new()
+		sl.min_value = spec[2]
+		sl.max_value = spec[3]
+		sl.step = 0.01
+		sl.value = spec[4]
+		sl.custom_minimum_size = Vector2(150, 24)
+		sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sl.value_changed.connect(func(v: float):
+			if spec[0] == "brightness":
+				G.Display.set_brightness(v)
+			else:
+				G.Display.set_contrast(v)
+			G.Display.apply_live()
+			slab.text = "%s: %d%%" % [spec[1], roundi(v * 100.0)])
+		srow.add_child(slab)
+		srow.add_child(sl)
+		_fx_add("Display", srow, "%s %s dark bright light glare" % [spec[0], spec[1]], spec[0])
+		display_sliders[spec[0]] = sl
+	var drb := _button()
+	drb.text = "Reset brightness and contrast"
+	drb.pressed.connect(func():
+		G.Display.reset()
+		G.Display.apply_live()
+		display_sliders["brightness"].value = 1.0
+		display_sliders["contrast"].value = 1.0)
+	_fx_add("Display", drb, "reset brightness contrast display", "display_reset")
 	# Presets (#94): one click sets every switch; the button shows Custom once any switch is changed by hand.
 	var prow := HBoxContainer.new()
 	var pbtn := _button()
@@ -1215,6 +1247,7 @@ func toggle_features_panel() -> void:
 
 ## ---- F4 page search and folding (#132) ----
 var fx_query := ""
+var display_sliders := {}   # #140
 var fx_groups := {}   # group name -> {"head": Button, "body": VBoxContainer, "items": Array of [Control, String]}
 var fx_folded := {}   # group name -> bool, saved in user://fx_folds.cfg
 var fx_search: LineEdit

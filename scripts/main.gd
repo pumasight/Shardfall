@@ -279,6 +279,9 @@ func _make_environment() -> void:
 	env.glow_bloom = 0.08
 	env.ssao_enabled = true
 	sky_env = env
+	G.Display.live_env = env   # Job change #140: brightness/contrast (display only)
+	G.Display.live_look = Models.art_look()
+	G.Display.apply_live()
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -2749,6 +2752,9 @@ func _test_tick(delta: float) -> void:
 		return
 	if test_mode == "art":
 		_art_test()
+		return
+	if test_mode == "display":
+		_display_test()
 		return
 	if test_mode == "levels":
 		_levels_test()
@@ -10191,6 +10197,47 @@ func _terrain3d_mesh_checks(problems: Array) -> void:
 
 ## Job change #122 step 2 SHARDFALL_TEST=art: both art looks build the units, and the "new" look really
 ## swaps the trooper and tank models (mesh counts differ). Headless; visual only, no sim state touched.
+## SHARDFALL_TEST=display (change #140): brightness/contrast save, load and clamp; the Environment gets them;
+## classic and new differ only by the look base. Uses a temp settings folder.
+func _display_test() -> void:
+	var problems: Array = []
+	var old_dir: String = G.Features.dir
+	G.Features.dir = "user://display_test/"
+	DirAccess.make_dir_recursive_absolute(G.Features.dir)
+	DirAccess.remove_absolute(G.Features.dir + "features.json")
+	if G.Display.brightness() != 1.0 or G.Display.contrast() != 1.0:
+		problems.append("defaults are not 100%")
+	G.Display.set_brightness(0.7)
+	if absf(G.Display.brightness() - 0.7) > 0.001:
+		problems.append("brightness did not save/load")
+	G.Display.set_brightness(5.0)
+	if G.Display.brightness() != G.Display.MAX_B:
+		problems.append("brightness not clamped high")
+	G.Display.set_brightness(-1.0)
+	if G.Display.brightness() != G.Display.MIN_B:
+		problems.append("brightness not clamped low")
+	G.Display.set_contrast(9.0)
+	if G.Display.contrast() != G.Display.MAX_C:
+		problems.append("contrast not clamped")
+	G.Display.reset()
+	if G.Display.brightness() != 1.0 or G.Display.contrast() != 1.0:
+		problems.append("reset failed")
+	var env := Environment.new()
+	G.Display.apply(env, "new")
+	if not env.adjustment_enabled or absf(env.adjustment_brightness - G.Display.NEW_LOOK_BASE_B) > 0.001:
+		problems.append("new look base not applied")
+	G.Display.apply(env, "classic")
+	if absf(env.adjustment_brightness - 1.0) > 0.001:
+		problems.append("classic should be neutral at 100%")
+	G.Display.step_brightness(-1)
+	if absf(G.Display.brightness() - 0.95) > 0.001:
+		problems.append("step failed")
+	DirAccess.remove_absolute(G.Features.dir + "features.json")
+	G.Features.dir = old_dir
+	print("DISPLAY %s %s" % ["PASS" if problems.is_empty() else "FAIL", str(problems)])
+	get_tree().quit()
+
+
 func _art_test() -> void:
 	var problems: Array = []
 	var counts := {}

@@ -683,6 +683,7 @@ const Incoming = preload("res://scripts/incoming.gd")
 const RangedReact = preload("res://scripts/ranged_react.gd")
 const HitArc = preload("res://scripts/hitarc.gd")
 const Labels = preload("res://scripts/labels.gd")
+const Display = preload("res://scripts/display.gd")
 # #121: visual hit-direction arcs (hitarc.gd); the sim never reads this.
 var hitarcs: Array = []
 # #119 step 1: approximate "incoming fire" markers, see incoming.gd.

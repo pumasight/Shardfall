@@ -31,6 +31,11 @@ const HELP := {
 		"Click to cycle: small, normal, big.", ""],
 	"label_mode": ["Sets the text next to numbered map rings (suggested positions): all of it, only the best one, or just the numbers.", "all", "everyone",
 		"Click to cycle: all, selected (best ring + the one under the mouse), off (numbers only).", ""],
+	"brightness": ["Makes the 3D view darker or brighter. Cards and text do not change. Also in the Esc menu.", "100%", "everyone",
+		"Slider 50% to 130%. 100% is already tuned down for the new sand look. Reset puts it back.", ""],
+	"contrast": ["Makes light and dark parts of the 3D view differ more or less.", "100%", "everyone",
+		"Slider 80% to 130%. Reset (under Brightness) puts both back.", ""],
+	"display_reset": ["Puts brightness and contrast back to 100%.", "-", "everyone", "A button: click once.", ""],
 	"preset": ["One click sets many switches at once. Shows Custom after you change one by hand.", "standard", "everyone",
 		"classic: original rules only. standard: the tested set. chaos: everything built, events high.", ""],
 

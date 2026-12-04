@@ -44,8 +44,8 @@ func build(parent: Node) -> void:   # the HUD is a CanvasLayer, not a Control
 	panel.anchor_bottom = 0.5
 	panel.offset_left = -150.0
 	panel.offset_right = 150.0
-	panel.offset_top = -265.0   # taller since the Replay item (#95c)
-	panel.offset_bottom = 265.0
+	panel.offset_top = -290.0   # taller since the Replay item (#95c)
+	panel.offset_bottom = 290.0
 	panel.visible = false
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
@@ -63,6 +63,28 @@ func build(parent: Node) -> void:   # the HUD is a CanvasLayer, not a Control
 		# The lambda captures the loop value by copy, so each button keeps its own name.
 		b.pressed.connect(func(): action.emit(item[0]))
 		box.add_child(b)
+	# Job change #140: brightness - / + with live preview (same saved value as F4 > Display)
+	var brow := HBoxContainer.new()
+	brow.alignment = BoxContainer.ALIGNMENT_CENTER
+	var bl := Label.new()
+	bl.text = G.Display.label()
+	bl.custom_minimum_size = Vector2(150, 0)
+	bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	for pair in [["-", -1], ["+", 1]]:
+		var bb := Button.new()
+		bb.text = pair[0]
+		bb.custom_minimum_size = Vector2(44, 32)
+		bb.tooltip_text = "Makes the 3D view darker or brighter. Cards and text stay the same."
+		bb.pressed.connect(func():
+			G.Display.step_brightness(pair[1])
+			G.Display.apply_live()
+			bl.text = G.Display.label())
+		if pair[1] < 0:
+			brow.add_child(bb)
+			brow.add_child(bl)
+		else:
+			brow.add_child(bb)
+	box.add_child(brow)
 	parent.add_child(panel)
 
 
