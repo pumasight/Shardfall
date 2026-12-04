@@ -128,14 +128,26 @@ func _ready() -> void:
 	var st := VBoxContainer.new()
 	st.add_theme_constant_override("separation", 6)
 	st.add_child(_label("SHARDFALL", 22, Color(0.5, 0.95, 0.9)))
+	# Job change #116 step 1: credits and power live in a top bar (centred, clear of the side panel and the alerts).
+	var top := PanelContainer.new()
+	top.anchor_left = 0.5
+	top.anchor_right = 0.5
+	top.offset_left = -300.0
+	top.offset_right = 300.0
+	top.offset_top = 6.0
+	top.add_theme_stylebox_override("panel", _style(Color(0.07, 0.08, 0.1, 0.9)))
+	add_child(top)
+	var top_hb := HBoxContainer.new()
+	top_hb.add_theme_constant_override("separation", 16)
+	top.add_child(top_hb)
 	credits_lbl = _label("", 22, Color(1.0, 0.85, 0.35))
-	st.add_child(credits_lbl)
+	top_hb.add_child(credits_lbl)
 	# Job change #106 step 2: power as a bar. The numbers text sits on the bar; fill colour says the state.
 	power_bar = ProgressBar.new()
 	power_bar.show_percentage = false
-	power_bar.custom_minimum_size = Vector2(0, 22)
+	power_bar.custom_minimum_size = Vector2(380, 26)
 	power_bar.add_theme_stylebox_override("background", _bar_box(Color(0.15, 0.16, 0.19)))
-	st.add_child(power_bar)
+	top_hb.add_child(power_bar)
 	power_lbl = _label("", 13, Color.WHITE)
 	power_lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	power_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
