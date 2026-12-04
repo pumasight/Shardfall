@@ -1,0 +1,107 @@
+# Shardfall - GPL-3.0-or-later
+# Job change #120 step 1: HUD cards can be dragged anywhere by their header (right-click header = reset).
+extends Node
+## Cards start inside containers. On the first drag a card moves to a free layer (a full-screen Control that
+## ignores the mouse), so it never blocks map clicks outside its own rectangle.
+
+const KEEP_HEADER := 40.0   # at least this many pixels of the header stay on screen
+const HEADER_H := 28.0
+const DRAG_START := 5.0     # pixels of mouse movement before a press counts as a drag
+
+var free_layer: Control
+var cards := {}      # title -> {card, home, index, head}
+var window_size := Callable()   # returns Vector2; the test overrides it
+var just_dragged := false
+var _press := {}     # title -> mouse position at press
+var _drag := {}      # title -> offset of the mouse inside the card
+
+
+## Keeps the header visible: at least KEEP_HEADER px of width and the whole header height on screen.
+static func clamp_pos(pos: Vector2, size: Vector2, win: Vector2) -> Vector2:
+	return Vector2(
+		clampf(pos.x, KEEP_HEADER - size.x, maxf(KEEP_HEADER - size.x, win.x - KEEP_HEADER)),
+		clampf(pos.y, 0.0, maxf(0.0, win.y - HEADER_H)))
+
+
+func setup(layer: Control) -> void:
+	free_layer = layer
+
+
+func win() -> Vector2:
+	if window_size.is_valid():
+		return window_size.call()
+	return get_viewport().get_visible_rect().size
+
+
+func register(title: String, card: Control, head: Control) -> void:
+	cards[title] = {"card": card, "home": null, "index": 0, "head": head}
+	head.gui_input.connect(_on_head_input.bind(title))
+
+
+func is_free(title: String) -> bool:
+	return cards.has(title) and cards[title]["card"].get_parent() == free_layer
+
+
+## Moves a card to a screen position (pixels), taking it out of its container if needed.
+func move_card(title: String, pos: Vector2) -> void:
+	if not cards.has(title):
+		return
+	var c: Dictionary = cards[title]
+	var card: Control = c["card"]
+	if card.get_parent() != free_layer:
+		var home: Node = card.get_parent()
+		c["home"] = home
+		c["index"] = card.get_index()
+		var gp := card.global_position
+		home.remove_child(card)
+		free_layer.add_child(card)
+		card.size = card.get_combined_minimum_size()
+		if pos == Vector2.INF:
+			pos = gp
+	card.position = clamp_pos(pos, card.size, win())
+
+
+## Right-click: put the card back in its original container.
+func reset_card(title: String) -> void:
+	if not is_free(title):
+		return
+	var c: Dictionary = cards[title]
+	var card: Control = c["card"]
+	var home: Node = c["home"]
+	free_layer.remove_child(card)
+	home.add_child(card)
+	home.move_child(card, mini(int(c["index"]), home.get_child_count() - 1))
+	c["home"] = null
+
+
+func reset_all() -> void:
+	for t in cards.keys():
+		reset_card(t)
+
+
+func _on_head_input(ev: InputEvent, title: String) -> void:
+	if ev is InputEventMouseButton:
+		if ev.button_index == MOUSE_BUTTON_RIGHT and ev.pressed:
+			reset_card(title)
+		elif ev.button_index == MOUSE_BUTTON_LEFT:
+			if ev.pressed:
+				_press[title] = cards[title]["head"].get_global_mouse_position()
+			else:
+				just_dragged = _drag.has(title)
+				_press.erase(title)
+				_drag.erase(title)
+	elif ev is InputEventMouseMotion and _press.has(title):
+		var m: Vector2 = cards[title]["head"].get_global_mouse_position()
+		if not _drag.has(title):
+			if m.distance_to(_press[title]) < DRAG_START:
+				return
+			var card: Control = cards[title]["card"]
+			_drag[title] = _press[title] - card.global_position
+		move_card(title, m - _drag[title])
+
+
+## Header click handler: true when the click was really the end of a drag (so it must not fold the card).
+func consume_drag() -> bool:
+	var r := just_dragged
+	just_dragged = false
+	return r

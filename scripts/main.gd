@@ -2315,6 +2315,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "panelcards":
 		_panelcards_test()
 		return
+	if test_mode == "panelmove":
+		_panelmove_test()
+		return
 	if test_mode == "messagelog":
 		_messagelog_test()
 		return
@@ -5367,6 +5370,42 @@ func _panelcards_test() -> void:
 	print("panelcards: button look %s" % str(btn_ok))
 	print("panelcards: sections %s styled %d with buttons %d power_bar %s" % [str(titles), styled, wraps, str(bar_ok)])
 	print("panelcards: PASS" if ok else "panelcards: FAIL")
+	get_tree().quit()
+
+
+## Job change #120 step 1 SHARDFALL_TEST=panelmove: a card moves out of its container, is clamped so 40 px of
+## header stay on screen, a drag does not fold it, and "reset" puts it back where it was.
+func _panelmove_test() -> void:
+	var pl = hud.panel_layout
+	var PL = preload("res://scripts/panel_layout.gd")
+	pl.window_size = func(): return Vector2(1000, 600)
+	var ok := true
+	var card: Control = null
+	for e in hud.section_cards:
+		if e[0] == "STRUCTURES":
+			card = e[1]
+	var home: Node = card.get_parent()
+	var idx := card.get_index()
+	pl.move_card("STRUCTURES", Vector2(300, 200))
+	var c1: bool = pl.is_free("STRUCTURES") and card.position == Vector2(300, 200)
+	pl.move_card("STRUCTURES", Vector2(5000, 5000))
+	var c2: bool = card.position.x <= 1000 - 40 and card.position.y <= 600 - 28
+	pl.move_card("STRUCTURES", Vector2(-5000, -5000))
+	var c3: bool = card.position.x + card.size.x >= 40 and card.position.y == 0.0
+	# a drag must not fold; a plain click must
+	var folded0: bool = hud.card_folded.get("STRUCTURES", false)
+	pl.just_dragged = true
+	hud._on_card_head("STRUCTURES")
+	var c4: bool = hud.card_folded.get("STRUCTURES", false) == folded0
+	hud._on_card_head("STRUCTURES")
+	var c5: bool = hud.card_folded.get("STRUCTURES", false) != folded0
+	hud.set_card_folded("STRUCTURES", folded0)
+	pl.reset_card("STRUCTURES")
+	var c6: bool = not pl.is_free("STRUCTURES") and card.get_parent() == home and card.get_index() == idx
+	var c7: bool = PL.clamp_pos(Vector2(10, 10), Vector2(200, 100), Vector2(800, 600)) == Vector2(10, 10)
+	ok = c1 and c2 and c3 and c4 and c5 and c6 and c7
+	print("panelmove: move %s clamp_far %s clamp_near %s drag_nofold %s click_folds %s reset %s pure %s" % [c1, c2, c3, c4, c5, c6, c7])
+	print("panelmove: PASS" if ok else "panelmove: FAIL")
 	get_tree().quit()
 
 

@@ -10,6 +10,8 @@ const Features = preload("res://scripts/features.gd")
 const Daynight = preload("res://scripts/daynight.gd")
 const Weather = preload("res://scripts/weather.gd")
 const TruceBorderScript = preload("res://scripts/truce_border.gd")
+const PanelLayoutScript = preload("res://scripts/panel_layout.gd")
+var panel_layout   # #120: drag cards by their header (panel_layout.gd)
 const BldPanelScript = preload("res://scripts/bldpanel.gd")
 const SquadPanelScript = preload("res://scripts/squadpanel.gd")
 const PauseMenuScript = preload("res://scripts/pause_menu.gd")
@@ -79,6 +81,8 @@ var shown_money := 0.0
 
 
 func _ready() -> void:
+	panel_layout = PanelLayoutScript.new()
+	add_child(panel_layout)
 	var overlay = OverlayScript.new()
 	overlay.main = main
 	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -335,6 +339,11 @@ func _ready() -> void:
 	end_panel.visible = false
 	add_child(end_panel)
 
+	var free_layer := Control.new()   # #120: dragged cards live here, above the panels
+	free_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	free_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(free_layer)
+	panel_layout.setup(free_layer)
 	_apply_unlocks()
 	_build_level_panel()
 	shown_money = G.money[0]
@@ -1401,7 +1410,9 @@ func _card(title: String, accent: Color, body: Control) -> PanelContainer:
 	head.add_theme_color_override("font_color", accent.lightened(0.25))
 	head.add_theme_color_override("font_hover_color", accent.lightened(0.5))
 	head.text = _fold_mark(title, not card_folded.get(title, false))
-	head.pressed.connect(_toggle_card.bind(title))
+	head.pressed.connect(_on_card_head.bind(title))
+	head.tooltip_text = "Click: fold. Drag: move the card. Right-click: put it back."
+	panel_layout.register(title, card, head)
 	inner.add_child(head)
 	var bar := ColorRect.new()   # thin accent rule under the header
 	bar.color = accent
@@ -1424,6 +1435,12 @@ var card_bodies: Dictionary = {}   # title -> body Control
 
 func _fold_mark(title: String, open: bool) -> String:
 	return ("v  " if open else ">  ") + title
+
+
+func _on_card_head(title: String) -> void:
+	if panel_layout.consume_drag():
+		return
+	_toggle_card(title)
 
 
 func _toggle_card(title: String) -> void:
