@@ -2767,21 +2767,41 @@ func _request_quit() -> void:
 	if not _needs_quit_confirm():
 		_quit_now()
 		return
+	if _quit_dialog != null and _quit_dialog.visible:
+		return   # a second X click or Alt+F4 while the box is open does nothing
 	if _quit_dialog == null:
 		_quit_dialog = ConfirmationDialog.new()
 		_quit_dialog.title = "Quit Shardfall?"
-		_quit_dialog.dialog_text = "Quit? Unsaved progress will be lost."
-		_quit_dialog.ok_button_text = "Quit anyway"
-		_quit_dialog.add_button("Save and quit", true, "save")
-		_quit_dialog.confirmed.connect(_quit_now)
+		_quit_dialog.dialog_text = "You have unsaved progress.\n'Save and quit' writes the quick-save slot (F5/F8)."
+		_quit_dialog.ok_button_text = "Save and quit"
+		_quit_dialog.cancel_button_text = "Keep playing"
+		_quit_dialog.add_button("Quit without saving", false, "nosave")
+		_quit_dialog.confirmed.connect(_quit_save)
+		_quit_dialog.canceled.connect(_quit_keep)
 		_quit_dialog.custom_action.connect(_on_quit_custom)
+		_quit_dialog.close_requested.connect(_quit_keep)   # Esc / the dialog's own X
 		G.hud.add_child(_quit_dialog)
+	_quit_was_paused = G.paused
+	G.paused = true
 	_quit_dialog.popup_centered()
 
 
+var _quit_was_paused := false
+
+
+func _quit_keep() -> void:
+	if _quit_dialog != null and _quit_dialog.visible:
+		_quit_dialog.hide()
+	G.paused = _quit_was_paused
+
+
+func _quit_save() -> void:
+	_quicksave("quick")
+	_quit_now()
+
+
 func _on_quit_custom(act: StringName) -> void:
-	if act == &"save":
-		_quicksave("quick")
+	if act == &"nosave":
 		_quit_now()
 
 
@@ -2814,6 +2834,19 @@ func _quit_test() -> void:
 	ok["ask_unsaved"] = _needs_quit_confirm()
 	_last_save_t = G.time
 	ok["no_ask_saved"] = not _needs_quit_confirm()
+	# Close box (#125): opens, pauses, Keep playing restores, a second request does nothing.
+	_last_save_t = -1.0
+	G.paused = false
+	_request_quit()
+	ok["box_open"] = _quit_dialog != null and _quit_dialog.visible and G.paused
+	var btns := []
+	for c in _quit_dialog.find_children("*", "Button", true, false):
+		btns.append(c.text)
+	ok["box_buttons"] = "Save and quit" in btns and "Quit without saving" in btns and "Keep playing" in btns
+	_request_quit()
+	ok["second_noop"] = _quit_dialog.visible and _quit_was_paused == false
+	_quit_dialog.canceled.emit()
+	ok["keep_restores"] = not _quit_dialog.visible and not G.paused
 	var all_ok := true
 	for k in ok:
 		all_ok = all_ok and ok[k]

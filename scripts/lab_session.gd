@@ -220,7 +220,7 @@ static func run_test(m) -> void:
 	ui._unhandled_key_input(_key(KEY_ENTER))
 	var set_ok: bool = ui.lab.spawned.size() == Scenes.SCENES[0].setup.units.size()
 	ui._unhandled_key_input(_key(KEY_1))
-	var rated_ok: bool = ui.lab.results.has(Scenes.SCENES[0].id) and ui.lab.quick_list().size() == shown - 1
+	var rated_ok: bool = ui.lab.results.has(Scenes.SCENES[0].id) and ui.lab.quick_list().size() == mini(LabScript.QUICK_MAX, Scenes.SCENES.size() - 1)
 	ui._unhandled_key_input(_key(KEY_2))
 	ui._unhandled_key_input(_key(KEY_TAB))
 	var full_ok: bool = ui.full_view and ui._list().size() == Scenes.all().size()
