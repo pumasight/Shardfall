@@ -319,6 +319,11 @@ func _produce() -> void:
 		G.queue_unit(T, "sensor")
 
 
+	# Change #27: one medic for a decent infantry force, rare and capped at 2 (same rule for any team).
+	if t > 200.0 and G.grng.randf() < 0.02 and G.queues[T]["barracks"].count("medic") == 0 \
+			and _count_kind("medic") < 2 and _count_kind("trooper") + _count_kind("rocket") >= 6 and G.can_train(T, "medic"):
+		G.queue_unit(T, "medic")
+
 	# Change #42: suicide bombers in small numbers after a few minutes (the cap is in G.can_train).
 	if t > 240.0 and G.grng.randf() < 0.02 and G.queues[T]["barracks"].count("bomber") == 0 \
 			and _count_kind("bomber") < 1 + wave_n / 2 and _can_tactic(SKILL["gate_bomber"]) and G.can_train(T, "bomber"):

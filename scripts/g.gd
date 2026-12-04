@@ -68,6 +68,10 @@ const UNITS := {
 	"sensor": {"name": "Sensor Drone", "cost": 150, "time": 5.0, "hp": 45, "speed": 9.0, "range": 0.0, "sight": 34.0,
 		"dmg": 0.0, "rof": 1.0, "weapon": "", "armor": "infantry", "radius": 0.9, "from": "factory",
 		"hint": "sees far, can't fight"},
+	# Change #27 medic: no weapon, heals friendly infantry (scripts/medics.gd). Fragile, keep it behind the troops.
+	"medic": {"name": "Medic", "cost": 90, "time": 4.0, "hp": 30, "speed": 7.0, "range": 0.0, "sight": 14.0,
+		"dmg": 0.0, "rof": 1.0, "weapon": "", "armor": "infantry", "radius": 0.5, "from": "barracks",
+		"hint": "heals nearby infantry, can't fight. Splash and raiders kill it; keep it behind the line. Two medics max per patient"},
 	# Change #56 spy: endgame only, one per side. Walks into the enemy Command Center once, records the
 	# enemy buildings as ghosts, then is spent (see scripts/spies.gd). No weapon, sees only 6 m.
 	"spy": {"name": "Spy", "cost": 120, "time": 6.0, "hp": 30, "speed": 8.0, "range": 0.0, "sight": 6.0,
@@ -117,7 +121,7 @@ const POPUP_RISE_TIME := 0.5
 const POPUP_HIDE_AFTER := 5.0
 
 const BUILD_ORDER := ["power", "refinery", "barracks", "factory", "turret", "popup", "bunker"]
-const UNIT_ORDER := ["trooper", "rocket", "scout", "airscout", "sensor", "spy", "buggy", "tank", "mortar", "bomber", "sniper", "lure", "harvester"]
+const UNIT_ORDER := ["trooper", "rocket", "scout", "airscout", "sensor", "medic", "spy", "buggy", "tank", "mortar", "bomber", "sniper", "lure", "harvester"]
 
 ## Damage multiplier by weapon, then by armor: rifles shred infantry, rockets crack armor.
 const DAMAGE := {
@@ -669,6 +673,7 @@ var bunker_used := [[false, false, false], [false, false, false]]
 # Change #56: one spy per side per game. A queued or dead spy uses the slot up; cancelling a queued one frees it.
 var spy_used := [false, false]
 const Spies = preload("res://scripts/spies.gd")
+const Medics = preload("res://scripts/medics.gd")
 
 
 func bunker_phase() -> int:

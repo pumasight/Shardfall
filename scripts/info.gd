@@ -19,6 +19,7 @@ const TABLE := {
 	"scout": "Fast, unarmed explorer with little sight. Reveals the map; flees from enemies.",
 	"airscout": "Flying scout with big sight. Cannot see under forest canopy; dies fast.",
 	"sensor": "Sensor Drone: huge sight shared with all your units, so tanks and mortars can fire at what it spots. Cannot fight.",
+	"medic": "Medic: heals nearby infantry (not vehicles, not itself), two medics per patient at most. Cannot fight; splash damage and raiders kill it.",
 	"spy": "Endgame only. Walks into the enemy Command Center once to map their buildings, then is spent.",
 	"mortar": "Mortar Crawler: very long range, splash damage, cannot hit close targets. Needs a spotter. Raiders beat it.",
 	"sniper": "Kills infantry from far away, one slow shot at a time. Vehicles shrug it off; helpless up close.",

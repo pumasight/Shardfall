@@ -27,7 +27,7 @@ MODES="resultpage terrain3d autorepair difficulty survival quartermaster steward
 daynight illness idleassign objective spy bunker highground roads truceborder surprise guard defend
 general patrol squadretreat breakthrough hills leaders saveload truce autopilot forest forestsight
 popup unknowns airscout lure newsdelay reactive uiscale bridge levelselect pause roles save ferry mud
-recap fatigue fallcover info ranged phantom keymap sensor colourblind playtest orderfeedback supplydrop
+recap fatigue medic fallcover info ranged phantom keymap sensor colourblind playtest orderfeedback supplydrop
 roadbuild squadattack waypoints71 bldpanel alerts hierarchy squadcover repeat levels sniper sound
 scoreboard weather away presets quit sidepanel modefeedback helpsync trucerules waypoints events officer ied staff canopy saveloadcont replay replaymenu prisoners wheelzoom edgescroll rockcolour hoverinfo panelcards messagelog badges missionpage sidepage helppage playpage fogbanks squadjoin leaderbubble leaderobjective leadergather leaderspread slots shroud"
 

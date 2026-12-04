@@ -537,6 +537,8 @@ func _think() -> void:
 	if kind == "bomber":
 		_bomber_think()
 		return
+	if kind == "medic":
+		G.Medics.think(self)
 	if _should_retreat():
 		_retreat()
 		return

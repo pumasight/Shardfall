@@ -2357,6 +2357,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "sensor":
 		_sensor_test()
 		return
+	if test_mode == "medic":
+		_medic_test()
+		return
 	if test_mode == "trooperlook":   # Job change #12: a tank, a trooper and a rocket side by side, for the look shots
 		_trooperlook_test()
 		return
@@ -3256,6 +3259,51 @@ func _sensor_test() -> void:
 	if not hit and G.time - _scn["t0"] < 60.0:
 		return
 	print("SENSOR %s gap=%.1f hit=%s deployed_still=%s deploy_ok=%s" % ["PASS" if ok else "FAIL", _scn["gap"], hit, still, _scn["deploy_ok"]])
+	get_tree().quit()
+
+## Change #27 SHARDFALL_TEST=medic: a wounded trooper beside a medic recovers; a wounded tank does not; two medics heal no
+## faster than the cap allows; a medic that is hit does not heal; a medic walks to a wounded trooper 15 m away.
+func _medic_test() -> void:
+	if _scn.is_empty():
+		var c := Vector3(18.0, 0.0, 120.0)
+		var tr = spawn_unit("trooper", G.PLAYER, c)
+		var tk = spawn_unit("tank", G.PLAYER, c + Vector3(6.0, 0.0, 0.0))
+		var m = spawn_unit("medic", G.PLAYER, c + Vector3(0.0, 0.0, 2.5))
+		var far = spawn_unit("trooper", G.PLAYER, c + Vector3(-15.0, 0.0, 0.0))
+		for u in [tr, tk, far]:
+			u.hp = u.max_hp * 0.4
+		_scn = {"tr": tr, "tk": tk, "m": m, "far": far, "t0": G.time, "tr0": tr.hp, "tk0": tk.hp, "far0": far.hp, "m_hp": m.hp}
+		print("MEDIC start trooper hp %.1f tank hp %.1f" % [tr.hp, tk.hp])
+		return
+	if G.time - _scn["t0"] < 20.0:
+		return
+	var m = _scn["m"]
+	var healed: bool = _scn["tr"].hp > _scn["tr0"] + 10.0
+	var tank_same: bool = absf(_scn["tk"].hp - _scn["tk0"]) < 0.01
+	var far_healed: bool = _scn["far"].hp > _scn["far0"] + 5.0
+	var self_same: bool = m.hp == _scn["m_hp"]
+	# A hit medic stops healing for HURT_PAUSE seconds.
+	var u = _scn["tr"]
+	u.hp = u.max_hp * 0.4
+	var h0: float = u.hp
+	m.hurt_t = 3.0
+	G.Medics.think(m)
+	var paused_ok: bool = u.hp == h0
+	m.hurt_t = 0.0
+	# Two medics heal at most MAX_MEDICS at once: a third one adds nothing in the same instant.
+	var extra: Array = []
+	for i in 3:
+		extra.append(spawn_unit("medic", G.PLAYER, u.position + Vector3(1.0 + i, 0.0, 1.0)))
+	u.hp = u.max_hp * 0.4
+	u.set_meta("healers", [])   # forget the first medic so only the three new ones compete
+	h0 = u.hp
+	for e in extra:
+		G.Medics.think(e)
+	var gain: float = u.hp - h0
+	var cap_ok: bool = absf(gain - G.Medics.HEAL_RATE * G.Medics.TICK * G.Medics.MAX_MEDICS) < 0.01
+	var ok: bool = healed and tank_same and far_healed and self_same and paused_ok and cap_ok
+	print("MEDIC %s healed=%s tank_untouched=%s walked_to_far=%s no_self_heal=%s hit_pauses=%s cap_ok=%s(gain %.2f)" % [
+		"PASS" if ok else "FAIL", healed, tank_same, far_healed, self_same, paused_ok, cap_ok, gain])
 	get_tree().quit()
 
 ## Change #15 SHARDFALL_TEST=ranged: a mortar cannot see a trooper 38 m away on its own (sight 12) and a trooper 6 m
