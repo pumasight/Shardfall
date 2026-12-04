@@ -10,6 +10,7 @@ const SHARD := Color(0.3, 1.0, 0.85)
 static var _mats := {}
 static var _meshes := {}
 static var _res := {}
+static var _warned := {}
 static var _tints := {}
 
 
@@ -309,6 +310,15 @@ static func _load(path: String) -> Dictionary:
 			var n := _inst(r)
 			out = {"res": r, "aabb": _aabb(n, Transform3D.IDENTITY)}
 			n.free()
+	if out.is_empty() and path.contains("canopus/"):
+		# Job change #122 hardening: a failed Canopus load is NOT cached (the file may finish
+		# importing while the game runs). One log line and one HUD message per path.
+		if not _warned.has(path):
+			_warned[path] = true
+			print("Art look new: Canopus model failed to load (%s)" % path)
+			if G.hud != null:
+				G.hud.message("Art look: a Canopus model failed to load, so that unit uses the classic look.", Color(1.0, 0.7, 0.4))
+		return out
 	_res[path] = out
 	return out
 
@@ -491,6 +501,8 @@ static func build_unit(root: Node3D, kind: String, tc: Color) -> Dictionary:
 			var who: String = spec["trooper"] if kind == "trooper" else spec["rocket"]
 			if art_look() == "new" and kind == "trooper":
 				ok = model(body, CANOPUS_INFANTRY, 2.0, Vector3.ZERO, 0.0, tc, true)
+				if ok == null:   # Canopus failed to load: fall back to the classic body
+					ok = model(body, who, float(spec["fit"]), Vector3.ZERO, 0.0, trooper_tint(tc, look), true)
 			else:
 				ok = model(body, who, float(spec["fit"]), Vector3.ZERO, 0.0, trooper_tint(tc, look), true)
 			if look != "classic":
@@ -543,6 +555,9 @@ static func build_unit(root: Node3D, kind: String, tc: Color) -> Dictionary:
 		"tank":
 			var canopus_tank := art_look() == "new"
 			ok = model(body, CANOPUS_TANK if canopus_tank else "td/enemy-ufo-b.glb", 3.2, Vector3(0, 0.15, 0), 0.0, tc)
+			if ok == null and canopus_tank:
+				canopus_tank = false
+				ok = model(body, "td/enemy-ufo-b.glb", 3.2, Vector3(0, 0.15, 0), 0.0, tc)
 			var tur := marker(body, Vector3(0, 1.75, 0))
 			if not canopus_tank:
 				model(tur, "td/weapon-cannon.glb", 1.9, Vector3.ZERO, 0.0, tc)
@@ -552,6 +567,8 @@ static func build_unit(root: Node3D, kind: String, tc: Color) -> Dictionary:
 			# Job change #122 step 2d: the Canopus harvester behind the art look switch.
 			var canopus_harv := art_look() == "new"
 			ok = model(body, CANOPUS_HARVESTER if canopus_harv else "cars/tractor-shovel.glb", 3.9, Vector3.ZERO, 0.0, tc)
+			if ok == null and canopus_harv:
+				ok = model(body, "cars/tractor-shovel.glb", 3.9, Vector3.ZERO, 0.0, tc)
 			var cargo := marker(body, Vector3(0, 1.55, -1.45))
 			box(cargo, Vector3(1.3, 0.6, 0.9), Vector3(0, 0.3, 0), mat(SHARD, 0.1, 0.2, 2.5))
 			out["cargo"] = cargo

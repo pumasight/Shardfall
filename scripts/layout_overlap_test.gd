@@ -1,6 +1,6 @@
 # Shardfall - GPL-3.0-or-later
 # SHARDFALL_TEST=nooverlap (#132 follow-up): in the shipped Default layout no two visible cards overlap at
-# 1280x720, 1600x900 and 2560x1440 (docked cards are checked against floating cards, the column and the top bar).
+# 1280x720, 1600x900 and 2560x1440, and in a real Classic game at 1280x720/1600x900 (docked cards are checked against floating cards, the column and the top bar).
 extends RefCounted
 
 
@@ -22,9 +22,12 @@ static func _visible_rects(pl, hud) -> Dictionary:
 static func run(main: Node) -> void:
 	if OS.get_environment("NOOVERLAP_SIZE") == "":
 		var all_ok := true
-		for size_text in ["1280x720", "1600x900", "2560x1440"]:
+		# "c" suffix = a real Classic game (new_layout switched off for that process), column must stay narrow.
+		for size_text in ["1280x720", "1600x900", "2560x1440", "1280x720c", "1600x900c"]:
 			var out := []
-			OS.execute("env", ["NOOVERLAP_SIZE=" + size_text, "SHARDFALL_TEST=nooverlap", "SHARDFALL_SEED=7",
+			var classic: bool = size_text.ends_with("c")
+			OS.execute("env", ["NOOVERLAP_SIZE=" + size_text.trim_suffix("c"), "SHARDFALL_FEATURES_OFF=" + ("new_layout" if classic else ""),
+				"SHARDFALL_TEST=nooverlap", "SHARDFALL_SEED=7",
 				OS.get_executable_path(), "--headless", "--path", ProjectSettings.globalize_path("res://")], out, true)
 			var text: String = out[0] if out.size() > 0 else ""
 			for line in text.split("\n"):
@@ -61,6 +64,8 @@ static func _measure(main: Node) -> void:
 		var cs: ScrollContainer = pl.dock_target.get_parent()
 		print("nooverlap scroll_h ", cs.scroll_horizontal, " vb pos ", pl.dock_target.position, " vb size ", pl.dock_target.size)
 		var bad := []
+		if not G.Features.on("new_layout") and side.get_global_rect().size.x > 0.3 * sz.x + 40.0:
+			bad.append("classic column too wide: %s" % side.get_global_rect())
 		var win := Rect2(Vector2.ZERO, Vector2(sz)).grow(1.0)
 		for i in keys.size():
 			if not win.encloses(rects[keys[i]]) and not pl.is_docked(keys[i]):

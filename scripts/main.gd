@@ -9889,6 +9889,19 @@ func _art_test() -> void:
 	G.Features.set_art_look("new")
 	if OS.get_environment("SHARDFALL_ART") == "" and Models.art_look() != "new":
 		problems.append("F4 switch not read by models")
+	# Job change #122 hardening: the F4 switch alone (no override) builds the Canopus trooper, and a failed
+	# Canopus load is never cached (a later import would still be picked up).
+	if OS.get_environment("SHARDFALL_ART") == "":
+		var fh := Node3D.new()
+		add_child(fh)
+		Models.build_unit(fh, "trooper", Color(0.2, 0.4, 0.9))
+		var fsize: Vector3 = Models._aabb(fh, Transform3D.IDENTITY).size
+		if "new/trooper" in counts and not str(counts["new/trooper"]).ends_with(str(fsize.snapped(Vector3(0.01, 0.01, 0.01)))):
+			problems.append("F4 switch alone did not build the Canopus trooper")
+		fh.free()
+	var bad := "canopus/models/does_not_exist.FBX"
+	if not Models._load("res://assets/" + bad).is_empty() or Models._res.has("res://assets/" + bad) or not Models._warned.has("res://assets/" + bad):
+		problems.append("failed canopus load was cached or not reported")
 	G.Features.set_art_look("bogus")
 	if G.Features.art_look() != "classic":
 		problems.append("bad saved value not reset to classic")

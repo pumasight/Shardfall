@@ -285,6 +285,12 @@ func _ready() -> void:
 					vb.add_child(sc[1])
 					vb.move_child(sc[1], at)
 					at += 1
+					# Classic fit: the button flows re-wrap to the column width (they were 428/752 px
+					# wide for the top bar and made the column cover most of a 1280 px window).
+					var fb = card_bodies.get(t)
+					if fb is Control:
+						fb.custom_minimum_size.x = 240.0
+					sc[1].custom_minimum_size.x = 0.0
 		for sc in section_cards:
 			if sc[0] == "MESSAGES":
 				sc[1].get_parent().remove_child(sc[1])
@@ -931,7 +937,7 @@ func _build_level_panel() -> void:
 	# Job change #122: art look classic / new (new = Canopus CC-BY models). Default classic; saved.
 	var alb := _button()
 	alb.text = "Art look: %s" % G.Features.art_look()
-	alb.tooltip_text = "Classic: the original models. New: upgraded CC-BY models (troopers and tanks so far). Applies to units built after the switch."
+	alb.tooltip_text = "Classic: the original models. New: Canopus CC-BY models (trooper, tank, harvester so far; Rocket Trooper stays classic). Applies to units built after the switch."
 	alb.pressed.connect(func():
 		var av: String = G.Features.next_art_look(G.Features.art_look())
 		G.Features.set_art_look(av)
@@ -1053,7 +1059,7 @@ func toggle_features_panel() -> void:
 	_fx_begin(box)
 	var art_pin := _button()   # Tim flips this often during the art pass, so it is pinned at the top
 	art_pin.text = "Art look: %s" % G.Features.art_look()
-	art_pin.tooltip_text = "Classic: the original models. New: upgraded CC-BY models. Applies to units built after the switch."
+	art_pin.tooltip_text = "Classic: the original models. New: Canopus CC-BY models (Rocket Trooper stays classic). Applies to units built after the switch."
 	art_pin.pressed.connect(func():
 		var av: String = G.Features.next_art_look(G.Features.art_look())
 		G.Features.set_art_look(av)
