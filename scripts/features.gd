@@ -237,6 +237,27 @@ static func next_terrain_look(cur: String) -> String:
 	return TERRAIN_MODES[(i + 1) % TERRAIN_MODES.size()]
 
 
+## Art look (Job change #122). "classic" = the original models (default); "new" = the upgraded CC-BY packs.
+## Only changes models built after the switch; units already on the map keep their look.
+const ART_MODES := ["classic", "new"]
+
+
+static func art_look() -> String:
+	var v := str(load_state().get("art_look", "classic"))
+	return v if v in ART_MODES else "classic"
+
+
+static func set_art_look(v: String) -> void:
+	var d := load_state()
+	d["art_look"] = v
+	save_state(d)
+
+
+static func next_art_look(cur: String) -> String:
+	var i := ART_MODES.find(cur)   # unknown value -> -1 -> wraps to "classic"
+	return ART_MODES[(i + 1) % ART_MODES.size()]
+
+
 ## Hover info (Job change #104 option). "tag" = name tag after a short rest (default), "off" = none.
 ## A "panel only" mode is not built yet (it needs the right-panel info area).
 const HOVER_MODES := ["tag", "off"]

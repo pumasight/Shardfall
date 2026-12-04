@@ -9858,6 +9858,17 @@ func _art_test() -> void:
 		problems.append("trooper look did not change")
 	if counts.get("classic/tank") == counts.get("new/tank"):
 		problems.append("tank look did not change")
+	# The F4 switch (features.json) drives the look when no env var or override is set. Restore the player's value.
+	var saved: String = G.Features.art_look()
+	if G.Features.next_art_look("classic") != "new" or G.Features.next_art_look("new") != "classic":
+		problems.append("art switch does not cycle")
+	G.Features.set_art_look("new")
+	if OS.get_environment("SHARDFALL_ART") == "" and Models.art_look() != "new":
+		problems.append("F4 switch not read by models")
+	G.Features.set_art_look("bogus")
+	if G.Features.art_look() != "classic":
+		problems.append("bad saved value not reset to classic")
+	G.Features.set_art_look(saved)
 	print("ART %s %s %s" % ["PASS" if problems.is_empty() else "FAIL", str(counts), str(problems)])
 	get_tree().quit(0 if problems.is_empty() else 1)
 

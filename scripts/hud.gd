@@ -927,6 +927,15 @@ func _build_level_panel() -> void:
 		G.Features.set_terrain_look(tv)
 		tlb.text = "Terrain: %s" % ("3D relief" if tv == "3d" else "Flat"))
 	box.add_child(tlb)
+	# Job change #122: art look classic / new (new = Canopus CC-BY models). Default classic; saved.
+	var alb := _button()
+	alb.text = "Art look: %s" % G.Features.art_look()
+	alb.tooltip_text = "Classic: the original models. New: upgraded CC-BY models (troopers and tanks so far). Applies to units built after the switch."
+	alb.pressed.connect(func():
+		var av: String = G.Features.next_art_look(G.Features.art_look())
+		G.Features.set_art_look(av)
+		alb.text = "Art look: %s" % av)
+	box.add_child(alb)
 	# Job change #104 option: hover name tag on / off (the tag shows after a short rest, no key).
 	var hvb := _button()
 	hvb.text = "Hover info: %s" % G.Features.hover_mode()

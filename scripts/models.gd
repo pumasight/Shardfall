@@ -280,14 +280,14 @@ static func _inst(r) -> Node3D:
 
 
 ## Job change #122 step 2: the art look. "classic" = the built-in shapes and Kenney models (default);
-## "new" = the Canopus III CC-BY models (trooper and tank so far). SHARDFALL_ART=new overrides it, for tests
-## and screenshots only. Visual only: the sim, AI and replay never read it.
-const ART_LOOK := "classic"
+## "new" = the Canopus III CC-BY models (trooper and tank so far). The player sets it with the F4 switch
+## "Art look" (saved in features.json); SHARDFALL_ART=new overrides it, for tests and screenshots only.
+## Visual only: the sim, AI and replay never read it.
 const CANOPUS_INFANTRY := "canopus/models/unit_Infantry_Light_A.FBX"
 const CANOPUS_TANK := "canopus/models/unit_Tank_Combat_A.FBX"
 
 
-## Set by the art test to switch looks in one process; "" means use the env var or the constant.
+## Set by the art test to switch looks in one process; "" means use the env var or the saved switch.
 static var look_override := ""
 
 
@@ -295,7 +295,7 @@ static func art_look() -> String:
 	if look_override != "":
 		return look_override
 	var env := OS.get_environment("SHARDFALL_ART")
-	return env if env != "" else ART_LOOK
+	return env if env != "" else G.Features.art_look()
 
 
 static func _load(path: String) -> Dictionary:
