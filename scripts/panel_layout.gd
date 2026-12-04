@@ -40,13 +40,15 @@ func setup(layer: Control) -> void:
 func win() -> Vector2:
 	if window_size.is_valid():
 		return window_size.call()
+	if not is_inside_tree():   # a HUD built outside the scene tree (some tests): use the project's default window
+		return Vector2(1600, 900)
 	return get_viewport().get_visible_rect().size
 
 
 func register(title: String, card: Control, head: Control) -> void:
 	cards[title] = {"card": card, "home": null, "index": 0, "head": head}
 	head.gui_input.connect(_on_head_input.bind(title))
-	if saved.is_empty() and persist:
+	if saved.is_empty():   # tests and screenshot runs start in the shipped Default too (they never read Tim's file)
 		load_saved()
 	if saved.has("dock:" + title):
 		call_deferred("_restore_dock", title)
