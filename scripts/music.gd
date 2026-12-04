@@ -3,7 +3,7 @@ extends Node
 ## #123 music player. Audio only: the simulation never reads anything from here.
 ## Moods: "menu" (mission page), "calm" (normal play), "combat" (your units or buildings were hit
 ## recently). Moods crossfade over CROSSFADE seconds; combat returns to calm after QUIET_BEFORE_CALM s
-## without a hit. Tracks are optional files in assets/music/ (see CREDITS.md); a missing file is
+## without a hit. Tracks are optional files in assets/music/ (see assets/CREDITS.txt); a missing file is
 ## simply silent, and nothing plays in headless runs, so tests stay quiet.
 
 const CROSSFADE := 3.0
@@ -13,6 +13,9 @@ const TRACK_DIR := "res://assets/music/"
 const TRACKS := {"menu": "menu.ogg", "calm": "calm.ogg", "combat": "combat.ogg"}
 const STINGS := {"victory": "victory.ogg", "defeat": "defeat.ogg"}
 const VOLUMES := [0.1, 0.25, 0.5, 0.75, 1.0]
+## Shown under the Music button in the Esc menu (the licence asks for a visible credit).
+const CREDIT_SHORT := "Music: Kevin MacLeod (incompetech.com), CC BY 4.0"
+const CREDIT_FULL := "\"Heroic Age\", \"Heart of Nowhere\", \"Crusade\", \"Fanfare for Space\", \"Mourning Song\"\nKevin MacLeod (incompetech.com)\nLicensed under Creative Commons: By Attribution 4.0 License\nhttp://creativecommons.org/licenses/by/4.0/"
 const SETTINGS_PATH := "user://music.cfg"
 
 static var enabled := true

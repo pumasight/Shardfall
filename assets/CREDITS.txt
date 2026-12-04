@@ -19,3 +19,24 @@ Canopus III Low Poly Sci-Fi Desert Units (Job change #122 step 2, the "new" art 
 Canopus III buildings (Job change #122 step 3)
   Files: assets/canopus/models/struct_Construction_Yard_A.FBX, struct_Windtrap_A.FBX, struct_Refinery_A.FBX,
          struct_Barracks_A.FBX, struct_Factory_Light_A.FBX (same pack, author and CC-BY licence as the Canopus units above)
+
+Music (Job change #123 step 3): Kevin MacLeod, incompetech.com. Downloaded 2026-12-04 from
+https://incompetech.com/music/royalty-free/ ; licence verified on the site (every track CC BY 4.0, page and
+llms.txt saved in assets/licenses/incompetech/). Converted to OGG (112 kbps, loudness matched); stings are the
+first 14 s with a 3 s fade. Files are in assets/music/. Each is looped as a whole file (each ends in near silence,
+so the loop has a short quiet gap; no custom loop points).
+  menu.ogg    "Heroic Age", Kevin MacLeod (incompetech.com)
+              Licensed under Creative Commons: By Attribution 4.0 License
+              http://creativecommons.org/licenses/by/4.0/
+  calm.ogg    "Heart of Nowhere", Kevin MacLeod (incompetech.com)
+              Licensed under Creative Commons: By Attribution 4.0 License
+              http://creativecommons.org/licenses/by/4.0/
+  combat.ogg  "Crusade", Kevin MacLeod (incompetech.com)
+              Licensed under Creative Commons: By Attribution 4.0 License
+              http://creativecommons.org/licenses/by/4.0/
+  victory.ogg "Fanfare for Space" (first 14 s, faded), Kevin MacLeod (incompetech.com)
+              Licensed under Creative Commons: By Attribution 4.0 License
+              http://creativecommons.org/licenses/by/4.0/
+  defeat.ogg  "Mourning Song" (first 14 s, faded), Kevin MacLeod (incompetech.com)
+              Licensed under Creative Commons: By Attribution 4.0 License
+              http://creativecommons.org/licenses/by/4.0/

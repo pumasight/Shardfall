@@ -1055,6 +1055,13 @@ func _build_level_panel() -> void:
 				G.music.save_settings()
 			mub.text = "Music: %s (%d%%)" % ["on" if MusicScript.enabled else "off", roundi(MusicScript.volume * 100)])
 	box.add_child(mub)
+	var mcl := Label.new()   # credit line required by the music licence (CC BY 4.0)
+	mcl.text = MusicScript.CREDIT_SHORT
+	mcl.tooltip_text = MusicScript.CREDIT_FULL
+	mcl.mouse_filter = Control.MOUSE_FILTER_PASS
+	mcl.add_theme_font_size_override("font_size", 11)
+	mcl.add_theme_color_override("font_color", Color(0.65, 0.7, 0.75))
+	box.add_child(mcl)
 	var SG = preload("res://scripts/savegame.gd")
 	for slot in ["quick", "auto"]:   # Load buttons (Job change #59 step 4): only for slots that exist
 		if SG.exists(slot):

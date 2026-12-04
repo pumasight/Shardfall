@@ -106,7 +106,7 @@ and `autopilot`. Some need a map or level set in another variable, for example
 - `scripts/levels.gd`: campaign level data.
 - `scripts/features.gd`: feature switches (F4 in the game).
 - `scripts/panel_layout.gd` + `data/layouts/default.json`: draggable panels and named layouts (Default ships in the repo, Classic, My layout; F4 > Layout).
-- `scripts/music.gd`: optional music (#123). Drop OGG files named menu/calm/combat/victory/defeat into `assets/music/` (list each in `assets/CREDITS.txt`); no files means silence. Options page: on/off and volume.
+- `scripts/music.gd`: optional music (#123). Tracks by Kevin MacLeod (CC BY 4.0) are in `assets/music/` (credited in `assets/CREDITS.txt` and the Esc menu); a missing file means silence. Options page: on/off and volume.
 - `scripts/hud.gd`, `scripts/minimap.gd`, `scripts/overlay.gd`: interface.
 - `assets/`: models and textures (see `assets/CREDITS.txt`).
 - `tools/`: `sheet.tscn`, a contact-sheet viewer for the asset folders
