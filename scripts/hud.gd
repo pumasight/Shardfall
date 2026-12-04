@@ -132,14 +132,22 @@ func _ready() -> void:
 	var top := PanelContainer.new()
 	top.anchor_left = 0.5
 	top.anchor_right = 0.5
-	top.offset_left = -300.0
-	top.offset_right = 300.0
+	top.offset_left = -600.0
+	top.offset_right = 600.0
 	top.offset_top = 6.0
 	top.add_theme_stylebox_override("panel", _style(Color(0.07, 0.08, 0.1, 0.9)))
 	add_child(top)
+	var top_vb := VBoxContainer.new()   # Job change #116 step 2: row 1 credits+power, row 2 the build cards
+	top_vb.add_theme_constant_override("separation", 6)
+	top.add_child(top_vb)
 	var top_hb := HBoxContainer.new()
 	top_hb.add_theme_constant_override("separation", 16)
-	top.add_child(top_hb)
+	top_hb.alignment = BoxContainer.ALIGNMENT_CENTER
+	top_vb.add_child(top_hb)
+	var top_cards := HBoxContainer.new()
+	top_cards.add_theme_constant_override("separation", 8)
+	top_cards.alignment = BoxContainer.ALIGNMENT_CENTER
+	top_vb.add_child(top_cards)
 	credits_lbl = _label("", 22, Color(1.0, 0.85, 0.35))
 	top_hb.add_child(credits_lbl)
 	# Job change #106 step 2: power as a bar. The numbers text sits on the bar; fill colour says the state.
@@ -170,21 +178,23 @@ func _ready() -> void:
 	st.add_child(bg)
 	vb.add_child(_card("STATUS", Color(1.0, 0.8, 0.35), st))
 	var g1 := GridContainer.new()
-	g1.columns = 2
-	vb.add_child(_card("STRUCTURES", Color(0.45, 0.7, 1.0), g1))
+	g1.columns = 4
+	top_cards.add_child(_card("STRUCTURES", Color(0.45, 0.7, 1.0), g1))
 	for k in G.BUILD_ORDER:
 		var b := _button()
 		b.pressed.connect(Callable(main, "start_place").bind(k))
+		b.custom_minimum_size = Vector2(104, 44)   # compact for the top bar
 		g1.add_child(b)
 		build_btns[k] = b
 	var g2 := GridContainer.new()
-	g2.columns = 2
-	vb.add_child(_card("UNITS", Color(0.5, 0.9, 0.5), g2))
+	g2.columns = 7
+	top_cards.add_child(_card("UNITS", Color(0.5, 0.9, 0.5), g2))
 	for k in G.UNIT_ORDER:
 		var b := _button()
 		b.pressed.connect(_train.bind(k))
 		b.gui_input.connect(_unit_btn_input.bind(k))
 		b.tooltip_text = _counter_hint(k)
+		b.custom_minimum_size = Vector2(104, 44)
 		g2.add_child(b)
 		unit_btns[k] = b
 	# Request 1: game buttons (same actions as the Esc menu; the action table is pause_menu.gd SIDE_ITEMS).
