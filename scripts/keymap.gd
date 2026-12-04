@@ -33,6 +33,8 @@ const ROWS := [
 	["overview", KEY_SLASH, "hold to show this keys overview (release hides)", "Panels and menu"],
 	["space", KEY_SPACE, "pause / resume", "Time"],
 	["t", KEY_T, "slow motion (0.25x) on / off", "Time"],
+	["slower", KEY_MINUS, "game speed down: 4x, 2x, 1x, 0.5x", "Time"],
+	["faster", KEY_EQUAL, "game speed up: 0.5x, 1x, 2x, 4x", "Time"],
 	["f", KEY_F, "attack-move: click a point, fight anything on the way", "Orders"],
 	["x", KEY_X, "stop; clears the queued waypoints", "Orders"],
 	["comma", KEY_COMMA, "patrol: click points, right-click starts it", "Orders"],

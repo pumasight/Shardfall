@@ -1690,8 +1690,11 @@ func _key(ev) -> void:
 		cam.follow_on = not cam.follow_on
 		G.hud.message("Follow selection %s" % ("on (WASD or middle-drag stops it)" if cam.follow_on else "off"), Color(0.7, 0.9, 1.0))
 	elif k == KEY_T:
-		G.sim_speed = 0.25 if G.sim_speed == 1.0 else 1.0
-		G.hud.message("Slow motion %s" % ("on (0.25x)" if G.sim_speed < 1.0 else "off"), Color(0.7, 0.9, 1.0))
+		_set_speed(0.25 if G.sim_speed == 1.0 else 1.0)
+	elif k == KEY_MINUS:
+		_step_speed(-1)
+	elif k == KEY_EQUAL:
+		_step_speed(1)
 	elif k == KEY_BACKSLASH:
 		# Job change #90 slice 3b: treatment policy of your team (poor / fair / good).
 		var pol: String = G.Prisoners.cycle_policy(G.PLAYER)
@@ -2342,6 +2345,9 @@ func _test_tick(delta: float) -> void:
 		return
 	if test_mode == "pause":
 		_pause_test()
+		return
+	if test_mode == "gamespeed":
+		_gamespeed_test()
 		return
 	if test_mode == "save":
 		_save_test()
@@ -3109,6 +3115,36 @@ func _update_replay_bar() -> void:
 			replay_bar.add_child(b)
 	replay_bar.visible = true
 
+
+## Game speed selector (#133). One clock: the speed only scales G.sim_speed, which the replay already records
+## per frame, so a replay of a sped-up game stays identical. While watching a replay the watch buttons own it.
+const SPEED_STEPS := [0.5, 1.0, 2.0, 4.0]
+var speed_label: Label = null
+
+func _step_speed(dir: int) -> void:
+	var i := 0
+	for j in SPEED_STEPS.size():   # nearest step to the current speed (0.25x from T counts as the first)
+		if absf(SPEED_STEPS[j] - G.sim_speed) < absf(SPEED_STEPS[i] - G.sim_speed):
+			i = j
+	_set_speed(SPEED_STEPS[clampi(i + dir, 0, SPEED_STEPS.size() - 1)])
+
+func _set_speed(s: float) -> void:
+	if ReplayRec.mode == "play":
+		ReplayRec.set_watch_speed(s)
+	else:
+		G.sim_speed = s
+	if speed_label == null and G.hud != null:
+		speed_label = Label.new()
+		speed_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		speed_label.add_theme_font_size_override("font_size", 20)
+		speed_label.add_theme_color_override("font_color", Color(0.7, 0.9, 1.0))
+		speed_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 70)
+		G.hud.add_child(speed_label)
+	if speed_label != null:
+		speed_label.visible = absf(G.sim_speed - 1.0) > 0.001
+		speed_label.text = "SPEED %sx" % str(G.sim_speed)
+	if G.hud != null:
+		G.hud.message("Game speed %sx" % str(G.sim_speed), Color(0.7, 0.9, 1.0))
 
 func _toggle_pause() -> void:
 	G.paused = not G.paused
@@ -6840,6 +6876,42 @@ func _save_test() -> void:
 
 
 ## SHARDFALL_TEST=pause: pause, order a tank to move, check it does not move for 3 s, resume, check it moves.
+## SHARDFALL_TEST=gamespeed: a tank drives 2 s at 0.5x, 1x, 2x, 4x; distance must scale with the speed; the
+## selector steps through the four speeds and clamps at both ends.
+func _gamespeed_test() -> void:
+	if _ps.is_empty():
+		for u in G.units:
+			if u.team == G.PLAYER:
+				u.cmd_stop()
+		var t = spawn_unit("tank", G.PLAYER, Vector3(18.0, 0.0, 153.0))
+		_ps = {"u": t, "i": 0, "res": [], "t0": test_t, "p0": t.position}
+		_set_speed(0.5)
+		t.cmd_move(Vector3(200.0, 0.0, 153.0))
+		return
+	if test_t - _ps["t0"] < 2.0:
+		return
+	var u = _ps["u"]
+	var steps := [0.5, 1.0, 2.0, 4.0]
+	_ps["res"].append(u.position.distance_to(_ps["p0"]))
+	_ps["i"] += 1
+	if _ps["i"] < steps.size():
+		_set_speed(steps[_ps["i"]])
+		_ps["p0"] = u.position
+		_ps["t0"] = test_t
+		return
+	var r: Array = _ps["res"]
+	var ratio_ok: bool = r[0] > 0.5 and absf(r[1] / r[0] - 2.0) < 0.3 and absf(r[2] / r[1] - 2.0) < 0.3 and absf(r[3] / r[2] - 2.0) < 0.3
+	_set_speed(4.0); _step_speed(1)
+	var top: bool = G.sim_speed == 4.0
+	_step_speed(-1); _step_speed(-1); _step_speed(-1); _step_speed(-1)
+	var bottom: bool = G.sim_speed == 0.5
+	_set_speed(0.25); _step_speed(-1)
+	var from_slow: bool = G.sim_speed == 0.5
+	_set_speed(1.0)
+	var ok: bool = ratio_ok and top and bottom and from_slow and speed_label != null and not speed_label.visible
+	print("GAMESPEED %s dist=%s clamp_top=%s clamp_bottom=%s from_slowmo=%s" % ["PASS" if ok else "FAIL", str(r), top, bottom, from_slow])
+	get_tree().quit()
+
 func _pause_test() -> void:
 	if _ps.is_empty():
 		for u in G.units:
