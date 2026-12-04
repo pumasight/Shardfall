@@ -41,3 +41,7 @@ so the loop has a short quiet gap; no custom loop points).
   defeat.ogg  "Mourning Song" (first 14 s, faded), Kevin MacLeod (incompetech.com)
               Licensed under Creative Commons: By Attribution 4.0 License
               http://creativecommons.org/licenses/by/4.0/
+
+Build-button icons (Job change #122 step 3c)
+  Files: assets/ui/icons_new/*.png - pictures of our own unit/building models rendered by tools/icons.gd
+  (Canopus III models, CC-BY, credited above, and Kenney models, CC0). No separate icon pack is used.

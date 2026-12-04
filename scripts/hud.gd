@@ -10,6 +10,7 @@ const OverlayScript = preload("res://scripts/overlay.gd")
 const ObjectiveScript = preload("res://scripts/objective.gd")
 const BattleScript = preload("res://scripts/battle.gd")   # #134
 const BattleBarScript = preload("res://scripts/battle_bar.gd")
+const Models = preload("res://scripts/models.gd")   # #122 3c: art look for button icons
 const Features = preload("res://scripts/features.gd")
 const Daynight = preload("res://scripts/daynight.gd")
 const Weather = preload("res://scripts/weather.gd")
@@ -451,6 +452,7 @@ func _process(delta: float) -> void:
 		var s: Dictionary = G.BUILDINGS[k]
 		var ok := G.can_build(0, k)
 		b.disabled = not ok or G.game_over
+		_set_icon(b, k)
 		b.text = "%s\n$%d" % [s["name"], s["cost"]]
 		b.modulate = Color.WHITE if ok and m >= int(s["cost"]) else Color(0.6, 0.6, 0.6)
 		if k == "bunker":
@@ -472,6 +474,7 @@ func _process(delta: float) -> void:
 		var s: Dictionary = G.UNITS[k]
 		var ok := G.can_train(0, k)
 		b.disabled = not ok or G.game_over
+		_set_icon(b, k)
 		var q: Array = G.queues[0][s["from"]]
 		var n := q.count(k)
 		var extra := ""
@@ -2059,6 +2062,21 @@ func _btn_box(bg: Color, border: Color) -> StyleBoxFlat:
 	s.set_corner_radius_all(4)
 	s.set_content_margin_all(6)
 	return s
+
+
+## Art look "new": a small picture of the model on the build button (assets/ui/icons_new, made by tools/icons.gd).
+## Classic look keeps text-only buttons.
+func _set_icon(b: Button, kind: String) -> void:
+	var want: Texture2D = null
+	if Models.art_look() == "new":
+		var path := "res://assets/ui/icons_new/%s.png" % kind
+		if ResourceLoader.exists(path):
+			want = load(path)
+	if b.icon != want:
+		b.icon = want
+		b.expand_icon = false
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.add_theme_constant_override("icon_max_width", 36)
 
 
 func _button_click() -> void:

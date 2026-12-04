@@ -10235,6 +10235,10 @@ func _art_test() -> void:
 	var bad := "canopus/models/does_not_exist.FBX"
 	if not Models._load("res://assets/" + bad).is_empty() or Models._res.has("res://assets/" + bad) or not Models._warned.has("res://assets/" + bad):
 		problems.append("failed canopus load was cached or not reported")
+	# #122 3c: every build button has an icon picture (made by tools/icons.gd) for the new look.
+	for ik in G.BUILD_ORDER + G.UNIT_ORDER:
+		if not ResourceLoader.exists("res://assets/ui/icons_new/%s.png" % ik):
+			problems.append("missing icon " + ik)
 	G.Features.set_art_look("bogus")
 	if G.Features.art_look() != "classic":
 		problems.append("bad saved value not reset to classic")
