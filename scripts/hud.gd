@@ -1668,11 +1668,13 @@ var _panel_menu_title := ""
 func _open_panel_menu(title: String) -> void:
 	if _panel_menu == null:
 		_panel_menu = PopupMenu.new()
-		for t in ["Reset position and look", "Opacity 100%", "Opacity 75%", "Opacity 50%", "Opacity 25%", "Hide (F4 > Show hidden panels)"]:
+		for t in ["Reset position and look", "Opacity 100%", "Opacity 75%", "Opacity 50%", "Opacity 25%", "Hide (F4 > Show hidden panels)", "Scale contents with panel"]:
 			_panel_menu.add_item(t)
+		_panel_menu.set_item_as_checkable(6, true)
 		_panel_menu.id_pressed.connect(_on_panel_menu)
 		add_child(_panel_menu)
 	_panel_menu_title = title
+	_panel_menu.set_item_checked(6, panel_layout.scale_on(title))
 	_panel_menu.popup(Rect2i(Vector2i(get_viewport().get_mouse_position()), Vector2i.ZERO))
 
 
@@ -1683,5 +1685,7 @@ func _on_panel_menu(id: int) -> void:
 		panel_layout.reset_look(t)
 	elif id <= 4:
 		panel_layout.set_opacity(t, panel_layout.OPACITIES[id - 1])
-	else:
+	elif id == 5:
 		panel_layout.set_hidden(t, true)
+	else:
+		panel_layout.set_scale_on(t, not panel_layout.scale_on(t))

@@ -2416,13 +2416,15 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "panelcards":
 		_panelcards_test()
 		return
-	if test_mode == "panelmove" or test_mode == "panelfuzz" or test_mode == "layouts":   # these tests await, so start them once
+	if test_mode == "panelmove" or test_mode == "panelfuzz" or test_mode == "layouts" or test_mode == "panelscale":   # these tests await, so start them once
 		if not _async_test_started:
 			_async_test_started = true
 			if test_mode == "panelmove":
 				_panelmove_test()
 			elif test_mode == "layouts":
 				preload("res://scripts/layouts_test.gd").run(self)
+			elif test_mode == "panelscale":
+				preload("res://scripts/panel_scale_test.gd").run(self)
 			else:
 				preload("res://scripts/panel_fuzz_test.gd").run(self)
 		return

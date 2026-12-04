@@ -434,6 +434,7 @@ func set_body_size(title: String, want: Vector2) -> void:
 	var b: Control = z["body"]
 	b.custom_minimum_size = Vector2(sz.x, sz.y) if z["use_h"] else Vector2(sz.x, b.custom_minimum_size.y)
 	saved["size:" + title] = [sz.x / maxf(w.x, 1.0), sz.y / maxf(w.y, 1.0)]
+	_apply_scale(title)
 	if is_free(title):
 		var card: Control = cards[title]["card"]
 		card.size = Vector2.ZERO   # clamps up to the new minimum
@@ -446,6 +447,7 @@ func reset_body_size(title: String) -> void:
 	var z: Dictionary = _bz[title]
 	body_sizes.erase(title)
 	saved.erase("size:" + title)
+	_apply_scale(title)
 	var b: Control = z["body"]
 	b.custom_minimum_size = Vector2(z["def"].x, z["def"].y if z["use_h"] else 0.0)
 	if is_free(title):
@@ -522,3 +524,68 @@ func _apply_look(title: String) -> void:
 		return
 	cards[title]["card"].modulate.a = opacity_of(title)
 	cards[title]["card"].visible = not is_hidden(title)
+
+
+## #127: contents scale with the card. Factor = body size / default size (smaller side for tall cards, width only
+## for cards that re-flow), clamped to 0.5-2.0. Original font sizes and minimum sizes are remembered once (meta) and
+## re-applied times the factor, only when the factor changed, so there is no feedback loop with the resize.
+const SCALE_MIN := 0.5
+const SCALE_MAX := 2.0
+const MIN_FONT := 9
+var scales := {}   # title -> factor in effect
+
+
+func scale_on(title: String) -> bool:
+	return not saved.has("noscale:" + title)
+
+
+func set_scale_on(title: String, on: bool) -> void:
+	if on:
+		saved.erase("noscale:" + title)
+	else:
+		saved["noscale:" + title] = [1.0, 0.0]
+	_apply_scale(title)
+	save_saved()
+
+
+func scale_of(title: String) -> float:
+	return scales.get(title, 1.0)
+
+
+func wanted_scale(title: String) -> float:
+	if not _bz.has(title) or not scale_on(title) or not body_sizes.has(title):
+		return 1.0
+	var z: Dictionary = _bz[title]
+	var sz: Vector2 = body_sizes[title]
+	var ref_w: float = z["def"].x if z["def"].x > 0.0 else 300.0   # cards without a fixed default width: assume 300 px
+	var f: float = sz.x / ref_w
+	if z["use_h"] and z["def"].y > 0.0:
+		f = minf(f, sz.y / z["def"].y)
+	return clampf(f, SCALE_MIN, SCALE_MAX)
+
+
+func _apply_scale(title: String) -> void:
+	if not _bz.has(title):
+		return
+	var f := wanted_scale(title)
+	if absf(f - scales.get(title, 1.0)) < 0.01:
+		return
+	scales[title] = f
+	_scale_node(_bz[title]["body"], f)
+
+
+func _scale_node(n: Node, f: float) -> void:
+	for c in n.get_children():
+		if c is Control:
+			var ctl: Control = c
+			if not ctl.has_meta("base_min"):
+				ctl.set_meta("base_min", ctl.custom_minimum_size)
+				if ctl is Button or ctl is Label or ctl is RichTextLabel:
+					ctl.set_meta("base_font", ctl.get_theme_font_size("font_size" if not ctl is RichTextLabel else "normal_font_size"))
+			var bm: Vector2 = ctl.get_meta("base_min")
+			if bm != Vector2.ZERO:
+				ctl.custom_minimum_size = bm * f
+			if ctl.has_meta("base_font"):
+				var fs := maxi(MIN_FONT, roundi(int(ctl.get_meta("base_font")) * f))
+				ctl.add_theme_font_size_override("normal_font_size" if ctl is RichTextLabel else "font_size", fs)
+		_scale_node(c, f)
