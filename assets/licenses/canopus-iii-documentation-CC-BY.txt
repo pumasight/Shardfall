@@ -1,0 +1,25 @@
+Canopus III - Low Poly Sci-Fi Desert Units Set
+
+Units and building models share the same uv-map coordinates.
+Use textures named 'txtr_canopus-iii_set01-****' with models named:
+'unit_***'
+'struct_***'
+
+These models have names that start with  and use textures with names that start with 'txtr_canopus-iii_set01-'
+
+Environment models such as cliffs and rocks share the same uv-map coordinates.
+Use the texture 'txtr_canopus-iii_desert_cliffs_a_diff' with models named:
+'env_***'
+
+
+The included Photoshop workfiles contain layers indicating the uv-mapping, so new diffuse maps with different colours can be easily created.
+
+The models do not contain any animation tracks.
+
+
+
+
+Released under a Creative Commons Attribution license (CC-BY)
+
+by: gosenchi.com
+

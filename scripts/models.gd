@@ -279,6 +279,25 @@ static func _inst(r) -> Node3D:
 	return mi
 
 
+## Job change #122 step 2: the art look. "classic" = the built-in shapes and Kenney models (default);
+## "new" = the Canopus III CC-BY models (trooper and tank so far). SHARDFALL_ART=new overrides it, for tests
+## and screenshots only. Visual only: the sim, AI and replay never read it.
+const ART_LOOK := "classic"
+const CANOPUS_INFANTRY := "canopus/models/unit_Infantry_Light_A.FBX"
+const CANOPUS_TANK := "canopus/models/unit_Tank_Combat_A.FBX"
+
+
+## Set by the art test to switch looks in one process; "" means use the env var or the constant.
+static var look_override := ""
+
+
+static func art_look() -> String:
+	if look_override != "":
+		return look_override
+	var env := OS.get_environment("SHARDFALL_ART")
+	return env if env != "" else ART_LOOK
+
+
 static func _load(path: String) -> Dictionary:
 	if _res.has(path):
 		return _res[path]
@@ -441,7 +460,10 @@ static func build_unit(root: Node3D, kind: String, tc: Color) -> Dictionary:
 			var look := trooper_look()
 			var spec: Dictionary = TROOPER_LOOKS[look]
 			var who: String = spec["trooper"] if kind == "trooper" else spec["rocket"]
-			ok = model(body, who, float(spec["fit"]), Vector3.ZERO, 0.0, trooper_tint(tc, look), true)
+			if art_look() == "new" and kind == "trooper":
+				ok = model(body, CANOPUS_INFANTRY, 2.0, Vector3.ZERO, 0.0, tc, true)
+			else:
+				ok = model(body, who, float(spec["fit"]), Vector3.ZERO, 0.0, trooper_tint(tc, look), true)
 			if look != "classic":
 				blob_shadow(body, 0.42)
 			if bool(spec.get("field", false)):
@@ -451,7 +473,7 @@ static func build_unit(root: Node3D, kind: String, tc: Color) -> Dictionary:
 			if kind == "rocket":
 				cyl(body, 0.12, 1.1, Vector3(0.3, 1.35, 0.05), mat(Color(0.35, 0.4, 0.25)), Vector3(PI / 2, 0, 0))
 				out["muzzle"] = marker(body, Vector3(0.3, 1.35, 0.65))
-			elif spec["gun"]:
+			elif spec["gun"] and not (art_look() == "new" and kind == "trooper"):
 				# The Kenney rifle model in the right hand; the box below is the fallback if it is missing.
 				var rifle = model(body, "chars/weapon-shooter.glb", 0.8, Vector3(0.3, 0.95, 0.4), 0.0, trooper_tint(tc, look))
 				if rifle == null:
@@ -490,9 +512,11 @@ static func build_unit(root: Node3D, kind: String, tc: Color) -> Dictionary:
 			out["turret"] = gun
 			out["muzzle"] = marker(gun, Vector3(0, 0, 1.0))
 		"tank":
-			ok = model(body, "td/enemy-ufo-b.glb", 3.2, Vector3(0, 0.15, 0), 0.0, tc)
+			var canopus_tank := art_look() == "new"
+			ok = model(body, CANOPUS_TANK if canopus_tank else "td/enemy-ufo-b.glb", 3.2, Vector3(0, 0.15, 0), 0.0, tc)
 			var tur := marker(body, Vector3(0, 1.75, 0))
-			model(tur, "td/weapon-cannon.glb", 1.9, Vector3.ZERO, 0.0, tc)
+			if not canopus_tank:
+				model(tur, "td/weapon-cannon.glb", 1.9, Vector3.ZERO, 0.0, tc)
 			out["turret"] = tur
 			out["muzzle"] = marker(tur, Vector3(0, 0.8, 1.4))
 		"harvester":

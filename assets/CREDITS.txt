@@ -8,3 +8,10 @@ Downloaded from OpenGameArt.org:
 Credit is not required by the license, but it's nice.
 
 Sounds (Job change #60): all cues in scripts/sfx.gd are generated in code at startup; no external sound files, nothing to credit.
+
+Canopus III Low Poly Sci-Fi Desert Units (Job change #122 step 2, the "new" art look)
+  Files: assets/canopus/models/unit_Infantry_Light_A.FBX, unit_Tank_Combat_A.FBX,
+         assets/canopus/textures/ (team diffuse maps red/blue/green, emissive map)
+  Author: gosenchi.com
+  Licence: Creative Commons Attribution (CC-BY). Licence and author notes: assets/licenses/canopus-iii-documentation-CC-BY.txt
+  Source page: not recorded when downloaded (Tim to add the URL before release)

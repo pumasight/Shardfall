@@ -2682,6 +2682,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "hills":
 		_hills_test()
 		return
+	if test_mode == "art":
+		_art_test()
+		return
 	if test_mode == "levels":
 		_levels_test()
 		return
@@ -9830,3 +9833,38 @@ func _terrain3d_mesh_checks(problems: Array) -> void:
 		var mesh := Hills.build_mesh(p)
 		if mesh.get_surface_count() != 1 or not is_equal_approx(mesh.get_aabb().end.y, Hills.HEIGHT):
 			problems.append("bad plateau mesh")
+
+
+## Job change #122 step 2 SHARDFALL_TEST=art: both art looks build the units, and the "new" look really
+## swaps the trooper and tank models (mesh counts differ). Headless; visual only, no sim state touched.
+func _art_test() -> void:
+	var problems: Array = []
+	var counts := {}
+	for look in ["classic", "new"]:
+		Models.look_override = look
+		for kind in ["trooper", "tank", "rocket", "harvester", "buggy"]:
+			var holder := Node3D.new()
+			add_child(holder)
+			var res: Dictionary = Models.build_unit(holder, kind, Color(0.2, 0.4, 0.9))
+			var meshes := _count_meshes(holder)
+			if not res.has("body") or meshes == 0:
+				problems.append("%s/%s has no model" % [look, kind])
+			# Mesh count plus footprint: two different models can share a mesh count.
+			var size: Vector3 = Models._aabb(holder, Transform3D.IDENTITY).size
+			counts[look + "/" + kind] = "%d %s" % [meshes, str(size.snapped(Vector3(0.01, 0.01, 0.01)))]
+			holder.free()
+	Models.look_override = ""
+	if counts.get("classic/trooper") == counts.get("new/trooper"):
+		problems.append("trooper look did not change")
+	if counts.get("classic/tank") == counts.get("new/tank"):
+		problems.append("tank look did not change")
+	print("ART %s %s %s" % ["PASS" if problems.is_empty() else "FAIL", str(counts), str(problems)])
+	get_tree().quit(0 if problems.is_empty() else 1)
+
+
+func _count_meshes(n: Node) -> int:
+	var c := 1 if n is MeshInstance3D and n.mesh != null else 0
+	for ch in n.get_children():
+		c += _count_meshes(ch)
+	return c
+
