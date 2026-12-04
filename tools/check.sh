@@ -29,7 +29,7 @@ general patrol squadretreat breakthrough hills leaders saveload truce autopilot 
 popup unknowns airscout autoscout lure newsdelay reactive uiscale bridge levelselect pause roles save ferry mud
 recap fatigue medic fallcover info ranged phantom keymap sensor colourblind playtest orderfeedback supplydrop
 roadbuild squadattack waypoints71 bldpanel alerts hierarchy squadcover repeat levels sniper sound
-scoreboard weather away presets quit sidepanel modefeedback helpsync trucerules waypoints events officer ied staff canopy saveloadcont replay replaymenu prisoners wheelzoom edgescroll rockcolour hoverinfo panelcards messagelog badges missionpage sidepage helppage playpage fogbanks squadjoin leaderbubble leaderobjective leadergather leaderspread leadermortar slots shroud rangedspot camfollow panelmove hitarc rangedreact hunter spots lab panelfuzz music layouts panelscale"
+scoreboard weather away presets quit sidepanel modefeedback helpsync trucerules waypoints events officer ied staff canopy saveloadcont replay replaymenu prisoners wheelzoom edgescroll rockcolour hoverinfo panelcards messagelog badges missionpage sidepage helppage playpage fogbanks squadjoin leaderbubble leaderobjective leadergather leaderspread leadermortar slots shroud rangedspot camfollow panelmove hitarc rangedreact hunter spots lab panelfuzz music layouts panelscale paneldock"
 
 # Slow modes, run only with --long (each takes over the default timeout).
 LONG_MODES="saveloop scout"

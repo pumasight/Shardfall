@@ -48,7 +48,9 @@ func register(title: String, card: Control, head: Control) -> void:
 	head.gui_input.connect(_on_head_input.bind(title))
 	if saved.is_empty() and persist:
 		load_saved()
-	if saved.has(title):
+	if saved.has("dock:" + title):
+		call_deferred("_restore_dock", title)
+	elif saved.has(title):
 		call_deferred("_apply_saved", title)
 	if saved.has("opacity:" + title) or saved.has("hidden:" + title):
 		call_deferred("_apply_look", title)
@@ -65,11 +67,12 @@ func move_card(title: String, pos: Vector2) -> void:
 	var c: Dictionary = cards[title]
 	var card: Control = c["card"]
 	if card.get_parent() != free_layer:
-		var home: Node = card.get_parent()
-		c["home"] = home
-		c["index"] = card.get_index()
+		var cur: Node = card.get_parent()
+		if c["home"] == null:   # a docked card keeps its ORIGINAL home so Reset still works
+			c["home"] = cur
+			c["index"] = card.get_index()
 		var gp := card.global_position
-		home.remove_child(card)
+		cur.remove_child(card)
 		free_layer.add_child(card)
 		card.size = card.get_combined_minimum_size()
 		if pos == Vector2.INF:
@@ -80,18 +83,88 @@ func move_card(title: String, pos: Vector2) -> void:
 
 ## Right-click: put the card back in its original container.
 func reset_card(title: String) -> void:
-	if not is_free(title):
+	if not cards.has(title) or cards[title]["home"] == null:
 		return
 	var c: Dictionary = cards[title]
 	var card: Control = c["card"]
 	var home: Node = c["home"]
-	free_layer.remove_child(card)
+	card.get_parent().remove_child(card)
 	home.add_child(card)
 	home.move_child(card, mini(int(c["index"]), home.get_child_count() - 1))
 	c["home"] = null
 	saved.erase(title)
+	saved.erase("dock:" + title)
 	reset_body_size(title)
 	save_saved()
+
+
+## Docking: dropping a card over the right column inserts it there (a stack that scrolls with the column).
+const DOCK_W := 250.0
+const DOCK_MAX_W := 380.0
+var dock_target: Control        # the column's VBoxContainer (set by hud.gd)
+var dock_rect := Callable()     # returns the column's global Rect2; tests override
+
+
+func is_docked(title: String) -> bool:
+	return cards.has(title) and dock_target != null and cards[title]["card"].get_parent() == dock_target
+
+
+## Which slot of the column a drop at screen y would land in (0 = top).
+func dock_index_at(y: float) -> int:
+	var i := 0
+	for ch in dock_target.get_children():
+		if ch is Control and ch.visible and y > ch.global_position.y + ch.size.y * 0.5:
+			i += 1
+	return i
+
+
+func dock_card(title: String, index := -1) -> void:
+	if not cards.has(title) or dock_target == null:
+		return
+	var c: Dictionary = cards[title]
+	var card: Control = c["card"]
+	if card.get_parent() == dock_target:
+		return
+	if c["home"] == null:
+		c["home"] = card.get_parent()
+		c["index"] = card.get_index()
+	card.get_parent().remove_child(card)
+	dock_target.add_child(card)
+	card.size_flags_horizontal = Control.SIZE_FILL
+	if _bz.has(title):   # narrow to the column so a wide card (752 px of buttons) cannot blow the column up
+		set_body_size(title, Vector2(DOCK_W, 0.0))
+	if index >= 0:
+		dock_target.move_child(card, mini(index, dock_target.get_child_count() - 1))
+	saved.erase(title)
+	saved["dock:" + title] = [dock_target.get_children().find(card)]
+	_refit_dock()
+	save_saved()
+
+
+## Float a docked card: it keeps its place on screen.
+## The column is as wide as its widest docked card (grows leftwards) and shrinks back when that card leaves.
+func _refit_dock() -> void:
+	var side := dock_target.get_parent() as Control if dock_target else null
+	if side:
+		side.offset_left = -250.0
+		side.set_deferred("size", Vector2(0.0, side.size.y))
+
+
+func _restore_dock(title: String) -> void:
+	if dock_target != null and saved.has("dock:" + title):
+		dock_card(title, int(saved["dock:" + title][0]))
+
+
+func float_card(title: String) -> void:
+	if is_docked(title):
+		move_card(title, Vector2.INF)
+		saved.erase("dock:" + title)
+		_refit_dock()
+		save_saved()
+
+
+func _drop_over_dock(m: Vector2) -> bool:
+	return dock_rect.is_valid() and dock_target != null and (dock_rect.call() as Rect2).has_point(m)
 
 
 func reset_all() -> void:
@@ -328,6 +401,11 @@ func _on_head_input(ev: InputEvent, title: String) -> void:
 			else:
 				just_dragged = _drag.has(title)
 				if just_dragged:
+					var mp: Vector2 = cards[title]["head"].get_global_mouse_position()
+					if _drop_over_dock(mp):
+						dock_card(title, dock_index_at(mp.y))
+					else:
+						saved.erase("dock:" + title)
 					save_saved()
 				_press.erase(title)
 				_drag.erase(title)
@@ -428,6 +506,8 @@ func set_body_size(title: String, want: Vector2) -> void:
 	var z: Dictionary = _bz[title]
 	var w := win()
 	var sz := Vector2(clampf(want.x, z["min"].x, maxf(z["min"].x, w.x)), clampf(want.y, z["min"].y, maxf(z["min"].y, w.y)))
+	if is_docked(title):   # a docked card never widens the column beyond DOCK_MAX_W
+		sz.x = minf(sz.x, maxf(z["min"].x, DOCK_MAX_W))
 	if not z["use_h"]:
 		sz.y = 0.0
 	body_sizes[title] = sz

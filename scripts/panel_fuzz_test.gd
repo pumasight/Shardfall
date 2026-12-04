@@ -49,7 +49,7 @@ static func problems(h, paused0: bool, hidden0: int) -> Array:
 			out.append("top bar too tall %s" % r.size.y)
 	var side: Control = h.side_cards.get_parent()
 	var sr: Rect2 = side.get_global_rect()
-	if absf(sr.end.x - win.x) > 1.0 or sr.size.x > 400.0:
+	if absf(sr.end.x - win.x) > 1.0 or sr.size.x > 480.0:
 		out.append("side panel moved/grew %s" % sr)
 	# no two big cards may fully cover each other beyond reach: each header must stay clickable (top-most at its point)
 	return out

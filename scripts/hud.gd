@@ -111,6 +111,8 @@ func _ready() -> void:
 	vb.add_theme_constant_override("separation", 10)   # Job change #106: gap between cards
 	side.add_child(vb)
 	side_cards = vb
+	panel_layout.dock_target = vb
+	panel_layout.dock_rect = func(): return side.get_global_rect()
 	mission_page = ScrollContainer.new()
 	mission_page.set_anchors_preset(Control.PRESET_FULL_RECT)
 	mission_page.visible = false
@@ -1668,7 +1670,7 @@ var _panel_menu_title := ""
 func _open_panel_menu(title: String) -> void:
 	if _panel_menu == null:
 		_panel_menu = PopupMenu.new()
-		for t in ["Reset position and look", "Opacity 100%", "Opacity 75%", "Opacity 50%", "Opacity 25%", "Hide (F4 > Show hidden panels)", "Scale contents with panel"]:
+		for t in ["Reset position and look", "Opacity 100%", "Opacity 75%", "Opacity 50%", "Opacity 25%", "Hide (F4 > Show hidden panels)", "Scale contents with panel", "Dock in side panel / Float"]:
 			_panel_menu.add_item(t)
 		_panel_menu.set_item_as_checkable(6, true)
 		_panel_menu.id_pressed.connect(_on_panel_menu)
@@ -1687,5 +1689,9 @@ func _on_panel_menu(id: int) -> void:
 		panel_layout.set_opacity(t, panel_layout.OPACITIES[id - 1])
 	elif id == 5:
 		panel_layout.set_hidden(t, true)
-	else:
+	elif id == 6:
 		panel_layout.set_scale_on(t, not panel_layout.scale_on(t))
+	elif panel_layout.is_docked(t):
+		panel_layout.float_card(t)
+	else:
+		panel_layout.dock_card(t)
