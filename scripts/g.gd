@@ -187,6 +187,7 @@ const RoadBuild = preload("res://scripts/road_build.gd")
 const SquadScript = preload("res://scripts/squad.gd")
 const OfficerScript = preload("res://scripts/officer.gd")
 const Features = preload("res://scripts/features.gd")
+const Slots = preload("res://scripts/slots.gd")
 const Unknowns = preload("res://scripts/unknowns.gd")
 const Truce = preload("res://scripts/truce.gd")
 const Replay = preload("res://scripts/replay.gd")   # Job change #95: records player orders for replays
@@ -1010,26 +1011,11 @@ func squad_class(u) -> String:
 	return "vehicle" if UNITS[u.kind].armor == "vehicle" else "infantry"
 
 
-## Spread a group into a loose block so they don't all fight over one spot (moved here from main.gd).
+## Spread a group so each unit gets its own slot around the click (Job change #118, scripts/slots.gd).
 func _spread_order(units: Array, p: Vector3, amove: bool, append: bool) -> void:
-	var n := units.size()
-	var cen := Vector3.ZERO
-	for u in units:
-		cen += u.position
-	cen /= n
-	var fwd := p - cen
-	fwd.y = 0.0
-	fwd = fwd.normalized() if fwd.length() > 0.1 else Vector3(0, 0, -1)
-	var right := Vector3(fwd.z, 0.0, -fwd.x)
-	units.sort_custom(func(a, b): return a.position.dot(right) < b.position.dot(right))
-	var cols := ceili(sqrt(float(n)))
-	for i in n:
-		var row := i / cols
-		var col := i % cols
-		var dest := p
-		if n > 1:
-			dest = p + right * (col - (cols - 1) * 0.5) * 3.2 - fwd * row * 3.2
+	var dests: Array = [p] if units.size() == 1 else Slots.assign(self, units, p)
+	for i in units.size():
 		if amove:
-			units[i].cmd_amove(dest, append)
+			units[i].cmd_amove(dests[i], append)
 		else:
-			units[i].cmd_move(dest, append)
+			units[i].cmd_move(dests[i], append)
