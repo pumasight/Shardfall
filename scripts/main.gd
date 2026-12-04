@@ -5452,12 +5452,28 @@ func _panelmove_test() -> void:
 	var c18: bool = pl.width_of("TOPBAR", 1200.0) == 1200.0
 	hud._update_objective(0.0)
 	var c19: bool = hud.top_handle != null and hud.top_handle.position.x > tb.position.x
+	# step 3c: resize cards (flow re-flows; log uses height; clamp; saved; reset)
+	var sb: Control = hud.card_bodies["STRUCTURES"]
+	pl.set_body_size("STRUCTURES", Vector2(250, 999))
+	var c20: bool = absf(sb.custom_minimum_size.x - 250.0) < 1.0 and sb.custom_minimum_size.y == 0.0
+	pl.set_body_size("STRUCTURES", Vector2(10, 10))
+	var c21: bool = sb.custom_minimum_size.x == 120.0
+	pl.set_body_size("MESSAGES", Vector2(300, 90))
+	var c22: bool = hud.card_bodies["MESSAGES"].custom_minimum_size == Vector2(300, 90)
+	pl.save_saved()
+	pl.body_sizes = {}
+	pl.saved = {}
+	pl.load_saved()
+	var c23: bool = pl.saved.has("size:MESSAGES") and absf(pl.saved["size:MESSAGES"][0] - 0.3) < 0.001
 	pl.reset_all_saved()
+	var c24: bool = sb.custom_minimum_size.x == 428.0 and hud.card_bodies["MESSAGES"].custom_minimum_size == Vector2(250, 200)
+	var c25: bool = hud.card_grips.has("UNITS") and hud.card_grips.has("MESSAGES")
+	print("panelmove: resize_flow %s resize_min %s resize_log %s resize_saved %s resize_reset %s grips %s" % [c20, c21, c22, c23, c24, c25])
 	var c14: bool = pl.shift_of("OBJECTIVE") == Vector2.ZERO
 	pl.persist = false
 	DirAccess.remove_absolute("user://layout_test.json")
 	print("panelmove: shift_clamp %s shift_saved %s shift_reset %s reset_all_shift %s" % [c11, c12, c13, c14])
-	ok = c1 and c2 and c3 and c4 and c5 and c6 and c7 and c8 and c9 and c10 and c11 and c12 and c13 and c14 and c15 and c16 and c17 and c18 and c19
+	ok = c1 and c2 and c3 and c4 and c5 and c6 and c7 and c8 and c9 and c10 and c11 and c12 and c13 and c14 and c15 and c16 and c17 and c18 and c19 and c20 and c21 and c22 and c23 and c24 and c25
 	print("panelmove: width_apply %s width_min %s width_saved %s width_reset %s handle %s" % [c15, c16, c17, c18, c19])
 	print("panelmove: save_load %s reset_forgets %s reset_all %s" % [c8, c9, c10])
 	print("panelmove: move %s clamp_far %s clamp_near %s drag_nofold %s click_folds %s reset %s pure %s" % [c1, c2, c3, c4, c5, c6, c7])

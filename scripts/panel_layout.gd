@@ -82,6 +82,7 @@ func reset_card(title: String) -> void:
 	home.move_child(card, mini(int(c["index"]), home.get_child_count() - 1))
 	c["home"] = null
 	saved.erase(title)
+	reset_body_size(title)
 	save_saved()
 
 
@@ -131,6 +132,8 @@ func reset_all_saved() -> void:
 	for t in shifts.keys():
 		shifts[t] = Vector2.ZERO
 	widths = {}
+	for t in _bz.keys():
+		reset_body_size(t)
 	saved = {}
 	save_saved()
 
@@ -261,3 +264,70 @@ func attach_resize_handle(title: String, handle: Control, default_w: float, min_
 		elif ev is InputEventMouseMotion and _rdrag.has(title):
 			var d: Dictionary = _rdrag[title]
 			set_width(title, d["start"] + handle.get_global_mouse_position().x - d["press"], min_w))
+
+
+## Step 3c: every card can be resized by a grip at its bottom-right. The size is the BODY size (pixels); flow
+## bodies (UNITS, STRUCTURES) only use the width and re-flow their buttons, the message log uses both.
+var body_sizes := {}   # title -> Vector2 (pixels), only for cards Tim has resized
+var _bz := {}          # title -> {body, min, use_h, def}
+var _zdrag := {}       # title -> {press, start}
+
+
+func register_resize(title: String, body: Control, grip: Control, min_size: Vector2, use_h: bool, def: Vector2) -> void:
+	_bz[title] = {"body": body, "min": min_size, "use_h": use_h, "def": def}
+	grip.mouse_default_cursor_shape = Control.CURSOR_FDIAGSIZE
+	grip.gui_input.connect(func(ev: InputEvent):
+		if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
+			if ev.pressed:
+				_zdrag[title] = {"press": grip.get_global_mouse_position(), "start": body_size_of(title)}
+			else:
+				if _zdrag.has(title):
+					save_saved()
+				_zdrag.erase(title)
+		elif ev is InputEventMouseMotion and _zdrag.has(title):
+			var d: Dictionary = _zdrag[title]
+			set_body_size(title, d["start"] + grip.get_global_mouse_position() - d["press"]))
+	var k := "size:" + title
+	if saved.is_empty() and persist:
+		load_saved()
+	if saved.has(k):
+		call_deferred("set_body_size", title, Vector2(saved[k][0] * win().x, saved[k][1] * win().y))
+
+
+func body_size_of(title: String) -> Vector2:
+	if body_sizes.has(title):
+		return body_sizes[title]
+	var z: Dictionary = _bz[title]
+	var b: Control = z["body"]
+	return Vector2(maxf(b.size.x, z["def"].x), maxf(b.size.y, z["def"].y))
+
+
+## Clamps between the minimum and the window, applies it and (when the card floats) shrinks/grows the card to fit.
+func set_body_size(title: String, want: Vector2) -> void:
+	if not _bz.has(title):
+		return
+	var z: Dictionary = _bz[title]
+	var w := win()
+	var sz := Vector2(clampf(want.x, z["min"].x, maxf(z["min"].x, w.x)), clampf(want.y, z["min"].y, maxf(z["min"].y, w.y)))
+	if not z["use_h"]:
+		sz.y = 0.0
+	body_sizes[title] = sz
+	var b: Control = z["body"]
+	b.custom_minimum_size = Vector2(sz.x, sz.y) if z["use_h"] else Vector2(sz.x, b.custom_minimum_size.y)
+	saved["size:" + title] = [sz.x / maxf(w.x, 1.0), sz.y / maxf(w.y, 1.0)]
+	if is_free(title):
+		var card: Control = cards[title]["card"]
+		card.size = Vector2.ZERO   # clamps up to the new minimum
+		card.set_deferred("size", Vector2.ZERO)
+
+
+func reset_body_size(title: String) -> void:
+	if not _bz.has(title):
+		return
+	var z: Dictionary = _bz[title]
+	body_sizes.erase(title)
+	saved.erase("size:" + title)
+	var b: Control = z["body"]
+	b.custom_minimum_size = Vector2(z["def"].x, z["def"].y if z["use_h"] else 0.0)
+	if is_free(title):
+		cards[title]["card"].size = Vector2.ZERO

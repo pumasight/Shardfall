@@ -185,19 +185,19 @@ func _ready() -> void:
 	badge_truce = _badge()
 	bg.add_child(badge_truce)
 	st.add_child(bg)
-	vb.add_child(_card("STATUS", Color(1.0, 0.8, 0.35), st))
-	var g1 := GridContainer.new()
-	g1.columns = 4
-	top_cards.add_child(_card("STRUCTURES", Color(0.45, 0.7, 1.0), g1))
+	vb.add_child(_card("STATUS", Color(1.0, 0.8, 0.35), st, Vector2(150, 0), false))
+	var g1 := HFlowContainer.new()   # #120 3c: re-flows when the card is resized
+	g1.custom_minimum_size = Vector2(428, 0)
+	top_cards.add_child(_card("STRUCTURES", Color(0.45, 0.7, 1.0), g1, Vector2(120, 0), false))
 	for k in G.BUILD_ORDER:
 		var b := _button()
 		b.pressed.connect(Callable(main, "start_place").bind(k))
 		b.custom_minimum_size = Vector2(104, 44)   # compact for the top bar
 		g1.add_child(b)
 		build_btns[k] = b
-	var g2 := GridContainer.new()
-	g2.columns = 7
-	top_cards.add_child(_card("UNITS", Color(0.5, 0.9, 0.5), g2))
+	var g2 := HFlowContainer.new()
+	g2.custom_minimum_size = Vector2(752, 0)
+	top_cards.add_child(_card("UNITS", Color(0.5, 0.9, 0.5), g2, Vector2(120, 0), false))
 	for k in G.UNIT_ORDER:
 		var b := _button()
 		b.pressed.connect(_train.bind(k))
@@ -237,7 +237,7 @@ func _ready() -> void:
 	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(left)
 	left_panel = left
-	left.add_child(_card("MESSAGES", Color(0.6, 0.8, 1.0), log_scroll))
+	left.add_child(_card("MESSAGES", Color(0.6, 0.8, 1.0), log_scroll, Vector2(150, 60), true))
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	vb.add_child(spacer)
@@ -1422,7 +1422,8 @@ func _refresh_badges() -> void:
 	badge_truce.tooltip_text = "Truce: green frame, no attacks until it ends" if G.Truce.active else "War: no truce is running"
 
 
-func _card(title: String, accent: Color, body: Control) -> PanelContainer:
+## resize_min: smallest body size; Vector2.ZERO = no resize grip. use_h: the height can be dragged too.
+func _card(title: String, accent: Color, body: Control, resize_min := Vector2.ZERO, use_h := false) -> PanelContainer:
 	var card := PanelContainer.new()
 	var s := StyleBoxFlat.new()
 	s.bg_color = Color(0.12, 0.13, 0.16, 0.95)
@@ -1455,6 +1456,22 @@ func _card(title: String, accent: Color, body: Control) -> PanelContainer:
 	inner.add_child(bar)
 	inner.add_child(body)
 	body.visible = not card_folded.get(title, false)
+	if resize_min != Vector2.ZERO:   # #120 step 3c: grip row at the bottom-right
+		var row := HBoxContainer.new()
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var sp := Control.new()
+		sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(sp)
+		var grip := ColorRect.new()
+		grip.color = accent.darkened(0.2)
+		grip.custom_minimum_size = Vector2(12, 12)
+		grip.tooltip_text = "Drag to resize"
+		row.add_child(grip)
+		inner.add_child(row)
+		panel_layout.register_resize(title, body, grip, resize_min, use_h, Vector2(body.custom_minimum_size))
+		card_grips[title] = row
+		row.visible = body.visible
 	section_cards.append([title, card])
 	card_heads[title] = head
 	card_bodies[title] = body
@@ -1465,6 +1482,7 @@ func _card(title: String, accent: Color, body: Control) -> PanelContainer:
 var card_folded: Dictionary = {}   # title -> true when folded (session only, not saved)
 var card_heads: Dictionary = {}    # title -> header Button
 var card_bodies: Dictionary = {}   # title -> body Control
+var card_grips: Dictionary = {}    # title -> grip row (hidden while the card is folded)
 
 
 func _fold_mark(title: String, open: bool) -> String:
@@ -1486,6 +1504,8 @@ func set_card_folded(title: String, folded: bool) -> void:
 		return
 	card_folded[title] = folded
 	card_bodies[title].visible = not folded
+	if card_grips.has(title):
+		card_grips[title].visible = not folded
 	card_heads[title].text = _fold_mark(title, not folded)
 
 
