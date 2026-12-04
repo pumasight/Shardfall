@@ -52,6 +52,7 @@ var side_cards: VBoxContainer
 var help_t := 25.0
 var help_lbl: Label   # Job change #97: shows the Controls table (pause menu)
 var help_sheet: Control   # the F1 help sheet (helppanel.gd, generated from the keymap)
+var left_panel: PanelContainer   # #116 step 3: left-edge panel holding the MESSAGES card
 var hint_panel: PanelContainer   # campaign hint pop-up, created on first use
 var hint_lbl: Label
 var hint_t := 0.0
@@ -219,7 +220,16 @@ func _ready() -> void:
 	log_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	log_box.add_theme_constant_override("separation", 2)
 	log_scroll.add_child(log_box)
-	vb.add_child(_card("MESSAGES", Color(0.6, 0.8, 1.0), log_scroll))
+	# Job change #116 step 3: MESSAGES live in a collapsible panel on the left edge (fold it with its header).
+	log_scroll.custom_minimum_size = Vector2(250, 200)
+	var left := PanelContainer.new()
+	left.offset_left = 8.0
+	left.offset_top = 60.0
+	left.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(left)
+	left_panel = left
+	left.add_child(_card("MESSAGES", Color(0.6, 0.8, 1.0), log_scroll))
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	vb.add_child(spacer)
