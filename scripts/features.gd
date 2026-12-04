@@ -42,6 +42,7 @@ const REGISTRY := {
 	"unknowns": {"name": "Forest Unknowns (#50)", "kinds": []},
 	"roads": {"name": "Buildable roads (#49)", "kinds": []},
 	"highground": {"name": "High-ground plateaus (#57)", "kinds": []},
+	"shroud": {"name": "Rolling fog: dark unseen ground (#110)", "kinds": []},
 	"new_layout": {"name": "New layout: top bar + left panel (#116)", "kinds": []},
 	"leader_auto": {"name": "Leaders act if unanswered (#111)", "kinds": []},
 	"reactive_move": {"name": "Reactive move (#71)", "kinds": []},
