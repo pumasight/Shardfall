@@ -2421,6 +2421,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "panelstate":
 		_panelstate_test()
 		return
+	if test_mode == "fxsearch":
+		_fxsearch_test()
+		return
 	if test_mode == "panelmove" or test_mode == "panelfuzz" or test_mode == "layouts" or test_mode == "panelscale" or test_mode == "paneldock" or test_mode == "paneledge":   # these tests await, so start them once
 		if not _async_test_started:
 			_async_test_started = true
@@ -9907,3 +9910,82 @@ func _count_meshes(n: Node) -> int:
 		c += _count_meshes(ch)
 	return c
 
+
+
+## Job change #132 SHARDFALL_TEST=fxsearch: the F4 page search box. Filter narrows, matches by keyword, clears,
+## headings stay, typing letters does not fire hotkeys, folds are remembered. Restores the saved folds.
+var _fxsearch_started := false
+
+
+func _fxsearch_test() -> void:
+	if _fxsearch_started:
+		return
+	_fxsearch_started = true
+	get_window().size = Vector2i(1280, 720)
+	var FX = preload("res://scripts/fx_filter.gd")
+	var saved_folds: Dictionary = FX.load_folds()
+	FX.save_folds({})
+	await get_tree().process_frame
+	hud.toggle_features_panel()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var ok := true
+	var total := 0
+	var vis_all := 0
+	for g in hud.fx_groups:
+		for it in hud.fx_groups[g]["items"]:
+			total += 1
+			vis_all += 1 if it[0].visible else 0
+	ok = ok and total > 10 and vis_all == total and hud.fx_search != null and not hud.fx_empty.visible
+	# type through the real input path: letters must go to the box, not to the hotkeys
+	var focused: bool = hud.fx_search.has_focus()
+	ok = ok and focused
+	for ch in "ar":
+		var ev := InputEventKey.new()
+		ev.pressed = true
+		ev.keycode = OS.find_keycode_from_string(ch.to_upper())
+		ev.physical_keycode = ev.keycode
+		ev.unicode = ch.unicode_at(0)
+		get_viewport().push_input(ev)
+	await get_tree().process_frame
+	var typed_ok: bool = hud.fx_search.text == "ar" and mode == "" and hud.fx_query == "ar"
+	# keyword match: "skin" is only a keyword of the art row
+	hud.fx_search.text = "skin"
+	hud.fx_search.text_changed.emit("skin")
+	var vis_skin := 0
+	var art_vis := false
+	for g in hud.fx_groups:
+		for it in hud.fx_groups[g]["items"]:
+			if it[0].visible:
+				vis_skin += 1
+				art_vis = art_vis or (it[0] is Button and it[0].text.begins_with("Art look"))
+	var kw_ok: bool = vis_skin == 1 and art_vis and hud.fx_groups["Pinned"]["head"].visible and hud.fx_groups["Display"]["head"].visible
+	hud.fx_search.text_changed.emit("zzzzqq")
+	var none_ok: bool = hud.fx_empty.visible
+	hud.fx_search.text_changed.emit("")
+	var clear_ok: bool = not hud.fx_empty.visible
+	for g in hud.fx_groups:
+		for it in hud.fx_groups[g]["items"]:
+			clear_ok = clear_ok and it[0].visible
+	# Esc clears the box
+	hud.fx_search.text_changed.emit("layout")
+	hud.fx_search.text = "layout"
+	var esc := InputEventKey.new()
+	esc.pressed = true
+	esc.keycode = KEY_ESCAPE
+	hud.fx_search.gui_input.emit(esc)
+	var esc_ok: bool = hud.fx_search.text == "" and hud.fx_query == ""
+	# folding: a folded group hides its rows, is remembered on disk, and opens while searching
+	hud.fx_groups["Gameplay helpers"]["head"].pressed.emit()
+	var fold_ok: bool = not hud.fx_groups["Gameplay helpers"]["body"].visible and FX.load_folds().get("Gameplay helpers", false)
+	hud.fx_search.text_changed.emit("preset")
+	fold_ok = fold_ok and hud.fx_groups["Gameplay helpers"]["body"].visible
+	hud.fx_search.text_changed.emit("")
+	fold_ok = fold_ok and not hud.fx_groups["Gameplay helpers"]["body"].visible
+	hud.toggle_features_panel()   # close
+	FX.save_folds(saved_folds)
+	var line := "fxsearch: total=%d typed=%s kw=%s none=%s clear=%s esc=%s fold=%s" % [total, typed_ok, kw_ok, none_ok, clear_ok, esc_ok, fold_ok]
+	print(line)
+	ok = ok and typed_ok and kw_ok and none_ok and clear_ok and esc_ok and fold_ok
+	print("fxsearch: PASS" if ok else "fxsearch: FAIL")
+	get_tree().quit()

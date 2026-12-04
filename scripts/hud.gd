@@ -3,6 +3,7 @@ extends CanvasLayer
 
 const MinimapScript = preload("res://scripts/minimap.gd")
 const LevelsScript = preload("res://scripts/levels.gd")
+const FxFilter = preload("res://scripts/fx_filter.gd")
 const ReplayRec = preload("res://scripts/replay.gd")   # Job change #95c: Replay button on the start screen
 const OverlayScript = preload("res://scripts/overlay.gd")
 const ObjectiveScript = preload("res://scripts/objective.gd")
@@ -1049,11 +1050,20 @@ func toggle_features_panel() -> void:
 	box.add_child(back)
 	box.add_child(_wrap_label("Features (F4 closes). Changes apply from the next game.", 16, Color(1.0, 0.95, 0.7)))
 	box.add_child(_wrap_label(G.Features.notes_line(), 13, Color(0.7, 0.8, 0.9)))
+	_fx_begin(box)
+	var art_pin := _button()   # Tim flips this often during the art pass, so it is pinned at the top
+	art_pin.text = "Art look: %s" % G.Features.art_look()
+	art_pin.tooltip_text = "Classic: the original models. New: upgraded CC-BY models. Applies to units built after the switch."
+	art_pin.pressed.connect(func():
+		var av: String = G.Features.next_art_look(G.Features.art_look())
+		G.Features.set_art_look(av)
+		art_pin.text = "Art look: %s" % av)
+	_fx_add("Pinned", art_pin, "art look graphics models skin look new classic canopus")
 	var rp := _button()   # #120 step 2
 	rp.text = "Reset all panels"
 	rp.tooltip_text = "Put every dragged card back in the side panel and forget saved positions."
 	rp.pressed.connect(func(): panel_layout.reset_all_saved())
-	box.add_child(rp)
+	_fx_add("Panels and layouts", rp, "reset all panels cards position")
 	var lay_btn := _button()   # #126: named layouts
 	lay_btn.text = "Layout: %s (click for next)" % panel_layout.active_name()
 	lay_btn.tooltip_text = "Default / Classic (old right-hand column, next game) / My layout. Moving a card makes it My layout."
@@ -1061,40 +1071,40 @@ func toggle_features_panel() -> void:
 		var n: Array = panel_layout.LAYOUT_NAMES
 		panel_layout.choose_layout(n[(n.find(panel_layout.active_name()) + 1) % n.size()])
 		lay_btn.text = "Layout: %s (click for next)" % panel_layout.active_name())
-	box.add_child(lay_btn)
+	_fx_add("Panels and layouts", lay_btn, "layout named default classic my layout")
 	var lay_reset := _button()
 	lay_reset.text = "Reset to the chosen layout"
 	lay_reset.pressed.connect(func(): panel_layout.reset_all_saved())
-	box.add_child(lay_reset)
+	_fx_add("Panels and layouts", lay_reset, "layout reset")
 	var lay_save := _button()
 	lay_save.text = "Save current as My layout"
 	lay_save.pressed.connect(func(): panel_layout.save_as_mine(); lay_btn.text = "Layout: %s (click for next)" % panel_layout.active_name())
-	box.add_child(lay_save)
+	_fx_add("Panels and layouts", lay_save, "layout save mine")
 	var lay_exp := _button()
 	lay_exp.text = "Export my layout"
 	lay_exp.tooltip_text = "Writes the layout JSON to ~/Shardfall-layout.json."
 	lay_exp.pressed.connect(func():
 		var d: String = panel_layout.export_layout()
 		message("Layout exported to " + d, Color(0.7, 0.9, 1.0)))
-	box.add_child(lay_exp)
+	_fx_add("Panels and layouts", lay_exp, "layout export json share")
 	var sp2 := _button()   # #120 step 4: way back for hidden cards
 	sp2.text = "Show hidden panels"
 	sp2.tooltip_text = "Bring back every card hidden with the header right-click menu."
 	sp2.pressed.connect(func(): panel_layout.show_all())
-	box.add_child(sp2)
+	_fx_add("Panels and layouts", sp2, "show hidden panels cards")
 	var hs := _button()   # #121: hit arc size
 	hs.text = "Hit arrow size: %s (click)" % G.HitArc.size_name()
 	hs.tooltip_text = "Size of the red arrows that show where enemy fire comes from."
 	hs.pressed.connect(func(): hs.text = "Hit arrow size: %s (click)" % G.HitArc.cycle_size())
-	box.add_child(hs)
+	_fx_add("Display", hs, "hit arrow size red arrows damage direction")
 	# Presets (#94): one click sets every switch; the button shows Custom once any switch is changed by hand.
 	var prow := HBoxContainer.new()
 	var pbtn := _button()
 	pbtn.text = "Preset: %s (click for next)" % G.Features.preset_status().capitalize()
 	pbtn.pressed.connect(_cycle_preset)
 	prow.add_child(pbtn)
-	box.add_child(prow)
-	box.add_child(_wrap_label(G.Features.preset_info(), 13, Color(0.7, 0.8, 0.9)))
+	_fx_add("Gameplay helpers", prow, "preset classic standard chaos events")
+	_fx_add("Gameplay helpers", _wrap_label(G.Features.preset_info(), 13, Color(0.7, 0.8, 0.9)), "preset classic standard chaos events")
 	for r in G.Features.rows():
 		# Name on one line, the three switches in a flow box so they wrap in the narrow page.
 		var row := VBoxContainer.new()
@@ -1109,10 +1119,82 @@ func toggle_features_panel() -> void:
 			b.pressed.connect(_set_feature.bind(r["id"], st))
 			flow.add_child(b)
 		row.add_child(flow)
-		box.add_child(row)
+		_fx_add("Gameplay helpers", row, "%s %s %s" % [r["id"], r["name"], r["why"]])
+	_fx_finish()
 	features_page.add_child(features_panel)
 	features_page.visible = true
 	side_cards.visible = false
+
+
+## ---- F4 page search and folding (#132) ----
+var fx_query := ""
+var fx_groups := {}   # group name -> {"head": Button, "body": VBoxContainer, "items": Array of [Control, String]}
+var fx_folded := {}   # group name -> bool, saved in user://fx_folds.cfg
+var fx_search: LineEdit
+var fx_empty: Label
+
+
+func _fx_begin(box: VBoxContainer) -> void:
+	fx_groups = {}
+	fx_folded = FxFilter.load_folds()
+	fx_search = LineEdit.new()
+	fx_search.placeholder_text = "Search options... (Esc clears)"
+	fx_search.clear_button_enabled = true
+	fx_search.text = fx_query
+	fx_search.text_changed.connect(func(t: String): fx_query = t; _fx_apply())
+	fx_search.gui_input.connect(func(ev: InputEvent):
+		if ev is InputEventKey and ev.pressed and ev.keycode == KEY_ESCAPE:
+			fx_search.text = ""
+			fx_query = ""
+			_fx_apply()
+			fx_search.accept_event())
+	box.add_child(fx_search)
+	fx_empty = _wrap_label("No option matches. Try a shorter word.", 13, Color(1.0, 0.8, 0.5))
+	box.add_child(fx_empty)
+	for g in FxFilter.GROUPS:
+		var head := _button()
+		head.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		head.pressed.connect(func():
+			fx_folded[g] = not fx_folded.get(g, false)
+			FxFilter.save_folds(fx_folded)
+			_fx_apply())
+		var body := VBoxContainer.new()
+		box.add_child(head)
+		box.add_child(body)
+		fx_groups[g] = {"head": head, "body": body, "items": []}
+
+
+func _fx_add(group: String, node: Control, kw: String) -> void:
+	var g: Dictionary = fx_groups[group]
+	g["body"].add_child(node)
+	var hay := kw
+	if node is Button:
+		hay += " " + node.text
+	g["items"].append([node, hay])
+
+
+func _fx_finish() -> void:
+	_fx_apply()
+	fx_search.call_deferred("grab_focus")   # typing works at once; the text field eats letters, so hotkeys stay quiet
+
+
+## Show the rows that match the search; headings stay visible. A folded group opens while a search is active.
+func _fx_apply() -> void:
+	var any_total := false
+	for name in fx_groups:
+		var g: Dictionary = fx_groups[name]
+		var any := false
+		for it in g["items"]:
+			var vis: bool = FxFilter.matches(fx_query, it[1])
+			it[0].visible = vis
+			any = any or vis
+		any_total = any_total or any
+		var folded: bool = fx_folded.get(name, false) and fx_query == ""
+		g["body"].visible = any and not folded
+		g["head"].visible = not g["items"].is_empty()
+		g["head"].text = "%s %s%s" % ["+" if folded else "-", name, "" if any or fx_query == "" else " (no match)"]
+	fx_empty.visible = fx_query != "" and not any_total
+
 
 
 ## Label that wraps inside a narrow right-panel page.

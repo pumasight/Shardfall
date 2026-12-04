@@ -1,0 +1,33 @@
+# Shardfall - GPL-3.0-or-later
+# Helpers for the F4 options page: live search and remembered folded groups (#132).
+# Kept apart from hud.gd so the matching rule and the saved state are easy to test.
+extends RefCounted
+
+const FOLD_FILE := "user://fx_folds.cfg"
+
+## Group headings in page order. Every option row goes under one of these.
+const GROUPS := ["Pinned", "Display", "Panels and layouts", "Gameplay helpers"]
+
+## True when every word of the query appears in the haystack (case-insensitive). Empty query matches all.
+static func matches(query: String, hay: String) -> bool:
+	var h := hay.to_lower()
+	for w in query.strip_edges().to_lower().split(" ", false):
+		if not h.contains(w):
+			return false
+	return true
+
+
+static func load_folds() -> Dictionary:
+	var cf := ConfigFile.new()
+	var out := {}
+	if cf.load(FOLD_FILE) == OK and cf.has_section("folded"):
+		for g in cf.get_section_keys("folded"):
+			out[g] = bool(cf.get_value("folded", g, false))
+	return out
+
+
+static func save_folds(folds: Dictionary) -> void:
+	var cf := ConfigFile.new()
+	for g in folds:
+		cf.set_value("folded", g, folds[g])
+	cf.save(FOLD_FILE)
