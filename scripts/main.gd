@@ -3417,6 +3417,7 @@ func _hitarc_test() -> void:
 	G.time += G.HitArc.EDGE_LIFE + 0.5
 	G.HitArc.tick()
 	var faded: bool = G.hitarcs.is_empty()
+	var cyc_ok: bool = G.HitArc.next_size_name("small") == "normal" and G.HitArc.next_size_name("normal") == "big" and G.HitArc.next_size_name("big") == "small"
 	# Off-screen wedge: victim left / right / above / below a 1000x600 view.
 	var vp := Vector2(1000.0, 600.0)
 	var dirs := {Vector2(-300.0, 300.0): PI, Vector2(1300.0, 300.0): 0.0, Vector2(500.0, -400.0): -PI * 0.5, Vector2(500.0, 900.0): PI * 0.5}
@@ -3433,9 +3434,9 @@ func _hitarc_test() -> void:
 	tr.take_damage(3.0, "bullet", seen)
 	var off_none: bool = G.hitarcs.is_empty()
 	G.Features._snap["states"].erase("hit_arcs")
-	var ok: bool = made and ang_ok and merged and tip_ok and again and blur_ok and blurred and faded and edge_ok and off_none
-	print("HITARC %s made=%s angle=%s merged=%s v_shape=%s new_after_gap=%s blur_within=%s blurred=%s faded=%s edge_wedge=%s off_switch=%s" % [
-		"PASS" if ok else "FAIL", made, ang_ok, merged, tip_ok, again, blur_ok, blurred, faded, edge_ok, off_none])
+	var ok: bool = made and ang_ok and merged and tip_ok and again and blur_ok and blurred and faded and edge_ok and off_none and cyc_ok
+	print("HITARC %s made=%s angle=%s merged=%s v_shape=%s new_after_gap=%s blur_within=%s blurred=%s faded=%s edge_wedge=%s off_switch=%s size_cycle=%s" % [
+		"PASS" if ok else "FAIL", made, ang_ok, merged, tip_ok, again, blur_ok, blurred, faded, edge_ok, off_none, cyc_ok])
 	get_tree().quit()
 
 

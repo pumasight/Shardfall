@@ -85,3 +85,20 @@ static func edge_point(sp: Vector2, vp: Vector2) -> Vector2:
 
 static func size_mult() -> float:
 	return SIZES.get(str(G.Features.load_state().get("hitarc_size", "normal")), 1.0)
+
+
+## F4 button: small -> normal -> big -> small. Pure, so the test needs no saved file.
+static func next_size_name(cur: String) -> String:
+	var names: Array = SIZES.keys()
+	return names[(names.find(cur) + 1) % names.size()]
+
+
+static func size_name() -> String:
+	return str(G.Features.load_state().get("hitarc_size", "normal"))
+
+
+static func cycle_size() -> String:
+	var d: Dictionary = G.Features.load_state()
+	d["hitarc_size"] = next_size_name(size_name())
+	G.Features.save_state(d)
+	return d["hitarc_size"]

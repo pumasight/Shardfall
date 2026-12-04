@@ -1021,6 +1021,11 @@ func toggle_features_panel() -> void:
 	sp2.tooltip_text = "Bring back every card hidden with the header right-click menu."
 	sp2.pressed.connect(func(): panel_layout.show_all())
 	box.add_child(sp2)
+	var hs := _button()   # #121: hit arc size
+	hs.text = "Hit arrow size: %s (click)" % G.HitArc.size_name()
+	hs.tooltip_text = "Size of the red arrows that show where enemy fire comes from."
+	hs.pressed.connect(func(): hs.text = "Hit arrow size: %s (click)" % G.HitArc.cycle_size())
+	box.add_child(hs)
 	# Presets (#94): one click sets every switch; the button shows Custom once any switch is changed by hand.
 	var prow := HBoxContainer.new()
 	var pbtn := _button()
