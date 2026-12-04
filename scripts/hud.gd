@@ -4,6 +4,7 @@ extends CanvasLayer
 const MinimapScript = preload("res://scripts/minimap.gd")
 const LevelsScript = preload("res://scripts/levels.gd")
 const FxFilter = preload("res://scripts/fx_filter.gd")
+const OptHelp = preload("res://scripts/options_help.gd")   # #136
 const ReplayRec = preload("res://scripts/replay.gd")   # Job change #95c: Replay button on the start screen
 const OverlayScript = preload("res://scripts/overlay.gd")
 const ObjectiveScript = preload("res://scripts/objective.gd")
@@ -1111,53 +1112,61 @@ func toggle_features_panel() -> void:
 	art_pin.pressed.connect(func():
 		var av: String = G.Features.next_art_look(G.Features.art_look())
 		G.Features.set_art_look(av)
-		art_pin.text = "Art look: %s" % av)
-	_fx_add("Pinned", art_pin, "art look graphics models skin look new classic canopus")
+		art_pin.text = "Art look: %s" % av
+		_fx_now("art_look", av))
+	_fx_add("Pinned", art_pin, "art look graphics models skin look new classic canopus", "art_look")
+	_fx_now("art_look", G.Features.art_look())
 	var rp := _button()   # #120 step 2
 	rp.text = "Reset all panels"
 	rp.tooltip_text = "Put every dragged card back in the side panel and forget saved positions."
 	rp.pressed.connect(func(): panel_layout.reset_all_saved())
-	_fx_add("Panels and layouts", rp, "reset all panels cards position")
+	_fx_add("Panels and layouts", rp, "reset all panels cards position", "reset_panels")
 	var lay_btn := _button()   # #126: named layouts
 	lay_btn.text = "Layout: %s (click for next)" % panel_layout.active_name()
 	lay_btn.tooltip_text = "Default / Classic (old right-hand column, next game) / My layout. Moving a card makes it My layout."
 	lay_btn.pressed.connect(func():
 		var n: Array = panel_layout.LAYOUT_NAMES
 		panel_layout.choose_layout(n[(n.find(panel_layout.active_name()) + 1) % n.size()])
-		lay_btn.text = "Layout: %s (click for next)" % panel_layout.active_name())
-	_fx_add("Panels and layouts", lay_btn, "layout named default classic my layout")
+		lay_btn.text = "Layout: %s (click for next)" % panel_layout.active_name()
+		_fx_now("layout", panel_layout.active_name()))
+	_fx_add("Panels and layouts", lay_btn, "layout named default classic my layout", "layout")
+	_fx_now("layout", panel_layout.active_name())
 	var lay_reset := _button()
 	lay_reset.text = "Reset to the chosen layout"
 	lay_reset.pressed.connect(func(): panel_layout.reset_all_saved())
-	_fx_add("Panels and layouts", lay_reset, "layout reset")
+	_fx_add("Panels and layouts", lay_reset, "layout reset", "layout_reset")
 	var lay_save := _button()
 	lay_save.text = "Save current as My layout"
 	lay_save.pressed.connect(func(): panel_layout.save_as_mine(); lay_btn.text = "Layout: %s (click for next)" % panel_layout.active_name())
-	_fx_add("Panels and layouts", lay_save, "layout save mine")
+	_fx_add("Panels and layouts", lay_save, "layout save mine", "layout_save")
 	var lay_exp := _button()
 	lay_exp.text = "Export my layout"
 	lay_exp.tooltip_text = "Writes the layout JSON to ~/Shardfall-layout.json."
 	lay_exp.pressed.connect(func():
 		var d: String = panel_layout.export_layout()
 		message("Layout exported to " + d, Color(0.7, 0.9, 1.0)))
-	_fx_add("Panels and layouts", lay_exp, "layout export json share")
+	_fx_add("Panels and layouts", lay_exp, "layout export json share", "layout_export")
 	var sp2 := _button()   # #120 step 4: way back for hidden cards
 	sp2.text = "Show hidden panels"
 	sp2.tooltip_text = "Bring back every card hidden with the header right-click menu."
 	sp2.pressed.connect(func(): panel_layout.show_all())
-	_fx_add("Panels and layouts", sp2, "show hidden panels cards")
+	_fx_add("Panels and layouts", sp2, "show hidden panels cards", "show_hidden")
 	var hs := _button()   # #121: hit arc size
 	hs.text = "Hit arrow size: %s (click)" % G.HitArc.size_name()
 	hs.tooltip_text = "Size of the red arrows that show where enemy fire comes from."
-	hs.pressed.connect(func(): hs.text = "Hit arrow size: %s (click)" % G.HitArc.cycle_size())
-	_fx_add("Display", hs, "hit arrow size red arrows damage direction")
+	hs.pressed.connect(func():
+		hs.text = "Hit arrow size: %s (click)" % G.HitArc.cycle_size()
+		_fx_now("hit_arrow_size", G.HitArc.size_name()))
+	_fx_add("Display", hs, "hit arrow size red arrows damage direction", "hit_arrow_size")
+	_fx_now("hit_arrow_size", G.HitArc.size_name())
 	# Presets (#94): one click sets every switch; the button shows Custom once any switch is changed by hand.
 	var prow := HBoxContainer.new()
 	var pbtn := _button()
 	pbtn.text = "Preset: %s (click for next)" % G.Features.preset_status().capitalize()
 	pbtn.pressed.connect(_cycle_preset)
 	prow.add_child(pbtn)
-	_fx_add("Gameplay helpers", prow, "preset classic standard chaos events")
+	_fx_add("Gameplay helpers", prow, "preset classic standard chaos events", "preset")
+	_fx_now("preset", G.Features.preset_status())
 	_fx_add("Gameplay helpers", _wrap_label(G.Features.preset_info(), 13, Color(0.7, 0.8, 0.9)), "preset classic standard chaos events")
 	for r in G.Features.rows():
 		# Name on one line, the three switches in a flow box so they wrap in the narrow page.
@@ -1173,7 +1182,7 @@ func toggle_features_panel() -> void:
 			b.pressed.connect(_set_feature.bind(r["id"], st))
 			flow.add_child(b)
 		row.add_child(flow)
-		_fx_add("Gameplay helpers", row, "%s %s %s" % [r["id"], r["name"], r["why"]])
+		_fx_add("Gameplay helpers", row, "%s %s %s" % [r["id"], r["name"], r["why"]], r["id"])
 	_fx_finish()
 	features_page.add_child(features_panel)
 	features_page.visible = true
@@ -1186,11 +1195,24 @@ var fx_groups := {}   # group name -> {"head": Button, "body": VBoxContainer, "i
 var fx_folded := {}   # group name -> bool, saved in user://fx_folds.cfg
 var fx_search: LineEdit
 var fx_empty: Label
+var fx_show_help := true
+var fx_help := {}     # option id -> its grey explanation Label (#136)
 
 
 func _fx_begin(box: VBoxContainer) -> void:
 	fx_groups = {}
+	fx_help = {}
 	fx_folded = FxFilter.load_folds()
+	fx_show_help = FxFilter.load_show_help()
+	var sh := CheckButton.new()
+	sh.text = "Show explanations"
+	sh.tooltip_text = "Grey text under each option saying what it does and what the choices are. Turn off for a compact page."
+	sh.button_pressed = fx_show_help
+	sh.toggled.connect(func(v: bool):
+		fx_show_help = v
+		FxFilter.save_show_help(v)
+		_fx_apply())
+	box.add_child(sh)
 	fx_search = LineEdit.new()
 	fx_search.placeholder_text = "Search options... (Esc clears)"
 	fx_search.clear_button_enabled = true
@@ -1215,16 +1237,32 @@ func _fx_begin(box: VBoxContainer) -> void:
 		var body := VBoxContainer.new()
 		box.add_child(head)
 		box.add_child(body)
-		fx_groups[g] = {"head": head, "body": body, "items": []}
+		var intro := _wrap_label(OptHelp.GROUP_INTRO.get(g, ""), 12, Color(0.62, 0.68, 0.75))
+		body.add_child(intro)
+		fx_groups[g] = {"head": head, "body": body, "items": [], "intro": intro}
 
 
-func _fx_add(group: String, node: Control, kw: String) -> void:
+func _fx_add(group: String, node: Control, kw: String, help_id: String = "") -> void:
 	var g: Dictionary = fx_groups[group]
 	g["body"].add_child(node)
 	var hay := kw
 	if node is Button:
 		hay += " " + node.text
-	g["items"].append([node, hay])
+	var hl: Label = null
+	if help_id != "":
+		hl = _wrap_label(OptHelp.line(help_id), 12, Color(0.62, 0.68, 0.75))   # #136: plain-English explanation
+		g["body"].add_child(hl)
+		fx_help[help_id] = hl
+		hay += " " + OptHelp.line(help_id)   # the search finds explanation words too
+		if node is Button or node is VBoxContainer:
+			node.tooltip_text = node.tooltip_text if node.tooltip_text != "" else OptHelp.tip(help_id)
+	g["items"].append([node, hay, hl])
+
+
+## The explanation line starts with the current choice, e.g. "Now: new. Picks the look...".
+func _fx_now(help_id: String, choice: String) -> void:
+	if fx_help.has(help_id):
+		fx_help[help_id].text = "Now: %s. %s" % [choice, OptHelp.line(help_id)]
 
 
 func _fx_finish() -> void:
@@ -1241,10 +1279,13 @@ func _fx_apply() -> void:
 		for it in g["items"]:
 			var vis: bool = FxFilter.matches(fx_query, it[1])
 			it[0].visible = vis
+			if it.size() > 2 and it[2] != null:
+				it[2].visible = vis and fx_show_help
 			any = any or vis
 		any_total = any_total or any
 		var folded: bool = fx_folded.get(name, false) and fx_query == ""
 		g["body"].visible = any and not folded
+		g["intro"].visible = fx_show_help
 		g["head"].visible = not g["items"].is_empty()
 		g["head"].text = "%s %s%s" % ["+" if folded else "-", name, "" if any or fx_query == "" else " (no match)"]
 	fx_empty.visible = fx_query != "" and not any_total
@@ -2067,8 +2108,9 @@ var _panel_menu_title := ""
 func _open_panel_menu(title: String) -> void:
 	if _panel_menu == null:
 		_panel_menu = PopupMenu.new()
-		for t in ["Reset position and look", "Opacity 100%", "Opacity 75%", "Opacity 50%", "Opacity 25%", "Hide (F4 > Show hidden panels)", "Scale contents with panel", "Dock in side panel / Float", "Hide when nothing is selected", "Fit to contents", "Keep expanded (pin)", "Hover to expand", "Auto-open when something is selected"]:
+		for t in OptHelp.card_labels():
 			_panel_menu.add_item(t)
+			_panel_menu.set_item_tooltip(_panel_menu.item_count - 1, OptHelp.card_tip(_panel_menu.item_count - 1) + "  (?)")
 		_panel_menu.set_item_as_checkable(6, true)
 		_panel_menu.set_item_as_checkable(8, true)
 		for i in [10, 11, 12]:

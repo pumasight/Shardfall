@@ -1,0 +1,182 @@
+# Shardfall - GPL-3.0-or-later
+# Plain-English explanations for every F4 option and every card right-click menu item (#136).
+# One table, so the page, the tooltips and the "no undocumented option" test all read the same words.
+extends RefCounted
+
+## Switch rows (every id in Features.REGISTRY) all have the same three buttons.
+const SWITCH_CHOICES := "Auto lets the game decide, Force on / Force off override it."
+
+## Group intro lines shown under each F4 heading.
+const GROUP_INTRO := {
+	"Pinned": "Options you flip often.",
+	"Display": "How the game looks on screen.",
+	"Panels and layouts": "Where the information cards sit, and how to put them back.",
+	"Gameplay helpers": "Rules and helpers. Each can be switched off if you do not like it. Changes apply from the next game.",
+}
+
+## id -> [what it does, default, who it matters to, choices (empty = the switch buttons), cost (may be empty)]
+## Keep "what" plain and under ~140 characters: say what you will SEE.
+const HELP := {
+	# ---- special rows (not in the switch list) ----
+	"art_look": ["Picks the look of units. New uses the Canopus models for troopers, tanks, scouts and more.", "classic", "everyone",
+		"classic: the original look. new: Canopus models. Only units built after the change use it.", ""],
+	"layout": ["Chooses where the cards sit. Moving a card yourself switches to My layout.", "Default", "everyone",
+		"Default: top bar and left panel. Classic: the old right-hand column (next game). My layout: your own positions.", ""],
+	"layout_reset": ["Puts the cards back where the chosen layout has them.", "-", "everyone", "A button: click once.", ""],
+	"layout_save": ["Remembers where your cards are now as My layout.", "-", "everyone", "A button: click once.", ""],
+	"layout_export": ["Writes your layout to a file in your home folder so you can share it.", "-", "everyone", "A button: click once.", ""],
+	"reset_panels": ["Puts every dragged card back in the side panel and forgets saved positions.", "-", "everyone", "A button: click once.", ""],
+	"show_hidden": ["Brings back every card you hid from its header menu.", "-", "everyone", "A button: click once.", ""],
+	"hit_arrow_size": ["Sets the size of the red arrows that show where enemy fire comes from.", "normal", "everyone",
+		"Click to cycle: small, normal, big.", ""],
+	"preset": ["One click sets many switches at once. Shows Custom after you change one by hand.", "standard", "everyone",
+		"classic: original rules only. standard: the tested set. chaos: everything built, events high.", ""],
+
+	# ---- switch rows ----
+	"popup_weapons": ["Lets you build a turret that stays hidden until an enemy comes close.", "on", "everyone", "", ""],
+	"air_scout": ["Adds a fast flying scout that sees far but cannot fight.", "on", "everyone", "", ""],
+	"news_delay": ["The enemy hears of your new tech late and vaguely, not at once.", "on", "everyone", "", ""],
+	"fatigue": ["In a long war, income slowly shrinks for both sides so stalemates do not last forever.", "on", "everyone", "", ""],
+	"bldpanel": ["Clicking a building shows its own small command card.", "on", "everyone", "", ""],
+	"squadpanel": ["Shows a card with your squad leader's name, mood and orders.", "on", "everyone", "", ""],
+	"squad_roles": ["Squads can take roles such as guard or raid, and act to fit them.", "on", "everyone", "", ""],
+	"squad_leaders": ["Squad leaders speak up and ask for support when they are in trouble.", "on", "everyone", "", ""],
+	"suicide_bomber": ["Adds a cheap fast unit that blows itself up on a target.", "on", "everyone", "", ""],
+	"artillery": ["Adds the Mortar Crawler: long range, arcing shells, weak up close.", "on", "everyone", "", ""],
+	"medic": ["Adds a Medic that heals nearby infantry, but not vehicles.", "on", "everyone", "", ""],
+	"ranged_counters": ["Units shot by something out of reach charge it if seen, or step out of the line of fire.", "on", "everyone", "", ""],
+	"spot_hints": ["While placing a defence, glowing spots show good places to put it.", "on", "everyone", "", ""],
+	"music": ["Plays background music during the game.", "on", "everyone", "", ""],
+	"hit_arcs": ["Red arrows at your units show which way enemy fire comes from.", "on", "everyone", "", ""],
+	"sensor": ["Adds the Sensor Drone: sees far, cannot fight, shares what it sees with all your units.", "on", "everyone", "", ""],
+	"sensor_beam": ["Draws a slowly turning beam around deployed sensors, so you see their reach.", "on", "everyone", "", "A little extra drawing."],
+	"ieds": ["Lets a side lay hidden mines near its base that hurt enemies who step on them.", "on", "everyone", "", ""],
+	"sniper": ["Adds the Sniper: very long range, fragile, picks off infantry.", "on", "everyone", "", ""],
+	"lure": ["Adds a decoy that enemy units chase instead of your real ones.", "on", "everyone", "", ""],
+	"canopy": ["Puts tree cover over some old roads, hiding units on them from above.", "on", "everyone", "", ""],
+	"bunkers": ["Lets you build bunkers that shelter infantry and shoot from cover.", "on", "everyone", "", ""],
+	"spies": ["Adds the Spy: slips into an enemy base to reveal what is there.", "on", "everyone", "", ""],
+	"auto_spies": ["New Spies walk off to scout by themselves instead of waiting at the factory.", "on", "everyone", "", ""],
+	"auto_scouts": ["New scouts walk off to explore by themselves instead of waiting at the factory.", "on", "everyone", "", ""],
+	"truce": ["Either side can offer a truce that pauses the fighting for a while.", "on", "everyone", "", ""],
+	"prisoners": ["A badly beaten, outnumbered squad may surrender and be held as prisoners.", "on", "everyone", "", ""],
+	"idle_assign": ["Units left idle get a reminder, and later a simple defensive job.", "on", "everyone", "", ""],
+	"playtest": ["Adds the testers' checklist card (F10) for marking what works or is broken.", "on", "testers", "", ""],
+	"breakthrough": ["Now and then one side gets a locked unit early for a few minutes.", "on", "everyone", "", ""],
+	"events": ["Random events happen during a game, such as supply drops. Presets set how often.", "on", "everyone", "", ""],
+	"unknowns": ["Strange things live in the forest and surprise units that wander in.", "on", "everyone", "", ""],
+	"roads": ["Lets you pay to build roads. Units move faster on them.", "on", "everyone", "", ""],
+	"highground": ["Adds plateaus. Units on top see farther, shoot farther and take less damage.", "on", "everyone", "", ""],
+	"shroud": ["Ground you have not seen stays dark, and the dark returns when you leave.", "on", "everyone", "", "A little slower on weak computers."],
+	"mission_memory": ["Remembers speed and layout separately for each mission.", "off", "everyone", "",
+		"Off by default so a new mission always starts the same way."],
+	"battle_exact": ["The BATTLE card uses real enemy numbers, even for things you have not seen.", "off", "testers", "",
+		"Off by default because it shows what fog should hide."],
+	"new_layout": ["Uses the newer layout with a top bar and a left panel instead of the old right column.", "on", "everyone", "", ""],
+	"leader_auto": ["If you ignore a leader's request for long enough, the leader acts on their own.", "on", "everyone", "", ""],
+	"reactive_move": ["A unit on a move order that gets shot stops, fights back, then carries on moving.", "on", "everyone", "", ""],
+	"groups_ui": ["Shows a small flag over each numbered group and a bar listing the groups.", "on", "everyone", "", ""],
+	"truce_border": ["Draws a thin frame round the screen: dashed green in a truce, solid red at war.", "on", "everyone", "", ""],
+	"truce_rules": ["During a truce, units may not enter the other side's no-go zone.", "on", "everyone", "", ""],
+	"away": ["F6 hands your base to the staff while you step away, and pauses if trouble hits.", "on", "everyone", "", ""],
+	"patrol": ["Lets you order a unit to walk a route back and forth.", "on", "everyone", "", ""],
+	"guard": ["Lets you order a unit to guard a friendly unit or building.", "on", "everyone", "", ""],
+	"autorepair": ["Damaged buildings and units mend slowly on their own when no enemy is near.", "on", "everyone", "", ""],
+	"repeat": ["Lets a build button repeat, so the same unit is made again and again.", "on", "everyone", "", ""],
+	"daynight": ["Day turns to night and back; units see less in the dark.", "on", "everyone", "", ""],
+	"weather": ["Weather changes during a game, with a forecast. Rain and fog reduce what you see.", "on", "everyone", "", ""],
+	"mud": ["In rain, off-road ground turns to mud and slows vehicles.", "on", "everyone", "", ""],
+	"phantom": ["At night a unit may freeze for a few seconds, hearing something. Harmless.", "on", "everyone", "", ""],
+	"recap": ["Writes a short recap file and shows a recap panel after each game.", "on", "everyone", "", ""],
+	"illness": ["Troops can fall ill and fight worse for a while.", "on", "everyone", "", ""],
+	"surprise": ["Now and then an enemy wave hits your least-watched building instead of the nearest.", "on", "everyone", "", ""],
+}
+
+## Card right-click menu: label (as shown) -> what it does. Order matches the menu items in hud.gd.
+const CARD_MENU := [
+	["Reset position and look", "Puts this card back in place with normal size and see-through level."],
+	["Opacity 100%", "Makes this card solid."],
+	["Opacity 75%", "Makes this card a little see-through."],
+	["Opacity 50%", "Makes this card half see-through."],
+	["Opacity 25%", "Makes this card very see-through, so you see the map behind."],
+	["Hide (F4 > Show hidden panels)", "Hides this card. Bring it back from the F4 page."],
+	["Scale contents with panel", "When you resize the card, its text and buttons grow or shrink with it."],
+	["Dock in side panel / Float", "Docked: sits in the side panel. Float: you can drag it anywhere."],
+	["Hide when nothing is selected", "The card only shows while something is selected."],
+	["Fit to contents", "Shrinks the card to just fit what is inside."],
+	["Keep expanded (pin)", "The message log stays open instead of folding away."],
+	["Hover to expand", "Folded cards open when the mouse rests on their header."],
+	["Auto-open when something is selected", "The selection card opens by itself when you select something."],
+]
+
+const PLACEHOLDERS := ["todo", "tbd", "lorem", "xxx", "???", "fixme", "placeholder"]
+const JARGON := ["tick", "hash", "seed", "rng", "sim "]
+
+
+## One explanation line for the F4 page, e.g. "Art look: ... Choices: ... Default: classic."
+static func line(id: String) -> String:
+	if not HELP.has(id):
+		return ""
+	var h: Array = HELP[id]
+	var s: String = h[0]
+	s += " " + (h[3] if h[3] != "" else SWITCH_CHOICES)
+	if h[1] != "-":
+		s += " Default: %s." % h[1]
+	if h[4] != "":
+		s += " " + h[4]
+	if h[2] == "testers":
+		s += " Mostly for testers."
+	return s
+
+
+## Short text for a tooltip (what it does + default).
+static func tip(id: String) -> String:
+	if not HELP.has(id):
+		return ""
+	var h: Array = HELP[id]
+	return h[0] + ("" if h[1] == "-" else " (default: %s)" % h[1])
+
+
+## What the card menu item at this position does.
+static func card_tip(index: int) -> String:
+	return CARD_MENU[index][1] if index >= 0 and index < CARD_MENU.size() else ""
+
+
+static func card_labels() -> Array:
+	var out := []
+	for c in CARD_MENU:
+		out.append(c[0])
+	return out
+
+
+## Problems found in the table (empty = fine). `ids` are the option ids the F4 page really shows.
+static func problems(ids: Array) -> Array:
+	var out := []
+	for id in ids:
+		if not HELP.has(id):
+			out.append("no help for option '%s'" % id)
+	for id in HELP:
+		var h: Array = HELP[id]
+		if h.size() != 5:
+			out.append("'%s': entry must have 5 parts" % id)
+			continue
+		if not (id in ids) and id != "":
+			out.append("'%s': help for an option that is not on the page" % id)
+		var txt := ("%s %s %s" % [h[0], h[3], h[4]]).to_lower()
+		if str(h[0]).length() < 20 or str(h[0]).length() > 140:
+			out.append("'%s': 'what' must be 20-140 characters (is %d)" % [id, str(h[0]).length()])
+		for p in PLACEHOLDERS:
+			if txt.contains(p):
+				out.append("'%s': placeholder text '%s'" % [id, p])
+		for j in JARGON:
+			if txt.contains(j):
+				out.append("'%s': jargon '%s'" % [id, j.strip_edges()])
+		if str(h[4]).length() > 140:
+			out.append("'%s': cost text too long" % id)
+	for g in ["Pinned", "Display", "Panels and layouts", "Gameplay helpers"]:
+		if str(GROUP_INTRO.get(g, "")).length() < 10:
+			out.append("group '%s' has no intro" % g)
+	for i in CARD_MENU.size():
+		if str(CARD_MENU[i][1]).length() < 15:
+			out.append("card menu item '%s' has no help" % CARD_MENU[i][0])
+	return out

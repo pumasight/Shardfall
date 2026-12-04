@@ -31,3 +31,18 @@ static func save_folds(folds: Dictionary) -> void:
 	for g in folds:
 		cf.set_value("folded", g, folds[g])
 	cf.save(FOLD_FILE)
+
+
+## "Show explanations" header switch for the F4 page (default on), kept in the same small file.
+static func load_show_help() -> bool:
+	var cf := ConfigFile.new()
+	if cf.load(FOLD_FILE) == OK:
+		return bool(cf.get_value("page", "show_help", true))
+	return true
+
+
+static func save_show_help(v: bool) -> void:
+	var cf := ConfigFile.new()
+	cf.load(FOLD_FILE)   # keep the folded groups
+	cf.set_value("page", "show_help", v)
+	cf.save(FOLD_FILE)
