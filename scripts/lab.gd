@@ -20,7 +20,7 @@ var spawned: Array = []      # nodes made by the current scene (cleared on the n
 func validate() -> Array:
 	var problems: Array = []
 	var seen := {}
-	for s in Scenes.SCENES:
+	for s in Scenes.all():
 		var id: String = s.get("id", "")
 		if id == "" or seen.has(id):
 			problems.append("bad or duplicate id '%s'" % id)
@@ -57,13 +57,16 @@ func quick_list() -> Array:
 			changed.append(s)
 		elif st == "new":
 			fresh.append(s)
+	for s in Scenes.all().slice(Scenes.SCENES.size()):   # generated cards: only when their numbers changed
+		if state_of(s) == "changed":
+			changed.append(s)
 	var out: Array = changed + fresh
 	return out.slice(0, QUICK_MAX)
 
 
 func rate(id: String, rating: String, note: String = "") -> void:
 	var rev := ""
-	for s in Scenes.SCENES:
+	for s in Scenes.all():
 		if s.id == id:
 			rev = s.rev
 	results[id] = {"rating": rating, "note": note, "rev": rev, "date": Time.get_date_string_from_system()}
@@ -125,12 +128,12 @@ func export_md(where: String = "") -> String:
 		"## TO-DO FROM TIM (worst first)"]
 	var todo := 0
 	for rating in ["broken", "needs"]:
-		for s in Scenes.SCENES:
+		for s in Scenes.all():
 			var r: Dictionary = results.get(s.id, {})
 			if r.get("rating", "") == rating:
 				todo += 1
 				lines.append("- %s: %s (%s)%s" % [rating.to_upper(), s.title, s.id, (" - " + str(r.get("note", ""))) if str(r.get("note", "")) != "" else ""])
-	for s in Scenes.SCENES:
+	for s in Scenes.all():
 		var r: Dictionary = results.get(s.id, {})
 		if r.get("note", "") != "" and r.get("rating", "") == "good":
 			todo += 1
@@ -138,7 +141,9 @@ func export_md(where: String = "") -> String:
 	if todo == 0:
 		lines.append("- nothing")
 	lines += ["", "## All scenes", "", "| scene | rating | note | date |", "|---|---|---|---|"]
-	for s in Scenes.SCENES:
+	for s in Scenes.all():
+		if s.get("card", false) and state_of(s) == "new":
+			continue   # unrated cards stay out of the table (the Full list shows them)
 		var st := state_of(s)
 		var r: Dictionary = results.get(s.id, {})
 		var label: String = "not tried" if st == "new" else ("older build (%s)" % r.get("rating", "")) if st == "changed" else st

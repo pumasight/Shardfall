@@ -124,5 +124,5 @@ by default and drawn raised; Options has "Terrain: 3D relief / Flat". For a sing
 ### Playtest Lab (for people testing changes)
 `SHARDFALL_LAB=1 godot --path .` opens a calm sandbox (enemy AI frozen, unlimited money). Enter sets up a scene, 1/2/3 rate it
 good / needs work / broken, N/B move, Tab switches Quick check and Full list, T types a note, Esc closes and writes `reports/PROVING.md`
-(set `SHARDFALL_PROVING_OUT=<file>` to write elsewhere). Ratings are kept in `user://proving.json`. Scenes live in `scripts/lab_scenes.gd`.
+(set `SHARDFALL_PROVING_OUT=<file>` to write elsewhere). Ratings are kept in `user://proving.json`. Scenes live in `scripts/lab_scenes.gd`. Tab shows the Full list, which also has one generated card per unit and building (a card returns to the Quick check when its stats change).
 Headless test: `SHARDFALL_TEST=lab godot --headless --path .`

@@ -64,7 +64,7 @@ func _open() -> void:
 
 
 func _list() -> Array:
-	return Scenes.SCENES if full_view else lab.quick_list()
+	return Scenes.all() if full_view else lab.quick_list()
 
 
 func _dot(scene: Dictionary) -> String:
@@ -177,7 +177,7 @@ static func run_test(m) -> void:
 	var centre := Vector3(60.0, 0.0, 90.0)
 	var spawn_ok := true
 	var first_scene: Dictionary = Scenes.SCENES[0]
-	for s in Scenes.SCENES:
+	for s in Scenes.all():
 		var made: Array = lab.setup_scene(s, centre)
 		var want: int = s.setup.get("units", []).size() + s.setup.get("buildings", []).size()
 		var kinds_ok := made.size() == want
@@ -223,7 +223,7 @@ static func run_test(m) -> void:
 	var rated_ok: bool = ui.lab.results.has(Scenes.SCENES[0].id) and ui.lab.quick_list().size() == shown - 1
 	ui._unhandled_key_input(_key(KEY_2))
 	ui._unhandled_key_input(_key(KEY_TAB))
-	var full_ok: bool = ui.full_view and ui._list().size() == Scenes.SCENES.size()
+	var full_ok: bool = ui.full_view and ui._list().size() == Scenes.all().size()
 	ui._unhandled_key_input(_key(KEY_N))
 	ui._unhandled_key_input(_key(KEY_3))
 	ui._note_done("looks odd")
@@ -232,9 +232,22 @@ static func run_test(m) -> void:
 	var ui_ok: bool = set_ok and rated_ok and full_ok and ui_saved and ui.lab.results.size() == 3 and ui.lab.results.get("veh_buggy", {}).get("note", "") == "looks odd" and ui.lab.results["inf_rocket"].rating == "broken" and ui.label.text.find("PLAYTEST LAB") == 0
 	if not ui_ok:
 		problems.append("ui set=%s rated=%s full=%s saved=%s n=%d" % [set_ok, rated_ok, full_ok, ui_saved, ui.lab.results.size()])
-	var ok: bool = ui_ok and problems.is_empty() and spawn_ok and clear_ok and trip_ok and export_ok and broken_first and skip_ok and changed_ok and count_ok
+	# Cards (step 2): one per unit and building kind, unrated ones stay out of the Quick check, a changed stat brings one back.
+	var cards: Array = Scenes.all().slice(Scenes.SCENES.size())
+	var cards_ok: bool = cards.size() == G.UNITS.size() + G.BUILDINGS.size() and cards.all(func(c): return c.card and c.look.contains("hp"))
+	var qc := LabScript.new()
+	qc.dir = "user://lab_test_cards"
+	qc.results = {}
+	var quick_no_cards: bool = qc.quick_list().all(func(c): return not c.get("card", false))
+	qc.rate(cards[0].id, "good", "")
+	qc.results[cards[0].id]["rev"] = "old numbers"
+	var card_back: bool = qc.quick_list()[0].id == cards[0].id
+	cards_ok = cards_ok and quick_no_cards and card_back
+	if not cards_ok:
+		problems.append("cards n=%d no_cards_in_quick=%s changed_back=%s" % [cards.size(), quick_no_cards, card_back])
+	var ok: bool = cards_ok and ui_ok and problems.is_empty() and spawn_ok and clear_ok and trip_ok and export_ok and broken_first and skip_ok and changed_ok and count_ok
 	print("LAB %s scenes=%d ui=%s spawn=%s clear=%s roundtrip=%s export=%s worst_first=%s skip=%s changed=%s quick=%s units=%d %s" % [
-		"PASS" if ok else "FAIL", Scenes.SCENES.size(), ui_ok, spawn_ok, clear_ok, trip_ok, export_ok, broken_first, skip_ok, changed_ok, count_ok, n_units, "; ".join(problems)])
+		"PASS" if ok else "FAIL", Scenes.all().size(), ui_ok, spawn_ok, clear_ok, trip_ok, export_ok, broken_first, skip_ok, changed_ok, count_ok, n_units, "; ".join(problems)])
 	m.get_tree().quit(0 if ok else 1)
 
 

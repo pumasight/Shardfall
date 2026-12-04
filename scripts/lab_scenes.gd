@@ -43,4 +43,32 @@ const SCENES := [
 		"setup": {"units": [["trooper", 0, [0, 0]], ["trooper", 0, [14, 6]], ["trooper", 0, [-12, 8]], ["trooper", 0, [6, -12]]], "buildings": []}},
 ]
 
-## Cards for every unit/building kind come from G.UNITS / G.BUILDINGS (step 2); here only the scene table.
+static var _all: Array = []
+
+
+## Scenes + one generated card per unit and building kind (new kinds appear by themselves). Cards live in the Full list;
+## in the Quick check a card shows up only when its numbers changed since it was rated (its rev is a hash of the stats).
+static func all() -> Array:
+	if _all.is_empty():
+		_all = SCENES.duplicate()
+		for k in G.UNITS:
+			_all.append(_card("unit", k, G.UNITS[k]))
+		for k in G.BUILDINGS:
+			_all.append(_card("building", k, G.BUILDINGS[k]))
+	return _all
+
+
+static func _card(type: String, kind: String, d: Dictionary) -> Dictionary:
+	var stats: Array = []
+	for key in ["cost", "hp", "speed", "range", "sight", "dmg", "rof", "power", "weapon", "armor"]:
+		if d.has(key):
+			stats.append("%s %s" % [key, str(d[key])])
+	var dummies: Array = [["trooper", 1, [10, 0]], ["tank", 1, [12, 5]]]
+	var setup: Dictionary = {"units": dummies, "buildings": []}
+	if type == "unit":
+		setup.units = [[kind, 0, [-8, 0]]] + dummies
+	else:
+		setup.buildings = [[kind, 0, [-8, 0]]]
+	return {"id": "card_%s_%s" % [type, kind], "group": "cards", "card": true, "rev": str(str(d).hash()),
+		"title": "%s (%s card)" % [d.get("name", kind), type],
+		"look": "%s. Does it feel right, read well, behave sensibly next to a trooper and a tank?" % ", ".join(stats), "setup": setup}
