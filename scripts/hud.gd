@@ -237,6 +237,27 @@ func _ready() -> void:
 	mm.main = main
 	vb.add_child(mm)
 	minimap = mm
+	# Job change #116 step 4: layout Classic = the old right-panel cards. Switch "New top bar + left panel layout" off
+	# in the F4 features panel (takes effect next game). Same cards, only moved.
+	if not G.Features.on("new_layout"):
+		var at := 1
+		for t in ["STRUCTURES", "UNITS"]:
+			for sc in section_cards:
+				if sc[0] == t:
+					sc[1].get_parent().remove_child(sc[1])
+					vb.add_child(sc[1])
+					vb.move_child(sc[1], at)
+					at += 1
+		for sc in section_cards:
+			if sc[0] == "MESSAGES":
+				sc[1].get_parent().remove_child(sc[1])
+				vb.add_child(sc[1])
+				vb.move_child(sc[1], vb.get_child_count() - 3)
+		top_hb.get_parent().remove_child(top_hb)   # credits + power back into the STATUS card
+		st.add_child(top_hb)
+		st.move_child(top_hb, 1)
+		left.visible = false
+		top.visible = false
 
 	var selp := PanelContainer.new()
 	selp.anchor_top = 1.0
