@@ -55,6 +55,9 @@ static func problems(h, paused0: bool, hidden0: int) -> Array:
 	return out
 
 
+const DRAG_FRAME_BUDGET_MS := 50.0   # the lag Tim saw while dragging panels
+
+
 static func run(main: Node) -> void:
 	var h = G.hud
 	var pl = h.panel_layout
@@ -66,6 +69,9 @@ static func run(main: Node) -> void:
 	await main.get_tree().process_frame
 	var win: Vector2 = h.get_viewport().get_visible_rect().size
 	var bad := []
+	var worst_ms := 0.0
+	var total_ms := 0.0
+	var n_ms := 0
 	await main.get_tree().process_frame
 	await main.get_tree().process_frame
 	# targets: every card header + grip, the top bar (empty parts), its handle, the objective box, random spots
@@ -95,9 +101,14 @@ static func run(main: Node) -> void:
 		if kind <= 2:   # left drag, maybe released far away or outside the window
 			Input.parse_input_event(_btn(p, MOUSE_BUTTON_LEFT, true))
 			for s in 6:
+				var t0 := Time.get_ticks_usec()
 				Input.parse_input_event(_move(p.lerp(q, (s + 1) / 6.0), (q - p) / 6.0, true))
 				if s % 2 == 1:
 					await main.get_tree().process_frame
+					var ms := (Time.get_ticks_usec() - t0) / 1000.0   # time for the events + the frame that handled them
+					worst_ms = maxf(worst_ms, ms)
+					total_ms += ms
+					n_ms += 1
 			Input.parse_input_event(_btn(q, MOUSE_BUTTON_LEFT, false))
 		elif kind == 3:   # right click, then a random menu item (or click elsewhere)
 			Input.parse_input_event(_btn(p, MOUSE_BUTTON_RIGHT, true))
@@ -120,5 +131,8 @@ static func run(main: Node) -> void:
 		await main.get_tree().process_frame
 	for b in bad:
 		print("panelfuzz FAIL ", b)
+	print("panelfuzz drag frames: avg %.1f ms, worst %.1f ms (budget %.0f)" % [total_ms / maxf(n_ms, 1), worst_ms, DRAG_FRAME_BUDGET_MS])
+	if worst_ms > DRAG_FRAME_BUDGET_MS:
+		bad.append("drag frame took %.1f ms" % worst_ms)
 	print("panelfuzz: PASS" if bad.is_empty() else "panelfuzz: FAIL (%d)" % bad.size())
 	main.get_tree().quit()
