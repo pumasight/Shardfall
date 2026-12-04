@@ -20,6 +20,17 @@ const SPREAD_RING := 4.0       # step 4: arrived units fan out on a ring this wi
 const SPREAD_STEP := 2.5       # extra ring width per unit, so a big squad does not stack up
 const NO_SPREAD := ["harvester", "hill"]   # these roles already place their own units
 const ARRIVE_RADIUS := 12.0    # this close to the objective = arrived: the group stops pacing itself
+## Job change #119 step 3 HUNTER squad: goes for a mortar / sniper its team has SEEN, from the flank, inside
+## the mortar's blind zone. Team-neutral; the enemy side is only slower (RangedReact.delay_for, never 0).
+const Ranged = preload("res://scripts/ranged_react.gd")
+const HUNT_KINDS := ["mortar", "sniper"]   # weapons a hunter squad answers
+const HUNT_FORGET := 30.0      # s a shooter not seen again is forgotten
+const HUNT_MAX_DIST := 110.0   # m: not worth a trip farther than this
+const HUNT_FLANK := 18.0       # m beside the shooter where the squad turns in (just outside its blind zone of 12 m)
+const HUNT_FLANK_NEAR := 10.0  # m: this close to the flank point = turn in
+const HUNT_FLANK_MAX := 40.0   # s: give up the side approach and go straight in
+const HUNT_GIVE_UP := 0.5      # pull back when this share of the squad is gone (spec B)
+static var _seen := {}         # team -> {unit instance id: {"u", "first", "last"}} what each team has really seen
 
 
 ## True when the squad is free, rested and big enough to choose something to do.
@@ -43,6 +54,8 @@ static func choose(sq) -> Dictionary:
 	if o.is_empty():
 		o = _nearest(sq, c, _harvesters(sq.team, true), "harvester", "driving them off the %s")
 	if o.is_empty():
+		o = _hunt(sq, c)
+	if o.is_empty():
 		o = _nearest(sq, c, _mortars(sq.team), "mortar", "covering the %s")   # step 5
 	if o.is_empty():
 		o = _home_guard(sq)
@@ -60,6 +73,10 @@ static func choose(sq) -> Dictionary:
 static func unclaimed(sq, o: Dictionary) -> bool:
 	if not (o["kind"] in NO_TARGET) and not _exists(o):
 		return false
+	if o["kind"] == "hunter":   # only ONE hunter squad per team at a time
+		for q in G.squads[sq.team]:
+			if q != sq and not q.living().is_empty() and q.objective.get("kind", "") == "hunter":
+				return false
 	for q in G.squads[sq.team]:
 		if q == sq or q.living().is_empty() or q.objective.is_empty():
 			continue
@@ -94,6 +111,12 @@ static func _launch(sq, o: Dictionary) -> void:
 	match o["kind"]:
 		"building":
 			sq.defend(o["target"])
+		"hunter":
+			sq.holding = false
+			o["stage"] = "flank"
+			o["t0"] = G.time
+			o["start"] = sq.living().size()
+			G.issue(sq.team, {"type": "amove", "units": sq.living(), "pos": o["pos"], "from_squad": true})
 		"harvester", "mortar":
 			sq.set_role("escort")   # the escort role follows any escort_pref unit (a mortar is held ahead of)
 			sq.escort_pref = o["target"]
@@ -105,6 +128,8 @@ static func _launch(sq, o: Dictionary) -> void:
 			sq.hold(o["pos"])
 	sq.objective = o   # set last: the orders above clear any earlier objective
 	sq.last_decision = o["label"]
+	if o["kind"] == "hunter":
+		return   # raiders run at full speed
 	sq.paced = true
 	pace(sq)
 
@@ -142,6 +167,8 @@ static func check(sq, delta: float) -> void:
 		if all_here or G.time - sq.gather_t0 >= GATHER_MAX:
 			_launch(sq, o)
 		return
+	elif o["kind"] == "hunter":
+		why = _hunt_step(sq, o)
 	elif sq.paced:
 		_pace_check(sq, o)
 	elif o["kind"] == "building":
@@ -161,6 +188,8 @@ static func check(sq, delta: float) -> void:
 	sq.holding = false
 	if sq.role != "none":
 		sq.set_role("none")
+	if o["kind"] == "hunter":
+		sq._go_hold(sq._home())   # then the raiders return
 	sq.last_decision = "objective %s, looking for the next one" % why
 	if sq.team == G.PLAYER:
 		G.hud.alert("%s: objective %s." % [_speaker(sq), why], Color(0.8, 0.9, 1.0))
@@ -264,3 +293,64 @@ static func _hill(sq) -> Dictionary:
 static func _compass(v: Vector3) -> String:
 	var names := ["east", "south-east", "south", "south-west", "west", "north-west", "north", "north-east"]
 	return names[posmod(int(roundf(atan2(v.z, v.x) / (PI / 4.0))), 8)]
+
+
+## Step 3: shooters (mortar / sniper) the team has seen with its own eyes, remembered for HUNT_FORGET seconds.
+## Only what team_sees() allows is recorded, so the enemy AI never peeks at the fog.
+static func note_shooters(team: int) -> void:
+	var mem: Dictionary = _seen.get(team, {})
+	for u in G.units:
+		if u.team == team or not u.alive or not (u.weapon in HUNT_KINDS):
+			continue
+		var id: int = u.get_instance_id()
+		if G.team_sees(team, u.position):
+			if mem.has(id) and mem[id]["last"] <= G.time:
+				mem[id]["last"] = G.time
+			else:
+				mem[id] = {"u": u, "first": G.time, "last": G.time}
+	for id in mem.keys():
+		var e: Dictionary = mem[id]
+		if not is_instance_valid(e["u"]) or not e["u"].alive or G.time - e["last"] > HUNT_FORGET or e["last"] > G.time + 1.0:
+			mem.erase(id)
+	_seen[team] = mem
+
+
+## A seen shooter the squad can go after: the nearest one, once the team has noticed it for its reaction delay.
+static func _hunt(sq, c: Vector3) -> Dictionary:
+	if not G.Features.on("ranged_counters") or sq.living().size() < 2:
+		return {}
+	note_shooters(sq.team)
+	var best := {}
+	var bd := INF
+	for e in _seen.get(sq.team, {}).values():
+		var t = e["u"]
+		if G.time - e["first"] < Ranged.delay_for(sq.team) or c.distance_to(t.position) > HUNT_MAX_DIST:
+			continue
+		var toward: Vector3 = (t.position - c)
+		toward.y = 0.0
+		toward = toward.normalized()
+		var side := Vector3(-toward.z, 0.0, toward.x)
+		var home_side: float = signf(side.dot(sq._home() - t.position)) if absf(side.dot(sq._home() - t.position)) > 1.0 else 1.0
+		var flank: Vector3 = G.cell_center(G.nearest_open(G.cell_of(t.position + side * home_side * HUNT_FLANK)))
+		var o := {"kind": "hunter", "target": t, "pos": flank,
+			"label": "hunting the enemy %s" % str(t.stats.get("name", t.kind)).to_lower()}
+		var d: float = c.distance_squared_to(t.position)
+		if d < bd and unclaimed(sq, o):
+			bd = d
+			best = o
+	return best
+
+
+## The raid: side approach, then straight onto the shooter, give up at HUNT_GIVE_UP losses. Returns a "why" to end it.
+static func _hunt_step(sq, o: Dictionary) -> String:
+	var list: Array = sq.living()
+	if list.size() <= int(o.get("start", list.size()) * HUNT_GIVE_UP) and list.size() < o.get("start", 0):
+		return "failed, pulling back"
+	if o["stage"] == "flank":
+		var near: int = list.filter(func(m): return m.position.distance_to(o["pos"]) <= HUNT_FLANK_NEAR).size()
+		if near * 2 >= list.size() or G.time - o["t0"] >= HUNT_FLANK_MAX:
+			o["stage"] = "strike"
+			G.issue(sq.team, {"type": "attack", "units": list, "target": o["target"], "from_squad": true})
+	elif sq._all_idle():
+		G.issue(sq.team, {"type": "attack", "units": list, "target": o["target"], "from_squad": true})
+	return ""
