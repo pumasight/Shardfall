@@ -2399,6 +2399,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "leadergather":
 		_leadergather_test()
 		return
+	if test_mode == "leaderspread":
+		_leaderspread_test()
+		return
 	if test_mode == "leaderbubble":
 		_leaderbubble_test()
 		return
@@ -3959,6 +3962,38 @@ func _leadergather_test() -> void:
 	var released: bool = sq.living().all(func(m): return absf(m.speed - float(m.stats["speed"])) < 0.01) or sq.paced
 	var ok: bool = saw_gather and joined and gather_end > 0.0 and gather_end <= 17.0 and saw_pace and moved and released and not sq.objective.is_empty()
 	print("LEADERGATHER %s gathered=%s loose_joined=%s members=%d->%d gather_end=%.1fs paced=%s moved=%s objective=\"%s\"" % ["PASS" if ok else "FAIL", saw_gather, joined, size0, sq.living().size(), gather_end, saw_pace, moved, sq.objective.get("label", "none")])
+	get_tree().quit()
+
+
+## Job change #111 step 4 SHARDFALL_TEST=leaderspread: spread() puts 6 troopers that stand in one clump onto
+## distinct posts around the objective (min pairwise gap grows), and the objective/role is kept.
+func _leaderspread_test() -> void:
+	if not _scn.is_empty():
+		return
+	_scn = {"running": true}
+	G.squads[G.PLAYER] = []
+	var hq = G.nearest_building(G.PLAYER, "hq", Vector3.ZERO)
+	var spot: Vector3 = G.cell_center(G.nearest_open(G.cell_of(hq.position + Vector3(20.0, 0.0, 20.0))))
+	for i in 6:
+		spawn_unit("trooper", G.PLAYER, G.cell_center(G.nearest_open(G.cell_of(spot + Vector3((i % 3) * 1.0, 0.0, (i / 3) * 1.0)))))
+	var sq = G.squads[G.PLAYER][0]
+	var list: Array = sq.living()
+	var gap := func() -> float:
+		var best := INF
+		for a in list:
+			for b in list:
+				if a != b:
+					best = minf(best, a.position.distance_to(b.position))
+		return best
+	var before: float = gap.call()
+	sq.objective = {"kind": "home", "target": null, "pos": spot, "label": "test post"}
+	sq.Goals.spread(sq, spot)
+	for i in 400:
+		await get_tree().physics_frame
+	var after: float = gap.call()
+	var kept: bool = not sq.objective.is_empty()
+	var ok: bool = list.size() >= 4 and after > before + 1.0 and kept
+	print("LEADERSPREAD %s members=%d min_gap %.1f -> %.1f objective_kept=%s" % ["PASS" if ok else "FAIL", list.size(), before, after, kept])
 	get_tree().quit()
 
 

@@ -16,6 +16,9 @@ const NO_TARGET := ["home", "hill"]   # objectives that are a place, not a thing
 const RALLY_RANGE := 20.0      # loose armed units this close to the leader are gathered in (hen and chicks)
 const GATHER_RADIUS := 7.0     # everyone this close to the squad centre = gathered
 const GATHER_MAX := 15.0       # seconds the leader waits for stragglers (game time)
+const SPREAD_RING := 4.0       # step 4: arrived units fan out on a ring this wide around the objective
+const SPREAD_STEP := 2.5       # extra ring width per unit, so a big squad does not stack up
+const NO_SPREAD := ["harvester", "hill"]   # these roles already place their own units
 const ARRIVE_RADIUS := 12.0    # this close to the objective = arrived: the group stops pacing itself
 
 
@@ -166,8 +169,26 @@ static func _pace_check(sq, o: Dictionary) -> void:
 	if near * 2 >= list.size():
 		unpace(list)
 		sq.paced = false
+		if not (o["kind"] in NO_SPREAD):
+			spread(sq, o["pos"])
 	else:
 		pace(sq)
+
+
+## Step 4: arrived units take their own post on a ring around the objective (facing away from home first),
+## so the squad is not one tight ball (artillery bait). Orders are marked from_squad, so the role stays.
+static func spread(sq, centre: Vector3) -> void:
+	var list: Array = sq.living().filter(func(m): return m.speed > 0.0)
+	if list.size() < 2:
+		return
+	var home: Vector3 = sq._home()
+	var base_a: float = atan2(centre.z - home.z, centre.x - home.x)
+	var r: float = SPREAD_RING + SPREAD_STEP * list.size() * 0.3
+	for i in list.size():
+		var a: float = base_a + (float(i) / list.size() - 0.5) * PI * 1.2   # a forward arc, not a full circle
+		var p: Vector3 = centre + Vector3(cos(a), 0.0, sin(a)) * r
+		G.issue(sq.team, {"type": "move", "units": [list[i]], "pos": G.cell_center(G.nearest_open(G.cell_of(p))), "from_squad": true})
+	sq.last_decision = "%s (spread out)" % sq.last_decision
 
 
 ## "Varga: guarding the harvester on its crystal run"
