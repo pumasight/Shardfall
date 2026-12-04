@@ -41,12 +41,7 @@ static func problems(h, paused0: bool, hidden0: int) -> Array:
 		var r := c.get_global_rect()
 		if r.position.y < -1.0 or r.position.y > win.y - 20.0 or r.end.x < 30.0 or r.position.x > win.x - 30.0:
 			out.append("card %s off screen %s" % [t, r])
-	if h.top_bar != null:
-		var r: Rect2 = h.top_bar.get_global_rect()
-		if r.size.x > win.x + 1.0 or r.position.x < -1.0 or r.end.x > win.x + 1.0:
-			out.append("top bar outside window %s (window %s)" % [r, win])
-		if r.size.y > win.y * 0.5:
-			out.append("top bar too tall %s" % r.size.y)
+	# #129 step 2: the top bar is only a see-through holder now; the per-card on-screen check above is what matters.
 	var side: Control = h.side_cards.get_parent()
 	var sr: Rect2 = side.get_global_rect()
 	if absf(sr.end.x - win.x) > 1.0 or sr.size.x > 480.0:

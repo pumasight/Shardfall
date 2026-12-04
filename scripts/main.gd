@@ -1055,9 +1055,9 @@ func _process(_delta: float) -> void:
 	if cam.follow_dropped:
 		cam.follow_dropped = false
 		G.hud.message("Follow selection off (you moved the camera)", Color(0.7, 0.9, 1.0))
-	# The PAUSED banner sits under the objective box (it used to sit on the top bar's Power bar).
-	if pause_label != null and pause_label.visible and hud.obj_panel != null:
-		var py: float = hud.obj_panel.offset_top + hud.obj_panel.size.y + 34.0
+	# The PAUSED banner sits at the screen centre-top, clear of the side column (#129 step 2).
+	if pause_label != null and pause_label.visible:
+		var py := 70.0
 		pause_label.offset_top = py
 		pause_label.offset_bottom = py + 44.0
 	if test_mode == "":
@@ -3474,8 +3474,7 @@ func _camfollow_test() -> void:
 		ok["off_does_not_move"] = Vector2(cam.position.x - u.position.x, cam.position.z - u.position.z).length() > 30.0
 	hud._update_objective(0.0)
 	ok["obj_box_exists"] = hud.obj_panel != null
-	if hud.top_bar != null and hud.top_bar.visible:
-		ok["obj_below_top_bar"] = hud.obj_panel.offset_top >= hud.top_bar.position.y + hud.top_bar.size.y
+	ok["obj_card_in_column"] = hud.obj_panel.get_parent() == hud.card_bodies["STATUS"].get_parent().get_parent().get_parent()
 	var all_ok := true
 	for k in ok:
 		all_ok = all_ok and ok[k]
@@ -5994,7 +5993,7 @@ func _panelcards_test() -> void:
 		if not card.find_children("*", "Button", true, false).is_empty():
 			wraps += 1
 	# Job change #100 step 1: the MESSAGES log card joins the four cards. Every card has a fold head button, so 5.
-	var ok: bool = titles == ["STATUS", "STRUCTURES", "UNITS", "GAME", "MESSAGES"] and styled == 5 and wraps == 5
+	var ok: bool = titles == ["STATUS", "OBJECTIVE", "STRUCTURES", "UNITS", "GAME", "MESSAGES"] and styled == 6 and wraps == 6
 	# Job change #106 step 2: the power readout is a bar, and its label sits on the bar.
 	var bar_ok: bool = hud.power_bar != null and hud.power_lbl.get_parent() == hud.power_bar
 	bar_ok = bar_ok and hud.power_bar.max_value >= 1.0
@@ -6082,12 +6081,7 @@ func _panelmove_test() -> void:
 	# #129 step 1: the top bar is gone as a movable box; money + power are rows of the STATUS card
 	var st_body: Node = hud.card_bodies["STATUS"]
 	var c11: bool = st_body.is_ancestor_of(hud.credits_lbl) and st_body.is_ancestor_of(hud.power_bar)
-	pl.set_shift("OBJECTIVE", hud.obj_panel, Vector2(-30, 40))
-	pl.save_saved()
-	pl.shifts = {}
-	pl.saved = {}
-	pl.load_saved()
-	var c12: bool = absf(pl.shift_of("OBJECTIVE").y - 40.0) < 1.0
+	var c12: bool = hud.obj_panel != null and hud.card_bodies.has("OBJECTIVE")   # #129 step 2: a real card now
 	var c13: bool = true
 	var c15: bool = true
 	var c16: bool = true

@@ -63,7 +63,9 @@ var obj_panel: PanelContainer   # #69 always-visible objective box
 var top_bar: PanelContainer     # #116 top bar; the objective box sits under it (fix 2026-12-03: they overlapped)
 var obj_lbl: Label
 var obj_lose_lbl: Label
-var obj_collapsed := false
+var obj_collapsed := false   # mirrors the card fold
+var obj_intro: PanelContainer = null   # #129: the big start-of-mission banner
+var obj_intro_lbl: Label = null
 var obj_intro_t := 7.0   # seconds the big centred intro shows at level start
 var chip: Label   # control-mode chip: STRATEGIC / AUTOPILOT / DIRECT: <squad>
 # Job change #102 step 1: status badges in the STATUS card (mode, time, weather, idle). The chip is an old place now.
@@ -192,6 +194,18 @@ func _ready() -> void:
 	bg.add_child(badge_truce)
 	st.add_child(bg)
 	vb.add_child(_card("STATUS", Color(1.0, 0.8, 0.35), st, Vector2(150, 0), false))
+	# Job change #129 step 2: the objective is a collapsible card right under STATUS (header click folds it).
+	var obj_body := VBoxContainer.new()
+	obj_lbl = _label("", 15, Color(0.9, 1.0, 0.85))
+	obj_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	obj_lbl.custom_minimum_size = Vector2(200, 0)
+	obj_lose_lbl = _label("", 11, Color(1.0, 0.7, 0.65))
+	obj_lose_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	obj_lose_lbl.custom_minimum_size = Vector2(200, 0)
+	obj_body.add_child(obj_lbl)
+	obj_body.add_child(obj_lose_lbl)
+	obj_panel = _card("OBJECTIVE", Color(0.6, 0.95, 0.6), obj_body)
+	vb.add_child(obj_panel)
 	var g1 := HFlowContainer.new()   # #120 3c: re-flows when the card is resized
 	g1.custom_minimum_size = Vector2(428, 0)
 	top_cards.add_child(_card("STRUCTURES", Color(0.45, 0.7, 1.0), g1, Vector2(FLOW_MIN_W, 0), false))
@@ -751,51 +765,31 @@ func show_hint(text: String) -> void:
 	hint_t = 20.0
 
 
-## #69: objective box. Big and centred for a few seconds at the start, then a small box top-centre.
+## #69 / #129 step 2: the objective lives in the OBJECTIVE card; the big banner shows once at mission start.
 func _update_objective(delta: float) -> void:
-	if obj_panel == null:
-		obj_panel = PanelContainer.new()
-		obj_panel.anchor_left = 0.5
-		obj_panel.anchor_right = 0.5
-		obj_panel.add_theme_stylebox_override("panel", _style(Color(0.08, 0.1, 0.14, 0.85)))
-		var vb := VBoxContainer.new()
-		obj_lbl = _label("", 15, Color(0.9, 1.0, 0.85))
-		obj_lose_lbl = _label("", 11, Color(1.0, 0.7, 0.65))
-		vb.add_child(obj_lbl)
-		vb.add_child(obj_lose_lbl)
-		obj_panel.add_child(vb)
-		obj_panel.gui_input.connect(func(ev):
-			if ev is InputEventMouseButton and not ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
-				if panel_layout.consume_drag():
-					return
-				toggle_objective())
-		panel_layout.attach_shift_drag("OBJECTIVE", obj_panel)   # #120 step 3a
-		add_child(obj_panel)
+	if obj_intro == null:
+		obj_intro = PanelContainer.new()
+		obj_intro.anchor_left = 0.5
+		obj_intro.anchor_right = 0.5
+		obj_intro.offset_left = -330
+		obj_intro.offset_right = 330
+		obj_intro.offset_top = 150
+		obj_intro.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		obj_intro.add_theme_stylebox_override("panel", _style(Color(0.08, 0.1, 0.14, 0.85)))
+		obj_intro_lbl = _label("", 24, Color(0.9, 1.0, 0.85))
+		obj_intro_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		obj_intro_lbl.custom_minimum_size = Vector2(640, 0)
+		obj_intro.add_child(obj_intro_lbl)
+		add_child(obj_intro)
 	if obj_intro_t > 0.0:
 		obj_intro_t -= delta
 	obj_text_refresh()
 	_update_env_label()
-	obj_panel.visible = not G.game_over
-	var big := obj_intro_t > 0.0 and not (level_panel != null and level_panel.visible)   # the big intro would cover the mission page
-	obj_lbl.add_theme_font_size_override("font_size", 24 if big else 15)
-	obj_lose_lbl.visible = big or not obj_collapsed
-	obj_panel.offset_left = -330 if big else -170
-	obj_panel.offset_right = 330 if big else 170
-	# The top bar (new layout) is about 200 px tall and centred, so the box goes just under it, never on it.
-	var below := 4.0
-	if top_bar != null and top_bar.visible:   # #129 step 1: the holder only carries the build cards now
-		below = top_bar.position.y + top_bar.size.y + 6.0
-	obj_panel.offset_top = maxf(150.0, below + 10.0) if big else below
-	# #120 step 3a: Tim's drag shift (the big intro stays put in the middle)
-	var os := Vector2.ZERO
-	if not big:
-		os = panel_layout.shift_of("OBJECTIVE")
-		obj_panel.offset_left += os.x
-		obj_panel.offset_right += os.x
-		obj_panel.offset_top += os.y
-	if idle_lbl != null:
-		idle_lbl.position.y = obj_panel.offset_top + obj_panel.size.y + 4.0
-		idle_lbl.position.x = get_viewport().get_visible_rect().size.x * 0.5 - 60.0 + os.x
+	obj_panel.visible = not G.game_over and not panel_layout.is_hidden("OBJECTIVE")
+	# the big intro would cover the mission page, so it waits for it to close
+	obj_intro.visible = obj_intro_t > 0.0 and not G.game_over and not (level_panel != null and level_panel.visible)
+	if idle_lbl != null:   # old layout only: sits just under the screen-centre, clear of every card
+		idle_lbl.position = Vector2(get_viewport().get_visible_rect().size.x * 0.5 - 60.0, 96.0)
 
 
 var _obj_last_title := ""
@@ -804,12 +798,11 @@ var _obj_last_title := ""
 func obj_text_refresh() -> void:
 	var d: Dictionary = ObjectiveScript.describe(main.level, G)
 	var lesson: String = str(main.level.get("lesson", ""))
-	if obj_intro_t > 0.0 and lesson != "":
-		obj_lbl.text = "%s\n%s\n%s" % [d["title"], d["goal"], lesson]
-	elif obj_collapsed:
-		obj_lbl.text = d["goal"]
-	else:
-		obj_lbl.text = "%s\n%s" % [d["title"], d["goal"]]
+	obj_lbl.text = "%s\n%s" % [d["title"], d["goal"]]
+	if obj_intro_t > 0.0 and lesson != "" and obj_intro_lbl != null:
+		obj_intro_lbl.text = "%s\n%s\n%s" % [d["title"], d["goal"], lesson]
+	elif obj_intro_lbl != null:
+		obj_intro_lbl.text = "%s\n%s" % [d["title"], d["goal"]]
 	obj_lose_lbl.text = d["lose"]
 	# Job change #100 step 3: an objective change is news, so it also goes to the log.
 	if str(d["title"]) != _obj_last_title:
@@ -818,7 +811,8 @@ func obj_text_refresh() -> void:
 
 
 func toggle_objective() -> void:
-	obj_collapsed = not obj_collapsed
+	_toggle_card("OBJECTIVE")
+	obj_collapsed = card_folded.get("OBJECTIVE", false)
 	obj_intro_t = 0.0
 
 
