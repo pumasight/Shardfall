@@ -2,12 +2,13 @@
 ## Job change #36 part 3: the officer panel. Shown when every selected unit is in the same player squad.
 ## Praise / Encourage / Reprimand call officer.gd (the same rules for both teams), and the reply goes to the log.
 ## Feature switch "squadpanel" (F4 list, default on).
-extends PanelContainer
+extends VBoxContainer
 
 const OfficerScript = preload("res://scripts/officer.gd")
 
 var main          # main.gd: selected units
 var hud_ref       # hud.gd: message()
+var shown := false  # true while a squad is selected (hud.gd shows the OFFICER card)
 var squad = null  # the squad shown right now (null = panel hidden)
 var _title: Label
 var _card: Label
@@ -28,26 +29,16 @@ const AUTH_TIPS := [
 
 
 func _ready() -> void:
-	visible = false
+	# #138: this is the BODY of the OFFICER card (hud.gd wraps it in _card), so it carries no frame of its own.
 	mouse_filter = Control.MOUSE_FILTER_PASS
-	anchor_top = 1.0
-	anchor_bottom = 1.0
-	grow_vertical = Control.GROW_DIRECTION_BEGIN   # grows upward from the selection bar
-	offset_left = 10
-	offset_bottom = -56
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.07, 0.08, 0.1, 0.85)
-	sb.set_corner_radius_all(4)
-	sb.set_content_margin_all(8)
-	add_theme_stylebox_override("panel", sb)
-	var box := VBoxContainer.new()
-	add_child(box)
+	custom_minimum_size = Vector2(240, 0)
+	var box := self
 	_title = _text(box)
 	_card = _text(box)
 	_bar = ProgressBar.new()
 	_bar.max_value = 100.0
 	_bar.show_percentage = false
-	_bar.custom_minimum_size = Vector2(280, 14)
+	_bar.custom_minimum_size = Vector2(200, 14)
 	box.add_child(_bar)
 	_lead = _text(box)
 	_why = _text(box)
@@ -73,9 +64,9 @@ func show_for(sel: Array) -> void:
 	squad = _squad_of(sel)
 	if squad == null or main == null or hud_ref == null or not G.Features.on("squadpanel"):
 		squad = null
-		visible = false
+		shown = false
 		return
-	visible = true
+	shown = true
 	_refresh()
 
 
@@ -169,6 +160,8 @@ func _say(reply: String) -> void:
 func _text(box: VBoxContainer) -> Label:
 	var l := Label.new()
 	l.add_theme_font_size_override("font_size", 14)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(200, 0)
 	box.add_child(l)
 	return l
 

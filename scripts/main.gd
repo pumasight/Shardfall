@@ -5324,7 +5324,8 @@ func _officer_panel_test() -> void:
 	var sq = u1.squad
 	selected = [u1, u2]
 	hud.squad_panel.show_for(selected)
-	var shown: bool = hud.squad_panel.visible and hud.squad_panel._title.text.find(sq.officer) >= 0
+	hud._process(0.0)
+	var shown: bool = hud.squad_panel.shown and hud.officer_card.visible and hud.squad_panel._title.text.find(sq.officer) >= 0
 	sq._record_work(0.0)                     # baseline: two living
 	u2.alive = false
 	sq.members = sq.living()
@@ -6212,7 +6213,7 @@ func _panelcards_test() -> void:
 		if not card.find_children("*", "Button", true, false).is_empty():
 			wraps += 1
 	# Job change #100 step 1: the MESSAGES log card joins the four cards. Every card has a fold head button, so 5.
-	var ok: bool = titles == ["STATUS", "OBJECTIVE", "BATTLE", "STRUCTURES", "UNITS", "GAME", "MESSAGES", "SELECTED", "TO TEST"] and styled == 9 and wraps == 9
+	var ok: bool = titles == ["STATUS", "OBJECTIVE", "BATTLE", "STRUCTURES", "UNITS", "GAME", "MESSAGES", "SELECTED", "TO TEST", "OFFICER"] and styled == 10 and wraps == 10
 	# Job change #129 step 3: SELECTED card hides when nothing is selected, shows (with the HQ panel) when something is.
 	selected = []
 	hud._process(0.0)

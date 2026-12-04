@@ -33,6 +33,7 @@ var power_state := -1   # 0 ok, 1 tight, 2 low: which fill colour is showing
 var sel_lbl: Label
 var sel_card: PanelContainer   # #129 step 3: the SELECTED card
 var bld_panel   # Job change #68: command panel for one selected player building
+var officer_card: PanelContainer   # #138: the OFFICER card (body = squad_panel)
 var squad_panel   # Job change #36 part 3: officer panel for one selected squad
 var msgs: VBoxContainer
 # Job change #76: non-urgent alerts. Mode 0 = calm list, 1 = quiet (urgent only), 2 = old pop-up messages.
@@ -345,7 +346,11 @@ func _ready() -> void:
 	squad_panel = SquadPanelScript.new()
 	squad_panel.main = main
 	squad_panel.hud_ref = self
-	add_child(squad_panel)
+	# #138: the officer box is a normal card (drag, resize, dock, fold, hide, opacity, layouts), shown while a squad is selected.
+	officer_card = _card("OFFICER", Color(0.85, 0.7, 0.95), squad_panel, Vector2(200, 0), false)
+	officer_card.visible = false
+	vb.add_child(officer_card)
+	vb.move_child(officer_card, sel_card.get_index() + 1)
 
 	msgs = VBoxContainer.new()
 	msgs.position = Vector2(14, 10)
@@ -422,6 +427,7 @@ func _process(delta: float) -> void:
 	_update_pt_card()
 	_tick_msg_state(delta)
 	squad_panel.show_for(main.selected)
+	officer_card.visible = squad_panel.shown and not panel_layout.is_hidden("OFFICER")
 	digest_tick(delta)
 	var m: int = G.money[0]
 	shown_money = move_toward(shown_money, m, maxf(300.0, absf(m - shown_money) * 4.0) * delta)
