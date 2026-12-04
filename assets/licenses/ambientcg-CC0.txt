@@ -1,0 +1,12 @@
+ambientCG textures (https://ambientcg.com)
+
+Asset used: Ground080 (1K-JPG: Color, NormalGL, Roughness).
+Author/distributor: ambientCG (Lennart Demes).
+
+License: Creative Commons CC0 1.0 Universal (public domain dedication)
+https://creativecommons.org/publicdomain/zero/1.0/
+Per https://docs.ambientcg.com/license/ all ambientCG assets are CC0 and may be used
+in personal, educational and commercial projects without attribution or payment.
+Credit is given in assets/CREDITS.txt as a courtesy.
+(The download archive contains no separate licence file; this note records the terms
+stated on the ambientCG site.)

@@ -315,7 +315,8 @@ func _make_ground() -> void:
 	m.normal_texture = nn
 	m.uv1_scale = Vector3(5.0, 5.0, 1.0)
 	m.roughness = 0.95
-	mi.material_override = m
+	var desert: Material = _desert_ground_material() if Models.art_look() == "new" else null
+	mi.material_override = desert if desert != null else m   # classic noise ground is the fallback
 	add_child(mi)
 	# Darker strip outside the playable area.
 	var edge := StandardMaterial3D.new()
@@ -331,6 +332,30 @@ func _make_ground() -> void:
 		b.material_override = edge
 		b.position = Vector3(r.position.x + r.size.x * 0.5, 0.02, r.position.y + r.size.y * 0.5)
 		add_child(b)
+
+
+## Art look "new" only: sand photo-texture (ambientCG, CC0) through an anti-tiling shader.
+func _desert_ground_material() -> Material:
+	var sh: Shader = load("res://assets/ground/ground.gdshader")
+	var tex_color = load("res://assets/ground/sand_color.jpg")
+	var tex_normal = load("res://assets/ground/sand_normal.jpg")
+	var tex_rough = load("res://assets/ground/sand_rough.jpg")
+	if sh == null or tex_color == null or tex_normal == null or tex_rough == null:
+		return null
+	var sm := ShaderMaterial.new()
+	sm.shader = sh
+	sm.set_shader_parameter("albedo_tex", tex_color)
+	sm.set_shader_parameter("normal_tex", tex_normal)
+	sm.set_shader_parameter("rough_tex", tex_rough)
+	var fn := FastNoiseLite.new()
+	fn.frequency = 0.02
+	var nt := NoiseTexture2D.new()
+	nt.noise = fn
+	nt.seamless = true
+	nt.width = 256
+	nt.height = 256
+	sm.set_shader_parameter("mix_noise", nt)
+	return sm
 
 
 func _make_map() -> void:
@@ -10171,6 +10196,12 @@ func _art_test() -> void:
 			var size: Vector3 = Models._aabb(holder, Transform3D.IDENTITY).size
 			counts[look + "/" + kind] = "%d %s" % [meshes, str(size.snapped(Vector3(0.01, 0.01, 0.01)))]
 			holder.free()
+	# Job change #122 step 3b2c: the desert ground texture + shader load and make a ShaderMaterial.
+	for gf in ["sand_color.jpg", "sand_normal.jpg", "sand_rough.jpg", "ground.gdshader"]:
+		if not ResourceLoader.exists("res://assets/ground/" + gf):
+			problems.append("ground file missing: " + gf)
+	if not (_desert_ground_material() is ShaderMaterial):
+		problems.append("desert ground material did not build")
 	# Job change #122 step 2c: the Canopus team region takes the team colour (blue player tank here).
 	# Job change #122 step 3: the five main buildings switch to Canopus models in the "new" look.
 	for bk in ["hq", "power", "refinery", "barracks", "factory", "turret", "bunker"]:

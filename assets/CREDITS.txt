@@ -46,3 +46,8 @@ so the loop has a short quiet gap; no custom loop points).
 Build-button icons (Job change #122 step 3c)
   Files: assets/ui/icons_new/*.png - pictures of our own unit/building models rendered by tools/icons.gd
   (Canopus III models, CC-BY, credited above, and Kenney models, CC0). No separate icon pack is used.
+
+Ground texture (Job change #122 step 3b2c, "new" art look only)
+  assets/ground/sand_color.jpg, sand_normal.jpg, sand_rough.jpg: ambientCG "Ground080"
+  (ambientCG.com), CC0 1.0. Licence note: assets/licenses/ambientcg-CC0.txt
+  assets/ground/ground.gdshader is our own code (GPL-3.0-or-later).
