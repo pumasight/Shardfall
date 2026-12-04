@@ -252,6 +252,8 @@ var unknowns: Array = []
 
 
 func reset() -> void:
+	incoming.clear()
+	incoming_msg_t = -100.0
 	units.clear()
 	buildings.clear()
 	crystals.clear()
@@ -674,6 +676,10 @@ var bunker_used := [[false, false, false], [false, false, false]]
 var spy_used := [false, false]
 const Spies = preload("res://scripts/spies.gd")
 const Medics = preload("res://scripts/medics.gd")
+const Incoming = preload("res://scripts/incoming.gd")
+# #119 step 1: approximate "incoming fire" markers, see incoming.gd.
+var incoming: Array = []
+var incoming_msg_t := -100.0
 
 
 func bunker_phase() -> int:
@@ -830,6 +836,7 @@ func tick(delta: float) -> void:
 	for b in buildings.duplicate():   # duplicate: a building can die (erase itself) mid-loop
 		b.sim_step(delta)
 	Unknowns.tick(delta)
+	Incoming.tick()
 	Truce.tick(delta)
 	Fatigue.tick(delta)
 	Daynight.tick(hud)

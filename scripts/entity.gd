@@ -65,6 +65,7 @@ func take_damage(amount: float, weapon: String, attacker) -> void:
 		mult *= G.HIGH_GROUND_DAMAGE
 	hp -= amount * mult
 	if is_instance_valid(attacker):
+		G.Incoming.report(self, attacker)
 		_on_damaged(attacker)
 		G.notify_attacked(self, attacker)
 	if hp <= 0.0:

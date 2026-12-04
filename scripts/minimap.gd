@@ -52,6 +52,11 @@ func _draw() -> void:
 	var cp := Vector2(main.cam.position.x, main.cam.position.z) * k
 	var half: float = main.cam.dist * 0.7 * k
 	draw_rect(Rect2(cp - Vector2(half, half * 0.6), Vector2(half * 2.0, half * 1.2)), Color(1, 1, 1, 0.8), false, 1.0)
+	for m in G.Incoming.for_team(G.PLAYER):   # #119: approximate spot of an unseen shooter
+		var ip := Vector2(m["pos"].x, m["pos"].z) * k
+		var fade: float = clampf(1.0 - (G.time - m["t"]) / G.Incoming.TTL, 0.0, 1.0)
+		draw_arc(ip, 7.0, 0.0, TAU, 20, Color(1.0, 0.7, 0.2, fade), 2.0)
+		draw_circle(ip, 2.0, Color(1.0, 0.7, 0.2, fade))
 	if ping_t > 0.0:
 		var pp := Vector2(ping_pos.x, ping_pos.z) * k
 		var pulse := fmod(4.0 - ping_t, 1.0)

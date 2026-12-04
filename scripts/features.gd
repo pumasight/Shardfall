@@ -27,6 +27,7 @@ const REGISTRY := {
 	"suicide_bomber": {"name": "Suicide bomber (#42)", "kinds": ["bomber"]},
 	"artillery": {"name": "Mortar crawler (#15)", "kinds": ["mortar"]},
 	"medic": {"name": "Medic (#27)", "kinds": ["medic"]},
+	"ranged_counters": {"name": "Ranged counters (#119)", "kinds": []},
 	"sensor": {"name": "Sensor drone (#13)", "kinds": ["sensor"]},
 	"ieds": {"name": "Hidden IEDs (#43)", "kinds": []},
 	"sniper": {"name": "Sniper (#44)", "kinds": ["sniper"]},
