@@ -981,6 +981,11 @@ func toggle_features_panel() -> void:
 	box.add_child(back)
 	box.add_child(_wrap_label("Features (F4 closes). Changes apply from the next game.", 16, Color(1.0, 0.95, 0.7)))
 	box.add_child(_wrap_label(G.Features.notes_line(), 13, Color(0.7, 0.8, 0.9)))
+	var rp := _button()   # #120 step 2
+	rp.text = "Reset all panels"
+	rp.tooltip_text = "Put every dragged card back in the side panel and forget saved positions."
+	rp.pressed.connect(func(): panel_layout.reset_all_saved())
+	box.add_child(rp)
 	# Presets (#94): one click sets every switch; the button shows Custom once any switch is changed by hand.
 	var prow := HBoxContainer.new()
 	var pbtn := _button()

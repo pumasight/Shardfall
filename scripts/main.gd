@@ -5403,7 +5403,26 @@ func _panelmove_test() -> void:
 	pl.reset_card("STRUCTURES")
 	var c6: bool = not pl.is_free("STRUCTURES") and card.get_parent() == home and card.get_index() == idx
 	var c7: bool = PL.clamp_pos(Vector2(10, 10), Vector2(200, 100), Vector2(800, 600)) == Vector2(10, 10)
-	ok = c1 and c2 and c3 and c4 and c5 and c6 and c7
+	# step 2: save, reload into a fresh state, apply; reset_all_saved forgets
+	pl.persist = true
+	pl.path = "user://layout_test.json"
+	pl.move_card("STRUCTURES", Vector2(300, 150))
+	pl.save_saved()
+	pl.saved = {}
+	pl.load_saved()
+	var c8: bool = pl.saved.has("STRUCTURES") and absf(pl.saved["STRUCTURES"][0] - 0.3) < 0.001 and absf(pl.saved["STRUCTURES"][1] - 0.25) < 0.001
+	pl.reset_card("STRUCTURES")
+	pl._apply_saved("STRUCTURES")   # reset forgot it, so nothing happens
+	var c9: bool = not pl.is_free("STRUCTURES")
+	pl.move_card("STRUCTURES", Vector2(100, 100))
+	pl.save_saved()
+	pl.reset_all_saved()
+	pl.load_saved()
+	var c10: bool = pl.saved.is_empty() and not pl.is_free("STRUCTURES")
+	pl.persist = false
+	DirAccess.remove_absolute("user://layout_test.json")
+	ok = c1 and c2 and c3 and c4 and c5 and c6 and c7 and c8 and c9 and c10
+	print("panelmove: save_load %s reset_forgets %s reset_all %s" % [c8, c9, c10])
 	print("panelmove: move %s clamp_far %s clamp_near %s drag_nofold %s click_folds %s reset %s pure %s" % [c1, c2, c3, c4, c5, c6, c7])
 	print("panelmove: PASS" if ok else "panelmove: FAIL")
 	get_tree().quit()

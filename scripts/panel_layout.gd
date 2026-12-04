@@ -12,6 +12,10 @@ var free_layer: Control
 var cards := {}      # title -> {card, home, index, head}
 var window_size := Callable()   # returns Vector2; the test overrides it
 var just_dragged := false
+## Step 2: positions are saved as fractions of the window, so they survive a resolution change.
+var path := "user://layout.json"
+var persist := OS.get_environment("SHARDFALL_TEST") == ""   # tests opt in, so they never read Tim's file
+var saved := {}      # title -> [fx, fy]
 var _press := {}     # title -> mouse position at press
 var _drag := {}      # title -> offset of the mouse inside the card
 
@@ -36,6 +40,10 @@ func win() -> Vector2:
 func register(title: String, card: Control, head: Control) -> void:
 	cards[title] = {"card": card, "home": null, "index": 0, "head": head}
 	head.gui_input.connect(_on_head_input.bind(title))
+	if saved.is_empty() and persist:
+		load_saved()
+	if saved.has(title):
+		call_deferred("_apply_saved", title)
 
 
 func is_free(title: String) -> bool:
@@ -59,6 +67,7 @@ func move_card(title: String, pos: Vector2) -> void:
 		if pos == Vector2.INF:
 			pos = gp
 	card.position = clamp_pos(pos, card.size, win())
+	_remember(title)
 
 
 ## Right-click: put the card back in its original container.
@@ -72,11 +81,55 @@ func reset_card(title: String) -> void:
 	home.add_child(card)
 	home.move_child(card, mini(int(c["index"]), home.get_child_count() - 1))
 	c["home"] = null
+	saved.erase(title)
+	save_saved()
 
 
 func reset_all() -> void:
 	for t in cards.keys():
 		reset_card(t)
+
+
+## Window fractions of every card that is free right now (kept in memory; written to disk by save_saved).
+func _remember(title: String) -> void:
+	var card: Control = cards[title]["card"]
+	var w := win()
+	saved[title] = [card.position.x / maxf(w.x, 1.0), card.position.y / maxf(w.y, 1.0)]
+
+
+func save_saved() -> void:
+	if not persist:
+		return
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(saved))
+
+
+func load_saved() -> void:
+	saved = {}
+	if not FileAccess.file_exists(path):
+		return
+	var d = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if d is Dictionary:
+		for k in d:
+			var v = d[k]
+			if v is Array and v.size() == 2 and (v[0] is float or v[0] is int) and (v[1] is float or v[1] is int):
+				saved[str(k)] = [clampf(float(v[0]), -1.0, 2.0), clampf(float(v[1]), -1.0, 2.0)]
+
+
+func _apply_saved(title: String) -> void:
+	if not cards.has(title) or not saved.has(title) or is_free(title):
+		return
+	var w := win()
+	var keep: Array = saved[title]
+	move_card(title, Vector2(keep[0] * w.x, keep[1] * w.y))
+
+
+## Forget every saved position and put all cards home ("Reset all panels").
+func reset_all_saved() -> void:
+	reset_all()
+	saved = {}
+	save_saved()
 
 
 func _on_head_input(ev: InputEvent, title: String) -> void:
@@ -88,6 +141,8 @@ func _on_head_input(ev: InputEvent, title: String) -> void:
 				_press[title] = cards[title]["head"].get_global_mouse_position()
 			else:
 				just_dragged = _drag.has(title)
+				if just_dragged:
+					save_saved()
 				_press.erase(title)
 				_drag.erase(title)
 	elif ev is InputEventMouseMotion and _press.has(title):
