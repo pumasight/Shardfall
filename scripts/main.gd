@@ -4320,7 +4320,7 @@ func _ied_test() -> void:
 		var i2 = _ied_at(c2)
 		var i3 = _ied_at(c3)
 		var hidden0: bool = i1 != null and not i1.visible_to(G.ENEMY)
-		var e = spawn_unit("trooper", G.ENEMY, c1 + Vector3(6.0, 0.0, 0.0))
+		var e = spawn_unit("trooper", G.ENEMY, c1 + Vector3(3.0, 0.0, 0.0))
 		e._begin(c1, false)
 		var f = spawn_unit("trooper", G.PLAYER, c3 + Vector3(6.0, 0.0, 0.0))
 		f._begin(c3, false)
