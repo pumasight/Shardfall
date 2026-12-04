@@ -157,6 +157,7 @@ func _ready() -> void:
 	G.cam = cam
 	cam.blocked = _edge_blocked
 	cam.blocked_why = _edge_block_reason
+	cam.follow_pos = _follow_target
 	_make_map()
 	_make_bases()
 	add_child(VignetteScript.new())
@@ -1030,8 +1031,27 @@ var hover_pos := Vector2(-99999.0, -99999.0)
 var hover_t := 0.0
 var hover_shown := false
 
+## Where the follow camera should look: the middle of the selection, or null when nothing is selected.
+func _follow_target() -> Variant:
+	var sum := Vector3.ZERO
+	var n := 0
+	for e in selected:
+		if is_instance_valid(e) and e.alive:
+			sum += e.position
+			n += 1
+	return null if n == 0 else sum / float(n)
+
+
 func _process(_delta: float) -> void:
 	# Visuals only: the sim never reads these, and headless test runs skip them.
+	if cam.follow_dropped:
+		cam.follow_dropped = false
+		G.hud.message("Follow selection off (you moved the camera)", Color(0.7, 0.9, 1.0))
+	# The PAUSED banner sits under the objective box (it used to sit on the top bar's Power bar).
+	if pause_label != null and pause_label.visible and hud.obj_panel != null:
+		var py: float = hud.obj_panel.offset_top + hud.obj_panel.size.y + 34.0
+		pause_label.offset_top = py
+		pause_label.offset_bottom = py + 44.0
 	if test_mode == "":
 		_clear_stuck_mouse()
 	_refresh_mode_banner()
@@ -1398,8 +1418,12 @@ func _input(ev) -> void:
 func _scroll_panel_under(n: Node, pos: Vector2) -> bool:
 	for c in n.get_children():
 		if c is Control and c.is_visible_in_tree():
+			# Only a panel that really has more to scroll keeps the wheel; an empty or short one (the
+			# MESSAGES log) lets it zoom the map (Tim 2026-12-03: "if the wheel does nothing, zoom").
 			if c is ScrollContainer and c.get_global_rect().has_point(pos):
-				return true
+				var vb: ScrollBar = c.get_v_scroll_bar()
+				if vb.max_value > vb.page + 1.0:
+					return true
 			if _scroll_panel_under(c, pos):
 				return true
 	return false
@@ -1619,6 +1643,10 @@ func _key(ev) -> void:
 	elif k == KEY_TAB:
 		if not selected.is_empty():
 			cam.position = selected[0].position
+	elif k == KEY_F3:
+		# Follow the selection (Tim 2026-12-03): the camera glides after whatever is selected.
+		cam.follow_on = not cam.follow_on
+		G.hud.message("Follow selection %s" % ("on (WASD or middle-drag stops it)" if cam.follow_on else "off"), Color(0.7, 0.9, 1.0))
 	elif k == KEY_T:
 		G.sim_speed = 0.25 if G.sim_speed == 1.0 else 1.0
 		G.hud.message("Slow motion %s" % ("on (0.25x)" if G.sim_speed < 1.0 else "off"), Color(0.7, 0.9, 1.0))
@@ -2383,6 +2411,9 @@ func _test_tick(delta: float) -> void:
 		return
 	if test_mode == "edgescroll":   # #98: edge band pan direction, speed ramp and dwell
 		_edgescroll_test()
+		return
+	if test_mode == "camfollow":   # F3 follow camera + objective box clear of the top bar (2026-12-03)
+		_camfollow_test()
 		return
 	if test_mode == "popup":
 		_popup_test()
@@ -3183,6 +3214,50 @@ func _edgescroll_test() -> void:
 	for k in ok:
 		all_ok = all_ok and ok[k]
 	print("EDGESCROLL %s %s" % ["PASS" if all_ok else "FAIL", str(ok)])
+	_quit_now()
+
+
+## SHARDFALL_TEST=camfollow: F3 follow glides to the selection, stops on a key pan, and the objective box sits below
+## the top bar (it used to cover the credits and power bar).
+func _camfollow_test() -> void:
+	if _scn.is_empty():
+		_scn = {"n": 0}
+	_scn["n"] += 1
+	if _scn["n"] < 6:
+		return
+	var ok := {}
+	selected = []
+	ok["no_target_when_empty"] = _follow_target() == null
+	var u = null
+	for e in G.units:
+		if e.team == G.PLAYER and e.alive:
+			u = e
+			break
+	ok["have_unit"] = u != null
+	if u != null:
+		selected = [u]
+		var t: Variant = _follow_target()
+		ok["target_is_unit"] = t is Vector3 and (t as Vector3).distance_to(u.position) < 0.01
+		cam.position = u.position + Vector3(30.0, 0.0, 30.0)
+		cam.follow_on = true
+		for i in 60:
+			cam._process(1.0 / 60.0)
+		var d := Vector2(cam.position.x - u.position.x, cam.position.z - u.position.z).length()
+		ok["glides_to_unit"] = d < 3.0
+		ok["still_following"] = cam.follow_on
+		cam.follow_on = false
+		cam.position = u.position + Vector3(30.0, 0.0, 30.0)
+		cam._process(1.0 / 60.0)
+		ok["off_does_not_move"] = Vector2(cam.position.x - u.position.x, cam.position.z - u.position.z).length() > 30.0
+	hud._update_objective(0.0)
+	ok["obj_box_exists"] = hud.obj_panel != null
+	if hud.top_bar != null and hud.top_bar.visible:
+		ok["obj_below_top_bar"] = hud.obj_panel.offset_top >= hud.top_bar.position.y + hud.top_bar.size.y
+		ok["top_bar_has_height"] = hud.top_bar.size.y > 60.0
+	var all_ok := true
+	for k in ok:
+		all_ok = all_ok and ok[k]
+	print("CAMFOLLOW %s %s" % ["PASS" if all_ok else "FAIL", str(ok)])
 	_quit_now()
 
 
@@ -5587,7 +5662,7 @@ func _keymap_test() -> void:
 	KM.path = "user://keybinds_test.cfg"
 	KM.reset_bindings()
 	var rb_ok: bool = KM.set_binding("x", KEY_Q) == "" and KM.translate(KEY_Q) == KEY_X and KM.translate(KEY_X) == 0
-	rb_ok = rb_ok and KM.translate(KEY_Y) == KEY_Y and KM.set_binding("g", KEY_Y) != "" and KM.set_binding("esc", KEY_F3) != ""
+	rb_ok = rb_ok and KM.translate(KEY_Y) == KEY_Y and KM.set_binding("g", KEY_Y) != "" and KM.set_binding("esc", KEY_INSERT) != ""
 	KM.overrides.clear()
 	KM.load_overrides()
 	rb_ok = rb_ok and KM.translate(KEY_Q) == KEY_X and KM.bound_key("x") == KEY_Q and KM.conflicts().is_empty()

@@ -57,6 +57,7 @@ var hint_panel: PanelContainer   # campaign hint pop-up, created on first use
 var hint_lbl: Label
 var hint_t := 0.0
 var obj_panel: PanelContainer   # #69 always-visible objective box
+var top_bar: PanelContainer     # #116 top bar; the objective box sits under it (fix 2026-12-03: they overlapped)
 var obj_lbl: Label
 var obj_lose_lbl: Label
 var obj_collapsed := false
@@ -131,6 +132,7 @@ func _ready() -> void:
 	st.add_child(_label("SHARDFALL", 22, Color(0.5, 0.95, 0.9)))
 	# Job change #116 step 1: credits and power live in a top bar (centred, clear of the side panel and the alerts).
 	var top := PanelContainer.new()
+	top_bar = top
 	top.anchor_left = 0.5
 	top.anchor_right = 0.5
 	top.offset_left = -600.0
@@ -756,12 +758,18 @@ func _update_objective(delta: float) -> void:
 	obj_text_refresh()
 	_update_env_label()
 	obj_panel.visible = not G.game_over
-	var big := obj_intro_t > 0.0
+	var big := obj_intro_t > 0.0 and not (level_panel != null and level_panel.visible)   # the big intro would cover the mission page
 	obj_lbl.add_theme_font_size_override("font_size", 24 if big else 15)
 	obj_lose_lbl.visible = big or not obj_collapsed
 	obj_panel.offset_left = -330 if big else -170
 	obj_panel.offset_right = 330 if big else 170
-	obj_panel.offset_top = 150 if big else 4
+	# The top bar (new layout) is about 200 px tall and centred, so the box goes just under it, never on it.
+	var below := 4.0
+	if top_bar != null and top_bar.visible:
+		below = top_bar.position.y + top_bar.size.y + 6.0
+	obj_panel.offset_top = maxf(150.0, below + 10.0) if big else below
+	if idle_lbl != null:
+		idle_lbl.position.y = obj_panel.offset_top + obj_panel.size.y + 4.0
 
 
 var _obj_last_title := ""

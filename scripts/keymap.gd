@@ -57,6 +57,7 @@ const ROWS := [
 	["idle", KEY_PERIOD, "find idle units", "Selection and groups"],
 	["undo", KEY_BACKSPACE, "undo the last auto-assign", "Selection and groups"],
 	["h", KEY_H, "centre on your base", "Camera and building"],
+	["f3", KEY_F3, "follow the selection (WASD stops it)", "Camera and building"],
 	["scroll", 0, "WASD / arrows / screen edges: scroll; Q / E rotate; wheel zooms", "Camera and building"],
 	["rmb_drag", 0, "middle-drag: pan", "Camera and building"],
 	["rally", 0, "Barracks / Factory selected + right-click ground: rally point", "Camera and building"],

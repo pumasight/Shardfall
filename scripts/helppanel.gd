@@ -67,7 +67,7 @@ static func sections() -> Array:
 		{"title": "BUILDINGS AND PRODUCTION", "column": 1, "rows": ["rally", "repeat", "road", "ied", "policy",
 			["Click a building", "its panel: queue, cancel, rally"],
 			["Right-click button", "cancel one queued unit"]]},
-		{"title": "CAMERA", "column": 1, "rows": ["scroll", "rmb_drag", "h", ["Wheel", "zoom in and out"]]},
+		{"title": "CAMERA", "column": 1, "rows": ["scroll", "rmb_drag", "h", "f3", ["Wheel", "zoom in and out"]]},
 		{"title": "INFORMATION AND PANELS", "column": 1, "rows": ["i", "overview", "m", "f2", "f4", "f10",
 			"f11", "f12"]},
 		{"title": "TIME AND MENU", "column": 1, "rows": ["space", "t", "esc", "quit", "f1", "f5", "f8", "f9"]},

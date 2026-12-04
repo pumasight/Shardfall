@@ -7,6 +7,12 @@ var yaw := 0.0
 var pitch := deg_to_rad(56.0)
 var shake := 0.0
 var mid_drag := false
+## Follow mode (F3): the camera glides after the selection. main.gd sets follow_pos to a function that returns the
+## Vector3 to follow, or null. WASD / arrows or a middle-drag stop it and set follow_dropped so main can say so.
+var follow_on := false
+var follow_pos := Callable()
+var follow_dropped := false
+const FOLLOW_RATE := 6.0
 ## Edge scrolling (#98): the cursor this many px from a window edge pans the map. Speed ramps from
 ## EDGE_MIN at the inner edge of the band to full speed at the border, so a slow nudge is possible.
 const EDGE_BAND := 24.0   # default band; the Options choice is edge_band below
@@ -131,11 +137,14 @@ func _process(delta: float) -> void:
 		mv.x -= 1.0
 	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
 		mv.x += 1.0
+	if follow_on and mv != Vector2.ZERO:
+		follow_on = false
+		follow_dropped = true
 	var vp := get_viewport()
 	var mp := vp.get_mouse_position()
 	var vs := vp.get_visible_rect().size
 	var ep := Vector2.ZERO
-	if DisplayServer.window_is_focused() and edge_active():
+	if DisplayServer.window_is_focused() and edge_active() and not follow_on:
 		ep = edge_pan(mp, vs)
 		mv += edge_step(ep, delta)
 	else:
@@ -148,6 +157,11 @@ func _process(delta: float) -> void:
 		yaw += 1.6 * delta
 	if Input.is_key_pressed(KEY_E):
 		yaw -= 1.6 * delta
+	if follow_on and follow_pos.is_valid():
+		var tp = follow_pos.call()
+		if tp is Vector3:
+			var f := Vector3(tp.x, position.y, tp.z)
+			position = position.lerp(f, minf(1.0, FOLLOW_RATE * delta))
 	var pre := position
 	position.x = clampf(position.x, 0.0, G.MAP)
 	position.z = clampf(position.z, 0.0, G.MAP)
@@ -182,5 +196,8 @@ func _unhandled_input(ev) -> void:
 	if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_MIDDLE:
 		mid_drag = ev.pressed
 	elif ev is InputEventMouseMotion and mid_drag:
+		if follow_on:
+			follow_on = false
+			follow_dropped = true
 		var v := _vectors()
 		position += (-v[1] * ev.relative.x + v[0] * ev.relative.y) * dist * 0.0025
