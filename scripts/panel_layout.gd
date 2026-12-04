@@ -128,8 +128,69 @@ func _apply_saved(title: String) -> void:
 ## Forget every saved position and put all cards home ("Reset all panels").
 func reset_all_saved() -> void:
 	reset_all()
+	for t in shifts.keys():
+		shifts[t] = Vector2.ZERO
 	saved = {}
 	save_saved()
+
+
+## Step 3a: panels whose place is computed by code every frame (top bar, objective box) keep a pixel SHIFT that
+## the code adds to its own position. Dragging the panel itself (empty parts, not buttons) changes the shift.
+var shifts := {}      # title -> Vector2 (pixels)
+var _sdrag := {}      # title -> {press, start_shift}
+
+
+func shift_of(title: String) -> Vector2:
+	if not shifts.has(title):
+		var k := "shift:" + title
+		if saved.is_empty() and persist:
+			load_saved()
+		var w := win()
+		if saved.has(k):
+			shifts[title] = Vector2(saved[k][0] * w.x, saved[k][1] * w.y)
+		else:
+			shifts[title] = Vector2.ZERO
+	return shifts[title]
+
+
+## Keeps the panel (rect at its current shift) on screen: at least KEEP_HEADER px wide, whole header height.
+func set_shift(title: String, panel: Control, want: Vector2) -> void:
+	var cur := shift_of(title)
+	var r := panel.get_global_rect()
+	var base := r.position - cur
+	var np := clamp_pos(base + want, r.size, win())
+	shifts[title] = np - base
+	var w := win()
+	saved["shift:" + title] = [shifts[title].x / maxf(w.x, 1.0), shifts[title].y / maxf(w.y, 1.0)]
+
+
+func reset_shift(title: String) -> void:
+	shifts[title] = Vector2.ZERO
+	saved.erase("shift:" + title)
+	save_saved()
+
+
+## Make a code-placed panel draggable by its own empty areas. Right-click = back to the default place.
+func attach_shift_drag(title: String, panel: Control) -> void:
+	panel.gui_input.connect(func(ev: InputEvent):
+		if ev is InputEventMouseButton:
+			if ev.button_index == MOUSE_BUTTON_RIGHT and ev.pressed:
+				reset_shift(title)
+			elif ev.button_index == MOUSE_BUTTON_LEFT:
+				if ev.pressed:
+					_sdrag[title] = {"press": panel.get_global_mouse_position(), "start": shift_of(title), "moving": false}
+				else:
+					if _sdrag.has(title) and _sdrag[title]["moving"]:
+						just_dragged = true
+						save_saved()
+					_sdrag.erase(title)
+		elif ev is InputEventMouseMotion and _sdrag.has(title):
+			var d: Dictionary = _sdrag[title]
+			var m := panel.get_global_mouse_position()
+			if not d["moving"] and m.distance_to(d["press"]) < DRAG_START:
+				return
+			d["moving"] = true
+			set_shift(title, panel, d["start"] + (m - d["press"])))
 
 
 func _on_head_input(ev: InputEvent, title: String) -> void:

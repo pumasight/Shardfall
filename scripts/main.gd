@@ -5419,9 +5419,29 @@ func _panelmove_test() -> void:
 	pl.reset_all_saved()
 	pl.load_saved()
 	var c10: bool = pl.saved.is_empty() and not pl.is_free("STRUCTURES")
+	# step 3a: code-placed panels (top bar, objective box) keep a clamped, saved shift
+	hud._update_objective(0.0)
+	var tb: Control = hud.top_bar
+	pl.set_shift("TOPBAR", tb, Vector2(5000, 5000))
+	hud._update_objective(0.0)
+	var c11: bool = tb.global_position.x <= 1000 - 40 and tb.global_position.y <= 600 - 28 and pl.shift_of("TOPBAR").x > 0
+	pl.set_shift("TOPBAR", tb, Vector2(20, 10))
+	hud._update_objective(0.0)
+	pl.set_shift("OBJECTIVE", hud.obj_panel, Vector2(-30, 40))
+	pl.save_saved()
+	pl.shifts = {}
+	pl.saved = {}
+	pl.load_saved()
+	var c12: bool = pl.shift_of("TOPBAR").length() > 0 and absf(pl.shift_of("OBJECTIVE").y - 40.0) < 1.0
+	pl.reset_shift("TOPBAR")
+	hud._update_objective(0.0)
+	var c13: bool = pl.shift_of("TOPBAR") == Vector2.ZERO and tb.offset_left == -600.0
+	pl.reset_all_saved()
+	var c14: bool = pl.shift_of("OBJECTIVE") == Vector2.ZERO
 	pl.persist = false
 	DirAccess.remove_absolute("user://layout_test.json")
-	ok = c1 and c2 and c3 and c4 and c5 and c6 and c7 and c8 and c9 and c10
+	print("panelmove: shift_clamp %s shift_saved %s shift_reset %s reset_all_shift %s" % [c11, c12, c13, c14])
+	ok = c1 and c2 and c3 and c4 and c5 and c6 and c7 and c8 and c9 and c10 and c11 and c12 and c13 and c14
 	print("panelmove: save_load %s reset_forgets %s reset_all %s" % [c8, c9, c10])
 	print("panelmove: move %s clamp_far %s clamp_near %s drag_nofold %s click_folds %s reset %s pure %s" % [c1, c2, c3, c4, c5, c6, c7])
 	print("panelmove: PASS" if ok else "panelmove: FAIL")

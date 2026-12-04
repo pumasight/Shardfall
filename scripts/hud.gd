@@ -144,6 +144,7 @@ func _ready() -> void:
 	top.offset_top = 6.0
 	top.add_theme_stylebox_override("panel", _style(Color(0.07, 0.08, 0.1, 0.9)))
 	add_child(top)
+	panel_layout.attach_shift_drag("TOPBAR", top)   # #120 step 3a
 	var top_vb := VBoxContainer.new()   # Job change #116 step 2: row 1 credits+power, row 2 the build cards
 	top_vb.add_theme_constant_override("separation", 6)
 	top.add_child(top_vb)
@@ -759,8 +760,11 @@ func _update_objective(delta: float) -> void:
 		vb.add_child(obj_lose_lbl)
 		obj_panel.add_child(vb)
 		obj_panel.gui_input.connect(func(ev):
-			if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+			if ev is InputEventMouseButton and not ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+				if panel_layout.consume_drag():
+					return
 				toggle_objective())
+		panel_layout.attach_shift_drag("OBJECTIVE", obj_panel)   # #120 step 3a
 		add_child(obj_panel)
 	if obj_intro_t > 0.0:
 		obj_intro_t -= delta
@@ -774,11 +778,24 @@ func _update_objective(delta: float) -> void:
 	obj_panel.offset_right = 330 if big else 170
 	# The top bar (new layout) is about 200 px tall and centred, so the box goes just under it, never on it.
 	var below := 4.0
+	if top_bar != null:   # #120 step 3a: Tim's drag shift of the top bar
+		var ts: Vector2 = panel_layout.shift_of("TOPBAR")
+		top_bar.offset_left = -600.0 + ts.x
+		top_bar.offset_right = 600.0 + ts.x
+		top_bar.offset_top = 6.0 + ts.y
 	if top_bar != null and top_bar.visible:
 		below = top_bar.position.y + top_bar.size.y + 6.0
 	obj_panel.offset_top = maxf(150.0, below + 10.0) if big else below
+	# #120 step 3a: Tim's drag shift (the big intro stays put in the middle)
+	var os := Vector2.ZERO
+	if not big:
+		os = panel_layout.shift_of("OBJECTIVE")
+		obj_panel.offset_left += os.x
+		obj_panel.offset_right += os.x
+		obj_panel.offset_top += os.y
 	if idle_lbl != null:
 		idle_lbl.position.y = obj_panel.offset_top + obj_panel.size.y + 4.0
+		idle_lbl.position.x = get_viewport().get_visible_rect().size.x * 0.5 - 60.0 + os.x
 
 
 var _obj_last_title := ""
