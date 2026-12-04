@@ -100,6 +100,7 @@ var scout_wait := 0.0        # seconds the scout leaves itself alone after a pla
 var scout_threats := []      # recent danger spots: {"p": Vector3, "t": game time}
 var scout_told := {}         # enemy building ids already reported
 var scout_msg_t := 0.0
+var auto_told := false       # "heading out" message shown (#113)
 var flying := false          # change #40: air units ignore terrain, units and buildings on the ground
 var scout_fled := 0          # flee legs made (tests / debug)
 var cover_resume = null      # amove goal to resume after a cover move (null = none)
@@ -541,6 +542,8 @@ func _think() -> void:
 	if kind == "bomber":
 		_bomber_think()
 		return
+	if kind == "spy":
+		G.Spies.think(self)
 	if kind == "medic":
 		G.Medics.think(self)
 	if _should_retreat():
@@ -610,6 +613,9 @@ func _nearest_armed_foe(r: float):
 func _scout_think() -> void:
 	scout_wait -= 0.25
 	scout_msg_t -= 0.25
+	if not auto_told and team == G.PLAYER and G.hud != null and G.time > 0.5:
+		auto_told = true
+		G.hud.message("Scout heading out", Color(0.6, 0.9, 1.0))
 	hurt_t -= 0.25
 	if retreating and order != "move":
 		retreating = false

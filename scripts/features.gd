@@ -37,6 +37,8 @@ const REGISTRY := {
 	"canopy": {"name": "Road canopy (#47b)", "kinds": []},
 	"bunkers": {"name": "Bunkers (#55)", "kinds": ["bunker"]},
 	"spies": {"name": "Spies (#56)", "kinds": ["spy"]},
+	"auto_spies": {"name": "Spies head out by themselves (#113)", "kinds": []},
+	"auto_scouts": {"name": "Scouts head out by themselves (#113)", "kinds": []},
 	"truce": {"name": "Truces (#51)", "kinds": []},
 	"prisoners": {"name": "Surrender and prisoners (#90)", "kinds": []},
 	"idle_assign": {"name": "Idle units: remind, then assign (#74)", "kinds": []},

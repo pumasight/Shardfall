@@ -972,7 +972,7 @@ func spawn_unit(kind: String, team: int, at: Vector3, rally = null):
 		u.visible = false
 	if kind == "harvester":
 		u.start_harvest(null)
-	elif rally != null:
+	elif rally != null and not (team == G.PLAYER and ((kind in ["scout", "airscout"] and G.Features.on("auto_scouts")) or (kind == "spy" and G.Features.on("auto_spies")))):
 		G.issue(team, {"type": "move", "units": [u], "sim": true, "pos": rally + Vector3(G.grng.randf_range(-2.5, 2.5), 0.0, G.grng.randf_range(-2.5, 2.5))})
 	# Join after the rally order: a direct order would take the unit out of its squad (Job change #35).
 	G.join_squad(u)
@@ -2435,6 +2435,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "airscout":
 		_airscout_test()
 		return
+	if test_mode == "autoscout":
+		_autoscout_test()
+		return
 	if test_mode == "scout":
 		_scout_test()
 		return
@@ -3834,6 +3837,35 @@ func _ranged_test() -> void:
 	var ok: bool = hit and (not _scn["near_in"]) and _scn["far_in"]
 	print("RANGED %s hit=%s near_blocked=%s far_in_reach=%s" % ["PASS" if ok else "FAIL", hit, not _scn["near_in"], _scn["far_in"]])
 	get_tree().quit()
+
+## SHARDFALL_TEST=autoscout (Job change #113): a new scout and a new spy are spawned WITH a rally point and given no
+## orders. The scout must leave the rally spot and explore; the spy must reach the enemy Command Center (HQ marked seen).
+func _autoscout_test() -> void:
+	if _scn.is_empty():
+		var base = G.nearest_building(G.PLAYER, "", Vector3(18.0, 0.0, 153.0))
+		var bp: Vector3 = base.position if base != null else Vector3(18.0, 0.0, 153.0)
+		var rally: Vector3 = bp + Vector3(8.0, 0.0, 8.0)
+		var sc = spawn_unit("scout", G.PLAYER, bp + Vector3(12.0, 0.0, -6.0), rally)
+		var sp = spawn_unit("spy", G.PLAYER, bp + Vector3(12.0, 0.0, -9.0), rally)
+		sp.hp = 9999.0
+		sp.max_hp = 9999.0
+		var hq = G.nearest_building(G.ENEMY, "hq", bp)
+		hq.seen = true
+		_scn = {"sc": sc, "sp": sp, "t0": G.time, "rally": rally, "cells": {}}
+		return
+	var sc = _scn["sc"]
+	var sp = _scn["sp"]
+	if is_instance_valid(sc) and sc.alive:
+		_scn["cells"][Vector2i(int(sc.position.x / G.XCELL), int(sc.position.z / G.XCELL))] = true
+	var arrived: bool = is_instance_valid(sp) and sp.alive and G.Spies.arrived(sp, G.ENEMY)
+	var el: float = G.time - _scn["t0"]
+	if not arrived and el < 150.0:
+		return
+	var far_from_rally: bool = is_instance_valid(sc) and sc.position.distance_to(_scn["rally"]) > 25.0
+	var ok: bool = arrived and (_scn["cells"].size() >= 3 or far_from_rally)
+	print("AUTOSCOUT %s spy_arrived=%s scout_cells=%d scout_far=%s t=%.0f" % ["PASS" if ok else "FAIL", arrived, _scn["cells"].size(), far_from_rally, el])
+	get_tree().quit()
+
 
 ## SHARDFALL_TEST=airscout (change #40): an Air Scout and a ground Scout explore for 120 s from the same spot.
 ## The flyer must cover more ground (distinct coarse cells its position visited), stay alive, flee from an
