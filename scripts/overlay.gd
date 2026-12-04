@@ -19,6 +19,7 @@ func _draw() -> void:
 	_draw_hit_arcs(cam)
 	_draw_spot_hints(cam)
 	_draw_unit_spots(cam)
+	_draw_sensor_cones(cam)
 	for e in G.units + G.buildings:
 		if not is_instance_valid(e) or not e.alive or not e.visible:
 			continue
@@ -300,3 +301,32 @@ func _draw_unit_spots(cam: Camera3D) -> void:
 		draw_arc(scr, 14.0, 0.0, TAU, 24, col, 2.5)
 		draw_string(font, scr + Vector2(-5, 6), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, col)
 		draw_string(font, scr + Vector2(20, 5), "%d: %s" % [i + 1, sp["reason"]], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 1, 1, 0.95))
+
+
+## Job change #114: the player's Sensor Drones show a faint full-circle edge (it sees all round) and a slowly
+## rotating wedge so the player can read range and "where it looks". Visual only; brighter when selected.
+const CONE_TURN_SECS := 6.0
+const CONE_HALF_ANGLE := 0.45
+
+
+func _draw_sensor_cones(cam: Camera3D) -> void:
+	if not G.Features.on("sensor_beam"):
+		return
+	var sweep := TAU * fmod(float(Time.get_ticks_msec()) / 1000.0, CONE_TURN_SECS) / CONE_TURN_SECS
+	for e in G.units:
+		if not is_instance_valid(e) or not e.alive or not e.visible or e.get("kind") != "sensor" or e.team != G.PLAYER:
+			continue
+		var r: float = e.sight_now()
+		var bright: float = 1.0 if e.selected else 0.55
+		_draw_range_ring(cam, e.position, r, Color(0.6, 0.85, 1.0, 0.22 * bright))
+		var pts := PackedVector2Array()
+		pts.append(cam.unproject_position(G.lifted(e.position)))
+		for k in range(9):
+			var a: float = sweep - CONE_HALF_ANGLE + 2.0 * CONE_HALF_ANGLE * float(k) / 8.0
+			var gp: Vector3 = e.position + Vector3(cos(a), 0.0, sin(a)) * r
+			if cam.is_position_behind(gp):
+				pts.clear()
+				break
+			pts.append(cam.unproject_position(G.lifted(gp)))
+		if pts.size() > 3:
+			draw_colored_polygon(pts, Color(0.7, 0.9, 1.0, 0.16 * bright))

@@ -2506,6 +2506,8 @@ func _test_tick(delta: float) -> void:
 		return
 	if test_mode == "spotlook":   # #112 step 2: placement markers for the look shot
 		_spotlook_test()
+	if test_mode == "sensorlook":   # #114: rotating sensor beam, for the look shot
+		_sensorlook_test()
 	if test_mode == "hitarclook":   # #121: red hit arrows on a selected tank, for the look shot
 		_hitarclook_test()
 		return
@@ -3422,6 +3424,24 @@ func _spotlook_test() -> void:
 		return
 	if hud.obj_panel != null:
 		hud.obj_panel.modulate.a = 0.0
+	if shot_taken and test_t > shot_at + 1.0:
+		get_tree().quit()
+
+
+func _sensorlook_test() -> void:
+	if _scn.is_empty():
+		DisplayServer.window_set_title("TEST - sensor beam")
+		var bp: Vector3 = G.nearest_building(G.PLAYER, "hq", Vector3.ZERO).position
+		var s = spawn_unit("sensor", G.PLAYER, bp + Vector3(14.0, 0.0, 8.0))
+		spawn_unit("tank", G.PLAYER, s.position + Vector3(4.0, 0.0, 2.0))
+		s.cmd_stop()
+		_add_sel(s)
+		cam.position = s.position
+		cam.dist = 55.0
+		cam._apply()
+		hud.help_panel.visible = false
+		_scn = {"s": s}
+		return
 	if shot_taken and test_t > shot_at + 1.0:
 		get_tree().quit()
 

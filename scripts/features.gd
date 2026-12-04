@@ -31,6 +31,7 @@ const REGISTRY := {
 	"spot_hints": {"name": "Placement suggestions (#112)", "kinds": []},
 	"hit_arcs": {"name": "Hit direction arcs (#121)", "kinds": []},
 	"sensor": {"name": "Sensor drone (#13)", "kinds": ["sensor"]},
+	"sensor_beam": {"name": "Sensor rotating beam (#114)", "kinds": []},
 	"ieds": {"name": "Hidden IEDs (#43)", "kinds": []},
 	"sniper": {"name": "Sniper (#44)", "kinds": ["sniper"]},
 	"lure": {"name": "Lure decoy (#46)", "kinds": ["lure"]},
