@@ -285,6 +285,7 @@ static func _inst(r) -> Node3D:
 ## Visual only: the sim, AI and replay never read it.
 const CANOPUS_INFANTRY := "canopus/models/unit_Infantry_Light_A.FBX"
 const CANOPUS_TANK := "canopus/models/unit_Tank_Combat_A.FBX"
+const CANOPUS_HARVESTER := "canopus/models/unit_Harvester_A.FBX"
 
 
 ## Set by the art test to switch looks in one process; "" means use the env var or the saved switch.
@@ -548,7 +549,9 @@ static func build_unit(root: Node3D, kind: String, tc: Color) -> Dictionary:
 			out["turret"] = tur
 			out["muzzle"] = marker(tur, Vector3(0, 0.8, 1.4))
 		"harvester":
-			ok = model(body, "cars/tractor-shovel.glb", 3.9, Vector3.ZERO, 0.0, tc)
+			# Job change #122 step 2d: the Canopus harvester behind the art look switch.
+			var canopus_harv := art_look() == "new"
+			ok = model(body, CANOPUS_HARVESTER if canopus_harv else "cars/tractor-shovel.glb", 3.9, Vector3.ZERO, 0.0, tc)
 			var cargo := marker(body, Vector3(0, 1.55, -1.45))
 			box(cargo, Vector3(1.3, 0.6, 0.9), Vector3(0, 0.3, 0), mat(SHARD, 0.1, 0.2, 2.5))
 			out["cargo"] = cargo

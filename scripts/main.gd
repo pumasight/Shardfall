@@ -9875,6 +9875,8 @@ func _art_test() -> void:
 		problems.append("trooper look did not change")
 	if counts.get("classic/tank") == counts.get("new/tank"):
 		problems.append("tank look did not change")
+	if counts.get("classic/harvester") == counts.get("new/harvester"):
+		problems.append("harvester look did not change")
 	# The F4 switch (features.json) drives the look when no env var or override is set. Restore the player's value.
 	var saved: String = G.Features.art_look()
 	if G.Features.next_art_look("classic") != "new" or G.Features.next_art_look("new") != "classic":
