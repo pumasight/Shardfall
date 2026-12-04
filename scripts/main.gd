@@ -1013,6 +1013,7 @@ func _physics_process(delta: float) -> void:
 		idle_watch.tick(delta * G.sim_speed, groups)
 		_level_hints()
 		_playtest_nag()
+		_lab_boot()
 		_autosave_check()
 		fog_t -= delta
 		if fog_t <= 0.0:
@@ -2486,6 +2487,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "medic":
 		_medic_test()
 		return
+	if test_mode == "lab":   # Job change #124 step 1: Playtest Lab logic (see lab_session.gd)
+		(load("res://scripts/lab_session.gd") as GDScript).run_test(self)
+		return
 	if test_mode == "hunter":
 		_hunter_test()
 		return
@@ -2968,7 +2972,18 @@ func _new_game() -> void:
 var _last_phase := -1
 
 
+var lab_on := false   # Job change #124: SHARDFALL_LAB=1 opens the Playtest Lab (lab_session.gd) once, after the first tick
+
+func _lab_boot() -> void:
+	if lab_on or test_mode != "" or OS.get_environment("SHARDFALL_LAB") != "1":
+		return
+	lab_on = true
+	(load("res://scripts/lab_session.gd") as GDScript).start(self)
+
+
 func _autosave_check() -> void:
+	if lab_on:   # the Playtest Lab never writes saved games
+		return
 	var ph: int = G.bunker_phase()
 	if _last_phase >= 0 and ph != _last_phase and G.time > 5.0:
 		_quicksave("auto")

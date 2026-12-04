@@ -120,3 +120,9 @@ by default and drawn raised; Options has "Terrain: 3D relief / Flat". For a sing
 - Assets: see [assets/CREDITS.txt](assets/CREDITS.txt). The 3D models are by Kenney
   (CC0 1.0) and come from OpenGameArt.org packs.
 - The Godot engine is MIT licensed.
+
+### Playtest Lab (for people testing changes)
+`SHARDFALL_LAB=1 godot --path .` opens a calm sandbox (enemy AI frozen, unlimited money). Enter sets up a scene, 1/2/3 rate it
+good / needs work / broken, N/B move, Tab switches Quick check and Full list, T types a note, Esc closes and writes `reports/PROVING.md`
+(set `SHARDFALL_PROVING_OUT=<file>` to write elsewhere). Ratings are kept in `user://proving.json`. Scenes live in `scripts/lab_scenes.gd`.
+Headless test: `SHARDFALL_TEST=lab godot --headless --path .`
