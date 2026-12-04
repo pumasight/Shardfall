@@ -519,7 +519,10 @@ func register_resize(title: String, body: Control, grip: Control, min_size: Vect
 	grip.mouse_default_cursor_shape = Control.CURSOR_FDIAGSIZE
 	grip.gui_input.connect(func(ev: InputEvent):
 		if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
-			if ev.pressed:
+			if ev.pressed and ev.double_click:
+				_zdrag.erase(title)
+				fit_to_contents(title)
+			elif ev.pressed:
 				_zdrag[title] = {"press": grip.get_global_mouse_position(), "start": body_size_of(title)}
 			else:
 				if _zdrag.has(title):
@@ -633,6 +636,12 @@ func set_body_size(title: String, want: Vector2) -> void:
 		card.set_deferred("size", Vector2.ZERO)
 
 
+## #129 step 5: "Fit to contents" = the card's natural size, where all text is at its normal readable scale.
+func fit_to_contents(title: String) -> void:
+	reset_body_size(title)
+	save_saved()
+
+
 func reset_body_size(title: String) -> void:
 	if not _bz.has(title):
 		return
@@ -723,7 +732,7 @@ func _apply_look(title: String) -> void:
 ## re-applied times the factor, only when the factor changed, so there is no feedback loop with the resize.
 const SCALE_MIN := 0.5
 const SCALE_MAX := 2.0
-const MIN_FONT := 9
+const MIN_FONT := 10   # #129 step 5: scaled card text never gets smaller than this
 var scales := {}   # title -> factor in effect
 
 

@@ -1,5 +1,5 @@
 # Shardfall - GPL-3.0-or-later
-# SHARDFALL_TEST=panelscale (#127): card contents scale with the card, clamped 0.5-2.0, fonts never below 9, switch per card.
+# SHARDFALL_TEST=panelscale (#127): card contents scale with the card, clamped 0.5-2.0, fonts never below MIN_FONT (10), fit to contents, switch per card.
 extends RefCounted
 
 
@@ -36,10 +36,13 @@ static func run(main: Node) -> void:
 		var off_fonts: Array = []
 		_fonts(body, off_fonts)
 		pl.set_scale_on(t, true)
+		pl.set_body_size(t, z["def"] * 0.3)
+		pl.fit_to_contents(t)   # #129 step 5
+		var fit_ok: bool = pl.scale_of(t) == 1.0 and not pl.body_sizes.has(t)
 		pl.reset_body_size(t)
 		var back: float = pl.scale_of(t)
 		res[t] = small >= 0.5 and small <= 1.0 and fonts_ok and big <= 2.0 and (big > 1.0 or not z["use_h"]) \
-			and off == 1.0 and off_fonts == base and back == 1.0
+			and fit_ok and off == 1.0 and off_fonts == base and back == 1.0
 		if not res[t]:
 			print("panelscale ", t, " small=", small, " big=", big, " off=", off, " fonts_ok=", fonts_ok, " base=", base, " off_fonts=", off_fonts, " back=", back)
 	res["cards_found"] = n >= 3

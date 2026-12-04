@@ -1658,7 +1658,7 @@ var _panel_menu_title := ""
 func _open_panel_menu(title: String) -> void:
 	if _panel_menu == null:
 		_panel_menu = PopupMenu.new()
-		for t in ["Reset position and look", "Opacity 100%", "Opacity 75%", "Opacity 50%", "Opacity 25%", "Hide (F4 > Show hidden panels)", "Scale contents with panel", "Dock in side panel / Float", "Hide when nothing is selected"]:
+		for t in ["Reset position and look", "Opacity 100%", "Opacity 75%", "Opacity 50%", "Opacity 25%", "Hide (F4 > Show hidden panels)", "Scale contents with panel", "Dock in side panel / Float", "Hide when nothing is selected", "Fit to contents"]:
 			_panel_menu.add_item(t)
 		_panel_menu.set_item_as_checkable(6, true)
 		_panel_menu.set_item_as_checkable(8, true)
@@ -1682,6 +1682,8 @@ func _on_panel_menu(id: int) -> void:
 		panel_layout.set_hidden(t, true)
 	elif id == 6:
 		panel_layout.set_scale_on(t, not panel_layout.scale_on(t))
+	elif id == 9:
+		panel_layout.fit_to_contents(t)
 	elif id == 8:
 		if panel_layout.saved.has("showempty:SELECTED"):
 			panel_layout.saved.erase("showempty:SELECTED")
