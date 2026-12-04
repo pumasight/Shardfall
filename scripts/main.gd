@@ -86,6 +86,7 @@ var skirmish_roll := ""  # Job change #31 step 5: end-screen line about the enem
 
 # self-test / screenshot support (environment variables, used by the developer)
 var test_mode := ""
+var _async_test_started := false
 var test_t := 0.0
 var _edge_cue_cool := 0.0  # Job #98c: seconds until the next "Map edge" note
 const SkyView = preload("res://scripts/skyview.gd")
@@ -1540,6 +1541,9 @@ func _key(ev) -> void:
 		return
 	# Job change #97 part 2b: a rebound key acts as its action's default key (0 = no action).
 	var k: int = preload("res://scripts/keymap.gd").translate(ev.keycode)
+	# Runaway-panel fix: Space (pause) and M (mission page) never fire while a mouse button or a panel drag is held.
+	if (k == KEY_SPACE or k == KEY_M) and (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or hud.panel_layout.busy()):
+		return
 	# Job change #97 part 2c: the Controls panel takes keys for its rebind cursor. Esc or F1 closes it.
 	if hud.controls_open:
 		if preload("res://scripts/keymap.gd").panel_key(ev.keycode):
@@ -2408,8 +2412,13 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "panelcards":
 		_panelcards_test()
 		return
-	if test_mode == "panelmove":
-		_panelmove_test()
+	if test_mode == "panelmove" or test_mode == "panelfuzz":   # these tests await, so start them once
+		if not _async_test_started:
+			_async_test_started = true
+			if test_mode == "panelmove":
+				_panelmove_test()
+			else:
+				preload("res://scripts/panel_fuzz_test.gd").run(self)
 		return
 	if test_mode == "messagelog":
 		_messagelog_test()
@@ -5914,9 +5923,14 @@ func _panelmove_test() -> void:
 	# step 3a: code-placed panels (top bar, objective box) keep a clamped, saved shift
 	hud._update_objective(0.0)
 	var tb: Control = hud.top_bar
+	pl.window_size = func(): return Vector2(1800, 900)   # the 1200 px top bar cannot fit in a 1000 px window
+	get_window().size = Vector2i(1800, 900)   # headless windows start at 64x64
+	await get_tree().process_frame
 	pl.set_shift("TOPBAR", tb, Vector2(5000, 5000))
 	hud._update_objective(0.0)
-	var c11: bool = tb.global_position.x <= 1000 - 40 and tb.global_position.y <= 600 - 28 and pl.shift_of("TOPBAR").x > 0
+	await get_tree().process_frame   # the bar's real height is known one frame later; the HUD re-clamps it
+	await get_tree().process_frame
+	var c11: bool = tb.global_position.x + tb.size.x <= 1800 + 1 and tb.global_position.y + tb.size.y <= 900 + 10 and pl.shift_of("TOPBAR").x > 0
 	pl.set_shift("TOPBAR", tb, Vector2(20, 10))
 	hud._update_objective(0.0)
 	pl.set_shift("OBJECTIVE", hud.obj_panel, Vector2(-30, 40))
@@ -5946,17 +5960,17 @@ func _panelmove_test() -> void:
 	var c19: bool = hud.top_handle != null and hud.top_handle.position.x > tb.position.x
 	# step 3c: resize cards (flow re-flows; log uses height; clamp; saved; reset)
 	var sb: Control = hud.card_bodies["STRUCTURES"]
-	pl.set_body_size("STRUCTURES", Vector2(250, 999))
-	var c20: bool = absf(sb.custom_minimum_size.x - 250.0) < 1.0 and sb.custom_minimum_size.y == 0.0
+	pl.set_body_size("STRUCTURES", Vector2(400, 999))
+	var c20: bool = absf(sb.custom_minimum_size.x - 400.0) < 1.0 and sb.custom_minimum_size.y == 0.0
 	pl.set_body_size("STRUCTURES", Vector2(10, 10))
-	var c21: bool = sb.custom_minimum_size.x == 120.0
+	var c21: bool = sb.custom_minimum_size.x == hud.FLOW_MIN_W
 	pl.set_body_size("MESSAGES", Vector2(300, 90))
 	var c22: bool = hud.card_bodies["MESSAGES"].custom_minimum_size == Vector2(300, 90)
 	pl.save_saved()
 	pl.body_sizes = {}
 	pl.saved = {}
 	pl.load_saved()
-	var c23: bool = pl.saved.has("size:MESSAGES") and absf(pl.saved["size:MESSAGES"][0] - 0.3) < 0.001
+	var c23: bool = pl.saved.has("size:MESSAGES") and absf(pl.saved["size:MESSAGES"][0] - 300.0 / pl.win().x) < 0.001
 	pl.reset_all_saved()
 	var c24: bool = sb.custom_minimum_size.x == 428.0 and hud.card_bodies["MESSAGES"].custom_minimum_size == Vector2(250, 200)
 	var c25: bool = hud.card_grips.has("UNITS") and hud.card_grips.has("MESSAGES")

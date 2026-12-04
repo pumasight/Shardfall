@@ -17,6 +17,7 @@ const SquadPanelScript = preload("res://scripts/squadpanel.gd")
 const PauseMenuScript = preload("res://scripts/pause_menu.gd")
 const HelpPanelScript = preload("res://scripts/helppanel.gd")
 const SIDEBAR_W := 250
+const FLOW_MIN_W := 330.0   # narrowest a build-button card may be dragged (about 3 buttons per row), so the top bar cannot become a tall column
 
 
 var main
@@ -103,6 +104,7 @@ func _ready() -> void:
 	side.anchor_right = 1.0
 	side.anchor_bottom = 1.0
 	side.offset_left = -SIDEBAR_W
+	side.grow_horizontal = Control.GROW_DIRECTION_BEGIN   # a wide card grows the panel leftwards, never off the window
 	side.add_theme_stylebox_override("panel", _style(Color(0.07, 0.08, 0.1, 0.94)))
 	add_child(side)
 	var vb := VBoxContainer.new()
@@ -188,7 +190,7 @@ func _ready() -> void:
 	vb.add_child(_card("STATUS", Color(1.0, 0.8, 0.35), st, Vector2(150, 0), false))
 	var g1 := HFlowContainer.new()   # #120 3c: re-flows when the card is resized
 	g1.custom_minimum_size = Vector2(428, 0)
-	top_cards.add_child(_card("STRUCTURES", Color(0.45, 0.7, 1.0), g1, Vector2(120, 0), false))
+	top_cards.add_child(_card("STRUCTURES", Color(0.45, 0.7, 1.0), g1, Vector2(FLOW_MIN_W, 0), false))
 	for k in G.BUILD_ORDER:
 		var b := _button()
 		b.pressed.connect(Callable(main, "start_place").bind(k))
@@ -197,7 +199,7 @@ func _ready() -> void:
 		build_btns[k] = b
 	var g2 := HFlowContainer.new()
 	g2.custom_minimum_size = Vector2(752, 0)
-	top_cards.add_child(_card("UNITS", Color(0.5, 0.9, 0.5), g2, Vector2(120, 0), false))
+	top_cards.add_child(_card("UNITS", Color(0.5, 0.9, 0.5), g2, Vector2(FLOW_MIN_W, 0), false))
 	for k in G.UNIT_ORDER:
 		var b := _button()
 		b.pressed.connect(_train.bind(k))
@@ -780,8 +782,10 @@ func _update_objective(delta: float) -> void:
 	obj_panel.offset_right = 330 if big else 170
 	# The top bar (new layout) is about 200 px tall and centred, so the box goes just under it, never on it.
 	var below := 4.0
+	var ts_now := Vector2.ZERO
 	if top_bar != null:   # #120 step 3a: Tim's drag shift of the top bar
 		var ts: Vector2 = panel_layout.shift_of("TOPBAR")
+		ts_now = ts
 		var tw: float = panel_layout.width_of("TOPBAR", 1200.0)   # #120 step 3b: Tim's resize
 		top_bar.offset_left = -600.0 + ts.x
 		top_bar.offset_right = -600.0 + ts.x + tw
@@ -796,6 +800,8 @@ func _update_objective(delta: float) -> void:
 		top_handle.visible = top_bar.visible
 		top_handle.position = top_bar.position + top_bar.size - Vector2(16, 16)
 	if top_bar != null and top_bar.visible:
+		if ts_now != Vector2.ZERO or panel_layout.widths.has("TOPBAR"):
+			panel_layout.set_shift("TOPBAR", top_bar, ts_now)   # keep the whole bar in the window even when its height changed
 		below = top_bar.position.y + top_bar.size.y + 6.0
 	obj_panel.offset_top = maxf(150.0, below + 10.0) if big else below
 	# #120 step 3a: Tim's drag shift (the big intro stays put in the middle)

@@ -20,11 +20,17 @@ var _press := {}     # title -> mouse position at press
 var _drag := {}      # title -> offset of the mouse inside the card
 
 
-## Keeps the header visible: at least KEEP_HEADER px of width and the whole header height on screen.
+## Keeps the whole panel on screen when it fits (a panel wider/taller than the window keeps its top-left in view),
+## (Before the "runaway panel" fix only 40 px had to stay visible.)
 static func clamp_pos(pos: Vector2, size: Vector2, win: Vector2) -> Vector2:
 	return Vector2(
-		clampf(pos.x, KEEP_HEADER - size.x, maxf(KEEP_HEADER - size.x, win.x - KEEP_HEADER)),
-		clampf(pos.y, 0.0, maxf(0.0, win.y - HEADER_H)))
+		clampf(pos.x, 0.0, maxf(0.0, win.x - size.x)),
+		clampf(pos.y, 0.0, maxf(0.0, win.y - size.y)))
+
+
+## True while any panel drag/resize is in progress (main.gd then ignores Space/M so a drag can never pause).
+func busy() -> bool:
+	return not (_press.is_empty() and _drag.is_empty() and _sdrag.is_empty() and _rdrag.is_empty() and _zdrag.is_empty())
 
 
 func setup(layer: Control) -> void:
@@ -282,7 +288,7 @@ var _zdrag := {}       # title -> {press, start}
 
 
 func register_resize(title: String, body: Control, grip: Control, min_size: Vector2, use_h: bool, def: Vector2) -> void:
-	_bz[title] = {"body": body, "min": min_size, "use_h": use_h, "def": def}
+	_bz[title] = {"body": body, "min": min_size, "use_h": use_h, "def": def, "grip": grip}
 	grip.mouse_default_cursor_shape = Control.CURSOR_FDIAGSIZE
 	grip.gui_input.connect(func(ev: InputEvent):
 		if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
