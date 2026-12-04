@@ -5616,6 +5616,9 @@ func _sound_test() -> void:
 	if G.sfx.last_played != "":
 		problems.append("muted play started a sound")
 	G.sfx.muted = false
+	for n in ["gun", "cannon", "rocket", "thud", "boom", "mortar", "blip", "click"]:
+		if not G.sfx.from_file.has(n):
+			problems.append("real sound file not loaded: " + n)
 	print("SOUND %s %s (cues=%d)" % ["PASS" if problems.is_empty() else "FAIL", "; ".join(problems), G.sfx._streams.size()])
 	get_tree().quit()
 

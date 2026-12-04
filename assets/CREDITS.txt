@@ -7,7 +7,7 @@ Downloaded from OpenGameArt.org:
   Space Kit 1.0           -> assets/space
 Credit is not required by the license, but it's nice.
 
-Sounds (Job change #60): all cues in scripts/sfx.gd are generated in code at startup; no external sound files, nothing to credit.
+Sounds: cues in scripts/sfx.gd are generated in code at startup (fallback). Job change #137 replaces some with real files, see Kenney audio below.
 
 Canopus III Low Poly Sci-Fi Desert Units (Job change #122 step 2, the "new" art look)
   Files: assets/canopus/models/unit_Infantry_Light_A.FBX, unit_Tank_Combat_A.FBX,
@@ -55,3 +55,10 @@ Ground texture (Job change #122 step 3b2c, "new" art look only)
 Sky panorama (Job change #122 step 3d, "new" art look only)
   assets/sky/sky_day.hdr: Poly Haven "Kloofendal 43d Clear (Pure Sky)" (polyhaven.com), CC0 1.0,
   downsized to 1024x512. Licence note: assets/licenses/polyhaven-CC0.txt
+
+Kenney audio and particles (Job change #137), all CC0 1.0, licence texts in assets/licenses/kenney-*-CC0.txt
+  assets/sfx/*.ogg: trimmed, loudness-matched, mono OGG copies from Kenney "Sci-Fi Sounds", "Impact Sounds",
+  "Interface Sounds" (www.kenney.nl). Source file per cue: see JOURNAL (gun=laserSmall_001, cannon=laserLarge_002,
+  rocket=thrusterFire_001, thud=impactMetal_heavy_001, boom=explosionCrunch_001, mortar=lowFrequency_explosion_000,
+  blip=confirmation_001, click=click_003). "UI Audio" pack downloaded but not used.
+  assets/particles/*.png: Kenney "Particle Pack" sprites smoke_01, smoke_05, fire_01, spark_04, resized to 160 px.

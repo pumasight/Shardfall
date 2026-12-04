@@ -7,6 +7,8 @@ var _sphere: SphereMesh
 var _box: BoxMesh
 var _disc: CylinderMesh
 var _glows := {}
+var _quad: QuadMesh
+var _tex := {}      # Job change #137: Kenney particle sprites (CC0), loaded once; missing = old sphere look
 
 
 func _ready() -> void:
@@ -17,6 +19,14 @@ func _ready() -> void:
 	_sphere.rings = 6
 	_box = BoxMesh.new()
 	_box.size = Vector3.ONE
+	_quad = QuadMesh.new()
+	_quad.size = Vector2.ONE
+	for n in ["smoke_01", "smoke_05", "fire_01", "spark_04"]:
+		var path := "res://assets/particles/%s.png" % n
+		if ResourceLoader.exists(path):
+			var t = load(path)
+			if t is Texture2D:
+				_tex[n] = t
 	_disc = CylinderMesh.new()
 	_disc.top_radius = 1.0
 	_disc.bottom_radius = 1.0
@@ -46,6 +56,20 @@ func _glow(c: Color, emit: float) -> StandardMaterial3D:
 		m.emission_energy_multiplier = emit
 		_glows[key] = m
 	return _glows[key]
+
+
+## Billboard sprite material for a particle texture (tinted by col, alpha fades with col.a).
+func _sprite_mat(tex: Texture2D, c: Color, add: bool) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_texture = tex
+	m.albedo_color = c
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.no_depth_test = false
+	if add:
+		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	return m
 
 
 func _mesh(mesh: Mesh, pos: Vector3, m: Material, scl: float) -> MeshInstance3D:
@@ -142,6 +166,12 @@ func _flash(pos: Vector3, s: float) -> void:
 	tw.tween_interval(0.05)
 	tw.tween_callback(mi.queue_free)
 	_light(pos, Color(1.0, 0.8, 0.45), 2.5 * s + 1.0, 3.0 + 4.0 * s, 0.08)
+	if _tex.has("spark_04"):
+		var sm := _sprite_mat(_tex["spark_04"], Color(1.0, 0.85, 0.5, 1.0), true)
+		var si := _mesh(_quad, pos, sm, s * 1.6)
+		var st := create_tween()
+		st.tween_property(sm, "albedo_color:a", 0.0, 0.08)
+		st.tween_callback(si.queue_free)
 
 
 ## Job change (guard feedback): a thin line from a guard to its target that fades out over `life` seconds.
@@ -177,7 +207,13 @@ func _tracer(a: Vector3, b: Vector3) -> void:
 
 func puff(pos: Vector3, size: float, col: Color, life: float) -> void:
 	var m := _fade_mat(col, 0.0)
-	var mi := _mesh(_sphere, pos, m, size)
+	var mi: MeshInstance3D
+	if _tex.has("smoke_01"):
+		m = _sprite_mat(_tex["smoke_01" if G.vis_rng.randf() < 0.5 else "smoke_05"], col, false)
+		mi = _mesh(_quad, pos, m, size * 2.4)
+		size *= 2.4
+	else:
+		mi = _mesh(_sphere, pos, m, size)
 	var tw := create_tween().set_parallel(true)
 	tw.tween_property(mi, "scale", Vector3.ONE * size * 2.6, life)
 	tw.tween_property(mi, "position", mi.position + Vector3(G.vis_rng.randf_range(-0.5, 0.5), 1.6, G.vis_rng.randf_range(-0.5, 0.5)), life)
@@ -193,6 +229,13 @@ func explosion(pos: Vector3, s: float, big: bool) -> void:
 	tw.tween_property(m, "albedo_color:a", 0.0, 0.45)
 	tw.chain().tween_callback(mi.queue_free)
 	_light(pos + Vector3.UP, Color(1.0, 0.6, 0.25), 6.0 * s, 6.0 + 6.0 * s, 0.5)
+	if _tex.has("fire_01"):
+		var fm := _sprite_mat(_tex["fire_01"], Color(1.0, 0.7, 0.35, 1.0), true)
+		var fi := _mesh(_quad, pos + Vector3.UP * 0.6 * s, fm, 1.0 * s)
+		var ft := create_tween().set_parallel(true)
+		ft.tween_property(fi, "scale", Vector3.ONE * 4.5 * s, 0.4).set_ease(Tween.EASE_OUT)
+		ft.tween_property(fm, "albedo_color:a", 0.0, 0.45)
+		ft.chain().tween_callback(fi.queue_free)
 	for i in int(2 + 3 * s):
 		var off := Vector3(G.vis_rng.randf_range(-1, 1), G.vis_rng.randf_range(0, 1), G.vis_rng.randf_range(-1, 1)) * s
 		puff(pos + off, 0.6 * s, Color(0.2, 0.19, 0.18, 0.7), 1.2 + G.vis_rng.randf())

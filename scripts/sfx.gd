@@ -14,6 +14,7 @@ var _recent := {}
 var master := 1.0
 var effects := 1.0
 var muted := false
+var from_file := {}      # cue name -> true when a real sound file replaced the generated one
 var last_played := ""   # name of the last sound that actually started (tests read it)
 
 
@@ -34,10 +35,23 @@ func _ready() -> void:
 	# Job change #105 step 2: end-of-level cues. Victory = rising major fanfare, defeat = low falling sting.
 	_streams["victory"] = _tone([523.0, 659.0, 784.0, 1046.0], 0.2, 0.25)
 	_streams["defeat"] = _tone([392.0, 311.0], 0.3, 0.3)
+	_load_files()
 	for i in VOICES:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
 		_players.append(p)
+
+
+## Job change #137: real CC0 sounds (Kenney) replace the generated cue of the same name.
+## Missing or unloadable file = the generated cue stays (fallback). Files: assets/sfx/<cue>.ogg.
+func _load_files() -> void:
+	for cue in _streams.keys():
+		var path := "res://assets/sfx/%s.ogg" % cue
+		if ResourceLoader.exists(path):
+			var st = load(path)
+			if st is AudioStream:
+				_streams[cue] = st
+				from_file[cue] = true
 
 
 ## Noise burst with an exponential decay, low-passed (lp: 0..1, lower = deeper),
