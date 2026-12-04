@@ -5993,7 +5993,17 @@ func _panelcards_test() -> void:
 		if not card.find_children("*", "Button", true, false).is_empty():
 			wraps += 1
 	# Job change #100 step 1: the MESSAGES log card joins the four cards. Every card has a fold head button, so 5.
-	var ok: bool = titles == ["STATUS", "OBJECTIVE", "STRUCTURES", "UNITS", "GAME", "MESSAGES"] and styled == 6 and wraps == 6
+	var ok: bool = titles == ["STATUS", "OBJECTIVE", "STRUCTURES", "UNITS", "GAME", "MESSAGES", "SELECTED"] and styled == 7 and wraps == 7
+	# Job change #129 step 3: SELECTED card hides when nothing is selected, shows (with the HQ panel) when something is.
+	selected = []
+	hud._process(0.0)
+	var sel_ok: bool = not hud.sel_card.visible
+	var hq = G.nearest_building(G.PLAYER, "hq", Vector3(18.0, 0.0, 153.0))
+	selected = [hq]
+	hud._process(0.0)
+	sel_ok = sel_ok and hud.sel_card.visible and hud.bld_panel.visible and hud.sel_lbl.text != "" and hud.bld_panel.get_parent() == hud.sel_lbl.get_parent()
+	selected = []
+	ok = ok and sel_ok
 	# Job change #106 step 2: the power readout is a bar, and its label sits on the bar.
 	var bar_ok: bool = hud.power_bar != null and hud.power_lbl.get_parent() == hud.power_bar
 	bar_ok = bar_ok and hud.power_bar.max_value >= 1.0

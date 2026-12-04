@@ -14,16 +14,7 @@ var _box: VBoxContainer
 func _ready() -> void:
 	visible = false
 	mouse_filter = Control.MOUSE_FILTER_PASS
-	anchor_top = 1.0
-	anchor_bottom = 1.0
-	grow_vertical = Control.GROW_DIRECTION_BEGIN   # grows upward from the selection bar
-	offset_left = 10
-	offset_bottom = -56
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.07, 0.08, 0.1, 0.85)
-	sb.set_corner_radius_all(4)
-	sb.set_content_margin_all(8)
-	add_theme_stylebox_override("panel", sb)
+	add_theme_stylebox_override("panel", StyleBoxEmpty.new())   # #129 step 3: lives inside the SELECTED card
 	_box = VBoxContainer.new()
 	add_child(_box)
 
@@ -146,11 +137,13 @@ func _text(t: String) -> void:
 	var l := Label.new()
 	l.text = t
 	l.add_theme_font_size_override("font_size", 14)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(200, 0)
 	_box.add_child(l)
 
 
-func _row() -> HBoxContainer:
-	var h := HBoxContainer.new()
+func _row() -> HFlowContainer:   # wraps to the card width (#129 step 3)
+	var h := HFlowContainer.new()
 	_box.add_child(h)
 	return h
 

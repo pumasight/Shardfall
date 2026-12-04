@@ -26,6 +26,7 @@ var power_lbl: Label
 var power_bar: ProgressBar
 var power_state := -1   # 0 ok, 1 tight, 2 low: which fill colour is showing
 var sel_lbl: Label
+var sel_card: PanelContainer   # #129 step 3: the SELECTED card
 var bld_panel   # Job change #68: command panel for one selected player building
 var squad_panel   # Job change #36 part 3: officer panel for one selected squad
 var msgs: VBoxContainer
@@ -284,20 +285,19 @@ func _ready() -> void:
 		left.visible = false
 		top.visible = false
 
-	var selp := PanelContainer.new()
-	selp.anchor_top = 1.0
-	selp.anchor_bottom = 1.0
-	selp.offset_left = 10
-	selp.offset_top = -46
-	selp.offset_bottom = -10
-	selp.add_theme_stylebox_override("panel", _style(Color(0.07, 0.08, 0.1, 0.8)))
-	add_child(selp)
+	# Job change #129 step 3: selection info + building commands are the SELECTED card (side column).
+	var sel_body := VBoxContainer.new()
+	sel_body.custom_minimum_size = Vector2(240, 0)
 	sel_lbl = _label("", 15, Color.WHITE)
-	selp.add_child(sel_lbl)
+	sel_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sel_body.add_child(sel_lbl)
 	bld_panel = BldPanelScript.new()
 	bld_panel.main = main
 	bld_panel.hud_ref = self
-	add_child(bld_panel)
+	sel_body.add_child(bld_panel)
+	sel_card = _card("SELECTED", Color(0.95, 0.75, 0.5), sel_body, Vector2(200, 0), false)
+	vb.add_child(sel_card)
+	vb.move_child(sel_card, obj_panel.get_index() + 1)
 	squad_panel = SquadPanelScript.new()
 	squad_panel.main = main
 	squad_panel.hud_ref = self
@@ -373,6 +373,7 @@ func _process(delta: float) -> void:
 	_update_objective(delta)
 	var one = main.selected[0] if main.selected.size() == 1 else null
 	bld_panel.show_for(one)
+	_update_sel_card()
 	squad_panel.show_for(main.selected)
 	digest_tick(delta)
 	var m: int = G.money[0]
@@ -439,7 +440,7 @@ func _process(delta: float) -> void:
 		b.text = "%s\n$%d%s" % [s["name"], G.unit_cost(0, k), extra]
 		b.modulate = Color.WHITE if ok and m >= int(s["cost"]) else Color(0.6, 0.6, 0.6)
 		b.tooltip_text = _counter_hint(k) + ("" if ok else ("\nNot yet available (tech)" if G.Breakthrough.locked(0, k) else "\nRequires %s" % G.BUILDINGS[s["from"]]["name"])) + "\nBreakthrough: the other side may field new units early; scout and expect surprises."
-	sel_lbl.text = main.selection_text()
+	sel_lbl.text = main.selection_text() if not main.selected.is_empty() else "Nothing selected"
 	for l in msgs.get_children():
 		var t: float = l.get_meta("t") - delta
 		l.set_meta("t", t)
@@ -1457,6 +1458,12 @@ func _refresh_badges() -> void:
 	badge_truce.tooltip_text = "Truce: green frame, no attacks until it ends" if G.Truce.active else "War: no truce is running"
 
 
+## #129 step 3: the SELECTED card hides itself when nothing is selected (menu switch turns that off).
+func _update_sel_card() -> void:
+	var empty: bool = main.selected.is_empty()
+	sel_card.visible = not panel_layout.is_hidden("SELECTED") and (not empty or panel_layout.saved.has("showempty:SELECTED"))
+
+
 ## resize_min: smallest body size; Vector2.ZERO = no resize grip. use_h: the height can be dragged too.
 func _card(title: String, accent: Color, body: Control, resize_min := Vector2.ZERO, use_h := false) -> PanelContainer:
 	var card := PanelContainer.new()
@@ -1645,13 +1652,16 @@ var _panel_menu_title := ""
 func _open_panel_menu(title: String) -> void:
 	if _panel_menu == null:
 		_panel_menu = PopupMenu.new()
-		for t in ["Reset position and look", "Opacity 100%", "Opacity 75%", "Opacity 50%", "Opacity 25%", "Hide (F4 > Show hidden panels)", "Scale contents with panel", "Dock in side panel / Float"]:
+		for t in ["Reset position and look", "Opacity 100%", "Opacity 75%", "Opacity 50%", "Opacity 25%", "Hide (F4 > Show hidden panels)", "Scale contents with panel", "Dock in side panel / Float", "Hide when nothing is selected"]:
 			_panel_menu.add_item(t)
 		_panel_menu.set_item_as_checkable(6, true)
+		_panel_menu.set_item_as_checkable(8, true)
 		_panel_menu.id_pressed.connect(_on_panel_menu)
 		add_child(_panel_menu)
 	_panel_menu_title = title
 	_panel_menu.set_item_checked(6, panel_layout.scale_on(title))
+	_panel_menu.set_item_disabled(8, title != "SELECTED")
+	_panel_menu.set_item_checked(8, not panel_layout.saved.has("showempty:SELECTED"))
 	_panel_menu.popup(Rect2i(Vector2i(get_viewport().get_mouse_position()), Vector2i.ZERO))
 
 
@@ -1666,6 +1676,12 @@ func _on_panel_menu(id: int) -> void:
 		panel_layout.set_hidden(t, true)
 	elif id == 6:
 		panel_layout.set_scale_on(t, not panel_layout.scale_on(t))
+	elif id == 8:
+		if panel_layout.saved.has("showempty:SELECTED"):
+			panel_layout.saved.erase("showempty:SELECTED")
+		else:
+			panel_layout.saved["showempty:SELECTED"] = [1.0, 0.0]
+		panel_layout.save_saved()
 	elif panel_layout.is_docked(t):
 		panel_layout.float_card(t)
 	else:
