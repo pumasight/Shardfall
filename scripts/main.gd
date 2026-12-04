@@ -6062,21 +6062,57 @@ func _panelcards_test() -> void:
 
 ## Job change #130 step 2 SHARDFALL_TEST=panelstate: MESSAGES expand/collapse/pin, unread counter while folded,
 ## SELECTED auto-open with the selection, and a frame-time budget for the state tick.
+func _panel_positions() -> Array:
+	var out := []
+	for t in hud.card_bodies:
+		if t != "MESSAGES":
+			out.append(hud.card_bodies[t].get_global_rect())
+	return out
+
+
+var _panelstate_started := false
+
+
 func _panelstate_test() -> void:
+	if _panelstate_started:   # awaiting below lets the dispatcher call us again
+		return
+	_panelstate_started = true
 	var ok := true
+	get_window().size = Vector2i(1280, 720)   # headless window is 64x64; the overlay needs room
+	await get_tree().process_frame
+	await get_tree().process_frame
 	var base: float = hud.log_scroll.custom_minimum_size.y
+	# #131: a transient expand is an overlay: the other cards in the column do not move at all.
+	var snap := _panel_positions()
 	hud.set_msg_expanded(true)
-	var a: bool = hud.msg_expanded and hud.log_scroll.custom_minimum_size.y > base
+	var over_ok: bool = hud.msg_expanded and hud.msg_overlay and hud.log_scroll.top_level and is_equal_approx(hud.log_scroll.custom_minimum_size.y, base)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	hud._tick_msg_state(0.0)
+	over_ok = over_ok and hud.log_scroll.size.y > base + 50.0 and snap == _panel_positions()
+	for i in 120:   # mouse over the overlay: no flicker, stays expanded
+		hud.test_mouse = hud.log_scroll.global_position + Vector2(20, hud.log_scroll.size.y - 20.0)   # below the slot, over the overlay only
+		hud._tick_msg_state(0.016)
+	var a: bool = over_ok and hud.msg_expanded
 	hud._tick_msg_state(0.5)
 	a = a and hud.msg_expanded
-	hud._tick_msg_state(0.6)
-	a = a and not hud.msg_expanded and is_equal_approx(hud.log_scroll.custom_minimum_size.y, base)
-	hud.set_msg_pinned(true)
+	hud.test_mouse = Vector2(5000, 5000)   # mouse leaves
+	hud._tick_msg_state(1.2)
+	await get_tree().process_frame
+	a = a and not hud.msg_expanded and not hud.log_scroll.top_level and is_equal_approx(hud.log_scroll.custom_minimum_size.y, base) and snap == _panel_positions()
+	hud.set_msg_pinned(true)   # pinned: grows in place (min size grows, no overlay)
+	var b: bool = hud.msg_expanded and not hud.msg_overlay and hud.log_scroll.custom_minimum_size.y > base
 	hud._tick_msg_state(5.0)
-	var b: bool = hud.msg_expanded
+	b = b and hud.msg_expanded
 	hud.set_msg_pinned(false)
 	hud._tick_msg_state(1.2)
 	b = b and not hud.msg_expanded and is_equal_approx(hud.log_scroll.custom_minimum_size.y, base)
+	# pin while a transient overlay is open converts it to an in-place expansion
+	hud.set_msg_expanded(true)
+	hud.set_msg_pinned(true)
+	b = b and hud.msg_expanded and not hud.msg_overlay and not hud.log_scroll.top_level and hud.msg_spacer == null
+	hud.set_msg_pinned(false)
+	hud.set_msg_expanded(false)
 	hud.set_card_folded("MESSAGES", true)
 	hud.log_line("one")
 	hud.log_line("two")

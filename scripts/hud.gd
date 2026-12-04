@@ -1575,6 +1575,9 @@ const MSG_AWAY_SECS := 1.0
 const MSG_HOVER_SECS := 0.4
 var msg_expanded := false
 var msg_pinned := false
+var msg_overlay := false   # #131: transient expansion floats (true) instead of growing in place
+var msg_spacer: Control
+var test_mouse := Vector2(-1, -1)   # tests only: pretend the mouse is here (headless has no real pointer)
 var msg_unread := 0
 var msg_normal_h := 200.0
 var _msg_away := 0.0
@@ -1603,8 +1606,70 @@ func set_msg_pinned(on: bool) -> void:
 	if msg_pin_btn != null and msg_pin_btn.button_pressed != on:
 		msg_pin_btn.set_pressed_no_signal(on)
 	if on:
-		set_msg_expanded(true)
+		if msg_expanded and msg_overlay:   # transient overlay becomes a deliberate in-place expansion
+			_end_msg_overlay()
+			_grow_msg_in_place()
+			msg_overlay = false
+		else:
+			set_msg_expanded(true)
 	_msg_away = 0.0
+
+
+func _msg_want_h() -> float:
+	var win_h := get_viewport().get_visible_rect().size.y
+	return maxf(clampf(win_h - 200.0, 200.0, 520.0), msg_normal_h + 120.0)
+
+
+func _grow_msg_in_place() -> void:
+	log_scroll.custom_minimum_size.y = _msg_want_h()
+
+
+## #131: a transient (click/hover) expansion floats above the cards below it. A spacer keeps the card's NORMAL slot in
+## the column, so no other card moves. Pinned expansion grows in place instead (and may push the cards below).
+func _begin_msg_overlay() -> void:
+	var parent := log_scroll.get_parent()
+	msg_spacer = Control.new()
+	msg_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	msg_spacer.custom_minimum_size = Vector2(maxf(log_scroll.size.x, log_scroll.custom_minimum_size.x), msg_normal_h)
+	parent.add_child(msg_spacer)
+	parent.move_child(msg_spacer, log_scroll.get_index())
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.1, 0.11, 0.14, 0.98)
+	sb.set_corner_radius_all(5)
+	sb.shadow_color = Color(0, 0, 0, 0.55)
+	sb.shadow_size = 10
+	sb.content_margin_left = 4.0
+	sb.content_margin_right = 4.0
+	log_scroll.add_theme_stylebox_override("panel", sb)
+	log_scroll.top_level = true
+	log_scroll.z_index = 60
+	_place_msg_overlay()
+
+
+## Anchor at the slot; grow down, or up when there is no room below, always inside the window.
+func _place_msg_overlay() -> void:
+	if msg_spacer == null or not is_instance_valid(msg_spacer):
+		return
+	var win_h := get_viewport().get_visible_rect().size.y
+	var slot := msg_spacer.get_global_rect()
+	var h := minf(_msg_want_h(), win_h)
+	var y := slot.position.y
+	if y + h > win_h:
+		y = slot.end.y - h if slot.end.y - h >= 0.0 else win_h - h
+	log_scroll.custom_minimum_size.y = msg_normal_h
+	log_scroll.global_position = Vector2(slot.position.x, y)
+	log_scroll.size = Vector2(slot.size.x, h)
+
+
+func _end_msg_overlay() -> void:
+	log_scroll.top_level = false
+	log_scroll.z_index = 0
+	log_scroll.remove_theme_stylebox_override("panel")
+	log_scroll.custom_minimum_size.y = msg_normal_h
+	if msg_spacer != null and is_instance_valid(msg_spacer):
+		msg_spacer.get_parent().remove_child(msg_spacer)
+		msg_spacer.queue_free()
+	msg_spacer = null
 
 
 func set_msg_expanded(on: bool) -> void:
@@ -1614,10 +1679,17 @@ func set_msg_expanded(on: bool) -> void:
 		if card_folded.get("MESSAGES", false):
 			set_card_folded("MESSAGES", false)
 		msg_normal_h = log_scroll.custom_minimum_size.y
-		var win_h := get_viewport().get_visible_rect().size.y
-		log_scroll.custom_minimum_size.y = maxf(clampf(win_h - 200.0, 200.0, 520.0), msg_normal_h + 120.0)
+		msg_overlay = not msg_pinned
+		if msg_overlay:
+			_begin_msg_overlay()
+		else:
+			_grow_msg_in_place()
 	else:
-		log_scroll.custom_minimum_size.y = msg_normal_h
+		if msg_overlay:
+			_end_msg_overlay()
+		else:
+			log_scroll.custom_minimum_size.y = msg_normal_h
+		msg_overlay = false
 	msg_expanded = on
 	_msg_away = 0.0
 
@@ -1627,9 +1699,18 @@ func _tick_msg_state(delta: float) -> void:
 		return
 	if msg_unread > 0 and card_folded.get("MESSAGES", false):   # blink the header while lines wait
 		card_heads["MESSAGES"].modulate.a = 0.55 + 0.45 * sin(Time.get_ticks_msec() * 0.008)
+	if msg_expanded and msg_overlay and (card_folded.get("MESSAGES", false) or not log_scroll.is_visible_in_tree()):
+		set_msg_expanded(false)   # folded or hidden while floating
+	elif msg_expanded and msg_overlay:
+		_place_msg_overlay()   # follow the card while it moves or the window resizes
 	var over := false
 	if card_bodies["MESSAGES"].visible:
-		over = card_bodies["MESSAGES"].get_global_rect().has_point(get_viewport().get_mouse_position())
+		var mp := get_viewport().get_mouse_position() if test_mouse.x < 0.0 else test_mouse
+		over = card_bodies["MESSAGES"].get_global_rect().has_point(mp)
+		if not over and msg_spacer != null and is_instance_valid(msg_spacer):   # the slot counts as "inside" too
+			over = msg_spacer.get_global_rect().has_point(mp)
+		if not over and msg_overlay and msg_expanded:   # the floating overlay itself counts as "inside"
+			over = log_scroll.get_global_rect().has_point(mp)
 	if msg_expanded:
 		_msg_away = 0.0 if (over or msg_pinned or panel_layout.busy()) else _msg_away + delta
 		if _msg_away >= MSG_AWAY_SECS:
