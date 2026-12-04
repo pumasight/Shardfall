@@ -161,7 +161,8 @@ func _ready() -> void:
 	# Job change #106 step 2: power as a bar. The numbers text sits on the bar; fill colour says the state.
 	power_bar = ProgressBar.new()
 	power_bar.show_percentage = false
-	power_bar.custom_minimum_size = Vector2(380, 26)
+	power_bar.custom_minimum_size = Vector2(120, 26)
+	power_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL   # #120 step 3b: stretches with the top bar
 	power_bar.add_theme_stylebox_override("background", _bar_box(Color(0.15, 0.16, 0.19)))
 	top_hb.add_child(power_bar)
 	power_lbl = _label("", 13, Color.WHITE)
@@ -780,9 +781,19 @@ func _update_objective(delta: float) -> void:
 	var below := 4.0
 	if top_bar != null:   # #120 step 3a: Tim's drag shift of the top bar
 		var ts: Vector2 = panel_layout.shift_of("TOPBAR")
+		var tw: float = panel_layout.width_of("TOPBAR", 1200.0)   # #120 step 3b: Tim's resize
 		top_bar.offset_left = -600.0 + ts.x
-		top_bar.offset_right = 600.0 + ts.x
+		top_bar.offset_right = -600.0 + ts.x + tw
 		top_bar.offset_top = 6.0 + ts.y
+		if top_handle == null:
+			top_handle = ColorRect.new()
+			top_handle.color = Color(0.5, 0.95, 0.9, 0.5)
+			top_handle.size = Vector2(16, 16)
+			top_handle.tooltip_text = "Drag to resize the top bar (right-click the bar to reset)"
+			panel_layout.attach_resize_handle("TOPBAR", top_handle, 1200.0, 500.0)
+			add_child(top_handle)
+		top_handle.visible = top_bar.visible
+		top_handle.position = top_bar.position + top_bar.size - Vector2(16, 16)
 	if top_bar != null and top_bar.visible:
 		below = top_bar.position.y + top_bar.size.y + 6.0
 	obj_panel.offset_top = maxf(150.0, below + 10.0) if big else below
@@ -798,6 +809,7 @@ func _update_objective(delta: float) -> void:
 		idle_lbl.position.x = get_viewport().get_visible_rect().size.x * 0.5 - 60.0 + os.x
 
 
+var top_handle: ColorRect
 var _obj_last_title := ""
 
 ## Rebuilds the box text from the live game state.

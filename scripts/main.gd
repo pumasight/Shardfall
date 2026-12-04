@@ -5436,12 +5436,29 @@ func _panelmove_test() -> void:
 	pl.reset_shift("TOPBAR")
 	hud._update_objective(0.0)
 	var c13: bool = pl.shift_of("TOPBAR") == Vector2.ZERO and tb.offset_left == -600.0
+	# step 3b: resize the top bar (clamped), saved, reloaded, reset by reset_shift
+	pl.set_width("TOPBAR", 700.0, 500.0)
+	hud._update_objective(0.0)
+	var c15: bool = absf((tb.offset_right - tb.offset_left) - 700.0) < 1.0
+	pl.set_width("TOPBAR", 50.0, 500.0)
+	var c16: bool = pl.width_of("TOPBAR", 1200.0) == 500.0
+	pl.set_width("TOPBAR", 800.0, 500.0)
+	pl.save_saved()
+	pl.widths = {}
+	pl.saved = {}
+	pl.load_saved()
+	var c17: bool = absf(pl.width_of("TOPBAR", 1200.0) - 800.0) < 1.0
+	pl.reset_shift("TOPBAR")
+	var c18: bool = pl.width_of("TOPBAR", 1200.0) == 1200.0
+	hud._update_objective(0.0)
+	var c19: bool = hud.top_handle != null and hud.top_handle.position.x > tb.position.x
 	pl.reset_all_saved()
 	var c14: bool = pl.shift_of("OBJECTIVE") == Vector2.ZERO
 	pl.persist = false
 	DirAccess.remove_absolute("user://layout_test.json")
 	print("panelmove: shift_clamp %s shift_saved %s shift_reset %s reset_all_shift %s" % [c11, c12, c13, c14])
-	ok = c1 and c2 and c3 and c4 and c5 and c6 and c7 and c8 and c9 and c10 and c11 and c12 and c13 and c14
+	ok = c1 and c2 and c3 and c4 and c5 and c6 and c7 and c8 and c9 and c10 and c11 and c12 and c13 and c14 and c15 and c16 and c17 and c18 and c19
+	print("panelmove: width_apply %s width_min %s width_saved %s width_reset %s handle %s" % [c15, c16, c17, c18, c19])
 	print("panelmove: save_load %s reset_forgets %s reset_all %s" % [c8, c9, c10])
 	print("panelmove: move %s clamp_far %s clamp_near %s drag_nofold %s click_folds %s reset %s pure %s" % [c1, c2, c3, c4, c5, c6, c7])
 	print("panelmove: PASS" if ok else "panelmove: FAIL")

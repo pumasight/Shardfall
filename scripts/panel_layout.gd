@@ -130,6 +130,7 @@ func reset_all_saved() -> void:
 	reset_all()
 	for t in shifts.keys():
 		shifts[t] = Vector2.ZERO
+	widths = {}
 	saved = {}
 	save_saved()
 
@@ -167,6 +168,8 @@ func set_shift(title: String, panel: Control, want: Vector2) -> void:
 func reset_shift(title: String) -> void:
 	shifts[title] = Vector2.ZERO
 	saved.erase("shift:" + title)
+	widths.erase(title)
+	saved.erase("width:" + title)
 	save_saved()
 
 
@@ -221,3 +224,40 @@ func consume_drag() -> bool:
 	var r := just_dragged
 	just_dragged = false
 	return r
+
+
+## Step 3b: a code-placed panel can also be resized (width only for now). Saved as a fraction of the window width.
+var widths := {}      # title -> pixels
+var _rdrag := {}      # title -> {press, start}
+
+
+func width_of(title: String, default_w: float) -> float:
+	if not widths.has(title):
+		var k := "width:" + title
+		if saved.is_empty() and persist:
+			load_saved()
+		widths[title] = saved[k][0] * win().x if saved.has(k) else default_w
+	return widths[title]
+
+
+## Width is kept between min_w and the window width.
+func set_width(title: String, want: float, min_w: float) -> void:
+	var w := win()
+	widths[title] = clampf(want, min_w, maxf(min_w, w.x))
+	saved["width:" + title] = [widths[title] / maxf(w.x, 1.0), 0.0]
+
+
+## A small handle control (placed by the HUD at the panel's bottom-right corner) that drags the panel width.
+func attach_resize_handle(title: String, handle: Control, default_w: float, min_w: float) -> void:
+	handle.mouse_default_cursor_shape = Control.CURSOR_FDIAGSIZE
+	handle.gui_input.connect(func(ev: InputEvent):
+		if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
+			if ev.pressed:
+				_rdrag[title] = {"press": handle.get_global_mouse_position().x, "start": width_of(title, default_w)}
+			else:
+				if _rdrag.has(title):
+					save_saved()
+				_rdrag.erase(title)
+		elif ev is InputEventMouseMotion and _rdrag.has(title):
+			var d: Dictionary = _rdrag[title]
+			set_width(title, d["start"] + handle.get_global_mouse_position().x - d["press"], min_w))
