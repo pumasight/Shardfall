@@ -5995,7 +5995,7 @@ func _panelcards_test() -> void:
 		if not card.find_children("*", "Button", true, false).is_empty():
 			wraps += 1
 	# Job change #100 step 1: the MESSAGES log card joins the four cards. Every card has a fold head button, so 5.
-	var ok: bool = titles == ["STATUS", "OBJECTIVE", "STRUCTURES", "UNITS", "GAME", "MESSAGES", "SELECTED"] and styled == 7 and wraps == 7
+	var ok: bool = titles == ["STATUS", "OBJECTIVE", "STRUCTURES", "UNITS", "GAME", "MESSAGES", "SELECTED", "TO TEST"] and styled == 8 and wraps == 8
 	# Job change #129 step 3: SELECTED card hides when nothing is selected, shows (with the HQ panel) when something is.
 	selected = []
 	hud._process(0.0)
@@ -6006,6 +6006,23 @@ func _panelcards_test() -> void:
 	sel_ok = sel_ok and hud.sel_card.visible and hud.bld_panel.visible and hud.sel_lbl.text != "" and hud.bld_panel.get_parent() == hud.sel_lbl.get_parent()
 	selected = []
 	ok = ok and sel_ok
+	# Job change #130 step 1: TO TEST card shows with items, hides at 0, "keep visible" switch overrides, hide works.
+	hud.set_playtest_badge(3)
+	var pt_ok: bool = hud.pt_card.visible and hud.pt_btn.text.begins_with("3 to test")
+	hud.set_playtest_badge(0)
+	pt_ok = pt_ok and not hud.pt_card.visible
+	hud.panel_layout.saved["showempty:TO TEST"] = [1.0, 0.0]
+	hud._update_pt_card()
+	pt_ok = pt_ok and hud.pt_card.visible
+	hud.panel_layout.saved.erase("showempty:TO TEST")
+	hud.set_playtest_badge(2)
+	hud.panel_layout.set_hidden("TO TEST", true)
+	hud._update_pt_card()
+	pt_ok = pt_ok and not hud.pt_card.visible
+	hud.panel_layout.set_hidden("TO TEST", false)
+	hud.set_playtest_badge(0)
+	print("panelcards: TO TEST card %s" % str(pt_ok))
+	ok = ok and pt_ok
 	# Job change #106 step 2: the power readout is a bar, and its label sits on the bar.
 	var bar_ok: bool = hud.power_bar != null and hud.power_lbl.get_parent() == hud.power_bar
 	bar_ok = bar_ok and hud.power_bar.max_value >= 1.0

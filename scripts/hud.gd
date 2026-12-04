@@ -304,6 +304,17 @@ func _ready() -> void:
 	sel_card = _card("SELECTED", Color(0.95, 0.75, 0.5), sel_body, Vector2(200, 0), false)
 	vb.add_child(sel_card)
 	vb.move_child(sel_card, obj_panel.get_index() + 1)
+	# Job change #130 step 1: "N to test [F10]" is the TO TEST card (hides itself at 0 items). Classic keeps the old label.
+	pt_btn = Button.new()
+	pt_btn.flat = true
+	pt_btn.add_theme_font_size_override("font_size", 14)
+	pt_btn.add_theme_color_override("font_color", Color(0.7, 0.9, 1.0))
+	pt_btn.tooltip_text = "Click or press F10: open the play-test checklist."
+	pt_btn.pressed.connect(func(): toggle_playtest_panel(main.playtest_list()))
+	pt_card = _card("TO TEST", Color(0.55, 0.8, 1.0), pt_btn)
+	pt_card.visible = false
+	vb.add_child(pt_card)
+	vb.move_child(pt_card, vb.get_child_count() - 3)
 	squad_panel = SquadPanelScript.new()
 	squad_panel.main = main
 	squad_panel.hud_ref = self
@@ -380,6 +391,7 @@ func _process(delta: float) -> void:
 	var one = main.selected[0] if main.selected.size() == 1 else null
 	bld_panel.show_for(one)
 	_update_sel_card()
+	_update_pt_card()
 	squad_panel.show_for(main.selected)
 	digest_tick(delta)
 	var m: int = G.money[0]
@@ -532,10 +544,18 @@ func _update_env_label() -> void:
 	env_lbl.tooltip_text = "\n".join(tips)
 
 
+var pt_card: PanelContainer   # #130 step 1: the TO TEST card
+var pt_btn: Button
+var pt_count := 0
 var playtest_badge: Label = null   # Job change #79 part 3b: "N to test [F10]" under the idle count
 
 ## Job change #79 part 3b: small badge with the number of untested checklist items (0 hides it).
 func set_playtest_badge(n: int) -> void:
+	pt_count = n
+	if pt_card != null and G.Features.on("new_layout"):
+		pt_btn.text = "%d to test  [F10]" % n
+		_update_pt_card()
+		return
 	if playtest_badge == null:
 		if n <= 0:
 			return
@@ -1470,6 +1490,13 @@ func _update_sel_card() -> void:
 	sel_card.visible = not panel_layout.is_hidden("SELECTED") and (not empty or panel_layout.saved.has("showempty:SELECTED"))
 
 
+## #130 step 1: TO TEST card shows only with items to test (menu switch keeps it visible when empty).
+func _update_pt_card() -> void:
+	if pt_card == null:
+		return
+	pt_card.visible = G.Features.on("new_layout") and not panel_layout.is_hidden("TO TEST") and (pt_count > 0 or panel_layout.saved.has("showempty:TO TEST"))
+
+
 ## resize_min: smallest body size; Vector2.ZERO = no resize grip. use_h: the height can be dragged too.
 func _card(title: String, accent: Color, body: Control, resize_min := Vector2.ZERO, use_h := false) -> PanelContainer:
 	var card := PanelContainer.new()
@@ -1666,8 +1693,9 @@ func _open_panel_menu(title: String) -> void:
 		add_child(_panel_menu)
 	_panel_menu_title = title
 	_panel_menu.set_item_checked(6, panel_layout.scale_on(title))
-	_panel_menu.set_item_disabled(8, title != "SELECTED")
-	_panel_menu.set_item_checked(8, not panel_layout.saved.has("showempty:SELECTED"))
+	_panel_menu.set_item_disabled(8, title != "SELECTED" and title != "TO TEST")
+	_panel_menu.set_item_text(8, "Hide when nothing to test" if title == "TO TEST" else "Hide when nothing is selected")
+	_panel_menu.set_item_checked(8, not panel_layout.saved.has("showempty:" + title))
 	_panel_menu.popup(Rect2i(Vector2i(get_viewport().get_mouse_position()), Vector2i.ZERO))
 
 
@@ -1685,10 +1713,11 @@ func _on_panel_menu(id: int) -> void:
 	elif id == 9:
 		panel_layout.fit_to_contents(t)
 	elif id == 8:
-		if panel_layout.saved.has("showempty:SELECTED"):
-			panel_layout.saved.erase("showempty:SELECTED")
+		var key := "showempty:" + t
+		if panel_layout.saved.has(key):
+			panel_layout.saved.erase(key)
 		else:
-			panel_layout.saved["showempty:SELECTED"] = [1.0, 0.0]
+			panel_layout.saved[key] = [1.0, 0.0]
 		panel_layout.save_saved()
 	elif panel_layout.is_docked(t):
 		panel_layout.float_card(t)
