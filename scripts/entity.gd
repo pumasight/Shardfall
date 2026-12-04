@@ -66,6 +66,7 @@ func take_damage(amount: float, weapon: String, attacker) -> void:
 	hp -= amount * mult
 	if is_instance_valid(attacker):
 		G.Incoming.report(self, attacker)
+		G.HitArc.report(self, attacker, amount * mult)
 		_on_damaged(attacker)
 		G.notify_attacked(self, attacker)
 	if hp <= 0.0:

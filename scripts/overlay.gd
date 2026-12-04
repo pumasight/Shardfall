@@ -16,6 +16,7 @@ func _draw() -> void:
 	_draw_groups(cam)
 	_draw_guard_shields(cam)
 	_draw_leader_bubble(cam)
+	_draw_hit_arcs(cam)
 	for e in G.units + G.buildings:
 		if not is_instance_valid(e) or not e.alive or not e.visible:
 			continue
@@ -201,3 +202,45 @@ func _draw_groups(cam: Camera3D) -> void:
 			line += " - guarding %s" % main._entity_name(gt)
 		draw_string(font, Vector2(14.0, size.y - 60.0 - 22.0 * bar), line, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, col)
 		bar += 1
+
+
+## #121: red chevrons on the ground beside hit units/buildings, and border wedges for victims off screen.
+func _draw_hit_arcs(cam: Camera3D) -> void:
+	if G.hitarcs.is_empty():
+		return
+	var vp := get_viewport_rect().size
+	var col: Color = G.TEAM_COLORS[G.ENEMY]
+	var sm: float = G.HitArc.size_mult()
+	var edge: Array = []
+	for i in range(G.hitarcs.size() - 1, -1, -1):   # newest first
+		var a: Dictionary = G.hitarcs[i]
+		var v = a["victim"]
+		var alive: bool = is_instance_valid(v) and v.alive
+		var pos: Vector3 = v.position if alive else a["pos"]
+		a["pos"] = pos
+		var rad: float = v.radius if alive else 1.0
+		var behind := cam.is_position_behind(pos)
+		var sp := cam.unproject_position(pos)
+		if behind:
+			sp = vp * 0.5 - (sp - vp * 0.5)   # mirrored point: still points the right way
+		if not behind and not G.HitArc.off_screen(sp, vp):
+			var f: float = G.HitArc.fade(a, G.HitArc.LIFE)
+			if f > 0.0:
+				var pts3 := G.HitArc.chevron(a, pos, rad, sm)
+				var pts := PackedVector2Array()
+				for p3 in pts3:
+					pts.append(cam.unproject_position(G.lifted(p3)))
+				draw_polyline(pts, Color(0, 0, 0, 0.7 * f), 7.0)
+				draw_polyline(pts, Color(col.r, col.g, col.b, 0.95 * f), 4.0)
+		elif edge.size() < G.HitArc.MAX_EDGE:
+			edge.append([sp, G.HitArc.fade(a, G.HitArc.EDGE_LIFE)])
+	for e in edge:
+		if e[1] <= 0.0:
+			continue
+		var ep: Vector2 = G.HitArc.edge_point(e[0], vp)
+		var dir: Vector2 = (e[0] - vp * 0.5).normalized()
+		var perp := Vector2(-dir.y, dir.x)
+		var sz := 22.0 * sm
+		var tri := PackedVector2Array([ep + dir * sz * 0.6, ep - dir * sz * 0.6 + perp * sz * 0.8, ep - dir * sz * 0.6 - perp * sz * 0.8])
+		draw_colored_polygon(tri, Color(col.r, col.g, col.b, 0.9 * e[1]))
+		draw_polyline(PackedVector2Array([tri[0], tri[1], tri[2], tri[0]]), Color(0, 0, 0, 0.7 * e[1]), 2.0)

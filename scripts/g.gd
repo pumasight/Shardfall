@@ -253,6 +253,7 @@ var unknowns: Array = []
 
 func reset() -> void:
 	incoming.clear()
+	hitarcs.clear()
 	incoming_msg_t = -100.0
 	units.clear()
 	buildings.clear()
@@ -677,6 +678,9 @@ var spy_used := [false, false]
 const Spies = preload("res://scripts/spies.gd")
 const Medics = preload("res://scripts/medics.gd")
 const Incoming = preload("res://scripts/incoming.gd")
+const HitArc = preload("res://scripts/hitarc.gd")
+# #121: visual hit-direction arcs (hitarc.gd); the sim never reads this.
+var hitarcs: Array = []
 # #119 step 1: approximate "incoming fire" markers, see incoming.gd.
 var incoming: Array = []
 var incoming_msg_t := -100.0
@@ -837,6 +841,7 @@ func tick(delta: float) -> void:
 		b.sim_step(delta)
 	Unknowns.tick(delta)
 	Incoming.tick()
+	HitArc.tick()
 	Truce.tick(delta)
 	Fatigue.tick(delta)
 	Daynight.tick(hud)
