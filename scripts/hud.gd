@@ -798,7 +798,12 @@ func _update_objective(delta: float) -> void:
 			top_handle.size = Vector2(16, 16)
 			top_handle.tooltip_text = "Drag to resize the top bar (right-click the bar to reset)"
 			panel_layout.attach_resize_handle("TOPBAR", top_handle, 1200.0, 500.0)
+			top_handle.z_index = 50
+			top_handle.mouse_entered.connect(func(): top_handle.color = Color(0.7, 1.0, 0.95, 0.9))
+			top_handle.mouse_exited.connect(func(): top_handle.color = Color(0.5, 0.95, 0.9, 0.5))
 			add_child(top_handle)
+			panel_layout.register_edge("TOPBAR", top_bar, false, func(): return Vector2(panel_layout.width_of("TOPBAR", 1200.0), 0.0),
+				func(v: Vector2): panel_layout.set_width("TOPBAR", v.x, 500.0))
 		top_handle.visible = top_bar.visible
 		top_handle.position = top_bar.position + top_bar.size - Vector2(16, 16)
 	if top_bar != null and top_bar.visible:
@@ -1527,7 +1532,9 @@ func _card(title: String, accent: Color, body: Control, resize_min := Vector2.ZE
 		row.add_child(sp)
 		var grip := ColorRect.new()
 		grip.color = accent.darkened(0.2)
-		grip.custom_minimum_size = Vector2(12, 12)
+		grip.custom_minimum_size = Vector2(16, 16)   # #128: big enough to hit
+		grip.mouse_entered.connect(func(): grip.color = accent.lightened(0.4))
+		grip.mouse_exited.connect(func(): grip.color = accent.darkened(0.2))
 		grip.tooltip_text = "Drag to resize"
 		row.add_child(grip)
 		inner.add_child(row)

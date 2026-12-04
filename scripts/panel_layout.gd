@@ -146,7 +146,8 @@ func dock_card(title: String, index := -1) -> void:
 func _refit_dock() -> void:
 	var side := dock_target.get_parent() as Control if dock_target else null
 	if side:
-		side.offset_left = -250.0
+		side.offset_right = 0.0
+		side.offset_left = -maxf(250.0, minf(side.get_combined_minimum_size().x, 480.0))   # grows leftwards, never off the right edge
 		side.set_deferred("size", Vector2(0.0, side.size.y))
 
 
@@ -519,11 +520,77 @@ func register_resize(title: String, body: Control, grip: Control, min_size: Vect
 		elif ev is InputEventMouseMotion and _zdrag.has(title):
 			var d: Dictionary = _zdrag[title]
 			set_body_size(title, d["start"] + grip.get_global_mouse_position() - d["press"]))
+	register_edge(title, cards[title]["card"] if cards.has(title) else body, use_h,
+		func(): return body_size_of(title), func(v: Vector2): set_body_size(title, v))
 	var k := "size:" + title
 	if saved.is_empty() and persist:
 		load_saved()
 	if saved.has(k):
 		call_deferred("set_body_size", title, Vector2(saved[k][0] * win().x, saved[k][1] * win().y))
+
+
+## Edge resize zones: the right and bottom EDGE px of a resizable card (and the right edge of the top bar) also
+## resize it, so Tim does not have to hit the small grip. Cards ignore the mouse, so this works from _input.
+const EDGE := 6.0
+const GRIP := 16.0
+var _edges := {}   # title -> {ctrl, use_h, get: Callable -> Vector2, set: Callable(Vector2)}
+var _edrag := {}   # {title, press, start} while an edge drag runs
+
+
+func register_edge(title: String, ctrl: Control, use_h: bool, getter: Callable, setter: Callable) -> void:
+	_edges[title] = {"ctrl": ctrl, "use_h": use_h, "get": getter, "set": setter}
+
+
+## Which edge zone is under pos ("" = none). The top-most (last registered, visible) wins.
+func edge_hit(pos: Vector2) -> String:
+	var hit := ""
+	for t in _edges:
+		var c: Control = _edges[t]["ctrl"]
+		if not is_instance_valid(c) or not c.is_visible_in_tree():
+			continue
+		var r := c.get_global_rect()
+		if not r.has_point(pos):
+			continue
+		if pos.x >= r.end.x - EDGE or (_edges[t]["use_h"] and pos.y >= r.end.y - EDGE):
+			hit = t
+	return hit
+
+
+func edge_press(pos: Vector2) -> bool:
+	var t := edge_hit(pos)
+	if t == "":
+		return false
+	_edrag = {"title": t, "press": pos, "start": _edges[t]["get"].call()}
+	return true
+
+
+func edge_motion(pos: Vector2) -> bool:
+	if _edrag.is_empty():
+		return false
+	var e: Dictionary = _edges[_edrag["title"]]
+	var want: Vector2 = _edrag["start"] + pos - _edrag["press"]
+	e["set"].call(want)
+	return true
+
+
+func edge_release() -> bool:
+	if _edrag.is_empty():
+		return false
+	_edrag = {}
+	save_saved()
+	return true
+
+
+func _input(ev: InputEvent) -> void:
+	if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
+		if ev.pressed:
+			if edge_press(ev.position):
+				get_viewport().set_input_as_handled()
+		elif edge_release():
+			get_viewport().set_input_as_handled()
+	elif ev is InputEventMouseMotion:
+		if edge_motion(ev.position):
+			get_viewport().set_input_as_handled()
 
 
 func body_size_of(title: String) -> Vector2:
@@ -550,6 +617,8 @@ func set_body_size(title: String, want: Vector2) -> void:
 	b.custom_minimum_size = Vector2(sz.x, sz.y) if z["use_h"] else Vector2(sz.x, b.custom_minimum_size.y)
 	saved["size:" + title] = [sz.x / maxf(w.x, 1.0), sz.y / maxf(w.y, 1.0)]
 	_apply_scale(title)
+	if is_docked(title):
+		call_deferred("_refit_dock")   # the column may need to widen/narrow; keep its right edge on the window
 	if is_free(title):
 		var card: Control = cards[title]["card"]
 		card.size = Vector2.ZERO   # clamps up to the new minimum
