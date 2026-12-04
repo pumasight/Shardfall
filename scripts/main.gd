@@ -2415,6 +2415,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "leadergather":
 		_leadergather_test()
 		return
+	if test_mode == "leadermortar":
+		_leadermortar_test()
+		return
 	if test_mode == "leaderspread":
 		_leaderspread_test()
 		return
@@ -4026,6 +4029,49 @@ func _leadergather_test() -> void:
 	var released: bool = sq.living().all(func(m): return absf(m.speed - float(m.stats["speed"])) < 0.01) or sq.paced
 	var ok: bool = saw_gather and joined and gather_end > 0.0 and gather_end <= 17.0 and saw_pace and moved and released and not sq.objective.is_empty()
 	print("LEADERGATHER %s gathered=%s loose_joined=%s members=%d->%d gather_end=%.1fs paced=%s moved=%s objective=\"%s\"" % ["PASS" if ok else "FAIL", saw_gather, joined, size0, sq.living().size(), gather_end, saw_pace, moved, sq.objective.get("label", "none")])
+	get_tree().quit()
+
+
+## Job change #111 step 5 SHARDFALL_TEST=leadermortar: with NO player input a free infantry squad takes the
+## objective "covering the mortar"; then an enemy trooper inside the mortar's minimum range is met by the guards.
+func _leadermortar_test() -> void:
+	if not _scn.is_empty():
+		return
+	_scn = {"running": true}
+	G.squads[G.PLAYER] = []
+	var hq = G.nearest_building(G.PLAYER, "hq", Vector3.ZERO)
+	var base: Vector3 = hq.position
+	var toward := (Vector3(G.MAP * 0.5, 0.0, G.MAP * 0.5) - base).normalized()
+	var side := Vector3(-toward.z, 0.0, toward.x)
+	var mp: Vector3 = G.cell_center(G.nearest_open(G.cell_of(base + toward * 22.0)))
+	var mortar = spawn_unit("mortar", G.PLAYER, mp)
+	for i in 3:
+		spawn_unit("trooper", G.PLAYER, G.cell_center(G.nearest_open(G.cell_of(base + toward * 14.0 + side * (i * 2.0)))))
+	var guards: Array = []
+	var took := ""
+	var t0: float = G.time
+	while G.time - t0 < 70.0:
+		await get_tree().physics_frame
+		for q in G.squads[G.PLAYER]:
+			if not q.objective.is_empty() and q.objective["kind"] == "mortar" and not q.gathering:
+				took = q.objective["label"]
+				guards = q.living()
+		if took != "":
+			break
+	var foe = null
+	var met := false
+	var closest := INF
+	if took != "":
+		foe = spawn_unit("trooper", G.ENEMY, G.cell_center(G.nearest_open(G.cell_of(mortar.position + toward * 9.0))))
+		var t1: float = G.time
+		while G.time - t1 < 25.0 and not met:
+			await get_tree().physics_frame
+			for u in guards:
+				if u.alive and is_instance_valid(foe):
+					closest = minf(closest, u.position.distance_to(foe.position))
+			met = not is_instance_valid(foe) or not foe.alive or closest < 8.0
+	var ok: bool = took != "" and met
+	print("LEADERMORTAR %s objective=\"%s\" guards=%d foe_met=%s closest_guard=%.1f m" % ["PASS" if ok else "FAIL", took, guards.size(), met, closest])
 	get_tree().quit()
 
 

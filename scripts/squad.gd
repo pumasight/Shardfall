@@ -51,6 +51,7 @@ const GATHER_MAX := 15.0
 const STRIKE_RETREAT_HP := 0.4  # average squad HP fraction below which a strike squad falls back
 const STRIKE_RESUME_HP := 0.75  # ... and goes back to gathering once it has healed this much
 const ESCORT_RANGE := 22.0      # a foe this close to the escorted harvester is engaged
+const MORTAR_GUARD_AHEAD := 6.0 # guards of a mortar stand this far toward the enemy
 const ESCORT_FOLLOW := 7.0      # the escort re-holds when the harvester moves this far from the hold point
 const HIGH_SEARCH := 30.0       # metres around the anchor searched for high ground
 # Job change #78: squad leaders ask for support when outnumbered (2 foes per member, at least 3 foes).
@@ -450,11 +451,16 @@ func _think_escort() -> void:
 		role_state = "fight"
 		_go_attack(foe.position)
 		return
+	var post: Vector3 = h.position
+	if h.weapon == "mortar":   # guards stand between the mortar and the enemy, not on top of it
+		var foe_b = _nearest_enemy_building(h.position)
+		if foe_b != null:
+			post = G.cell_center(G.nearest_open(G.cell_of(h.position + (foe_b.position - h.position).normalized() * MORTAR_GUARD_AHEAD)))
 	var hp2 := Vector3(hold_pos.x, 0.0, hold_pos.z)
-	var hh := Vector3(h.position.x, 0.0, h.position.z)
+	var hh := Vector3(post.x, 0.0, post.z)
 	if role_state == "fight" or not holding or hp2.distance_to(hh) > ESCORT_FOLLOW:
 		role_state = "set"
-		_go_hold(h.position)
+		_go_hold(post)
 
 
 func think(delta: float) -> void:

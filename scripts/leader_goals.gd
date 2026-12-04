@@ -37,9 +37,13 @@ static func choose(sq) -> Dictionary:
 	if not G.Features.on("squad_roles"):
 		return {}
 	var c: Vector3 = sq._centre()
+	if G.squad_class(sq.living()[0]) == "support":
+		return {}   # mortars and snipers are guarded, they do not guard
 	var o := _nearest(sq, c, _buildings(sq.team, true), "building", "going to help the %s")
 	if o.is_empty():
 		o = _nearest(sq, c, _harvesters(sq.team, true), "harvester", "driving them off the %s")
+	if o.is_empty():
+		o = _nearest(sq, c, _mortars(sq.team), "mortar", "covering the %s")   # step 5
 	if o.is_empty():
 		o = _home_guard(sq)
 	if o.is_empty():
@@ -90,8 +94,8 @@ static func _launch(sq, o: Dictionary) -> void:
 	match o["kind"]:
 		"building":
 			sq.defend(o["target"])
-		"harvester":
-			sq.set_role("escort")
+		"harvester", "mortar":
+			sq.set_role("escort")   # the escort role follows any escort_pref unit (a mortar is held ahead of)
 			sq.escort_pref = o["target"]
 		"hill":
 			sq.set_role("highground", o["pos"])
@@ -224,6 +228,11 @@ static func _buildings(team: int, threatened: bool) -> Array:
 static func _harvesters(team: int, threatened: bool) -> Array:
 	return G.units.filter(func(u): return u.team == team and u.alive and u.kind == "harvester" \
 		and (not threatened or G.find_enemy(team, u.position, HARVESTER_RANGE, false) != null))
+
+
+## Own Mortar Crawlers (step 5): each one wants a guarding squad.
+static func _mortars(team: int) -> Array:
+	return G.units.filter(func(u): return u.team == team and u.alive and u.weapon == "mortar")
 
 
 static func _nearest(sq, c: Vector3, targets: Array, kind: String, text: String) -> Dictionary:

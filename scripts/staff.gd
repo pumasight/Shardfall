@@ -232,6 +232,8 @@ func think(delta: float) -> void:
 		if not idle:
 			_idle_since.erase(sq)
 			continue
+		if G.squad_class(list[0]) == "support":
+			continue   # mortar/sniper squads are guarded by others; their idle proposals would block the queue
 		if not _idle_since.has(sq):
 			_idle_since[sq] = G.time
 		if G.time - _idle_since[sq] < IDLE_BEFORE_PROPOSAL or G.time < _quiet_until.get(sq, 0.0):
