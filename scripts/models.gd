@@ -287,6 +287,10 @@ static func _inst(r) -> Node3D:
 const CANOPUS_INFANTRY := "canopus/models/unit_Infantry_Light_A.FBX"
 const CANOPUS_TANK := "canopus/models/unit_Tank_Combat_A.FBX"
 const CANOPUS_HARVESTER := "canopus/models/unit_Harvester_A.FBX"
+# Job change #122 step 2e: the same pack's light vehicles and the air transport (scout, buggy, air scout).
+const CANOPUS_TRIKE := "canopus/models/unit_Trike_A.FBX"
+const CANOPUS_QUAD := "canopus/models/unit_Quad_A.FBX"
+const CANOPUS_CARYALL := "canopus/models/unit_Caryall_A.FBX"
 
 
 ## Set by the art test to switch looks in one process; "" means use the env var or the saved switch.
@@ -499,7 +503,8 @@ static func build_unit(root: Node3D, kind: String, tc: Color) -> Dictionary:
 			var look := trooper_look()
 			var spec: Dictionary = TROOPER_LOOKS[look]
 			var who: String = spec["trooper"] if kind == "trooper" else spec["rocket"]
-			if art_look() == "new" and kind == "trooper":
+			# Step 2e: the rocket trooper uses the same Canopus body; its launcher tube is added below.
+			if art_look() == "new":
 				ok = model(body, CANOPUS_INFANTRY, 2.0, Vector3.ZERO, 0.0, tc, true)
 				if ok == null:   # Canopus failed to load: fall back to the classic body
 					ok = model(body, who, float(spec["fit"]), Vector3.ZERO, 0.0, trooper_tint(tc, look), true)
@@ -543,10 +548,22 @@ static func build_unit(root: Node3D, kind: String, tc: Color) -> Dictionary:
 			field_armband(body, tc, 1.3)
 			ball(body, 0.14, Vector3(0.0, 1.5, 0.0), mat(Color(1.0, 0.85, 0.2), 0.2, 0.5, 0.6), 8)
 		"scout":
-			ok = model(body, "chars/character-soldier.glb", 1.3, Vector3.ZERO, 0.0, inf_tc, true)
-			field_armband(body, tc, 1.3)
+			# Step 2e: the Canopus trike behind the art look switch; classic keeps the soldier.
+			if art_look() == "new":
+				ok = model(body, CANOPUS_TRIKE, 2.2, Vector3.ZERO, 0.0, tc)
+			if ok == null:
+				ok = model(body, "chars/character-soldier.glb", 1.3, Vector3.ZERO, 0.0, inf_tc, true)
+				field_armband(body, tc, 1.3)
+		"airscout":
+			# Step 2e: the Canopus Caryall behind the art look switch. Classic has no build_unit
+			# case, so it falls through to the primitive air scout as before.
+			if art_look() == "new":
+				ok = model(body, CANOPUS_CARYALL, 2.2, Vector3(0, 0.9, 0), 0.0, tc)
 		"buggy":
-			ok = model(body, "cars/race-future.glb", 2.7, Vector3.ZERO, 0.0, tc)
+			if art_look() == "new":
+				ok = model(body, CANOPUS_QUAD, 2.7, Vector3.ZERO, 0.0, tc)
+			if ok == null:
+				ok = model(body, "cars/race-future.glb", 2.7, Vector3.ZERO, 0.0, tc)
 			var gun := marker(body, Vector3(0, 1.0, -0.3))
 			box(gun, Vector3(0.35, 0.3, 0.4), Vector3.ZERO, steel_m)
 			box(gun, Vector3(0.1, 0.1, 0.9), Vector3(0, 0, 0.55), dark_m)

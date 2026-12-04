@@ -9847,7 +9847,7 @@ func _art_test() -> void:
 	var counts := {}
 	for look in ["classic", "new"]:
 		Models.look_override = look
-		for kind in ["trooper", "tank", "rocket", "harvester", "buggy"]:
+		for kind in ["trooper", "tank", "rocket", "harvester", "buggy", "scout", "airscout"]:
 			var holder := Node3D.new()
 			add_child(holder)
 			var res: Dictionary = Models.build_unit(holder, kind, Color(0.2, 0.4, 0.9))
@@ -9882,7 +9882,11 @@ func _art_test() -> void:
 		problems.append("tank look did not change")
 	if counts.get("classic/harvester") == counts.get("new/harvester"):
 		problems.append("harvester look did not change")
-	# The F4 switch (features.json) drives the look when no env var or override is set. Restore the player's value.
+		# Job change #122 step 2e: the rocket trooper, scout and air scout also switch to the Canopus pack.
+	for k in ["rocket", "scout", "airscout"]:
+		if counts.get("classic/" + k) == counts.get("new/" + k):
+			problems.append("%s look did not change" % k)
+# The F4 switch (features.json) drives the look when no env var or override is set. Restore the player's value.
 	var saved: String = G.Features.art_look()
 	if G.Features.next_art_look("classic") != "new" or G.Features.next_art_look("new") != "classic":
 		problems.append("art switch does not cycle")

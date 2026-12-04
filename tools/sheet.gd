@@ -2,6 +2,10 @@ extends Node3D
 ## Dev tool: lays out every model in assets/ with labels, prints sizes, saves a screenshot.
 ## Run: godot --path . res://tools/sheet.tscn   (env SHEET_DIR=td etc.)
 
+func _ready_title() -> void:
+	DisplayServer.window_set_title("TEST - model sheet")
+
+
 func _aabb(n: Node, xf: Transform3D) -> AABB:
 	var out := AABB()
 	var first := true
@@ -21,6 +25,7 @@ func _aabb(n: Node, xf: Transform3D) -> AABB:
 
 
 func _ready() -> void:
+	_ready_title()
 	var dir := OS.get_environment("SHEET_DIR")
 	var files: Array = []
 	for f in DirAccess.get_files_at("res://assets/" + dir):
