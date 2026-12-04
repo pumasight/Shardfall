@@ -64,6 +64,8 @@ var place_kind := ""
 var place_c0 := Vector2i.ZERO
 var place_ok := false
 var ghost: MeshInstance3D
+var spot_list: Array = []   # Job change #112 step 2: suggested defense spots (see spots.gd), refreshed ~1 s while placing
+var _spot_t := 0.0
 var ghost_mat: StandardMaterial3D
 var drag_start := Vector2.ZERO
 var dragging := false
@@ -1082,6 +1084,10 @@ func _process(_delta: float) -> void:
 		ghost.position = G.lifted(Vector3((place_c0.x + s.x * 0.5) * G.CELL, 0.0, (place_c0.y + s.y * 0.5) * G.CELL)) + Vector3(0.0, 0.75, 0.0)
 		place_ok = _valid_place(place_kind, place_c0)
 		ghost_mat.albedo_color = Color(0.3, 1.0, 0.4, 0.4) if place_ok else Color(1.0, 0.3, 0.3, 0.4)
+		_spot_t -= _delta
+		if _spot_t <= 0.0:
+			_spot_t = 1.0
+			refresh_spots()
 
 
 func _update_fog() -> void:
@@ -1448,6 +1454,7 @@ func _unhandled_input(ev) -> void:
 		if ev.button_index == MOUSE_BUTTON_LEFT:
 			if ev.pressed:
 				if mode == "place":
+					_spot_pick_at(ev.position)
 					_try_place()
 					return
 				if mode == "squad_attack":
@@ -1533,6 +1540,13 @@ func _key(ev) -> void:
 	# Job change #79 part 3c: while the playtest panel is open, Up/Down/1/2 act on its focused item.
 	if hud.playtest_panel != null and not ev.ctrl_pressed and not ev.shift_pressed and (k == KEY_UP or k == KEY_DOWN or k == KEY_1 or k == KEY_2):
 		hud.playtest_key(playtest_list(), k)
+		return
+	if mode == "place" and ev.keycode >= KEY_KP_1 and ev.keycode <= KEY_KP_3 and not spot_list.is_empty():
+		# Job change #112 step 2: numpad 1-3 places at suggestion 1-3 (1-9 are control groups)
+		if ev.keycode - KEY_KP_1 < spot_list.size():
+			place_c0 = spot_list[ev.keycode - KEY_KP_1]["c0"]
+			place_ok = _valid_place(place_kind, place_c0)
+			_try_place()
 		return
 	if k == KEY_ESCAPE:
 		if mode == "" and G.staff[G.PLAYER].autopilot:
@@ -1904,6 +1918,8 @@ func start_place(kind: String) -> void:
 	_cancel_mode()
 	mode = "place"
 	place_kind = kind
+	_spot_t = 0.0
+	spot_list = []
 	var s: Vector2i = G.BUILDINGS[kind]["size"]
 	var bm := BoxMesh.new()
 	bm.size = Vector3(s.x * G.CELL, 1.5, s.y * G.CELL)
@@ -1975,8 +1991,32 @@ func _finish_patrol() -> void:
 	hud.message("Patrol set: %d units, %d points, %s" % [units.size(), pts.size(), "loop" if patrol_loop else "back and forth"], Color(0.6, 1.0, 0.8))
 
 
+## Job change #112 step 2: recompute the suggested spots for the building being placed (defenses only).
+func refresh_spots() -> void:
+	spot_list = []
+	if mode != "place" or not G.Features.on("spot_hints") or not (place_kind in preload("res://scripts/spots.gd").DEFENSE_KINDS):
+		return
+	var kind := place_kind
+	spot_list = preload("res://scripts/spots.gd").suggest(kind, G.PLAYER, func(c0: Vector2i) -> bool: return _valid_place(kind, c0))
+
+
+## A click within ~40 px of a suggestion marker snaps the placement to it.
+func _spot_pick_at(screen: Vector2) -> void:
+	var best := 40.0
+	for sp in spot_list:
+		var wp: Vector3 = G.lifted(sp["pos"])
+		if cam.cam.is_position_behind(wp):
+			continue
+		var d: float = cam.cam.unproject_position(wp).distance_to(screen)
+		if d < best:
+			best = d
+			place_c0 = sp["c0"]
+			place_ok = _valid_place(place_kind, place_c0)
+
+
 func _cancel_mode() -> void:
 	mode = ""
+	spot_list = []
 	if ghost != null:
 		ghost.queue_free()
 		ghost = null
@@ -2409,6 +2449,8 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "trooperlook":   # Job change #12: a tank, a trooper and a rocket side by side, for the look shots
 		_trooperlook_test()
 		return
+	if test_mode == "spotlook":   # #112 step 2: placement markers for the look shot
+		_spotlook_test()
 	if test_mode == "hitarclook":   # #121: red hit arrows on a selected tank, for the look shot
 		_hitarclook_test()
 		return
@@ -3308,6 +3350,27 @@ func _trooperlook_test() -> void:
 
 ## #121 look shot: a selected tank shot at from two sides, so two red arrows are on screen.
 ## Window titled "TEST - hit arc"; the shot is taken by SHARDFALL_SHOT; then the game quits.
+## Window titled "TEST - spot markers"; SHARDFALL_SHOT takes the picture; then the game quits.
+func _spotlook_test() -> void:
+	if _scn.is_empty():
+		DisplayServer.window_set_title("TEST - spot markers")
+		G.money[0] = 99999
+		var bp: Vector3 = G.nearest_building(G.PLAYER, "hq", Vector3.ZERO).position
+		if G.nearest_building(G.PLAYER, "barracks", Vector3.ZERO) == null:
+			spawn_building("barracks", G.PLAYER, G.cell_of(bp) + Vector2i(-9, 0), true)
+		start_place("turret")
+		cam.position = bp
+		cam.dist = 45.0
+		cam._apply()
+		hud.help_panel.visible = false
+		_scn = {"on": true}
+		return
+	if hud.obj_panel != null:
+		hud.obj_panel.modulate.a = 0.0
+	if shot_taken and test_t > shot_at + 1.0:
+		get_tree().quit()
+
+
 func _hitarclook_test() -> void:
 	if _scn.is_empty():
 		DisplayServer.window_set_title("TEST - hit arc")
@@ -4345,7 +4408,24 @@ func _spots_test() -> void:
 		gap_ok = b.size() > 0 and b[0]["pos"].distance_to(a[0]["pos"]) >= Spots.SEP * 0.5
 		second = String(b[0]["reason"]) if b.size() > 0 else ""
 	var fast: bool = ms < 50.0
-	var ok: bool = no_peek and all_valid and sorted_ok and side_ok and reason_ok and gap_ok and fast
+	# step 2: placing a defense fills spot_list, a non-defense does not, cancel clears it
+	G.money[0] = 99999
+	if G.nearest_building(G.PLAYER, "barracks", Vector3.ZERO) == null:
+		var bc: Vector2i = G.cell_of(base) + Vector2i(-9, 0)
+		spawn_building("barracks", G.PLAYER, bc, true)
+	start_place("turret")
+	refresh_spots()
+	var ui_on: bool = mode == "place" and spot_list.size() > 0
+	var money_before: int = G.money[0]
+	_cancel_mode()
+	var ui_clear: bool = spot_list.is_empty() and G.money[0] == money_before
+	start_place("power")
+	refresh_spots()
+	var ui_other: bool = spot_list.is_empty()
+	_cancel_mode()
+	var ui_ok: bool = ui_on and ui_clear and ui_other
+	var ok: bool = no_peek and all_valid and sorted_ok and side_ok and reason_ok and gap_ok and fast and ui_ok
+	print("SPOTS_UI ui_on=%s clear=%s other=%s" % [ui_on, ui_clear, ui_other])
 	print("SPOTS %s n=%d facing=%.2f no_peek=%s valid=%s sorted=%s reason=\"%s\" second=\"%s\" gap=%s ms=%.1f" % ["PASS" if ok else "FAIL", a.size(), facing, no_peek, all_valid, sorted_ok, a[0]["reason"] if a.size() > 0 else "", second, gap_ok, ms])
 	get_tree().quit()
 

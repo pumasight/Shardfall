@@ -28,6 +28,7 @@ const REGISTRY := {
 	"artillery": {"name": "Mortar crawler (#15)", "kinds": ["mortar"]},
 	"medic": {"name": "Medic (#27)", "kinds": ["medic"]},
 	"ranged_counters": {"name": "Ranged counters (#119)", "kinds": []},
+	"spot_hints": {"name": "Placement suggestions (#112)", "kinds": []},
 	"hit_arcs": {"name": "Hit direction arcs (#121)", "kinds": []},
 	"sensor": {"name": "Sensor drone (#13)", "kinds": ["sensor"]},
 	"ieds": {"name": "Hidden IEDs (#43)", "kinds": []},

@@ -17,6 +17,7 @@ func _draw() -> void:
 	_draw_guard_shields(cam)
 	_draw_leader_bubble(cam)
 	_draw_hit_arcs(cam)
+	_draw_spot_hints(cam)
 	for e in G.units + G.buildings:
 		if not is_instance_valid(e) or not e.alive or not e.visible:
 			continue
@@ -244,3 +245,40 @@ func _draw_hit_arcs(cam: Camera3D) -> void:
 		var tri := PackedVector2Array([ep + dir * sz * 0.6, ep - dir * sz * 0.6 + perp * sz * 0.8, ep - dir * sz * 0.6 - perp * sz * 0.8])
 		draw_colored_polygon(tri, Color(col.r, col.g, col.b, 0.9 * e[1]))
 		draw_polyline(PackedVector2Array([tri[0], tri[1], tri[2], tri[0]]), Color(0, 0, 0, 0.7 * e[1]), 2.0)
+
+
+## Job change #112 step 2: ranked ghost markers (1-3) with a reason, plus the weapon range ring at the best spot
+## and at the spot under the mouse while placing a defense.
+func _draw_spot_hints(cam: Camera3D) -> void:
+	if main.mode != "place" or main.spot_list.is_empty():
+		return
+	var font := ThemeDB.fallback_font
+	var rng: float = float(G.BUILDINGS[main.place_kind].get("range", 18.0))
+	for i in main.spot_list.size():
+		var sp: Dictionary = main.spot_list[i]
+		var wp: Vector3 = G.lifted(sp["pos"])
+		if cam.is_position_behind(wp):
+			continue
+		var scr := cam.unproject_position(wp)
+		var col := Color(1.0, 0.85, 0.2, 0.95) if i == 0 else Color(0.5, 0.9, 1.0, 0.9)
+		draw_arc(scr, 16.0, 0.0, TAU, 24, col, 3.0)
+		draw_string(font, scr + Vector2(-5, 6), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, col)
+		draw_string(font, scr + Vector2(22, 5), "%d: %s" % [i + 1, sp["reason"]], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.95))
+		if i == 0:
+			_draw_range_ring(cam, sp["pos"], rng, Color(1.0, 0.85, 0.2, 0.5))
+	if main.ghost != null:
+		_draw_range_ring(cam, main.ghost.position, rng, Color(0.4, 1.0, 0.5, 0.5))
+
+
+func _draw_range_ring(cam: Camera3D, centre: Vector3, r: float, col: Color) -> void:
+	var prev := Vector2.ZERO
+	for k in 33:
+		var a := TAU * float(k) / 32.0
+		var wp: Vector3 = G.lifted(centre + Vector3(cos(a) * r, 0.0, sin(a) * r))
+		if cam.is_position_behind(wp):
+			prev = Vector2.ZERO
+			continue
+		var scr := cam.unproject_position(wp)
+		if k > 0 and prev != Vector2.ZERO:
+			draw_line(prev, scr, col, 2.0)
+		prev = scr
