@@ -302,6 +302,12 @@ const CANOPUS_BUILDINGS := {
 	"barracks": ["canopus/models/struct_Barracks_A.FBX", 6.2],
 	"factory": ["canopus/models/struct_Factory_Light_A.FBX", 8.0],
 }
+## Job change #122 step 3b2: Canopus turrets. Each FBX is Base > Mount > Weapon with the model origin on
+## the turning axis (barrel toward +z, y up). kind -> [file, fit size, muzzle in model units].
+const CANOPUS_TURRETS := {
+	"turret": ["canopus/models/struct_Turret_Gun_A.FBX", 2.8, Vector3(0, 6.0, 3.2)],
+	"bunker": ["canopus/models/struct_Turret_Missile_A.FBX", 2.8, Vector3(0, 5.9, 1.0)],
+}
 const CANOPUS_TANK := "canopus/models/unit_Tank_Combat_A.FBX"
 const CANOPUS_HARVESTER := "canopus/models/unit_Harvester_A.FBX"
 # Job change #122 step 2e: the same pack's light vehicles and the air transport (scout, buggy, air scout).
@@ -612,6 +618,43 @@ static func build_unit(root: Node3D, kind: String, tc: Color) -> Dictionary:
 	return out
 
 
+## Builds a turret from one FBX placed twice: a fixed copy with the Mount hidden, and a "head" copy
+## (Base mesh removed) that building.gd turns. Returns {} if the file is missing (classic fallback).
+static func _canopus_turret(root: Node3D, spec: Array, tc: Color) -> Dictionary:
+	var base := model(root, spec[0], spec[1], Vector3.ZERO, 0.0, tc)
+	if base == null:
+		return {}
+	var bmount := _named(base, "_Mount")
+	if bmount != null:
+		bmount.visible = false
+	var pivot := Node3D.new()
+	root.add_child(pivot)
+	var hh := model(pivot, spec[0], spec[1], Vector3.ZERO, 0.0, tc)
+	var inner: Node3D = base.get_child(0)
+	# model() centres the footprint; the turning axis is the model origin, so move the pivot there.
+	var axis := Vector3(inner.position.x, 0.0, inner.position.z)
+	pivot.position = axis
+	hh.position = -axis
+	var hbase := _named(hh, "_Base")
+	if hbase is MeshInstance3D:
+		hbase.mesh = null
+	var info := _load("res://assets/" + spec[0])
+	var bb: AABB = info["aabb"]
+	var s: float = float(spec[1]) / maxf(maxf(bb.size.x, bb.size.z), 0.001)
+	var m := marker(pivot, spec[2] * s + Vector3(0, 0, 0))
+	return {"head": pivot, "muzzle": m}
+
+
+static func _named(n: Node, suffix: String) -> Node3D:
+	if n.name.ends_with(suffix) and n is Node3D:
+		return n
+	for c in n.get_children():
+		var r := _named(c, suffix)
+		if r != null:
+			return r
+	return null
+
+
 static func build_building(root: Node3D, kind: String, tc: Color) -> Dictionary:
 	var steel_m := mat(STEEL, 0.6, 0.4)
 	var out := {}
@@ -620,6 +663,10 @@ static func build_building(root: Node3D, kind: String, tc: Color) -> Dictionary:
 		var cb: Array = CANOPUS_BUILDINGS[kind]
 		if model(root, cb[0], cb[1], Vector3.ZERO, 0.0, tc) != null:
 			return out
+	if art_look() == "new" and CANOPUS_TURRETS.has(kind):
+		var ct := _canopus_turret(root, CANOPUS_TURRETS[kind], tc)
+		if not ct.is_empty():
+			return ct
 	match kind:
 		"hq":
 			ok = model(root, "space/metalTileLarge.obj", 7.8, Vector3.ZERO)

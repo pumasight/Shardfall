@@ -10173,13 +10173,15 @@ func _art_test() -> void:
 			holder.free()
 	# Job change #122 step 2c: the Canopus team region takes the team colour (blue player tank here).
 	# Job change #122 step 3: the five main buildings switch to Canopus models in the "new" look.
-	for bk in ["hq", "power", "refinery", "barracks", "factory"]:
+	for bk in ["hq", "power", "refinery", "barracks", "factory", "turret", "bunker"]:
 		var bsz := {}
 		for look in ["classic", "new"]:
 			Models.look_override = look
 			var bh := Node3D.new()
 			add_child(bh)
-			Models.build_building(bh, bk, Color(0.2, 0.4, 0.9))
+			var bparts: Dictionary = Models.build_building(bh, bk, Color(0.2, 0.4, 0.9))
+			if look == "new" and bk in ["turret", "bunker"] and (bparts.get("head") == null or bparts.get("muzzle") == null):
+				problems.append("new/%s has no head/muzzle" % bk)
 			var bm := _count_meshes(bh)
 			if bm == 0:
 				problems.append("%s/%s building has no model" % [look, bk])
