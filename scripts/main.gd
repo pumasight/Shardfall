@@ -9853,6 +9853,23 @@ func _art_test() -> void:
 			var size: Vector3 = Models._aabb(holder, Transform3D.IDENTITY).size
 			counts[look + "/" + kind] = "%d %s" % [meshes, str(size.snapped(Vector3(0.01, 0.01, 0.01)))]
 			holder.free()
+	# Job change #122 step 2c: the Canopus team region takes the team colour (blue player tank here).
+	Models.look_override = "new"
+	var tank_holder := Node3D.new()
+	add_child(tank_holder)
+	Models.build_unit(tank_holder, "tank", Color(0.2, 0.4, 0.9))
+	var masked := 0
+	for mi in _find_meshes(tank_holder):
+		for s in mi.mesh.get_surface_count():
+			var sm = mi.get_surface_override_material(s)
+			if sm is ShaderMaterial and sm.get_shader_parameter("tint") is Color:
+				var t: Color = sm.get_shader_parameter("tint")
+				masked += 1
+				if not (t.b > t.r):
+					problems.append("canopus team tint is not blue: %s" % str(t))
+	if masked == 0:
+		problems.append("canopus tank has no team mask material")
+	tank_holder.free()
 	Models.look_override = ""
 	if counts.get("classic/trooper") == counts.get("new/trooper"):
 		problems.append("trooper look did not change")
@@ -9871,6 +9888,15 @@ func _art_test() -> void:
 	G.Features.set_art_look(saved)
 	print("ART %s %s %s" % ["PASS" if problems.is_empty() else "FAIL", str(counts), str(problems)])
 	get_tree().quit(0 if problems.is_empty() else 1)
+
+
+func _find_meshes(n: Node) -> Array:
+	var out: Array = []
+	if n is MeshInstance3D and n.mesh != null:
+		out.append(n)
+	for c in n.get_children():
+		out.append_array(_find_meshes(c))
+	return out
 
 
 func _count_meshes(n: Node) -> int:

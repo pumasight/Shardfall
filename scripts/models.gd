@@ -331,31 +331,35 @@ static func model(parent: Node3D, path: String, fit: float, pos: Vector3, rot_y:
 	n.position = Vector3(-c.x, -bb.position.y, -c.z) * s
 	holder.add_child(n)
 	if tc != null:
-		_tint(n, tc)
+		# Job change #122 step 2c: Canopus models paint their team region red in the texture,
+		# so that region is masked to the team colour instead of being multiplied.
+		_tint(n, tc, path.begins_with("canopus/"))
 	return holder
 
 
-static func _tint(n: Node, tc: Color) -> void:
+static func _tint(n: Node, tc: Color, mask: bool = false) -> void:
 	if n is MeshInstance3D and n.mesh != null:
 		for i in n.mesh.get_surface_count():
 			var m = n.get_active_material(i)
 			if m is StandardMaterial3D:
-				var nm = _tinted(m, tc)
+				var nm = _tinted(m, tc, mask)
 				if nm != null:
 					n.set_surface_override_material(i, nm)
 	for c in n.get_children():
-		_tint(c, tc)
+		_tint(c, tc, mask)
 
 
 ## Space-kit "metal" parts become the team color; textured models get a team wash.
-static func _tinted(m: StandardMaterial3D, tc: Color):
-	var key := "%d|%s" % [m.get_instance_id(), tc.to_html()]
+static func _tinted(m: StandardMaterial3D, tc: Color, mask: bool = false):
+	var key := "%d|%s|%s" % [m.get_instance_id(), tc.to_html(), str(mask)]
 	if _tints.has(key):
 		return _tints[key]
 	var nm = null
 	if m.resource_name == "metal":
 		nm = m.duplicate()
 		nm.albedo_color = tc
+	elif m.albedo_texture != null and mask:
+		nm = _team_mask_material(m, tc)
 	elif m.albedo_texture != null and tc.is_equal_approx(FIELD_BODY):
 		# Job change #12c: the field look greys the texture first, so its green helmet and tan
 		# shorts take the olive tint instead of staying green.
@@ -368,6 +372,30 @@ static func _tinted(m: StandardMaterial3D, tc: Color):
 
 
 static var _field_shader: Shader = null
+static var _mask_shader: Shader = null
+
+
+## Job change #122 step 2c: red-dominant texels (the Canopus team region) take the team colour,
+## keeping their shading (luminance); all other texels keep the texture. Colour-only, no sim effect.
+static func _team_mask_material(m: StandardMaterial3D, tc: Color) -> ShaderMaterial:
+	if _mask_shader == null:
+		_mask_shader = Shader.new()
+		_mask_shader.code = """shader_type spatial;
+uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_enable;
+uniform vec4 tint : source_color = vec4(1.0);
+void fragment() {
+	vec3 c = texture(albedo_tex, UV).rgb;
+	float mask = clamp((c.r - max(c.g, c.b)) * 3.0, 0.0, 1.0);
+	float l = dot(c, vec3(0.299, 0.587, 0.114));
+	ALBEDO = mix(c, vec3(l) * tint.rgb, mask);
+	ROUGHNESS = 0.6;
+}
+"""
+	var sm := ShaderMaterial.new()
+	sm.shader = _mask_shader
+	sm.set_shader_parameter("albedo_tex", m.albedo_texture)
+	sm.set_shader_parameter("tint", m.albedo_color * tc)
+	return sm
 
 
 ## A spatial shader that mixes the texture toward grey (0.85) and then multiplies by the tint.
