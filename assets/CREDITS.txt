@@ -15,3 +15,7 @@ Canopus III Low Poly Sci-Fi Desert Units (Job change #122 step 2, the "new" art 
   Author: gosenchi.com
   Licence: Creative Commons Attribution (CC-BY). Licence and author notes: assets/licenses/canopus-iii-documentation-CC-BY.txt
   Source page: not recorded when downloaded (Tim to add the URL before release)
+
+Canopus III buildings (Job change #122 step 3)
+  Files: assets/canopus/models/struct_Construction_Yard_A.FBX, struct_Windtrap_A.FBX, struct_Refinery_A.FBX,
+         struct_Barracks_A.FBX, struct_Factory_Light_A.FBX (same pack, author and CC-BY licence as the Canopus units above)

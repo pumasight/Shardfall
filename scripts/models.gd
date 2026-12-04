@@ -285,6 +285,14 @@ static func _inst(r) -> Node3D:
 ## "Art look" (saved in features.json); SHARDFALL_ART=new overrides it, for tests and screenshots only.
 ## Visual only: the sim, AI and replay never read it.
 const CANOPUS_INFANTRY := "canopus/models/unit_Infantry_Light_A.FBX"
+## Job change #122 step 3: Canopus buildings, art look "new" only (kind -> [file, fit size]).
+const CANOPUS_BUILDINGS := {
+	"hq": ["canopus/models/struct_Construction_Yard_A.FBX", 8.0],
+	"power": ["canopus/models/struct_Windtrap_A.FBX", 5.0],
+	"refinery": ["canopus/models/struct_Refinery_A.FBX", 7.6],
+	"barracks": ["canopus/models/struct_Barracks_A.FBX", 6.2],
+	"factory": ["canopus/models/struct_Factory_Light_A.FBX", 8.0],
+}
 const CANOPUS_TANK := "canopus/models/unit_Tank_Combat_A.FBX"
 const CANOPUS_HARVESTER := "canopus/models/unit_Harvester_A.FBX"
 # Job change #122 step 2e: the same pack's light vehicles and the air transport (scout, buggy, air scout).
@@ -599,6 +607,10 @@ static func build_building(root: Node3D, kind: String, tc: Color) -> Dictionary:
 	var steel_m := mat(STEEL, 0.6, 0.4)
 	var out := {}
 	var ok = null
+	if art_look() == "new" and CANOPUS_BUILDINGS.has(kind):
+		var cb: Array = CANOPUS_BUILDINGS[kind]
+		if model(root, cb[0], cb[1], Vector3.ZERO, 0.0, tc) != null:
+			return out
 	match kind:
 		"hq":
 			ok = model(root, "space/metalTileLarge.obj", 7.8, Vector3.ZERO)

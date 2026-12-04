@@ -10171,6 +10171,22 @@ func _art_test() -> void:
 			counts[look + "/" + kind] = "%d %s" % [meshes, str(size.snapped(Vector3(0.01, 0.01, 0.01)))]
 			holder.free()
 	# Job change #122 step 2c: the Canopus team region takes the team colour (blue player tank here).
+	# Job change #122 step 3: the five main buildings switch to Canopus models in the "new" look.
+	for bk in ["hq", "power", "refinery", "barracks", "factory"]:
+		var bsz := {}
+		for look in ["classic", "new"]:
+			Models.look_override = look
+			var bh := Node3D.new()
+			add_child(bh)
+			Models.build_building(bh, bk, Color(0.2, 0.4, 0.9))
+			var bm := _count_meshes(bh)
+			if bm == 0:
+				problems.append("%s/%s building has no model" % [look, bk])
+			bsz[look] = "%d %s" % [bm, str(Models._aabb(bh, Transform3D.IDENTITY).size.snapped(Vector3(0.01, 0.01, 0.01)))]
+			bh.free()
+		counts["building/" + bk] = bsz
+		if bsz["classic"] == bsz["new"]:
+			problems.append("%s building look did not change" % bk)
 	Models.look_override = "new"
 	var tank_holder := Node3D.new()
 	add_child(tank_holder)
