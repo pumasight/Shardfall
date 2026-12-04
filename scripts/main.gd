@@ -2349,6 +2349,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "gamespeed":
 		_gamespeed_test()
 		return
+	if test_mode == "battle":
+		_battle_test()
+		return
 	if test_mode == "save":
 		_save_test()
 		return
@@ -2547,6 +2550,9 @@ func _test_tick(delta: float) -> void:
 		return
 	if test_mode == "hitarc":
 		_hitarc_test()
+		return
+	if test_mode == "battlelook":   # #134: window "TEST - battle card" with the card open
+		_battlelook_test()
 		return
 	if test_mode == "trooperlook":   # Job change #12: a tank, a trooper and a rocket side by side, for the look shots
 		_trooperlook_test()
@@ -3579,6 +3585,23 @@ func _spotlook_test() -> void:
 		return
 	if hud.obj_panel != null:
 		hud.obj_panel.modulate.a = 0.0
+	if shot_taken and test_t > shot_at + 1.0:
+		get_tree().quit()
+
+
+func _battlelook_test() -> void:
+	if _scn.is_empty():
+		DisplayServer.window_set_title("TEST - battle card")
+		for i in 5:
+			spawn_unit("tank", G.PLAYER, Vector3(18.0 + i * 3.0, 0.0, 150.0))
+		G.time = 100.0
+		hud.set_card_folded("BATTLE", false)
+		hud.help_panel.visible = false
+		_scn = {"n": 0}
+		return
+	_scn["n"] += 1
+	if _scn["n"] % 20 == 0:
+		G.time += 2.5   # a few readings so the marker moves off EVEN
 	if shot_taken and test_t > shot_at + 1.0:
 		get_tree().quit()
 
@@ -6044,7 +6067,7 @@ func _panelcards_test() -> void:
 		if not card.find_children("*", "Button", true, false).is_empty():
 			wraps += 1
 	# Job change #100 step 1: the MESSAGES log card joins the four cards. Every card has a fold head button, so 5.
-	var ok: bool = titles == ["STATUS", "OBJECTIVE", "STRUCTURES", "UNITS", "GAME", "MESSAGES", "SELECTED", "TO TEST"] and styled == 8 and wraps == 8
+	var ok: bool = titles == ["STATUS", "OBJECTIVE", "BATTLE", "STRUCTURES", "UNITS", "GAME", "MESSAGES", "SELECTED", "TO TEST"] and styled == 9 and wraps == 9
 	# Job change #129 step 3: SELECTED card hides when nothing is selected, shows (with the HQ panel) when something is.
 	selected = []
 	hud._process(0.0)
@@ -6911,6 +6934,54 @@ func _gamespeed_test() -> void:
 	var ok: bool = ratio_ok and top and bottom and from_slow and speed_label != null and not speed_label.visible
 	print("GAMESPEED %s dist=%s clamp_top=%s clamp_bottom=%s from_slowmo=%s" % ["PASS" if ok else "FAIL", str(r), top, bottom, from_slow])
 	get_tree().quit()
+
+## SHARDFALL_TEST=battle (#134): scripted states give the expected sign, the marker is smoothed, unseen enemy = unknown,
+## the "Exact balance" switch changes the answer and is off by default, and the card changes nothing in the sim.
+func _battle_test() -> void:
+	const B = preload("res://scripts/battle.gd")
+	var mk := func(army: float, base: float, harv: int) -> Dictionary:
+		return {"army": army, "base": base, "harvesters": harv, "known_army": true, "known_base": true, "known_harvesters": true}
+	var lead: Dictionary = B.evaluate(mk.call(3000.0, 4000.0, 3), mk.call(1000.0, 2000.0, 1), 1.5, [1, 6])
+	var behind: Dictionary = B.evaluate(mk.call(500.0, 1500.0, 1), mk.call(2500.0, 4000.0, 3), 0.6, [7, 1])
+	var even: Dictionary = B.evaluate(mk.call(1500.0, 3000.0, 2), mk.call(1500.0, 3000.0, 2), 1.0, [2, 2])
+	var unseen: Dictionary = B.evaluate(mk.call(1500.0, 3000.0, 2), {"army": 0.0, "base": 0.0, "harvesters": 0, "known_army": false, "known_base": false, "known_harvesters": false}, 1.0, [0, 0])
+	var signs: bool = lead["raw"] > 0.3 and behind["raw"] < -0.3 and absf(even["raw"]) < 0.05
+	var unk_ok: bool = unseen["unknown"].has("army") and unseen["unknown"].has("base") and absf(unseen["raw"]) < 0.05 \
+		and B.advice(unseen["factors"], unseen["unknown"], 0.0, 120.0).contains("scout")
+	var words: bool = B.word(-0.6) == "LOSING" and B.word(0.0) == "EVEN" and B.word(0.7) == "WINNING"
+	var advice_ok: bool = B.advice(behind["factors"], behind["unknown"], -0.5, 120.0).contains("income") \
+		and B.advice({"power": -0.8}, [], 0.0, 120.0).contains("Power Plant")
+	# live part: bump the clock (headless test game is thrown away), give the player a big army
+	var money0: Array = G.money.duplicate()
+	var n_units0: int = G.units.size()
+	var t0: float = G.time
+	for i in 6:
+		spawn_unit("tank", G.PLAYER, Vector3(18.0 + i * 3.0, 0.0, 150.0))
+	n_units0 = G.units.size()
+	G.time = 100.0
+	var fog = B.new()
+	var exact = B.new()
+	fog.update(G, last_seen, false)
+	exact.update(G, last_seen, true)
+	var differs: bool = exact.factors["army"] > 0.2 and fog.unknown.has("army") and fog.factors["army"] == 0.0
+	var s1: float = exact.score
+	G.time += B.STEP
+	exact.update(G, last_seen, true)
+	var s2: float = exact.score
+	G.time += B.STEP
+	exact.update(G, last_seen, true)
+	var s3: float = exact.score
+	var smooth: bool = s1 > 0.0 and s2 > s1 and s3 > s2 and s3 < 1.0 and (s2 - s1) < s1 + 0.3
+	var default_off: bool = not G.Features.on("battle_exact")
+	var untouched: bool = G.money == money0 and G.units.size() == n_units0
+	G.time = t0
+	hud._update_battle()
+	var card_ok: bool = hud.battle_panel != null and hud.card_bodies.has("BATTLE") and hud.card_heads["BATTLE"].text.contains("BATTLE")
+	var ok: bool = signs and unk_ok and words and advice_ok and differs and smooth and default_off and untouched and card_ok
+	print("BATTLE %s signs=%s (lead %.2f behind %.2f even %.2f) unknown=%s words=%s advice=%s exact_vs_fog=%s smooth=%s (%.2f %.2f %.2f) default_off=%s sim_untouched=%s card=%s" % [
+		"PASS" if ok else "FAIL", signs, lead["raw"], behind["raw"], even["raw"], unk_ok, words, advice_ok, differs, smooth, s1, s2, s3, default_off, untouched, card_ok])
+	get_tree().quit()
+
 
 func _pause_test() -> void:
 	if _ps.is_empty():

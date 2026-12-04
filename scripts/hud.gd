@@ -7,6 +7,8 @@ const FxFilter = preload("res://scripts/fx_filter.gd")
 const ReplayRec = preload("res://scripts/replay.gd")   # Job change #95c: Replay button on the start screen
 const OverlayScript = preload("res://scripts/overlay.gd")
 const ObjectiveScript = preload("res://scripts/objective.gd")
+const BattleScript = preload("res://scripts/battle.gd")   # #134
+const BattleBarScript = preload("res://scripts/battle_bar.gd")
 const Features = preload("res://scripts/features.gd")
 const Daynight = preload("res://scripts/daynight.gd")
 const Weather = preload("res://scripts/weather.gd")
@@ -214,6 +216,19 @@ func _ready() -> void:
 	obj_body.add_child(obj_lose_lbl)
 	obj_panel = _card("OBJECTIVE", Color(0.6, 0.95, 0.6), obj_body)
 	vb.add_child(obj_panel)
+	# Job change #134: BATTLE card (who is winning). Starts folded to one line: the header shows the verdict.
+	card_folded["BATTLE"] = true
+	var bat_body := VBoxContainer.new()
+	battle = BattleScript.new()
+	battle_bar = BattleBarScript.new()
+	battle_bar.battle = battle
+	battle_lbl = _label("", 12, Color(0.9, 0.92, 0.95))
+	battle_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	battle_lbl.custom_minimum_size = Vector2(200, 0)
+	bat_body.add_child(battle_bar)
+	bat_body.add_child(battle_lbl)
+	battle_panel = _card("BATTLE", Color(0.95, 0.6, 0.35), bat_body)
+	vb.add_child(battle_panel)
 	var g1 := HFlowContainer.new()   # #120 3c: re-flows when the card is resized
 	g1.custom_minimum_size = Vector2(428, 0)
 	top_cards.add_child(_card("STRUCTURES", Color(0.45, 0.7, 1.0), g1, Vector2(FLOW_MIN_W, 0), false))
@@ -323,6 +338,8 @@ func _ready() -> void:
 	pt_card.visible = false
 	vb.add_child(pt_card)
 	vb.move_child(pt_card, vb.get_child_count() - 3)
+	# #134: BATTLE sits right under OBJECTIVE (both layouts); deferred because later setup code inserts other cards.
+	(func(): vb.move_child(battle_panel, obj_panel.get_index() + 1)).call_deferred()
 	squad_panel = SquadPanelScript.new()
 	squad_panel.main = main
 	squad_panel.hud_ref = self
@@ -396,6 +413,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_update_objective(delta)
+	_update_battle()
 	var one = main.selected[0] if main.selected.size() == 1 else null
 	bld_panel.show_for(one)
 	_update_sel_card()
@@ -553,6 +571,10 @@ func _update_env_label() -> void:
 	env_lbl.tooltip_text = "\n".join(tips)
 
 
+var battle: RefCounted           # #134 BATTLE card maths (battle.gd), display only
+var battle_bar: Control
+var battle_lbl: Label
+var battle_panel: PanelContainer
 var pt_card: PanelContainer   # #130 step 1: the TO TEST card
 var pt_btn: Button
 var pt_count := 0
@@ -847,6 +869,29 @@ func obj_text_refresh() -> void:
 	if str(d["title"]) != _obj_last_title:
 		_obj_last_title = str(d["title"])
 		log_line("Objective: " + _obj_last_title + " - " + str(d["goal"]), Color(0.9, 1.0, 0.85))
+
+
+## #134: refresh the BATTLE card (the maths runs once per ~2 s of game time; this never touches the sim).
+func _update_battle() -> void:
+	if battle_panel == null:
+		return
+	battle_panel.visible = not G.game_over and not panel_layout.is_hidden("BATTLE")
+	if not battle_panel.visible or G.paused:
+		return
+	var before: float = battle._next_t
+	battle.update(G, main.last_seen, G.Features.on("battle_exact"))
+	if battle._next_t == before:
+		return   # not time yet
+	var unk_txt := "" if battle.unknown.is_empty() else "  (? = unknown, not scouted)"
+	battle_lbl.text = "%s, %s.\n%s%s" % [BattleScript.word(battle.score), BattleScript.trend_mark(battle.trend), battle.line, unk_txt]
+	battle_bar.queue_redraw()
+	_battle_head_text()
+
+
+func _battle_head_text() -> void:
+	var folded: bool = card_folded.get("BATTLE", false)
+	var arrow := "^" if battle.trend >= BattleScript.TREND_EPS else ("v" if battle.trend <= -BattleScript.TREND_EPS else "-")
+	card_heads["BATTLE"].text = _fold_mark("BATTLE  %s %s" % [BattleScript.word(battle.score), arrow], not folded)
 
 
 func toggle_objective() -> void:
@@ -1916,6 +1961,8 @@ func set_card_folded(title: String, folded: bool) -> void:
 		msg_unread = 0
 		card_heads[title].modulate = Color.WHITE
 	card_heads[title].text = _fold_mark(title, not folded) + (" (%d new)" % msg_unread if title == "MESSAGES" and folded and msg_unread > 0 else "")
+	if title == "BATTLE" and battle != null:
+		_battle_head_text()
 
 
 ## Flat box for the power bar (fill and background). Rounded so it matches the cards.
