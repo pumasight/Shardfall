@@ -89,6 +89,7 @@ const FogBanks = preload("res://scripts/fogbanks.gd")   # Job change #101 step 2
 var fog_banks: Node3D = null
 var sky_env: Environment = null       # Job change #81 step 3: sky/light visuals (scripts/skyview.gd)
 var sky_sun: DirectionalLight3D = null
+var sky_acc := 0.0                    # time since the last sky update (weather blend)
 var sky_t := 0.0
 var test_last := -1
 var test_limit := 900
@@ -1038,9 +1039,11 @@ func _process(_delta: float) -> void:
 			_edge_cue_cool = 4.0
 	if sky_env != null and test_mode == "":
 		sky_t -= _delta
+		sky_acc += _delta
 		if sky_t <= 0.0:
-			sky_t = 0.5
-			SkyView.update(sky_env, sky_sun)
+			sky_t = 0.1
+			SkyView.update(sky_env, sky_sun, sky_acc)
+			sky_acc = 0.0
 			FogBanks.update(fog_banks, G.Weather.on() and G.Weather.state == G.Weather.HEAVY_FOG and G.Features.fog_look() == "patchy")
 	var mp := get_viewport().get_mouse_position()
 	if info_on:
@@ -6023,7 +6026,7 @@ func _daynight_test() -> void:
 	G.time = G.Daynight.CYCLE * 0.75   # middle of the night
 	var night_t: float = t.sight_now()
 	var night_s: float = s.sight_now()
-	G.time = G.Daynight.CYCLE * 0.5   # half way through dusk: half night
+	G.time = G.Daynight.CYCLE * 0.48   # half way through dusk: half night
 	var dusk_t: float = t.sight_now()
 	G.time = 0.0
 	var off_ok := true
@@ -6041,6 +6044,23 @@ func _daynight_test() -> void:
 	var same: bool = absf(e.sight_now() - night_t) < 0.001
 	G.time = 0.0
 	ok = ok and same
+	# Job change #109: gradual twilight. Dusk lasts >= 140 s, the biggest change in one second is small,
+	# and the weather blend moves only part of the way in 1 s of a 10 Hz update.
+	var steps := 0
+	var maxstep := 0.0
+	var prev := 0.0
+	var dusk_len := 0.0
+	for i in range(int(G.Daynight.CYCLE)):
+		G.time = float(i)
+		var a: float = G.Daynight.night_amount()
+		maxstep = maxf(maxstep, absf(a - prev))
+		prev = a
+		if i > 0 and a > 0.0 and a < 1.0 and i < G.Daynight.CYCLE * 0.7:
+			dusk_len += 1.0
+	G.time = 0.0
+	var slow: bool = dusk_len >= 140.0 and maxstep < 0.03
+	ok = ok and slow
+	print("DAYNIGHT_GRADUAL dusk_len=%.0f maxstep=%.4f slow=%s" % [dusk_len, maxstep, slow])
 	print("DAYNIGHT %s trooper_day=%.2f night=%.2f ratio=%.2f sensor_ratio=%.2f dusk=%.2f feature_off_exact=%s enemy_same=%s" % [
 		"PASS" if ok else "FAIL", day_t, night_t, ratio_t, ratio_s, dusk_t, off_ok, same])
 	get_tree().quit()

@@ -6,9 +6,10 @@ extends RefCounted
 ## Visuals (lights, sky) and weather come in later steps; this file only holds the numbers.
 
 const CYCLE := 720.0          # one day in sim seconds (12 game-minutes)
-const DUSK_AT := 0.45         # fraction of the cycle where dusk starts
-const NIGHT_AT := 0.55        # dusk ends, full night
-const DAWN_AT := 0.90         # night ends, dawn starts
+## Job change #109: twilight is 144 s (was 72 s) and eased with smoothstep, so dark and light come slowly.
+const DUSK_AT := 0.38         # fraction of the cycle where dusk starts
+const NIGHT_AT := 0.58        # dusk ends, full night
+const DAWN_AT := 0.80         # night ends, dawn starts (and lasts to the end of the cycle)
 const NIGHT_SIGHT := {        # sight multiplier at full night, by unit kind (default: ground)
 	"airscout": 0.5,
 	"sensor": 1.0,
@@ -29,10 +30,10 @@ static func night_amount() -> float:
 	if f < DUSK_AT:
 		return 0.0
 	if f < NIGHT_AT:
-		return (f - DUSK_AT) / (NIGHT_AT - DUSK_AT)
+		return smoothstep(0.0, 1.0, (f - DUSK_AT) / (NIGHT_AT - DUSK_AT))
 	if f < DAWN_AT:
 		return 1.0
-	return 1.0 - (f - DAWN_AT) / (1.0 - DAWN_AT)
+	return 1.0 - smoothstep(0.0, 1.0, (f - DAWN_AT) / (1.0 - DAWN_AT))
 
 
 ## "Day", "Dusk", "Night" or "Dawn".
