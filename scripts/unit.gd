@@ -75,6 +75,10 @@ var hold_ground := false     # G key: never retreat
 var phantom_stop := 0.0      # Job change #81 step 6: a night false alarm freezes the unit for a few seconds
 var surrendered := false     # Job change #90: gave up (dropped its weapon, stands still, not a fighting target)
 var garrison := false        # Change #57 step 3b: fixed hill guard; AI waves and squads never move it
+var outranged_t := 0.0       # #119 step 2: seconds shot by something out of our reach
+var rr_cool := 0.0           # #119 step 2: cooldown between ranged reactions
+var rr_mode := ""            # #119 step 2: last reaction (charge / hide), tests and debug
+var ranged_reacts := 0
 var retreating := false      # true while a retreat leg is active (a player order clears it)
 var last_order_t := -999.0   # game time of the last player order via G.issue (Job change #74 idle rules)
 # Reactive move (job change #71): a plain move that is shot at stops, fights the shooter, then resumes.
@@ -548,6 +552,7 @@ func _think() -> void:
 	if cover_t <= 0.0 and hurt_t > 0.0 and weapon != "" and alive and not retreating \
 			and (order == "idle" or order == "amove"):
 		_take_cover()
+	G.RangedReact.think(self)
 	if weapon != "" and order == "idle" and hp < max_hp and hurt_t <= 0.0:
 		var hb = _home_base()
 		if hb != null and position.distance_to(hb.position) <= 9.0:

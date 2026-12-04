@@ -678,6 +678,7 @@ var spy_used := [false, false]
 const Spies = preload("res://scripts/spies.gd")
 const Medics = preload("res://scripts/medics.gd")
 const Incoming = preload("res://scripts/incoming.gd")
+const RangedReact = preload("res://scripts/ranged_react.gd")
 const HitArc = preload("res://scripts/hitarc.gd")
 # #121: visual hit-direction arcs (hitarc.gd); the sim never reads this.
 var hitarcs: Array = []
