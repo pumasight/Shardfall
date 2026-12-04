@@ -258,6 +258,13 @@ func _make_environment() -> void:
 	psm.ground_horizon_color = Color(0.5, 0.48, 0.42)
 	psm.ground_bottom_color = Color(0.2, 0.2, 0.18)
 	sky.sky_material = psm
+	# Art look "new": a real photographed sky (CC0 panorama); classic keeps the plain gradient.
+	if Models.art_look() == "new":
+		var pano = load("res://assets/sky/sky_day.hdr")
+		if pano is Texture2D:
+			var pm := PanoramaSkyMaterial.new()
+			pm.panorama = pano
+			sky.sky_material = pm
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_energy = 0.7

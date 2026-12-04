@@ -51,3 +51,7 @@ Ground texture (Job change #122 step 3b2c, "new" art look only)
   assets/ground/sand_color.jpg, sand_normal.jpg, sand_rough.jpg: ambientCG "Ground080"
   (ambientCG.com), CC0 1.0. Licence note: assets/licenses/ambientcg-CC0.txt
   assets/ground/ground.gdshader is our own code (GPL-3.0-or-later).
+
+Sky panorama (Job change #122 step 3d, "new" art look only)
+  assets/sky/sky_day.hdr: Poly Haven "Kloofendal 43d Clear (Pure Sky)" (polyhaven.com), CC0 1.0,
+  downsized to 1024x512. Licence note: assets/licenses/polyhaven-CC0.txt
