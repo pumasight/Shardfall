@@ -105,6 +105,7 @@ and `autopilot`. Some need a map or level set in another variable, for example
 - `scripts/lift.gd`: draws units and effects on top of the raised hills (the simulation stays flat).
 - `scripts/levels.gd`: campaign level data.
 - `scripts/features.gd`: feature switches (F4 in the game).
+- `scripts/panel_layout.gd` + `data/layouts/default.json`: draggable panels and named layouts (Default ships in the repo, Classic, My layout; F4 > Layout).
 - `scripts/music.gd`: optional music (#123). Drop OGG files named menu/calm/combat/victory/defeat into `assets/music/` (list each in `assets/CREDITS.txt`); no files means silence. Options page: on/off and volume.
 - `scripts/hud.gd`, `scripts/minimap.gd`, `scripts/overlay.gd`: interface.
 - `assets/`: models and textures (see `assets/CREDITS.txt`).

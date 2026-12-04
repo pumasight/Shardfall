@@ -1038,6 +1038,29 @@ func toggle_features_panel() -> void:
 	rp.tooltip_text = "Put every dragged card back in the side panel and forget saved positions."
 	rp.pressed.connect(func(): panel_layout.reset_all_saved())
 	box.add_child(rp)
+	var lay_btn := _button()   # #126: named layouts
+	lay_btn.text = "Layout: %s (click for next)" % panel_layout.active_name()
+	lay_btn.tooltip_text = "Default / Classic (old right-hand column, next game) / My layout. Moving a card makes it My layout."
+	lay_btn.pressed.connect(func():
+		var n: Array = panel_layout.LAYOUT_NAMES
+		panel_layout.choose_layout(n[(n.find(panel_layout.active_name()) + 1) % n.size()])
+		lay_btn.text = "Layout: %s (click for next)" % panel_layout.active_name())
+	box.add_child(lay_btn)
+	var lay_reset := _button()
+	lay_reset.text = "Reset to the chosen layout"
+	lay_reset.pressed.connect(func(): panel_layout.reset_all_saved())
+	box.add_child(lay_reset)
+	var lay_save := _button()
+	lay_save.text = "Save current as My layout"
+	lay_save.pressed.connect(func(): panel_layout.save_as_mine(); lay_btn.text = "Layout: %s (click for next)" % panel_layout.active_name())
+	box.add_child(lay_save)
+	var lay_exp := _button()
+	lay_exp.text = "Export my layout"
+	lay_exp.tooltip_text = "Writes the layout JSON to ~/Shardfall-layout.json."
+	lay_exp.pressed.connect(func():
+		var d: String = panel_layout.export_layout()
+		message("Layout exported to " + d, Color(0.7, 0.9, 1.0)))
+	box.add_child(lay_exp)
 	var sp2 := _button()   # #120 step 4: way back for hidden cards
 	sp2.text = "Show hidden panels"
 	sp2.tooltip_text = "Bring back every card hidden with the header right-click menu."

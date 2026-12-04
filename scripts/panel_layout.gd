@@ -106,24 +106,122 @@ func _remember(title: String) -> void:
 	saved[title] = [card.position.x / maxf(w.x, 1.0), card.position.y / maxf(w.y, 1.0)]
 
 
-func save_saved() -> void:
-	if not persist:
+## Named layouts (#126). "Default" ships in data/layouts/default.json (same keys and window fractions as the player's
+## file), "Classic" is the old right-hand column (the "new_layout" feature switch, next game), "My layout" is the
+## player's own file in user://. Dragging anything while a shipped layout is active turns it into "My layout".
+const LAYOUT_NAMES := ["Default", "Classic", "My layout"]
+const SHIPPED := {"Default": "res://data/layouts/default.json"}
+const CHOICE_PATH := "user://layout_choice.txt"
+var active := ""
+var export_path := ""   # tests override; empty = ~/Shardfall-layout.json
+var _quiet := false
+
+
+func _ensure_active() -> void:
+	if active != "":
 		return
+	active = "My layout" if (persist and FileAccess.file_exists(path)) else "Default"
+	if persist and FileAccess.file_exists(CHOICE_PATH):
+		var n := FileAccess.get_file_as_string(CHOICE_PATH).strip_edges()
+		if n in LAYOUT_NAMES:
+			active = n
+
+
+## Parses layout JSON text. Anything missing, corrupt or out of range gives a clean (clamped or empty) result.
+static func parse(text: String) -> Dictionary:
+	var out := {}
+	var d = JSON.parse_string(text)
+	if d is Dictionary:
+		for k in d:
+			var v = d[k]
+			if v is Array and v.size() == 2 and (v[0] is float or v[0] is int) and (v[1] is float or v[1] is int):
+				out[str(k)] = [clampf(float(v[0]), -1.0, 2.0), clampf(float(v[1]), -1.0, 2.0)]
+	return out
+
+
+func _base_of(name: String) -> Dictionary:
+	if SHIPPED.has(name) and FileAccess.file_exists(SHIPPED[name]):
+		return parse(FileAccess.get_file_as_string(SHIPPED[name]))
+	return {}
+
+
+func save_saved() -> void:
+	if not persist or _quiet:
+		return
+	_ensure_active()
+	if active != "My layout":
+		active = "My layout"
+		_write_choice()
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(saved))
 
 
+func active_name() -> String:
+	_ensure_active()
+	return active
+
+
+func _write_choice() -> void:
+	if persist:
+		var f := FileAccess.open(CHOICE_PATH, FileAccess.WRITE)
+		if f:
+			f.store_string(active)
+
+
 func load_saved() -> void:
 	saved = {}
-	if not FileAccess.file_exists(path):
+	_ensure_active()
+	if active == "My layout":
+		if persist and FileAccess.file_exists(path):
+			saved = parse(FileAccess.get_file_as_string(path))
+	else:
+		saved = _base_of(active)
+
+
+## F4 > Layout: switch to a named layout now. Classic also sets the "new_layout" switch off (applies next game).
+func choose_layout(name: String) -> void:
+	if not name in LAYOUT_NAMES:
 		return
-	var d = JSON.parse_string(FileAccess.get_file_as_string(path))
-	if d is Dictionary:
-		for k in d:
-			var v = d[k]
-			if v is Array and v.size() == 2 and (v[0] is float or v[0] is int) and (v[1] is float or v[1] is int):
-				saved[str(k)] = [clampf(float(v[0]), -1.0, 2.0), clampf(float(v[1]), -1.0, 2.0)]
+	_ensure_active()
+	active = name
+	_write_choice()
+	if persist:
+		G.Features.set_state("new_layout", "off" if name == "Classic" else "auto")
+	_quiet = true
+	reset_all_saved()
+	_quiet = false
+	if name == "My layout":
+		load_saved()
+	_apply_all()
+
+
+## Writes the current positions into "My layout" and makes it the active layout.
+func save_as_mine() -> void:
+	active = "My layout"
+	_write_choice()
+	save_saved()
+
+
+## Puts every card where the saved dictionary says (after a layout switch).
+func _apply_all() -> void:
+	var w := win()
+	for t in cards.keys():
+		_apply_saved(t)
+		_apply_look(t)
+		if _bz.has(t) and saved.has("size:" + t):
+			set_body_size(t, Vector2(saved["size:" + t][0] * w.x, saved["size:" + t][1] * w.y))
+
+
+## Copies the current layout to ~/Shardfall-layout.json (to hand to the maintainer). Returns the path.
+func export_layout() -> String:
+	var dest := export_path
+	if dest == "":
+		dest = OS.get_environment("HOME").path_join("Shardfall-layout.json")
+	var f := FileAccess.open(dest, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(saved, "\t"))
+	return dest
 
 
 func _apply_saved(title: String) -> void:
@@ -134,8 +232,10 @@ func _apply_saved(title: String) -> void:
 	move_card(title, Vector2(keep[0] * w.x, keep[1] * w.y))
 
 
-## Forget every saved position and put all cards home ("Reset all panels").
+## "Reset all panels" / "Reset to the chosen layout": cards go home, then the chosen layout's values are re-applied.
 func reset_all_saved() -> void:
+	var q := _quiet
+	_quiet = true
 	reset_all()
 	for t in cards.keys():
 		reset_look(t)
@@ -144,8 +244,13 @@ func reset_all_saved() -> void:
 	widths = {}
 	for t in _bz.keys():
 		reset_body_size(t)
-	saved = {}
-	save_saved()
+	_ensure_active()
+	saved = _base_of(active)
+	_quiet = q
+	if active == "My layout" and not q:
+		save_saved()
+	elif not q:
+		_apply_all()
 
 
 ## Step 3a: panels whose place is computed by code every frame (top bar, objective box) keep a pixel SHIFT that
