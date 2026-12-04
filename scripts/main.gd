@@ -2400,6 +2400,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "trooperlook":   # Job change #12: a tank, a trooper and a rocket side by side, for the look shots
 		_trooperlook_test()
 		return
+	if test_mode == "hitarclook":   # #121: red hit arrows on a selected tank, for the look shot
+		_hitarclook_test()
+		return
 	if test_mode == "hilllook":   # Job change #103: units on a plateau and its ramp, for the look shots
 		_hilllook_test()
 		return
@@ -3291,6 +3294,36 @@ func _trooperlook_test() -> void:
 	if hud.obj_panel != null:
 		hud.obj_panel.modulate.a = 0.0
 	if shot_taken and test_t > shot_at + 1.0:   # the shot is saved over the next frames
+		get_tree().quit()
+
+
+## #121 look shot: a selected tank shot at from two sides, so two red arrows are on screen.
+## Window titled "TEST - hit arc"; the shot is taken by SHARDFALL_SHOT; then the game quits.
+func _hitarclook_test() -> void:
+	if _scn.is_empty():
+		DisplayServer.window_set_title("TEST - hit arc")
+		var bp: Vector3 = G.nearest_building(G.PLAYER, "hq", Vector3.ZERO).position
+		var tank = spawn_unit("tank", G.PLAYER, bp + Vector3(8.0, 0.0, 5.0))
+		var e1 = spawn_unit("trooper", G.ENEMY, tank.position + Vector3(12.0, 0.0, -4.0))
+		var e2 = spawn_unit("rocket", G.ENEMY, tank.position + Vector3(-3.0, 0.0, 14.0))
+		tank.cmd_stop()
+		e1.hp = 9999.0   # the tank would kill them before the shot
+		e2.hp = 9999.0
+		_add_sel(tank)
+		cam.position = tank.position
+		cam.dist = 22.0
+		cam._apply()
+		hud.help_panel.visible = false
+		_scn = {"tank": tank, "e1": e1, "e2": e2}
+		return
+	if hud.obj_panel != null:
+		hud.obj_panel.modulate.a = 0.0
+	for e in G.units:
+		e.visible = true
+	if Engine.get_process_frames() % 20 == 0 and is_instance_valid(_scn["e1"]) and is_instance_valid(_scn["e2"]):
+		G.HitArc.report(_scn["tank"], _scn["e1"], 8.0)
+		G.HitArc.report(_scn["tank"], _scn["e2"], 25.0)
+	if shot_taken and test_t > shot_at + 1.0:
 		get_tree().quit()
 
 
