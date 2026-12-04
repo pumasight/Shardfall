@@ -70,7 +70,12 @@ static func preset_seed() -> String:
 
 
 ## Job change #95c: the seed of the file chosen from the menu ("" if none chosen).
+static var restart_seed := ""   # Job change #135: "Restart this skirmish" replays the same seed once
 static func pending_seed() -> String:
+	if restart_seed != "":
+		var rs := restart_seed
+		restart_seed = ""
+		return rs
 	return _read_field(pending_file, "seed") if pending_file != "" else ""
 
 

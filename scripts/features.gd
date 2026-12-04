@@ -51,6 +51,7 @@ const REGISTRY := {
 	"roads": {"name": "Buildable roads (#49)", "kinds": []},
 	"highground": {"name": "High-ground plateaus (#57)", "kinds": []},
 	"shroud": {"name": "Rolling fog: dark unseen ground (#110)", "kinds": []},
+	"mission_memory": {"name": "Remember settings per mission (#135)", "kinds": []},
 	"battle_exact": {"name": "Exact balance: BATTLE card uses hidden enemy info (#134, testing)", "kinds": []},
 	"new_layout": {"name": "New layout: top bar + left panel (#116)", "kinds": []},
 	"leader_auto": {"name": "Leaders act if unanswered (#111)", "kinds": []},
@@ -77,7 +78,7 @@ static var dir := "user://"
 ## Lab only: SHARDFALL_FEATURES_OFF=spies,bunkers forces those ids off for one run without
 ## touching the player's features.json. Empty in normal play.
 ## Switches that stay off until the player turns them on (F4 shows them as off).
-const DEFAULT_OFF := ["battle_exact"]
+const DEFAULT_OFF := ["battle_exact", "mission_memory"]
 static var FORCED_OFF: PackedStringArray = OS.get_environment("SHARDFALL_FEATURES_OFF").split(",", false)
 ## States and disables as they were when the current game started (never changes mid-game).
 static var _snap := {}

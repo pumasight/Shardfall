@@ -66,6 +66,7 @@ const ROWS := [
 	["repeat", KEY_BRACKETRIGHT, "repeat the last queued unit in the selected building", "Camera and building"],
 	["road", KEY_L, "lay a road (click start and end)", "Camera and building"],
 	["ied", KEY_Z, "plant a hidden IED", "Camera and building"],
+	["skip", KEY_BRACKETLEFT, "skip to the action (4x until contact; again = stop)", "Time"],
 	["away", KEY_F6, "away mode: the staff holds the base (again = summary)", "Camera and building"],
 	["truce", KEY_F7, "break the truce", "Camera and building"],
 	["policy", KEY_BACKSLASH, "prisoner treatment: poor / fair / good", "Camera and building"],

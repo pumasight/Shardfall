@@ -696,7 +696,10 @@ func message(text: String, col: Color = Color.WHITE) -> void:
 
 ## Job change #76: non-urgent news (waves, truces, sightings, idle reminders, staff notes) goes into the
 ## calm list instead of covering the screen. Urgent news keeps using message(). `at` = where to jump on click.
+var alert_count := 0   # Job change #135: skip-ahead stops when this changes
+
 func alert(text: String, col: Color = Color.WHITE, at: Vector3 = Vector3.INF) -> void:
+	alert_count += 1
 	log_line(text, col)
 	if not old_places:
 		return   # right-panel log only (Job change #100 step 1)

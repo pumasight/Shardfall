@@ -12,6 +12,7 @@ const ITEMS := [
 	["load", "Load (quick slot)"],
 	["options", "Options"],
 	["controls", "Controls"],
+	["restart", "Restart this skirmish"],   # Job change #135
 	["replay", "Replay last game"],   # Job change #95c: plays the newest file in user://replays/
 	["quit", "Quit to menu"],
 	["quit_game", "Quit game"],   # fix: quit game; main.gd asks first if progress is unsaved
@@ -21,6 +22,8 @@ const ITEMS := [
 ## Row: action key, button label, tooltip (with the hotkey). main.gd checks every key is handled (sidepanel test).
 const SIDE_ITEMS := [
 	["new_game", "New game", "M: choose a mission. Asks first if progress is unsaved."],
+	["restart", "Restart", "Same map, same seed, from the start. Asks first if progress is unsaved."],
+	["skip", "Skip to action", "[ : run at 4x until an enemy, alert or hit, then back to your speed."],
 	["save", "Save", "F5: quick save (slot 'quick')."],
 	["load", "Load", "F8: quick load (slot 'quick')."],
 	["options", "Options", "Switches and UI size are on the level panel (M)."],
@@ -41,8 +44,8 @@ func build(parent: Node) -> void:   # the HUD is a CanvasLayer, not a Control
 	panel.anchor_bottom = 0.5
 	panel.offset_left = -150.0
 	panel.offset_right = 150.0
-	panel.offset_top = -240.0   # taller since the Replay item (#95c)
-	panel.offset_bottom = 240.0
+	panel.offset_top = -265.0   # taller since the Replay item (#95c)
+	panel.offset_bottom = 265.0
 	panel.visible = false
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)

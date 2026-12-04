@@ -179,6 +179,7 @@ func stamp_explored(eyes: Array) -> void:
 
 var units: Array = []
 var buildings: Array = []
+var player_orders := 0   # Job change #135: counts the player's unit orders (skip-ahead stops on one); not part of the sim hash
 ## Change #49: finished road cells, tree cells that can be cleared, running road jobs.
 var road_cells := {}
 var tree_cells := {}
@@ -934,6 +935,8 @@ func issue(team: int, cmd: Dictionary) -> void:
 		var st = staff[PLAYER]
 		if st != null and not st.pending.is_empty() and st.pending["sq"].living().any(func(m): return list.has(m)):
 			st.pending = {}
+	if team == PLAYER and not cmd.get("from_squad", false):
+		player_orders += 1
 	var append: bool = cmd.get("append", false)
 	# Job change #82: any order other than patrol or clear_waypoints ends the patrol of those units.
 	if cmd.get("type", "") != "patrol" and cmd.get("type", "") != "clear_waypoints":

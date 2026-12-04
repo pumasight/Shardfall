@@ -14,7 +14,12 @@ const SIZES := {"small": 0.7, "normal": 1.0, "big": 1.5}
 
 
 ## Called from Entity.take_damage. Records an arc when a player victim is hit by an enemy.
+static var player_hits := 0   # Job change #135: counts hits on the player's side (skip-ahead stops on one); display only
+
+
 static func report(victim, attacker, dmg: float) -> void:
+	if victim.team == G.PLAYER and (attacker is Node3D) and is_instance_valid(attacker) and "team" in attacker and attacker.team != victim.team:
+		player_hits += 1
 	if not G.Features.on("hit_arcs") or victim.team != G.PLAYER:
 		return
 	if not (attacker is Node3D) or not is_instance_valid(attacker) or not ("team" in attacker) or attacker.team == victim.team:

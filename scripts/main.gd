@@ -242,6 +242,8 @@ func _ready() -> void:
 	if shot_weather.has(sw):
 		G.Weather.state = shot_weather[sw]
 	hud.message("Build up, harvest crystals, and destroy the enemy base!", Color(0.6, 1.0, 0.9))
+	if test_mode == "":
+		_apply_mission_memory()   # Job change #135 (c): only when the F4 switch is on
 
 
 # ---------------------------------------------------------------- world building
@@ -1016,6 +1018,8 @@ func _physics_process(delta: float) -> void:
 		G.tick(delta * G.sim_speed)
 		ReplayRec.after_tick(self)
 		idle_watch.tick(delta * G.sim_speed, groups)
+		if skip.on:
+			_skip_check(delta)
 		_level_hints()
 		_playtest_nag()
 		_lab_boot()
@@ -1650,6 +1654,8 @@ func _key(ev) -> void:
 		_cancel_mode()
 		mode = "ied"
 		G.hud.message("Plant IED: click open ground (%d credits, %d max active)" % [G.IED_COST, G.IED_MAX], Color(1.0, 0.7, 0.4))
+	elif k == KEY_BRACKETLEFT:   # Job change #135 (b): skip to the action
+		_toggle_skip()
 	elif k == KEY_BRACKETRIGHT:   # Job change #84: repeat production for the selected producer
 		var from := "barracks" if G.queues[G.PLAYER]["barracks"].size() > 0 or G.queues[G.PLAYER]["factory"].is_empty() else "factory"
 		for e in selected:
@@ -2352,6 +2358,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "battle":
 		_battle_test()
 		return
+	if test_mode == "skipahead":
+		_skipahead_test()
+		return
 	if test_mode == "save":
 		_save_test()
 		return
@@ -2931,7 +2940,7 @@ func _sidepanel_test() -> void:
 
 
 ## One table for the Esc menu (pause_menu.gd ITEMS) and the side panel (SIDE_ITEMS). The sidepanel test checks both lists.
-const MENU_KEYS := ["resume", "save", "load", "options", "controls", "quit", "quit_game", "new_game", "replay"]
+const MENU_KEYS := ["restart", "skip", "resume", "save", "load", "options", "controls", "quit", "quit_game", "new_game", "replay"]
 
 
 func _menu_action(act: String) -> void:
@@ -2949,12 +2958,17 @@ func _menu_action(act: String) -> void:
 		"controls":
 			G.hud.show_controls()
 		"quit":
+			_remember_mission()
 			_close_menu(true)
 			G.hud.level_panel.visible = true
 		"quit_game":
 			_request_quit()
 		"new_game":
 			_new_game()
+		"restart":
+			_restart_skirmish()
+		"skip":
+			_toggle_skip()
 		"replay":
 			replay_newest()
 
@@ -3146,11 +3160,100 @@ func _set_speed(s: float) -> void:
 		speed_label.add_theme_color_override("font_color", Color(0.7, 0.9, 1.0))
 		speed_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 70)
 		G.hud.add_child(speed_label)
+	if not skip.on and G.hud != null:
+		_remember_mission()
 	if speed_label != null:
 		speed_label.visible = absf(G.sim_speed - 1.0) > 0.001
 		speed_label.text = "SPEED %sx" % str(G.sim_speed)
 	if G.hud != null:
 		G.hud.message("Game speed %sx" % str(G.sim_speed), Color(0.7, 0.9, 1.0))
+
+## Job change #135 (b): skip to the action. 4x until the first enemy in sight / alert / hit / player order, then back.
+var skip = preload("res://scripts/skip_ahead.gd").new()
+var _skip_look := 0.0
+
+func _toggle_skip() -> void:
+	if skip.on:
+		_skip_end("Skip to the action off")
+		return
+	if G.game_over or ReplayRec.mode == "play":
+		return
+	skip.start(G.sim_speed, G.hud.alert_count, G.HitArc.player_hits, G.player_orders)
+	_set_speed(skip.FAST)
+	G.hud.message("Skipping to the action at 4x (stops at the first enemy, alert or hit)", Color(0.7, 0.9, 1.0))
+
+
+func _skip_end(why: String) -> void:
+	skip.on = false
+	_set_speed(skip.prev_speed)
+	G.hud.message(why, Color(1.0, 0.85, 0.5))
+
+
+func _skip_check(delta: float) -> void:
+	_skip_look -= delta
+	var seen := false
+	if _skip_look <= 0.0:   # the enemy-in-sight scan is cheap but needs no more than 2 looks a second
+		_skip_look = 0.5
+		for u in G.units:
+			if is_instance_valid(u) and u.alive and u.team != G.PLAYER and G.team_sees(G.PLAYER, u.position):
+				seen = true
+				break
+	var why: String = skip.stop_reason(G.hud.alert_count, G.HitArc.player_hits, G.player_orders, seen)
+	if why != "":
+		_skip_end("Back to normal speed: " + why)
+
+
+## Job change #135 (a): restart this skirmish (same map, same seed). Asks first when progress is unsaved.
+var _restart_dialog: ConfirmationDialog = null
+
+func _restart_skirmish() -> void:
+	if not _needs_quit_confirm():
+		_restart_now()
+		return
+	if _restart_dialog == null:
+		_restart_dialog = ConfirmationDialog.new()
+		_restart_dialog.title = "Restart?"
+		_restart_dialog.dialog_text = "Restart this skirmish? Unsaved progress is lost."
+		_restart_dialog.ok_button_text = "Restart anyway"
+		_restart_dialog.add_button("Save and restart", true, "save")
+		_restart_dialog.confirmed.connect(_restart_now)
+		_restart_dialog.custom_action.connect(func(act: StringName):
+			if act == &"save":
+				_quicksave("quick")
+				_restart_dialog.hide()
+				_restart_now())
+		G.hud.add_child(_restart_dialog)
+	_restart_dialog.popup_centered()
+
+
+func _restart_now() -> void:
+	_remember_mission()
+	ReplayRec.restart_seed = OS.get_environment("SHARDFALL_SEED")
+	LevelsScript.chosen = int(level.get("id", 0))
+	LevelsScript.chosen_set = true   # skip the mission list, go straight into the game
+	G.paused = false
+	get_tree().reload_current_scene()
+
+
+## Job change #135 (c): per-mission remembered speed and layout (F4 switch, default off).
+func _remember_mission() -> void:
+	if not G.Features.on("mission_memory") or test_mode != "":
+		return
+	var MM = preload("res://scripts/mission_memory.gd")
+	MM.put_for(int(level.get("id", 0)), skip.prev_speed if skip.on else G.sim_speed, hud.panel_layout.active_name())
+
+
+func _apply_mission_memory() -> void:
+	if not G.Features.on("mission_memory"):
+		return
+	var m: Dictionary = preload("res://scripts/mission_memory.gd").get_for(int(level.get("id", 0)))
+	if m.is_empty():
+		return
+	if absf(float(m["speed"]) - 1.0) > 0.001:
+		_set_speed(float(m["speed"]))
+	if m["layout"] != "" and m["layout"] != hud.panel_layout.active_name():
+		hud.panel_layout.choose_layout(m["layout"])
+
 
 func _toggle_pause() -> void:
 	G.paused = not G.paused
@@ -6901,6 +7004,66 @@ func _save_test() -> void:
 ## SHARDFALL_TEST=pause: pause, order a tank to move, check it does not move for 3 s, resume, check it moves.
 ## SHARDFALL_TEST=gamespeed: a tank drives 2 s at 0.5x, 1x, 2x, 4x; distance must scale with the speed; the
 ## selector steps through the four speeds and clamps at both ends.
+func _skipahead_test() -> void:
+	var ok := {}
+	var MM = preload("res://scripts/mission_memory.gd")
+	# (b) skip: 4x, back to the old speed on an alert, a hit, an order or a sighting; never restores 4x
+	_set_speed(2.0)
+	_toggle_skip()
+	ok["fast"] = skip.on and G.sim_speed == 4.0
+	G.hud.alert("test alert")
+	_skip_check(0.1)
+	ok["alert_stops"] = not skip.on and G.sim_speed == 2.0
+	_toggle_skip()
+	G.HitArc.player_hits += 1
+	_skip_check(0.1)
+	ok["hit_stops"] = not skip.on and G.sim_speed == 2.0
+	_toggle_skip()
+	G.player_orders += 1
+	_skip_check(0.1)
+	ok["order_stops"] = not skip.on
+	_toggle_skip()
+	_toggle_skip()
+	ok["toggle_off"] = not skip.on and G.sim_speed == 2.0
+	_set_speed(4.0)
+	_toggle_skip()
+	_toggle_skip()
+	ok["no_restore_4x"] = G.sim_speed == 1.0
+	var s2 = skip.get_script().new()
+	s2.start(1.0, 0, 0, 0)
+	ok["quiet"] = s2.stop_reason(0, 0, 0, false) == "" and s2.stop_reason(0, 0, 0, true) != ""
+	# a real player order through the command layer counts, a squad (staff) order does not
+	var t = spawn_unit("tank", G.PLAYER, Vector3(18.0, 0.0, 153.0))
+	var n0: int = G.player_orders
+	G.issue(G.PLAYER, {"type": "move", "units": [t], "pos": Vector3(30.0, 0.0, 153.0)})
+	var n1: int = G.player_orders
+	G.issue(G.PLAYER, {"type": "move", "units": [t], "pos": Vector3(40.0, 0.0, 153.0), "from_squad": true})
+	ok["orders_counted"] = n1 == n0 + 1 and G.player_orders == n1
+	# (a) restart: the seed is handed over once; a dialog asks only when progress is unsaved
+	ReplayRec.restart_seed = "4242"
+	ok["seed_once"] = ReplayRec.pending_seed() == "4242" and ReplayRec.pending_seed() == ReplayRec.pending_file
+	G.game_over = false
+	G.time = 5.0
+	_last_save_t = -1.0
+	_restart_skirmish()
+	ok["restart_asks"] = _restart_dialog != null and _restart_dialog.visible
+	_restart_dialog.hide()
+	# (c) per-mission memory: round trip, missions kept apart, off by default
+	MM.path = "user://test_mission_settings.cfg"
+	DirAccess.remove_absolute(MM.path)
+	MM.put_for(3, 2.0, "Classic")
+	MM.put_for(5, 0.5, "My layout")
+	var m3: Dictionary = MM.get_for(3)
+	ok["memory"] = m3.get("speed") == 2.0 and m3.get("layout") == "Classic" and MM.get_for(5).get("speed") == 0.5 and MM.get_for(9).is_empty()
+	ok["memory_default_off"] = not G.Features.on("mission_memory")
+	DirAccess.remove_absolute(MM.path)
+	var all_ok := true
+	for k in ok:
+		all_ok = all_ok and ok[k]
+	print("SKIPAHEAD %s %s" % ["PASS" if all_ok else "FAIL", str(ok)])
+	_quit_now()
+
+
 func _gamespeed_test() -> void:
 	if _ps.is_empty():
 		for u in G.units:
