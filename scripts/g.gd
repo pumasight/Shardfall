@@ -230,6 +230,7 @@ var astar: AStarGrid2D
 var world
 var fx
 var sfx
+var music   # #123, see music.gd
 var hud
 var cam
 var paused := false

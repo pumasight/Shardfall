@@ -57,6 +57,8 @@ func take_damage(amount: float, weapon: String, attacker) -> void:
 	if not alive:
 		return
 	hit_quiet = 10.0
+	if G.music != null:
+		G.music.note_hit(team)
 	var mult := 1.0
 	if G.DAMAGE.has(weapon):
 		mult = G.DAMAGE[weapon].get(armor, 1.0)

@@ -967,6 +967,22 @@ func _build_level_panel() -> void:
 		CamScript.save_settings()
 		esp.text = "Edge speed: %s" % speed_names.get(CamScript.edge_speed, "normal"))
 	box.add_child(esp)
+	var MusicScript = preload("res://scripts/music.gd")   # #123: on/off and volume, saved in music.cfg
+	var mub := _button()
+	mub.text = "Music: %s (%d%%)" % ["on" if MusicScript.enabled else "off", roundi(MusicScript.volume * 100)]
+	mub.tooltip_text = "Click: switch music on or off. Right-click: next volume step. F9 mutes all sound."
+	mub.gui_input.connect(func(ev: InputEvent):
+		if ev is InputEventMouseButton and ev.pressed:
+			if ev.button_index == MOUSE_BUTTON_LEFT:
+				MusicScript.enabled = not MusicScript.enabled
+			elif ev.button_index == MOUSE_BUTTON_RIGHT:
+				MusicScript.volume = MusicScript.VOLUMES[(MusicScript.VOLUMES.find(MusicScript.volume) + 1) % MusicScript.VOLUMES.size()] if MusicScript.volume in MusicScript.VOLUMES else MusicScript.DEFAULT_VOLUME
+			else:
+				return
+			if G.music != null:
+				G.music.save_settings()
+			mub.text = "Music: %s (%d%%)" % ["on" if MusicScript.enabled else "off", roundi(MusicScript.volume * 100)])
+	box.add_child(mub)
 	var SG = preload("res://scripts/savegame.gd")
 	for slot in ["quick", "auto"]:   # Load buttons (Job change #59 step 4): only for slots that exist
 		if SG.exists(slot):
@@ -1207,9 +1223,13 @@ func open_mission_page() -> void:
 	level_panel.visible = true
 	side_cards.visible = false
 	mission_page.visible = true
+	if G.music != null:
+		G.music.set_menu(true)
 
 
 func close_mission_page() -> void:
+	if G.music != null:
+		G.music.set_menu(false)
 	mission_page.visible = false
 	level_panel.visible = false
 	_refresh_side_cards()
