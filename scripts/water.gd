@@ -1,5 +1,5 @@
 # Shardfall - GPL-3.0-or-later
-## Job change #144: river beauty. Display only: a flowing river surface, one waterfall, up to two small lakes.
+## Job change #144: river beauty. Display only: a flowing river surface, one tall waterfall out of the corner mountain (scripts/river_scenery.gd draws the mountain, lake and pond).
 ## Nothing here touches the path grid, G.water, the seeded RNG, saves or replays (the river cells are
 ## decided in main.gd `_make_river` exactly as before). Mode "off" keeps the old flat blue quads.
 extends RefCounted
@@ -7,10 +7,10 @@ extends RefCounted
 const Models = preload("res://scripts/models.gd")
 
 const MODES := ["full", "simple", "off"]
-const FALL_T := -30        # waterfall line: river cells with x+y-N below this sit on a 0.9 m ledge
-const DROP := 0.9
-const POND_R := 4.0        # lake radius in cells
-const POND_SAND := 1.3     # sand rim, as a multiple of the lake radius
+const FALL_T := -56        # waterfall line: river cells with x+y-N below this sit on a DROP-high ledge (#150: in the corner mountain)
+const SPRING_T := -80      # the river is drawn from here on (x+y-N); nearer the corner it is inside the mountain
+const DROP := 5.5          # #150: a tall fall, clearly visible from the default camera
+const RIVER_BEND_DEFAULT := 20.0   # same as main.gd RIVER_BEND
 
 const SHADER := """
 shader_type spatial;
@@ -20,7 +20,8 @@ uniform vec4 shallow_col : source_color = vec4(0.20, 0.55, 0.72, 1.0);
 uniform vec4 sky_col : source_color = vec4(0.62, 0.78, 0.95, 1.0);
 uniform float speed = 1.0;      // 0 = frozen (simple mode)
 uniform float alpha = 0.92;
-uniform bool round_mode = false; // lake: a disc with a foam rim
+uniform bool round_mode = false; // lake: a wobbly-rimmed disc (stretched to an ellipse by the mesh) with a foam rim
+uniform vec2 flow_dir = vec2(0.7071, 0.7071); // lake/pond: the current
 varying vec3 wpos;
 varying vec4 cd;                 // river cells: flow.xy, land-sides bits, fall-foam
 void vertex() {
@@ -28,7 +29,7 @@ void vertex() {
 	cd = INSTANCE_CUSTOM;
 }
 void fragment() {
-	vec2 f = length(cd.xy) > 0.01 ? normalize(cd.xy) : vec2(0.0, 1.0);
+	vec2 f = round_mode ? normalize(flow_dir) : (length(cd.xy) > 0.01 ? normalize(cd.xy) : vec2(0.0, 1.0));
 	vec2 q = vec2(-f.y, f.x);
 	float a = dot(wpos.xz, f);
 	float b = dot(wpos.xz, q);
@@ -44,9 +45,12 @@ void fragment() {
 	float foam = 0.0;
 	float wob = 0.5 + 0.5 * sin(a * 2.1 - t * 1.2) * sin(b * 3.0 + t * 0.7);
 	if (round_mode) {
-		float r = length(UV - vec2(0.5));
-		if (r > 0.5) { discard; }
-		foam = smoothstep(0.38 - wob * 0.04, 0.5, r);
+		vec2 uc = UV - vec2(0.5);
+		float r = length(uc);
+		float ang = atan(uc.y, uc.x);
+		float lim = 0.475 + 0.016 * sin(ang * 3.0 + 1.0) + 0.011 * sin(ang * 7.0 + 0.5);   // an irregular shoreline
+		if (r > lim) { discard; }
+		foam = smoothstep(lim - 0.09 - wob * 0.03, lim, r);
 	} else {
 		int bits = int(cd.z + 0.5);
 		vec4 de = vec4(UV.y, 1.0 - UV.x, 1.0 - UV.y, UV.x);   // distance to the -z, +x, +z, -x edges
@@ -109,7 +113,7 @@ static func centre(t: float, bend: float) -> float:
 	return bend * exp(-pow(t / 22.0, 2.0))
 
 
-static func _mat(round_mode: bool, animate: bool) -> ShaderMaterial:
+static func make_mat(round_mode: bool, animate: bool) -> ShaderMaterial:
 	var sh := Shader.new()
 	sh.code = SHADER
 	var m := ShaderMaterial.new()
@@ -145,7 +149,7 @@ static func river(root: Node3D, cells: Array, n: int, bend: float) -> Dictionary
 		set[c] = true
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(G.CELL, G.CELL)
-	plane.material = _mat(false, animate)
+	plane.material = make_mat(false, animate)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
@@ -165,10 +169,18 @@ static func river(root: Node3D, cells: Array, n: int, bend: float) -> Dictionary
 		if not set.has(c + Vector2i(0, 1)): bits |= 4
 		if not set.has(c + Vector2i(-1, 0)): bits |= 8
 		var up := t < FALL_T
-		var below_fall := t >= FALL_T and t < FALL_T + 3.0
+		var below_fall := t >= FALL_T and t < FALL_T + 6.0   # plunge pool: foam fading out downstream
 		var h := (DROP + 0.02) if up else 0.04
+		var foam_w := 0.0
+		if below_fall:
+			foam_w = clampf(1.0 - (t - FALL_T) / 6.0, 0.0, 1.0)
+		elif t >= SPRING_T and t < SPRING_T + 2.0:
+			foam_w = 0.7    # the spring bubbles out of the rock
+		if t < SPRING_T:   # inside the mountain: nothing to draw
+			mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
+			continue
 		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, G.cell_center(c) + Vector3(0, h, 0)))
-		mm.set_instance_custom_data(i, Color(flow.x, flow.y, float(bits), 1.0 if below_fall else 0.0))
+		mm.set_instance_custom_data(i, Color(flow.x, flow.y, float(bits), foam_w))
 		if up:
 			ledge.append(c)
 			var p := G.cell_center(c)
@@ -218,8 +230,11 @@ static func river(root: Node3D, cells: Array, n: int, bend: float) -> Dictionary
 		root.add_child(fmi)
 		info["fall_cells"] = falls.size()
 		info["fall_pos"] = mid
+		info["fall_height"] = DROP
 		if animate:
-			_spray(root, mid, falls.size())
+			var ext := Vector3(minf(2.0 + falls.size() * 0.45, 8.0), 0.2, 1.6)
+			puffs(root, mid + Vector3(0.9, -DROP * 0.5 + 0.2, 0.9), ext, 46, 3.2, 1.3, 0.38)   # spray off the plunge pool
+			puffs(root, mid + Vector3(1.8, -DROP * 0.5 + 0.1, 1.8), ext * 1.6, 22, 5.5, 0.35, 0.2)   # a gentle low fog over it
 			_sound(root, mid)
 	return info
 
@@ -239,37 +254,38 @@ static func _puff() -> Texture2D:
 	return t
 
 
-static func _spray(root: Node3D, pos: Vector3, faces: int) -> void:
+## A burst of soft puffs (spray or fog) along the fall line (the river runs along the diagonal: the fall line is the other).
+static func puffs(root: Node3D, pos: Vector3, extents: Vector3, amount: int, size: float, rise: float, alpha: float) -> void:
 	var p := CPUParticles3D.new()
 	var quad := QuadMesh.new()
-	quad.size = Vector2(1.8, 1.8)
+	quad.size = Vector2(size, size)
 	var sm := StandardMaterial3D.new()
 	sm.albedo_texture = _puff()
 	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	sm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	sm.vertex_color_use_as_albedo = true
-	sm.albedo_color = Color(0.9, 0.95, 1.0, 1.0)
+	sm.albedo_color = Color(0.92, 0.96, 1.0, 1.0)
 	quad.material = sm
 	p.mesh = quad
-	p.amount = 28
-	p.lifetime = 2.4
-	p.preprocess = 2.4
+	p.amount = amount
+	p.lifetime = 2.8
+	p.preprocess = 2.8
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	p.emission_box_extents = Vector3(minf(2.0 + faces * 0.45, 7.0), 0.15, 1.3)
-	p.rotation_degrees = Vector3(0, 45, 0)     # the river runs along the diagonal: the fall line is the other diagonal
-	p.position = pos + Vector3(0.6, 0.15, 0.6)  # spray settles on the lower side of the fall
+	p.emission_box_extents = extents
+	p.rotation_degrees = Vector3(0, 45, 0)
+	p.position = pos
 	p.direction = Vector3(0, 1, 0)
 	p.spread = 30.0
-	p.initial_velocity_min = 0.4
-	p.initial_velocity_max = 1.0
-	p.gravity = Vector3(0, 0.15, 0)
+	p.initial_velocity_min = rise * 0.4
+	p.initial_velocity_max = rise
+	p.gravity = Vector3(0, 0.1, 0)
 	p.scale_amount_min = 0.6
 	p.scale_amount_max = 1.3
 	var ramp := Gradient.new()
 	ramp.set_color(0, Color(1, 1, 1, 0.0))
 	ramp.set_color(1, Color(1, 1, 1, 0.0))
-	ramp.add_point(0.25, Color(1, 1, 1, 0.3))
+	ramp.add_point(0.25, Color(1, 1, 1, alpha))
 	p.color_ramp = ramp
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(p)
@@ -308,98 +324,8 @@ static func _sound(root: Node3D, pos: Vector3) -> void:
 	var ap := AudioStreamPlayer3D.new()
 	ap.stream = w
 	ap.position = pos
-	ap.volume_db = -12.0
-	ap.unit_size = 25.0
+	ap.volume_db = -8.0
+	ap.unit_size = 22.0
 	ap.max_distance = 160.0
 	ap.autoplay = true
 	root.add_child(ap)
-
-
-## Pick up to two mirrored lake sites in solid forest, away from bases and crystal fields, and draw them.
-## `dry` = Callable(cell) -> bool "this cell is plain forest". Returns [{pos: Vector3, r: float}, ...].
-static func ponds(root: Node3D, n: int, bases: Array, fields: Array, forest_cell: Callable, hide_tree: Callable) -> Array:
-	var md := mode()
-	if md == "off":
-		return []
-	var best := Vector2i(-1, -1)
-	var best_score := 1e9
-	var need := POND_R * POND_SAND + 1.5
-	for y in range(8, n - 8, 2):
-		for x in range(8, n - 8, 2):
-			var c := Vector2i(x, y)
-			var mc := Vector2i(n - 1 - x, n - 1 - y)
-			var riv := absf(float(x - y)) * 0.7071   # distance to the diagonal, in cells
-			if riv < 9.0 or riv > 24.0:
-				continue
-			if x + y > n + 80 or x + y < n - 80:
-				continue
-			var ok := true
-			for b in bases + fields:
-				if Vector2(c).distance_to(Vector2(b)) < 16.0 or Vector2(mc).distance_to(Vector2(b)) < 16.0:
-					ok = false
-					break
-			if not ok:
-				continue
-			var ri := int(ceil(need))
-			for dy in range(-ri, ri + 1):
-				for dx in range(-ri, ri + 1):
-					if dx * dx + dy * dy <= need * need:
-						if not forest_cell.call(c + Vector2i(dx, dy)) or not forest_cell.call(mc + Vector2i(dx, dy)):
-							ok = false
-							break
-				if not ok:
-					break
-			if not ok:
-				continue
-			var score := absf(riv - 13.0) + absf(float(x + y - n)) * 0.05 + (0.0 if x < y else 100.0)
-			if score < best_score:
-				best_score = score
-				best = c
-	var made: Array = []
-	if best.x < 0:
-		return made
-	for c in [best, Vector2i(n - 1 - best.x, n - 1 - best.y)]:
-		made.append(_pond(root, c, md == "full", hide_tree))
-	return made
-
-
-static func _pond(root: Node3D, c: Vector2i, animate: bool, hide_tree: Callable) -> Dictionary:
-	var centre_p := G.cell_center(c)
-	var r := POND_R * G.CELL
-	var sand := CylinderMesh.new()
-	sand.top_radius = r * POND_SAND
-	sand.bottom_radius = r * POND_SAND
-	sand.height = 0.04
-	sand.material = Models.mat(Color(0.62, 0.55, 0.38), 0.0, 1.0)
-	var si := MeshInstance3D.new()
-	si.mesh = sand
-	si.position = centre_p + Vector3(0, 0.03, 0)
-	root.add_child(si)
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(r * 2.0, r * 2.0)
-	plane.material = _mat(true, animate)
-	var wi := MeshInstance3D.new()
-	wi.mesh = plane
-	wi.position = centre_p + Vector3(0, 0.07, 0)
-	wi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(wi)
-	# Reeds around the rim (thin dark-green cones), a fixed pattern from the cell (no RNG).
-	var reed := CylinderMesh.new()
-	reed.top_radius = 0.0
-	reed.bottom_radius = 0.07
-	reed.height = 1.1
-	reed.material = Models.mat(Color(0.30, 0.42, 0.18), 0.0, 0.9)
-	var rm := MultiMesh.new()
-	rm.transform_format = MultiMesh.TRANSFORM_3D
-	rm.mesh = reed
-	rm.instance_count = 26
-	for i in 26:
-		var ang := float(i) * 2.399 + float(c.x * 7 + c.y * 3)
-		var rr := r * (1.0 + 0.1 * float(i % 4))
-		var s := 0.7 + 0.1 * float((i * 5) % 6)
-		rm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(1, s, 1)), centre_p + Vector3(cos(ang) * rr, 0.55 * s, sin(ang) * rr)))
-	var rmi := MultiMeshInstance3D.new()
-	rmi.multimesh = rm
-	root.add_child(rmi)
-	hide_tree.call(centre_p, r * POND_SAND)
-	return {"cell": c, "pos": centre_p, "r": r}

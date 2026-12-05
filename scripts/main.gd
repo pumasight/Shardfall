@@ -16,6 +16,7 @@ const Lift = preload("res://scripts/lift.gd")
 const FxScript = preload("res://scripts/fx.gd")
 const CamScript = preload("res://scripts/rts_camera.gd")
 const Water = preload("res://scripts/water.gd")
+const RiverScenery = preload("res://scripts/river_scenery.gd")
 const HudScript = preload("res://scripts/hud.gd")
 const VignetteScript = preload("res://scripts/vignette.gd")
 const AiScript = preload("res://scripts/ai.gd")
@@ -587,15 +588,10 @@ func _make_ponds(all_fields: Array) -> void:
 			hill_cells[c] = true
 	var forest_cell := func(c: Vector2i) -> bool:
 		return G.tree_cells.has(c) and not G.water.has(c) and not hill_cells.has(c)
-	var hide := func(centre: Vector3, r: float) -> void:
-		var rc := int(ceil(r / G.CELL)) + 1
-		var cc := G.cell_of(centre)
-		for dy in range(-rc, rc + 1):
-			for dx in range(-rc, rc + 1):
-				var c := cc + Vector2i(dx, dy)
-				if G.tree_idx.has(c) and G.cell_center(c).distance_to(centre) <= r + 0.5:
-					G.tree_mm.set_instance_transform(G.tree_idx[c], Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
-	water_info["ponds"] = Water.ponds(self, G.N, bases, fcs, forest_cell, hide)
+	if Water.mode() == "off":
+		return
+	water_info["mountain"] = RiverScenery.mountain(self, G.N)   # #150: corner mountain, the river springs from it
+	water_info["ponds"] = RiverScenery.build(self, G.N, bases, fcs, forest_cell)   # lake on the river + small pond with a stream
 
 
 ## Change #48 step 2: a bridge across the river at the map centre (water cells with x+y in N..N+2).
@@ -870,9 +866,15 @@ func _water_test() -> void:
 	elif mode != "off":
 		if int(water_info.get("fall_cells", 0)) < 2:
 			problems.append("no waterfall (%s)" % str(water_info.get("fall_cells")))
+		# #150: a tall fall, the corner mountain (with the river springing from it), a lake ON the river and a pond with a stream
+		if float(water_info.get("fall_height", 0.0)) < 3.0:
+			problems.append("fall too low (%s)" % str(water_info.get("fall_height")))
+		var mtn: Dictionary = water_info.get("mountain", {})
+		if int(mtn.get("tris", 0)) < 1000:
+			problems.append("no mountain")
 		var ponds: Array = water_info.get("ponds", [])
-		if ponds.size() != 2:
-			problems.append("ponds: %d (want 2)" % ponds.size())
+		if ponds.size() != 2 or str(ponds[0].get("kind", "")) != "lake" or str(ponds[1].get("kind", "")) != "pond":
+			problems.append("lake + pond: %d (want 2): %s" % [ponds.size(), str(ponds.map(func(p): return p["kind"]))])
 		var open: PackedByteArray = forest_info.get("open", PackedByteArray())
 		var bases: Array = [G.cell_of(Vector3(PLAYER_BASE.x, 0, PLAYER_BASE.y)), G.cell_of(Vector3(ENEMY_BASE.x, 0, ENEMY_BASE.y))]
 		var fcs: Array = [G.cell_of(Vector3(96, 0, 96))]
@@ -881,23 +883,37 @@ func _water_test() -> void:
 			fcs.append(Vector2i(G.N - 1, G.N - 1) - fcs[-1])
 		for pd in ponds:
 			var c: Vector2i = pd["cell"]
-			var rc := int(pd["r"] / G.CELL * 1.3) + 1
 			for b in bases + fcs:
 				if Vector2(c).distance_to(Vector2(b)) < 14.0:
-					problems.append("pond %s near base/field %s" % [str(c), str(b)])
-			for dy in range(-rc, rc + 1):
-				for dx in range(-rc, rc + 1):
-					var q := c + Vector2i(dx, dy)
-					if G.water.has(q) or not G.tree_cells.has(q) or (open.size() > 0 and open[q.y * G.N + q.x] == 1):
-						problems.append("pond %s covers non-forest cell %s" % [str(c), str(q)])
-						dy = rc + 1
-						break
+					problems.append("%s %s near base/field %s" % [str(pd["kind"]), str(c), str(b)])
+			# the footprint (sand included) sits on river cells or plain forest only: never on a road, base or crystal field
+			for q in pd["footprint"]:
+				if not G.water.has(q) and (not G.tree_cells.has(q) or (open.size() > 0 and open[q.y * G.N + q.x] == 1)):
+					problems.append("%s covers non-forest cell %s" % [str(pd["kind"]), str(q)])
+					break
+		if not ponds.is_empty() and ponds[0].has("footprint"):
+			var wet := 0
+			for q in ponds[0]["footprint"]:
+				if G.water.has(q):
+					wet += 1
+			if wet < 8:
+				problems.append("the lake is not on the river (%d river cells)" % wet)
+		# the mountain stays inside cells that are solid anyway: no road under it, nothing walkable looks like rock
+		if int(mtn.get("tris", 0)) > 0:
+			var roads_hit := 0
+			for y in range(0, 50):
+				for x in range(0, 50):
+					var q := Vector2i(x, y)
+					if not G.water.has(q) and not G.tree_cells.has(q) and RiverScenery.height_at(G.cell_center(q).x, G.cell_center(q).z) > 0.3:
+						roads_hit += 1
+			if roads_hit > 0:
+				problems.append("mountain stands on %d walkable cells" % roads_hit)
 	# the path grid must still treat every river cell as solid (nothing opened or closed by the drawing)
 	for c in G.water.keys():
 		if not G.astar.is_in_boundsv(c) or not G.astar.is_point_solid(c):
 			problems.append("river cell %s not solid" % str(c))
 			break
-	print("WATER %s %s (mode=%s, river cells=%d, fall faces=%s, ponds=%d)" % ["PASS" if problems.is_empty() else "FAIL", "; ".join(problems), mode, G.water.size(), str(water_info.get("fall_cells", 0)), (water_info.get("ponds", []) as Array).size()])
+	print("WATER %s %s (mode=%s, river cells=%d, fall faces=%s, ponds=%d %s)" % ["PASS" if problems.is_empty() else "FAIL", "; ".join(problems), mode, G.water.size(), str(water_info.get("fall_cells", 0)), (water_info.get("ponds", []) as Array).size(), str((water_info.get("ponds", []) as Array).map(func(p): return p["pos"]))])
 	get_tree().quit()
 
 
