@@ -40,6 +40,7 @@ const ROWS := [
 	["comma", KEY_COMMA, "patrol: click points, right-click starts it", "Orders"],
 	["a", KEY_A, "guard: click a friendly unit or building", "Orders"],
 	["g", KEY_G, "hold ground", "Orders"],
+	["e", KEY_E, "hunter target: auto, sensor, artillery, harvester, medic", "Orders"],
 	["j", KEY_J, "hold squad position", "Orders"],
 	["k", KEY_K, "squad attack (click)", "Orders"],
 	["r", KEY_R, "cycle squad role", "Orders"],

@@ -37,6 +37,7 @@ Press **F1** in the game to show or hide the full controls list. The short versi
 | Middle-drag | Pan |
 | H | Jump to base |
 | G | Hold ground (unit does not chase) |
+| E | Hunter Skimmer: cycle its target type (auto / sensor / artillery / harvester / medic) |
 | J / K / R | Hold squad position / squad attack / cycle squad role |
 | O | Autopilot on or off |
 | Enter | Take command of, or hand back, the selected squad |
@@ -89,7 +90,7 @@ SHARDFALL_TEST=surprise godot --headless --path . --fixed-fps 60   # surprise pi
 `play` is the regular self-test: it runs a full game with no input and reports script errors
 and frame time. Other modes include `roads`, `roadbuild`, `hills`, `highground`, `bridge`,
 `river`, `water`, `ferry`, `forest`, `levels`, `pause`, `waypoints`, `survival`, `cover`, `sensor`,
-`ranged`, `sniper`, `bunker`, `spy`, `command`, `hierarchy`, `staff`, `officer`, `morale`
+`ranged`, `sniper`, `hunterkiller`, `bunker`, `spy`, `command`, `hierarchy`, `staff`, `officer`, `morale`
 and `autopilot`. Some need a map or level set in another variable, for example
 `SHARDFALL_MAP=forest` or `SHARDFALL_LEVEL=7`. Look in `scripts/main.gd` for the full list.
 

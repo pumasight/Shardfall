@@ -23,6 +23,7 @@ const TABLE := {
 	"spy": "Endgame only. Walks into the enemy Command Center once to map their buildings, then is spent.",
 	"mortar": "Mortar Crawler: very long range, splash damage, cannot hit close targets. Needs a spotter. Raiders beat it.",
 	"sniper": "Kills infantry from far away, one slow shot at a time. Vehicles shrug it off; helpless up close.",
+	"hunter": "Hunter Skimmer: fast, fragile raider that hunts sensors, medics, artillery and harvesters by itself. E picks its target type. Guard soft targets; turrets and tanks kill it.",
 	"lure": "Unarmed decoy. Enemy fighters that see it chase it: lead them into a trap.",
 	"bomber": "Suicide Bomber: big blast that hurts friend and foe. Keep your own troops back.",
 	"harvester": "Collects crystals and returns them to a Refinery: your income. Defend it, the enemy hunts it.",

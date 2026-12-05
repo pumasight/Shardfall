@@ -147,6 +147,18 @@ static func _prim_unit(root: Node3D, kind: String, tc: Color) -> Dictionary:
 			box(gun, Vector3(0.1, 0.1, 0.9), Vector3(0, 0, 0.55), dark_m)
 			out["turret"] = gun
 			out["muzzle"] = marker(gun, Vector3(0, 0, 1.0))
+		"hunter":
+			# Change #19: a low, narrow wedge with a swept nose and a small rocket pod: reads as "fast raider".
+			box(body, Vector3(1.0, 0.35, 2.4), Vector3(0, 0.55, 0), team_m)
+			box(body, Vector3(0.6, 0.3, 1.0), Vector3(0, 0.85, -0.3), dark_m)
+			box(body, Vector3(0.3, 0.2, 0.9), Vector3(0, 0.45, 1.4), team_m)
+			for sx in [-1.0, 1.0]:
+				cyl(body, 0.35, 0.28, Vector3(0.6 * sx, 0.35, 0.8), dark_m, Vector3(0, 0, PI / 2))
+				cyl(body, 0.35, 0.28, Vector3(0.6 * sx, 0.35, -0.8), dark_m, Vector3(0, 0, PI / 2))
+			var pod := marker(body, Vector3(0, 1.1, 0.1))
+			box(pod, Vector3(0.45, 0.25, 0.5), Vector3.ZERO, steel_m)
+			out["turret"] = pod
+			out["muzzle"] = marker(pod, Vector3(0, 0, 0.6))
 		"tank":
 			box(body, Vector3(2.0, 0.7, 3.0), Vector3(0, 0.75, 0), team_m)
 			box(body, Vector3(0.55, 0.8, 3.3), Vector3(1.15, 0.45, 0), dark_m)

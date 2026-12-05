@@ -86,6 +86,11 @@ const UNITS := {
 	"sniper": {"name": "Sniper", "cost": 300, "time": 8.0, "hp": 40, "speed": 3.5, "range": 34.0, "minrange": 6.0,
 		"sight": 36.0, "dmg": 120.0, "rof": 3.5, "weapon": "sniper", "armor": "infantry", "radius": 0.5, "from": "barracks",
 		"hint": "kills infantry at long range, helpless up close, vehicles shrug it off"},
+	# Change #19 hunter-killer: fast and fragile, hunts sensors, medics, artillery and harvesters by itself
+	# (scripts/hunters.gd). Its rockets are weak against anything armoured, so it picks soft targets.
+	"hunter": {"name": "Hunter Skimmer", "cost": 350, "time": 6.0, "hp": 70, "speed": 14.0, "range": 10.0, "sight": 20.0,
+		"dmg": 14.0, "rof": 0.7, "weapon": "rocket", "armor": "vehicle", "radius": 0.9, "from": "factory",
+		"hint": "hunts sensors, medics, artillery and harvesters by itself. Dies to anything that catches it; guard what it hunts, kill it with turrets or tanks"},
 	# Change #46 lure: a cheap, fast, unarmed decoy. Enemy fighters that can see it drop their target and chase it.
 	"lure": {"name": "Lure", "cost": 80, "time": 3.0, "hp": 40, "speed": 9.0, "range": 0.0, "sight": 12.0,
 		"dmg": 0.0, "rof": 1.0, "weapon": "", "armor": "infantry", "radius": 0.5, "from": "barracks",
@@ -121,7 +126,7 @@ const POPUP_RISE_TIME := 0.5
 const POPUP_HIDE_AFTER := 5.0
 
 const BUILD_ORDER := ["power", "refinery", "barracks", "factory", "turret", "popup", "bunker"]
-const UNIT_ORDER := ["trooper", "rocket", "scout", "airscout", "sensor", "medic", "spy", "buggy", "tank", "mortar", "bomber", "sniper", "lure", "harvester"]
+const UNIT_ORDER := ["trooper", "rocket", "scout", "airscout", "sensor", "medic", "spy", "buggy", "tank", "mortar", "bomber", "sniper", "lure", "hunter", "harvester"]
 
 ## Damage multiplier by weapon, then by armor: rifles shred infantry, rockets crack armor.
 const DAMAGE := {
@@ -679,6 +684,7 @@ var bunker_used := [[false, false, false], [false, false, false]]
 var spy_used := [false, false]
 const Spies = preload("res://scripts/spies.gd")
 const Medics = preload("res://scripts/medics.gd")
+const Hunters = preload("res://scripts/hunters.gd")
 const Incoming = preload("res://scripts/incoming.gd")
 const RangedReact = preload("res://scripts/ranged_react.gd")
 const HitArc = preload("res://scripts/hitarc.gd")
@@ -714,6 +720,8 @@ func can_train(team: int, kind: String) -> bool:
 	# Change #42: at most BOMB_MAX bombers per team, counting the ones queued.
 	if kind == "spy" and (bunker_phase() != Bunkers.PHASES - 1 or spy_used[team]):
 		return false
+	if kind == "hunter":
+		return Hunters.count(team) < Hunters.MAX_PER_TEAM
 	if kind == "bomber":
 		var n: int = queues[team]["barracks"].count("bomber")
 		for u in units:
@@ -993,7 +1001,7 @@ func issue(team: int, cmd: Dictionary) -> void:
 ## else a new one, so squads are not scattered over the map or a mix of slow guns and tanks.
 ## Harvesters and other unarmed units never join.
 func join_squad(u) -> void:
-	if u.weapon == "" or u.kind == "harvester":
+	if u.weapon == "" or u.kind == "harvester" or u.kind == "hunter":   # hunters work alone (#19)
 		return
 	var list: Array = squads[u.team]
 	var cls := squad_class(u)

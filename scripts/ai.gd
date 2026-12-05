@@ -34,6 +34,7 @@ const SKILL := {
 	"gate_bomber": 5,       # suicide bombers
 	"gate_sensor": 6,       # sensor drone (scouting)
 	"gate_sniper": 9,       # snipers
+	"gate_hunter": 8,       # hunter-killers (#19)
 	"gate_mortar": 11,      # mortars (artillery)
 	"hold_ratio_low": 4.0,  # low intel: holds back only when the player has 4x the fighters at the target
 	"hold_ratio_high": 2.5, # high intel: holds back at 2.5x, the cautious read of a strong army
@@ -283,7 +284,7 @@ func _plant_ieds() -> void:
 func _army() -> Array:
 	var out: Array = []
 	for u in G.units:
-		if u.team == T and u.kind != "harvester" and not u.garrison:
+		if u.team == T and u.kind != "harvester" and u.kind != "hunter" and not u.garrison:
 			out.append(u)
 	return out
 
@@ -332,6 +333,10 @@ func _produce() -> void:
 	if t > 300.0 and G.grng.randf() < 0.02 and G.queues[T]["barracks"].count("sniper") == 0 \
 			and _count_kind("sniper") < 1 + wave_n / 3 and _count_kind("sniper") < 2 and _can_tactic(SKILL["gate_sniper"]) and G.can_train(T, "sniper"):
 		G.queue_unit(T, "sniper")
+	# Change #19: one or two hunter-killers in the later game; same rules and the same vision as the player's.
+	if t > 360.0 and G.grng.randf() < 0.02 and G.queues[T]["factory"].count("hunter") == 0 \
+			and _count_kind("hunter") < 1 + wave_n / 4 and _count_kind("hunter") < 2 and _can_tactic(SKILL["gate_hunter"]) and G.can_train(T, "hunter"):
+		G.queue_unit(T, "hunter")
 	# Change #15: a few mortars late in the game; they only fire at what the AI's own units can see.
 	if t > 420.0 and G.grng.randf() < 0.03 and G.queues[T]["factory"].count("mortar") == 0 \
 			and _count_kind("mortar") < 1 + wave_n / 3 and _count_kind("mortar") < 3 and _can_tactic(SKILL["gate_mortar"]) and G.can_train(T, "mortar"):

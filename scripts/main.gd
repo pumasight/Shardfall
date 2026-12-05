@@ -1739,6 +1739,10 @@ func _key(ev) -> void:
 			_cancel_mode()
 			mode = "squad_attack"
 			G.hud.message("Squad attack: click a point (Shift = several).", Color(1.0, 0.8, 0.5))
+	elif k == KEY_E:
+		var mname: String = G.Hunters.cycle_mission(_sel_units())
+		if mname != "":
+			G.hud.message("Hunter mission: %s" % ("auto (sensors, medics, artillery, harvesters)" if mname == "auto" else mname), Color(1.0, 0.7, 0.4))
 	elif k == KEY_V:
 		# Change #13: deploy / undeploy the selected sensors (deployed = sees farther, cannot move).
 		for u in _sel_units():
@@ -2659,6 +2663,9 @@ func _test_tick(delta: float) -> void:
 		return
 	if test_mode == "sensor":
 		_sensor_test()
+		return
+	if test_mode == "hunterkiller":
+		_hunterkiller_test()
 		return
 	if test_mode == "medic":
 		_medic_test()
@@ -4545,6 +4552,82 @@ func _lure_test() -> void:
 	var ok: bool = _scn["first"] == "lure" and _scn["unarmed"]
 	print("LURE %s first_target=%s lure_unarmed=%s" % ["PASS" if ok else "FAIL", _scn["first"], _scn["unarmed"]])
 	get_tree().quit()
+
+
+## SHARDFALL_TEST=hunterkiller (change #19): a player hunter plus a player sensor (for vision) 60 m from an enemy sensor,
+## medic and harvester. (1) Priority: the first pick is the sensor, then the medic, then the harvester. (2) Live: the
+## hunter kills the sensor and medic and then damages the harvester and survives. (3) A player move order is
+## obeyed. (4) Below 40% HP it flees home. (5) The E key cycles the mission through all five values.
+func _hunterkiller_test() -> void:
+	if _scn.is_empty():
+		var base = G.nearest_building(G.PLAYER, "", Vector3(18.0, 0.0, 153.0))
+		var bp: Vector3 = base.position if base != null else Vector3(18.0, 0.0, 153.0)
+		var c: Vector3 = bp + Vector3(24.0, 0.0, -10.0)
+		var h = spawn_unit("hunter", G.PLAYER, c)
+		spawn_unit("sensor", G.PLAYER, c + Vector3(45.0, 0.0, 0.0))   # eyes: sees 34 m around itself
+		var es = spawn_unit("sensor", G.ENEMY, c + Vector3(62.0, 0.0, 6.0))
+		var em = spawn_unit("medic", G.ENEMY, c + Vector3(62.0, 0.0, -6.0))
+		var eh = spawn_unit("harvester", G.ENEMY, c + Vector3(70.0, 0.0, 0.0))
+		eh.cmd_stop()
+		_scn = {"h": h, "es": es, "em": em, "eh": eh, "t0": G.time, "phase": 0, "c": c}
+		return
+	var h = _scn["h"]
+	var es = _scn["es"]
+	var em = _scn["em"]
+	var eh = _scn["eh"]
+	var ok := {}
+	if _scn["phase"] == 0:
+		if G.time - _scn["t0"] < 2.0:
+			return   # let the fog catch up so the player's sensor really shows the enemies
+		var first = G.Hunters.pick_target(h)
+		_scn["first"] = first == es
+		es.take_damage(9999.0, "rocket", h)
+		var second = G.Hunters.pick_target(h)
+		_scn["second"] = second == em
+		em.take_damage(9999.0, "rocket", h)
+		var third = G.Hunters.pick_target(h)
+		_scn["third"] = third == eh
+		# Bring the two back for the live run (the damage above only tested the pick order).
+		_scn["es"] = spawn_unit("sensor", G.ENEMY, _scn["c"] + Vector3(62.0, 0.0, 6.0))
+		_scn["em"] = spawn_unit("medic", G.ENEMY, _scn["c"] + Vector3(62.0, 0.0, -6.0))
+		_scn["phase"] = 1
+		_scn["t1"] = G.time
+		return
+	if _scn["phase"] == 1:
+		var done: bool = not is_instance_valid(_scn["es"]) or not _scn["es"].alive
+		done = done and (not is_instance_valid(_scn["em"]) or not _scn["em"].alive) and eh.hp < eh.max_hp
+		if not done and G.time - _scn["t1"] < 70.0:
+			return
+		_scn["live"] = done and h.alive
+		# (3) a player move order wins over hunting
+		var here: Vector3 = h.position
+		h.cmd_move(here + Vector3(0.0, 0.0, -14.0))
+		_scn["phase"] = 2
+		_scn["t2"] = G.time
+		_scn["move_from"] = here
+		return
+	if _scn["phase"] == 2:
+		if G.time - _scn["t2"] < 1.0:
+			return
+		_scn["obeyed"] = h.order == "move" or h.position.distance_to(_scn["move_from"]) > 3.0
+		h.hp = h.max_hp * 0.2
+		h.order = "idle"
+		h.hurt_t = 0.0
+		_scn["phase"] = 3
+		_scn["t3"] = G.time
+		return
+	if _scn["phase"] == 3:
+		if G.time - _scn["t3"] < 1.0:
+			return
+		_scn["flee"] = h.hk_fleeing and h.retreating
+		var seq: Array = []
+		for i in 5:
+			seq.append(G.Hunters.cycle_mission([h]))
+		_scn["cycle"] = seq == ["sensor", "artillery", "harvester", "medic", "auto"]
+		print("HUNTERKILLER %s priority=%s/%s/%s live=%s move_obeyed=%s flees=%s mission_cycle=%s" % [
+			"PASS" if (_scn["first"] and _scn["second"] and _scn["third"] and _scn["live"] and _scn["obeyed"] and _scn["flee"] and _scn["cycle"]) else "FAIL",
+			_scn["first"], _scn["second"], _scn["third"], _scn["live"], _scn["obeyed"], _scn["flee"], _scn["cycle"]])
+		get_tree().quit()
 
 
 ## SHARDFALL_TEST=sniper (change #44): a sniper 30 m from an enemy trooper (out of the trooper's 11 m reach) kills it

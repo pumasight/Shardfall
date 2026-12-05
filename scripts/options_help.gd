@@ -65,6 +65,7 @@ const HELP := {
 	"sensor_beam": ["Draws a slowly turning beam around deployed sensors, so you see their reach.", "on", "everyone", "", "A little extra drawing."],
 	"ieds": ["Lets a side lay hidden mines near its base that hurt enemies who step on them.", "on", "everyone", "", ""],
 	"sniper": ["Adds the Sniper: very long range, fragile, picks off infantry.", "on", "everyone", "", ""],
+	"hunter_killer": ["Adds the Hunter Skimmer: a fast raider that hunts sensors, medics, artillery and harvesters on its own.", "on", "everyone", "", ""],
 	"lure": ["Adds a decoy that enemy units chase instead of your real ones.", "on", "everyone", "", ""],
 	"canopy": ["Puts tree cover over some old roads, hiding units on them from above.", "on", "everyone", "", ""],
 	"bunkers": ["Lets you build bunkers that shelter infantry and shoot from cover.", "on", "everyone", "", ""],

@@ -44,6 +44,10 @@ var repath_t := 0.0
 var think_t := 0.0
 var stuck_t := 0.0
 var blocked_t := 0.0
+var hk_mission := "auto"   # change #19 hunter-killer: target type it prefers (see hunters.gd)
+var hk_pick = null          # the target the hunter chose itself (a different target = a player order)
+var hk_fleeing := false
+var hk_prowl_t := 0.0
 var lure_unseen := 0.0   # change #46: seconds a chased lure has been out of sight
 var back_t := 0.0
 var wait_t := 0.0   # seconds spent waiting for a vehicle in front (head-on jam breaker)
@@ -88,9 +92,9 @@ var last_order_t := -999.0   # game time of the last player order via G.issue (J
 # Reactive move (job change #71): a plain move that is shot at stops, fights the shooter, then resumes.
 # react_resume holds the interrupted leg {goal, wp}; order "react" is the fight state.
 # Job change #82: kinds that never patrol (harvesters have their own loop; the rest are not fighters).
-const PATROL_KINDS_OFF := ["harvester", "bomber", "spy", "lure", "sensor", "medic", "scout", "airscout"]
+const PATROL_KINDS_OFF := ["hunter", "harvester", "bomber", "spy", "lure", "sensor", "medic", "scout", "airscout"]
 
-const REACT_KINDS_OFF := ["harvester", "medic", "scout", "airscout", "spy", "bomber", "lure", "sensor"]
+const REACT_KINDS_OFF := ["hunter", "harvester", "medic", "scout", "airscout", "spy", "bomber", "lure", "sensor"]
 const REACT_LEASH := 14.0    # m: stop chasing the attacker this far from where the fight began
 const REACT_CALM := 3.0      # s with no visible attacker before the move resumes
 var react_resume = null
@@ -297,7 +301,7 @@ func _patrol_next() -> bool:
 
 
 ## Job change #83: kinds that never guard (harvesters run their own loop; the rest are not fighters or are special).
-const GUARD_KINDS_OFF := ["harvester", "bomber", "spy", "lure", "sensor", "scout", "airscout"]
+const GUARD_KINDS_OFF := ["hunter", "harvester", "bomber", "spy", "lure", "sensor", "scout", "airscout"]
 const GUARD_HOLD_UNIT := 2.5       # m: a guard this close to its post stays put
 # Job change #115: guards keep a standoff ring so a harvester has room to work.
 const GUARD_RING_HARVESTER := 10.0 # m: guards of a harvester stand this far off it
@@ -549,6 +553,9 @@ func _think() -> void:
 		return
 	if kind == "bomber":
 		_bomber_think()
+		return
+	if kind == "hunter":
+		G.Hunters.think(self)
 		return
 	if kind == "spy":
 		G.Spies.think(self)
