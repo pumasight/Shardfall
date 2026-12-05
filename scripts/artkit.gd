@@ -227,3 +227,68 @@ static func mine_mesh() -> ArrayMesh:
 	var m := b.build()
 	_cache["mine"] = m
 	return m
+
+
+## Supply crate: faceted box with a darker lid band and an orange corner light. Base at y=0. ~22 tris.
+static func crate_mesh(size: float = 0.9) -> ArrayMesh:
+	var key := "crate%.2f" % size
+	if _cache.has(key):
+		return _cache[key]
+	var b := Builder.new()
+	b.flip = true
+	var h := size * 0.5
+	var t := size * 0.9   # slightly lower than wide
+	var lo := [Vector3(-h, 0, -h), Vector3(h, 0, -h), Vector3(h, 0, h), Vector3(-h, 0, h)]
+	var hi := [Vector3(-h * 0.94, t, -h * 0.94), Vector3(h * 0.94, t, -h * 0.94), Vector3(h * 0.94, t, h * 0.94), Vector3(-h * 0.94, t, h * 0.94)]
+	b.band(lo, hi, [_shade(AP.STEEL_LIGHT, 0.75), _shade(AP.STEEL_LIGHT, 0.55), _shade(AP.STEEL_LIGHT, 0.65), _shade(AP.STEEL_LIGHT, 0.85)])
+	b.quad(hi[0], hi[3], hi[2], hi[1], _shade(AP.STEEL_WORN, 1.0))
+	# lid strap and a warm light on top
+	var s := size * 0.12
+	b.quad(Vector3(-s, t + 0.01, -h * 0.94), Vector3(-s, t + 0.01, h * 0.94), Vector3(s, t + 0.01, h * 0.94), Vector3(s, t + 0.01, -h * 0.94), AP.STEEL_DARK)
+	b.quad(Vector3(h * 0.5, t + 0.02, h * 0.5), Vector3(h * 0.5, t + 0.02, h * 0.75), Vector3(h * 0.75, t + 0.02, h * 0.75), Vector3(h * 0.75, t + 0.02, h * 0.5), AP.GLOW_ORANGE)
+	var m := b.build()
+	_cache[key] = m
+	return m
+
+
+## Fuel barrel: 8-sided drum, dark ribs, orange cap. Base at y=0, radius r. ~40 tris.
+static func barrel_mesh(r: float = 0.4, h: float = 1.1) -> ArrayMesh:
+	var key := "barrel%.2f_%.2f" % [r, h]
+	if _cache.has(key):
+		return _cache[key]
+	var b := Builder.new()
+	b.flip = true
+	var rings := [Builder.ring(8, r * 0.92, 0.0, 0.2), Builder.ring(8, r, h * 0.2, 0.2), Builder.ring(8, r, h * 0.8, 0.2), Builder.ring(8, r * 0.92, h, 0.2)]
+	var body := AP.STEEL_MID
+	b.band(rings[0], rings[1], [_shade(AP.STEEL_DARK, 1.0)])
+	b.band(rings[1], rings[2], [_shade(body, 1.0), _shade(body, 0.75)])
+	b.band(rings[2], rings[3], [_shade(AP.STEEL_DARK, 1.0)])
+	var top := Vector3(0, h * 1.02, 0)
+	for i in 8:
+		var j := (i + 1) % 8
+		b.tri(rings[3][j], rings[3][i], top, AP.GLOW_ORANGE if i % 4 == 0 else _shade(AP.STEEL_LIGHT, 0.9))
+	var m := b.build()
+	_cache[key] = m
+	return m
+
+
+## Antenna mast: thin 4-sided pyramid mast on a small base block with a glowing cyan tip. Base y=0, height h. ~28 tris.
+static func antenna_mesh(h: float = 4.0) -> ArrayMesh:
+	var key := "antenna%.2f" % h
+	if _cache.has(key):
+		return _cache[key]
+	var b := Builder.new()
+	b.flip = true
+	var base := Builder.ring(4, 0.45, 0.0, PI / 4.0)
+	var base_hi := Builder.ring(4, 0.35, 0.3, PI / 4.0)
+	b.band(base, base_hi, [AP.STEEL_DARK, _shade(AP.STEEL_DARK, 0.7)])
+	b.cap_down(base_hi.duplicate(), Vector3(0, 0.3, 0), AP.STEEL_MID)
+	var mast_lo := Builder.ring(4, 0.12, 0.3, PI / 4.0)
+	var mast_hi := Builder.ring(4, 0.05, h * 0.92, PI / 4.0)
+	b.band(mast_lo, mast_hi, [AP.STEEL_LIGHT, _shade(AP.STEEL_LIGHT, 0.7)])
+	b.cone_to(mast_hi, Vector3(0, h, 0), [AP.GLOW_CYAN])
+	# crossbar
+	b.quad(Vector3(-0.5, h * 0.7, -0.03), Vector3(0.5, h * 0.7, -0.03), Vector3(0.5, h * 0.7, 0.03), Vector3(-0.5, h * 0.7, 0.03), AP.STEEL_WORN)
+	var m := b.build()
+	_cache[key] = m
+	return m

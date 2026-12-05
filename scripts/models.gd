@@ -757,6 +757,31 @@ static func _named(n: Node, suffix: String) -> Node3D:
 	return null
 
 
+## #155 step 4d: small generated props beside Canopus buildings (display only, no collision, no rng).
+static func _base_props(root: Node3D, kind: String, size: float) -> void:
+	var e := size * 0.5 + 0.8
+	var items := []   # [mesh, position, yaw]
+	match kind:
+		"hq":
+			items = [[ArtKit.antenna_mesh(4.5), Vector3(e, 0.1, -e + 1.0), 0.0], [ArtKit.crate_mesh(), Vector3(-e, 0.1, e - 1.5), 0.3]]
+		"refinery":
+			items = [[ArtKit.barrel_mesh(), Vector3(e - 0.6, 0.1, -e), 0.0], [ArtKit.barrel_mesh(), Vector3(e - 1.5, 0.1, -e - 0.2), 0.0], [ArtKit.barrel_mesh(0.4, 0.8), Vector3(e - 1.0, 0.1, -e + 0.8), 0.0]]
+		"power":
+			items = [[ArtKit.antenna_mesh(3.0), Vector3(e - 0.3, 0.1, e - 0.3), 0.0]]
+		"barracks":
+			items = [[ArtKit.crate_mesh(), Vector3(e - 0.3, 0.1, e - 0.5), 0.2], [ArtKit.crate_mesh(0.7), Vector3(e - 1.3, 0.1, e - 0.3), -0.4]]
+		"factory":
+			items = [[ArtKit.crate_mesh(1.1), Vector3(-e + 0.2, 0.1, e - 0.6), 0.1], [ArtKit.barrel_mesh(), Vector3(-e + 1.5, 0.1, e - 0.3), 0.0]]
+	for it in items:
+		var mi := MeshInstance3D.new()
+		mi.mesh = it[0]
+		mi.material_override = ArtKit.vertex_material()
+		mi.position = it[1]
+		mi.rotation.y = it[2]
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		root.add_child(mi)
+
+
 static func build_building(root: Node3D, kind: String, tc: Color) -> Dictionary:
 	var steel_m := mat(STEEL, 0.6, 0.4)
 	var out := {}
@@ -770,6 +795,7 @@ static func build_building(root: Node3D, kind: String, tc: Color) -> Dictionary:
 		if model(root, cb[0], cb[1], Vector3.ZERO, 0.0, tc) != null:
 			if kind == "refinery":
 				model(root, "canopus/models/struct_Silo_A.FBX", 2.6, Vector3(-3.9, 0.1, -2.6), 0.0, tc)
+			_base_props(root, kind, cb[1])
 			return out
 	if art_look() == "new" and CANOPUS_TURRETS.has(kind):
 		var ct := _canopus_turret(root, CANOPUS_TURRETS[kind], tc)

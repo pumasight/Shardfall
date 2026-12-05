@@ -70,7 +70,7 @@ func _inst(mesh: Mesh, mat: Material, pos: Vector3) -> void:
 ## Step 4c sheet: rubble heap, bridge/ferry deck, mine marker (classic boxes behind, new in front).
 func _props() -> void:
 	var cam := Camera3D.new()
-	cam.position = Vector3(0, 6, 9)
+	cam.position = Vector3(0, 5, 10)
 	add_child(cam)
 	cam.look_at(Vector3(0, 0, 0.5))
 	var old := StandardMaterial3D.new()
@@ -83,6 +83,9 @@ func _props() -> void:
 		var sz := Vector3(0.5 + 0.2 * i, 0.3 + 0.1 * i, 0.9)
 		var col := ArtPalette.STEEL_MID.lerp(ArtPalette.ROCK, 0.6 if i % 2 == 0 else 0.2)
 		_inst(ArtKit.chunk_mesh(sz, i, col), ArtKit.vertex_material(), Vector3(-0.5 + i * 1.0, 0, 1.0 + (i % 2)))
+	_inst(ArtKit.crate_mesh(), ArtKit.vertex_material(), Vector3(-1.5, 0, 3.8))
+	_inst(ArtKit.barrel_mesh(), ArtKit.vertex_material(), Vector3(0, 0, 3.8))
+	_inst(ArtKit.antenna_mesh(), ArtKit.vertex_material(), Vector3(1.5, 0, 3.8))
 	var cyl := CylinderMesh.new()
 	cyl.top_radius = 1.0
 	cyl.bottom_radius = 1.0
