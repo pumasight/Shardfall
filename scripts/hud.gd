@@ -1899,6 +1899,14 @@ func show_scoreboard(d: Dictionary) -> void:
 	var id: int = d["level_id"]
 	var next_ok: bool = d["win"] and LevelsScript.ids().has(id + 1)
 	close_side_pages()
+	if battle != null and battle.history.size() >= 2 and not d.has("graph"):
+		# thin to ~60 points so the graph stays cheap to draw
+		var hs: Array = battle.history
+		var stp: int = maxi(1, hs.size() / 60)
+		var gp := []
+		for i in range(0, hs.size(), stp):
+			gp.append(hs[i])
+		d["graph"] = gp
 	var panel := G.Scoreboard.build_panel(d, {
 		"next_ok": next_ok,
 		"continue": func(): _pick_level(id + 1 if next_ok else id),

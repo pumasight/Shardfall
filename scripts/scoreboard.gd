@@ -176,6 +176,26 @@ static func build_panel(d: Dictionary, callbacks: Dictionary) -> PanelContainer:
 	comment.text = star_comment(int(d["stars"]))
 	comment.add_theme_color_override("font_color", Color(0.75, 0.78, 0.85))
 	box.add_child(comment)
+	# Job change #156 area 6: small "who was ahead" graph (battle card history, -1..1), if there is one.
+	var pts: Array = d.get("graph", [])
+	if pts.size() >= 2:
+		var gr := Control.new()
+		gr.custom_minimum_size = Vector2(0, 56)
+		gr.tooltip_text = "How the battle looked over time: above the line you were ahead, below it the enemy was."
+		gr.draw.connect(func():
+			var w := gr.size.x
+			var h := gr.size.y
+			gr.draw_rect(Rect2(0, 0, w, h), Color(0.1, 0.12, 0.16))
+			gr.draw_line(Vector2(0, h * 0.5), Vector2(w, h * 0.5), Color(0.4, 0.45, 0.5), 1.0)
+			var t0: float = float(pts[0][0])
+			var span: float = maxf(1.0, float(pts[pts.size() - 1][0]) - t0)
+			var prev := Vector2.ZERO
+			for i in pts.size():
+				var v := Vector2((float(pts[i][0]) - t0) / span * w, h * 0.5 - clampf(float(pts[i][1]), -1.0, 1.0) * h * 0.45)
+				if i > 0:
+					gr.draw_line(prev, v, Color(0.5, 1.0, 0.6) if float(pts[i][1]) >= 0.0 else Color(1.0, 0.5, 0.45), 2.0)
+				prev = v)
+		box.add_child(gr)
 	var tw := p.create_tween()
 	tw.tween_method(func(k: float): head.text = text(d, k), 0.0, 1.0, COUNT_UP_SECS).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	p.set_meta("countup", tw)   # the test steps it; the game lets it run
