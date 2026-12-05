@@ -47,7 +47,7 @@ static func make(fields: Array, bases: Array, rng: RandomNumberGenerator) -> Arr
 
 ## Point mirror of a plateau plan through the map centre (cell i -> N-1-i).
 static func mirror_plan(p: Dictionary, field: Vector2i) -> Dictionary:
-	var q := {"field": field, "hill": _mir(p["hill"])}
+	var q := {"field": field, "hill": _mir(p["hill"]), "levelable": p.get("levelable", true), "integrity": 100.0}
 	for key in ["top", "ramp", "ring"]:
 		var cells: Array = []
 		for c in p[key]:
@@ -97,7 +97,8 @@ static func plan(field: Vector2i, dir_index: int, bases: Array) -> Dictionary:
 				ring.append(c)
 	if top.size() < 20 or ramp.size() < 2:
 		return {}
-	return {"field": field, "hill": hill, "top": top, "ramp": ramp, "ring": ring}
+	# Change #23: the cliff ring can be levelled by siege fire (scripts/levelling.gd).
+	return {"field": field, "hill": hill, "top": top, "ramp": ramp, "ring": ring, "levelable": true, "integrity": 100.0}
 
 
 static func _near_base(c: Vector2i, bases: Array) -> bool:
@@ -236,7 +237,13 @@ static func plan_height(p: Dictionary, pos: Vector3) -> float:
 	if d >= SLOPE_OUT:
 		return 0.0
 	var cliff := HEIGHT * (1.0 - smoothstep(RADIUS + 0.2, RING + 0.1, d))
-	var dir := ramp_dir(p)
+	var h := _slope_along(rel, ramp_dir(p), cliff)
+	for bd in p.get("breach_dirs", []):   # levelled ridge sections (change #23) slope down like the ramp
+		h = maxf(h, _slope_along(rel, bd, cliff))
+	return h
+
+
+static func _slope_along(rel: Vector2, dir: Vector2, cliff: float) -> float:
 	var along := rel.dot(dir)
 	if along <= 0.0:
 		return cliff
@@ -306,6 +313,16 @@ static func draw_relief(parent: Node3D, plans: Array) -> void:
 	for p in plans:
 		var mi := MeshInstance3D.new()
 		mi.mesh = build_mesh(p)
+		mi.set_meta("plan", p)
 		mi.material_override = m
 		mi.add_to_group("relief")
 		parent.add_child(mi)
+
+
+## Change #23: redraw one plateau after its ridge was levelled.
+static func refresh_relief(p: Dictionary) -> void:
+	if G.world == null:
+		return
+	for mi in G.world.get_tree().get_nodes_in_group("relief"):
+		if mi.has_meta("plan") and mi.get_meta("plan") == p:
+			mi.mesh = build_mesh(p)

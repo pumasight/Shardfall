@@ -81,6 +81,7 @@ const HELP := {
 	"events": ["Random events happen during a game, such as supply drops. Presets set how often.", "on", "everyone", "", ""],
 	"unknowns": ["Strange things live in the forest and surprise units that wander in.", "on", "everyone", "", ""],
 	"roads": ["Lets you pay to build roads. Units move faster on them.", "on", "everyone", "", ""],
+	"levelling": ["Tanks and mortars in numbers can shell a plateau cliff until a new way up opens. Defenders can stop them.", "on", "everyone", "", ""],
 	"highground": ["Adds plateaus. Units on top see farther, shoot farther and take less damage.", "on", "everyone", "", ""],
 	"shroud": ["Ground you have not seen stays dark, and the dark returns when you leave.", "on", "everyone", "", "A little slower on weak computers."],
 	"mission_memory": ["Remembers speed and layout separately for each mission.", "off", "everyone", "",

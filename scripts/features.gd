@@ -51,6 +51,7 @@ const REGISTRY := {
 	"events": {"name": "Random events (#85)", "kinds": []},
 	"unknowns": {"name": "Forest Unknowns (#50)", "kinds": []},
 	"roads": {"name": "Buildable roads (#49)", "kinds": []},
+	"levelling": {"name": "Levelling ridges (#23)", "kinds": []},
 	"highground": {"name": "High-ground plateaus (#57)", "kinds": []},
 	"shroud": {"name": "Rolling fog: dark unseen ground (#110)", "kinds": []},
 	"mission_memory": {"name": "Remember settings per mission (#135)", "kinds": []},

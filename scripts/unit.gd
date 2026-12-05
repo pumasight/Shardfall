@@ -44,6 +44,8 @@ var path_i := 0
 var riding = null
 var ferry_goal = null
 var repath_t := 0.0
+## Change #23: the plateau plan this siege unit is shelling (scripts/levelling.gd), or null.
+var level_job = null
 var think_t := 0.0
 var stuck_t := 0.0
 var blocked_t := 0.0

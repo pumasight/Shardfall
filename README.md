@@ -29,6 +29,7 @@ Press **F1** in the game to show or hide the full controls list. The short versi
 | Left-click / drag | Select units (double-click: all units of that type) |
 | Right-click | Move, attack, or send harvesters to crystals |
 | Right-click a wreck | Harvesters salvage it for credits (also building rubble; F4 switch "Harvesters salvage scrap") |
+| Right-click a plateau cliff with tanks/mortars selected | Shell the ridge (about 90 s with 3-4 tanks); when it falls a new way up opens. Kill the shelling units to stop it (F4 switch "Levelling ridges") |
 | F, then left-click | Attack-move (fight anything on the way) |
 | X | Stop |
 | 1-9 / Ctrl+1-9 | Select / set a group |

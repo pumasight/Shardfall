@@ -59,7 +59,7 @@ const UNITS := {
 	"buggy": {"name": "Raider Buggy", "cost": 300, "time": 6.0, "hp": 150, "speed": 12.0, "range": 11.0, "sight": 18.0,
 		"dmg": 6.0, "rof": 0.22, "weapon": "bullet", "armor": "vehicle", "radius": 1.1, "from": "factory", "hint": "fast raider, fragile. Any turret or tank kills it; good for harvester raids"},
 	"tank": {"name": "Battle Tank", "cost": 600, "time": 9.0, "hp": 380, "speed": 6.5, "range": 15.0, "sight": 17.0,
-		"dmg": 36.0, "rof": 1.7, "weapon": "shell", "armor": "vehicle", "radius": 1.5, "from": "factory", "hint": "strong vs vehicles and buildings, weak vs infantry. Rockets and hunters beat it"},
+		"dmg": 36.0, "rof": 1.7, "weapon": "shell", "armor": "vehicle", "radius": 1.5, "from": "factory", "hint": "strong vs vehicles and buildings, weak vs infantry. Rockets and hunters beat it", "siege": true},
 	"scout": {"name": "Scout", "cost": 60, "time": 3.0, "hp": 35, "speed": 11.0, "range": 0.0, "sight": 11.0,
 		"dmg": 0.0, "rof": 1.0, "weapon": "", "armor": "infantry", "radius": 0.5, "from": "barracks", "hint": "cheap, quiet, sees little. Does not fight; armed units that spot it kill it"},
 	# Change #40 aerial scout: flies over everything, no weapon, big sight, dies fast, avoids armed enemies.
@@ -83,7 +83,7 @@ const UNITS := {
 	# slow reload, fragile, short own sight (it needs a spotter such as the Sensor Drone's shared vision).
 	"mortar": {"name": "Mortar Crawler", "cost": 700, "time": 10.0, "hp": 90, "speed": 4.0, "range": 46.0, "minrange": 12.0,
 		"sight": 12.0, "dmg": 55.0, "rof": 5.0, "weapon": "mortar", "armor": "vehicle", "radius": 1.3, "from": "factory",
-		"hint": "outranges everything, needs a spotter, blind up close. Beaten by fast raiders and anything that reaches it"},
+		"hint": "outranges everything, needs a spotter, blind up close. Beaten by fast raiders and anything that reaches it", "siege": true},
 	# Change #44 sniper: long reach, one heavy shot per few seconds, only hurts infantry, must stand still to aim.
 	"sniper": {"name": "Sniper", "cost": 300, "time": 8.0, "hp": 40, "speed": 3.5, "range": 34.0, "minrange": 6.0,
 		"sight": 36.0, "dmg": 120.0, "rof": 3.5, "weapon": "sniper", "armor": "infantry", "radius": 0.5, "from": "barracks",
@@ -214,6 +214,7 @@ const Illness = preload("res://scripts/illness.gd")  # #86 slice 1
 const Prisoners = preload("res://scripts/prisoners.gd")  # #90 surrender and holding
 const Recap = preload("res://scripts/recap.gd")
 const Fatigue = preload("res://scripts/fatigue.gd")
+const Levelling = preload("res://scripts/levelling.gd")
 const Info = preload("res://scripts/info.gd")
 const Bunkers = preload("res://scripts/bunkers.gd")
 const LevelsData = preload("res://scripts/levels.gd")
@@ -866,6 +867,7 @@ func tick(delta: float) -> void:
 	Weather.mud_tick(delta, hud)
 	Phantom.tick(delta, hud)
 	Breakthrough.tick(delta)
+	Levelling.tick(delta)
 	Events.tick(delta)
 	Illness.tick(delta)
 	for team in 2:   # #90 slice 2: held prisoners cost upkeep
@@ -956,6 +958,10 @@ func issue(team: int, cmd: Dictionary) -> void:
 	if cmd.get("type", "") != "patrol" and cmd.get("type", "") != "clear_waypoints":
 		for u in list:
 			u.patrol.clear()
+	# Job change #23: any order except "level" ends a ridge-levelling job.
+	if cmd.get("type", "") != "level":
+		for u in list:
+			u.level_job = null
 	# Job change #83: any order except guard or clear_waypoints ends the guard of those units.
 	if cmd.get("type", "") != "guard" and cmd.get("type", "") != "clear_waypoints":
 		for u in list:
@@ -978,6 +984,9 @@ func issue(team: int, cmd: Dictionary) -> void:
 				Truce.break_by(team)   # an explicit attack order ends a truce
 			for u in list:
 				u.cmd_attack(cmd.target)
+		"level":   # Job change #23: siege units shell a plateau's cliff ring (cmd.plan)
+			for u in list:
+				Levelling.order(u, cmd.plan)
 		"stop":
 			for u in list:
 				u.cmd_stop()

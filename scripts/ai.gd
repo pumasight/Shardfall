@@ -484,6 +484,8 @@ func _attack() -> void:
 	var dest = _player_target(home)
 	if dest == null:
 		return
+	if _try_level(group):
+		return
 	# Hold back: if the player has at least three times as many fighters near the target, wait and build up.
 	# At most 1 hold in a row, so the AI always attacks eventually.
 	var defenders := 0
@@ -552,6 +554,31 @@ func _attack() -> void:
 		G.hud.alert("Enemy attack wave %d incoming from the %s!" % [wave_n, _compass(home - dest)], Color(1.0, 0.45, 0.35))
 		G.sfx.play("warn", null, -6.0)
 		G.hud.ping_minimap(home)
+
+
+## Change #23: after a few waves (and enough intelligence), a group with at least three siege units shells the
+## enemy's plateau ridge instead of going through the front door. Returns true when it sent them.
+func _try_level(group: Array) -> bool:
+	if wave_n < 3 or not _can_tactic(12) or not G.Features.on("levelling") or G.grng.randf() > 0.3:
+		return false
+	var siege: Array = group.filter(func(u): return G.UNITS[u.kind].get("siege", false))
+	if siege.size() < 3:
+		return false
+	var best = null
+	var bd := INF
+	for p in G.hills:
+		if not G.Levelling.allowed(p) or G.Levelling.stage(p) >= 3 or G.Levelling.owner_of(p) != O:
+			continue
+		var d: float = G.cell_center(p["hill"]).distance_to(siege[0].position)
+		if d < bd:
+			bd = d
+			best = p
+	if best == null:
+		return false
+	_issue(T, {"type": "level", "units": siege, "plan": best})
+	wave_t = 60.0
+	print("[ai-level] team=%d siege=%d at %s" % [T, siege.size(), str(best["hill"])])
+	return true
 
 
 ## Surprise (#85 amendment A): the player's building with the fewest defenders in sight of this AI.
