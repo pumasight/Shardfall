@@ -1,0 +1,190 @@
+# Shardfall - GPL-3.0-or-later
+## Job visual #156 (1): the title screen shown on a normal launch (never in tests, replays or screenshots).
+## It sits on top of the paused world, fades in, drifts the camera slowly and offers six entries.
+## It only reports which entry was pressed (signal `chosen`); main.gd decides what each one does.
+extends CanvasLayer
+
+signal chosen(what: String)
+
+const Pal = preload("res://scripts/art_palette.gd")
+const ENTRIES := [
+	["new", "New game"], ["continue", "Continue"], ["skirmish", "Skirmish"],
+	["options", "Options"], ["credits", "Credits"], ["quit", "Quit"],
+]
+const FADE_S := 0.6          # fade in and out
+const DRIFT_RADIUS := 6.0    # metres the camera wanders while the title is up
+const DRIFT_SPEED := 0.12    # radians per second
+
+var root: Control
+var buttons := {}
+var credits_box: PanelContainer
+var _cam_home := Vector3.ZERO
+var _t := 0.0
+var _closing := false
+var _was_paused := false
+
+
+func build(can_continue: bool) -> void:
+	layer = 128
+	_was_paused = G.paused
+	G.paused = true   # the sim waits behind the title: nothing moves or fights until a choice is made
+	if G.hud != null:
+		G.hud.visible = false   # the cards and banners stay hidden until the title closes
+	root = Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.modulate.a = 0.0   # starts invisible: no flash of unstyled UI
+	add_child(root)
+	var shade := TextureRect.new()
+	var grad := Gradient.new()
+	grad.colors = PackedColorArray([Color(Pal.UI_BG, 0.25), Color(Pal.UI_BG, 0.9)])
+	var gt := GradientTexture2D.new()
+	gt.gradient = grad
+	gt.fill_from = Vector2(0, 0)
+	gt.fill_to = Vector2(0, 1)
+	shade.texture = gt
+	shade.stretch_mode = TextureRect.STRETCH_SCALE
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.mouse_filter = Control.MOUSE_FILTER_STOP   # the world behind is not clickable
+	root.add_child(shade)
+	var col := VBoxContainer.new()
+	col.set_anchors_preset(Control.PRESET_CENTER)
+	col.anchor_left = 0.5
+	col.anchor_right = 0.5
+	col.anchor_top = 0.5
+	col.anchor_bottom = 0.5
+	col.offset_left = -240.0
+	col.offset_right = 240.0
+	col.offset_top = -250.0
+	col.offset_bottom = 290.0
+	col.add_theme_constant_override("separation", 10)
+	root.add_child(col)
+	col.add_child(_logo())
+	var rule := ColorRect.new()
+	rule.color = Pal.GLOW_CYAN
+	rule.custom_minimum_size = Vector2(0, 3)
+	col.add_child(rule)
+	var tag := Label.new()
+	tag.text = "COMMAND  THE  CRYSTAL  WAR"
+	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tag.add_theme_font_size_override("font_size", 16)
+	tag.add_theme_color_override("font_color", Pal.STEEL_WORN)
+	col.add_child(tag)
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, 24)
+	col.add_child(gap)
+	for e in ENTRIES:
+		var b := Button.new()
+		b.text = e[1]
+		b.custom_minimum_size = Vector2(240, 44)
+		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		b.add_theme_font_size_override("font_size", 22)
+		_style(b, e[0] == "new")
+		if e[0] == "continue" and not can_continue:
+			b.disabled = true
+			b.tooltip_text = "No quick save yet. Save with F5 during a game."
+		var key: String = e[0]
+		b.pressed.connect(func(): _pick(key))
+		col.add_child(b)
+		buttons[key] = b
+	var foot := Label.new()
+	foot.text = "GPL-3.0-or-later  |  F1 in game: controls"
+	foot.add_theme_font_size_override("font_size", 13)
+	foot.add_theme_color_override("font_color", Pal.STEEL_LIGHT)
+	foot.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	foot.offset_left = 16.0
+	foot.offset_top = -28.0
+	root.add_child(foot)
+	if G.cam != null:
+		_cam_home = G.cam.position
+	create_tween().tween_property(root, "modulate:a", 1.0, FADE_S)
+	buttons["new" if can_continue == false else "continue"].grab_focus()
+
+
+## The wordmark is code, not an image: big orange letters with a dark outline and a soft cyan glow shard each side.
+func _logo() -> Control:
+	var l := Label.new()
+	l.text = "SHARDFALL"
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_theme_font_size_override("font_size", 84)
+	l.add_theme_color_override("font_color", Pal.GLOW_ORANGE)
+	l.add_theme_color_override("font_outline_color", Pal.STEEL_DARK)
+	l.add_theme_constant_override("outline_size", 10)
+	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.5))
+	l.add_theme_constant_override("shadow_offset_y", 4)
+	return l
+
+
+func _style(b: Button, primary: bool) -> void:
+	var edge: Color = Pal.UI_ACCENT if primary else Pal.STEEL_MID
+	for pair in [["normal", Pal.UI_BG], ["hover", Pal.UI_BG.lightened(0.12)], ["pressed", Pal.UI_BG.darkened(0.3)],
+			["focus", Pal.UI_BG.lightened(0.12)], ["disabled", Color(Pal.UI_BG, 0.6)]]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = pair[1]
+		sb.set_corner_radius_all(4)
+		sb.set_border_width_all(2)
+		sb.border_color = Pal.GLOW_CYAN if pair[0] in ["hover", "focus"] else edge
+		if pair[0] == "disabled":
+			sb.border_color = Pal.STEEL_DARK
+		b.add_theme_stylebox_override(pair[0], sb)
+	b.add_theme_color_override("font_color", Pal.UI_ACCENT if primary else Pal.STEEL_WORN)
+	b.add_theme_color_override("font_hover_color", Color.WHITE)
+	b.add_theme_color_override("font_disabled_color", Pal.STEEL_MID)
+
+
+func _pick(what: String) -> void:
+	if what == "credits":
+		_toggle_credits()
+		return
+	chosen.emit(what)
+
+
+func _toggle_credits() -> void:
+	if credits_box != null:
+		credits_box.visible = not credits_box.visible
+		return
+	credits_box = PanelContainer.new()
+	credits_box.set_anchors_preset(Control.PRESET_FULL_RECT)
+	credits_box.offset_left = 160.0
+	credits_box.offset_right = -160.0
+	credits_box.offset_top = 80.0
+	credits_box.offset_bottom = -80.0
+	var v := VBoxContainer.new()
+	credits_box.add_child(v)
+	var sc := ScrollContainer.new()
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(sc)
+	var t := Label.new()
+	var f := FileAccess.open("res://assets/CREDITS.txt", FileAccess.READ)
+	t.text = f.get_as_text() if f != null else "Credits: see assets/CREDITS.txt"
+	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	t.custom_minimum_size = Vector2(700, 0)
+	sc.add_child(t)
+	var back := Button.new()
+	back.text = "Back"
+	back.pressed.connect(func(): credits_box.visible = false)
+	v.add_child(back)
+	root.add_child(credits_box)
+
+
+## Slow circular camera drift around where the camera started, so the world behind looks alive.
+func _process(dt: float) -> void:
+	_t += dt
+	if G.cam != null and not _closing and _cam_home != Vector3.ZERO:
+		G.cam.position = _cam_home + Vector3(cos(_t * DRIFT_SPEED), 0.0, sin(_t * DRIFT_SPEED)) * DRIFT_RADIUS
+	if Input.is_action_just_pressed("ui_cancel") and credits_box != null and credits_box.visible:
+		credits_box.visible = false
+
+
+## Fades out, puts the camera back, then frees itself.
+func close() -> void:
+	if _closing:
+		return
+	_closing = true
+	G.paused = _was_paused
+	if G.hud != null:
+		G.hud.visible = true
+	if G.cam != null and _cam_home != Vector3.ZERO:
+		G.cam.position = _cam_home
+	var tw := create_tween()
+	tw.tween_property(root, "modulate:a", 0.0, FADE_S * 0.6)
+	tw.tween_callback(queue_free)

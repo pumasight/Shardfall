@@ -271,6 +271,42 @@ func _ready() -> void:
 		hud.message(MapChoice.MISSIONS_OWN_MAP, Color(1.0, 0.85, 0.5))
 	if test_mode == "":
 		_apply_mission_memory()   # Job change #135 (c): only when the F4 switch is on
+		_maybe_show_title()
+
+
+## Job visual #156 (1): title screen on a normal launch only (not tests, screenshots or replays).
+func _maybe_show_title() -> void:
+	if (shot_path != "" and OS.get_environment("SHARDFALL_SHOW_TITLE") == "") or ReplayRec.pending_file != "" or not G.Features.on("title_screen"):
+		return
+	if OS.get_environment("SHARDFALL_NO_TITLE") != "":
+		return
+	var T = preload("res://scripts/title_screen.gd")
+	title = T.new()
+	add_child(title)
+	title.build(preload("res://scripts/savegame.gd").exists("quick"))
+	title.chosen.connect(_title_action)
+
+
+var title = null
+
+
+func _title_action(what: String) -> void:
+	match what:
+		"quit":
+			_request_quit()
+			return
+		"continue":
+			if not _quickload(preload("res://scripts/savegame.gd").slot("quick")):
+				return
+		"new":
+			title.close()
+			start_new_game()
+			return
+		"skirmish":
+			G.hud.open_mission_page()
+		"options":
+			G.hud.toggle_features_panel()
+	title.close()
 
 
 # ---------------------------------------------------------------- world building
