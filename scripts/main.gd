@@ -2562,6 +2562,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "conscience":
 		_conscience_test()
 		return
+	if test_mode == "officerconscience":
+		_officer_conscience_test()
+		return
 	if test_mode == "illness":
 		_illness_test()
 		return
@@ -11189,6 +11192,92 @@ func _conscience_test() -> void:
 		if not ok[k]:
 			good = false
 	print("CONSCIENCE %s %s" % ["PASS" if good else "FAIL", ok])
+	get_tree().quit()
+
+
+## SHARDFALL_TEST=officerconscience (#93 slices 1-2): leaning fixed by number, judging adjusts trust and confidence,
+## involvement doubles it, same code for both teams, troubled line, switch off = no effect.
+func _officer_conscience_test() -> void:
+	var O = G.OfficerScript
+	var C = G.Conscience
+	var ok := {}
+	C.force_mode = 1
+	C.reset()
+	G.time = 100.0
+	var again := true
+	var seen := {}
+	for n in 12:
+		var a: Dictionary = O.make(n)
+		var b: Dictionary = O.make(n)
+		again = again and a["leaning"] == b["leaning"] and a["strength"] == b["strength"]
+		seen[a["leaning"]] = true
+		again = again and int(a["strength"]) >= 1 and int(a["strength"]) <= 3
+	ok["fixed_by_number"] = again
+	ok["all_three"] = seen.size() == 3
+	# find one officer of each leaning, build fake squads for both teams
+	var saved: Array = G.squads.duplicate(true)
+	G.squads = [[], []]
+	var by := {}
+	for n in 40:
+		var r: Dictionary = O.make(n)
+		if not by.has(r["leaning"]) and not O.has(r, "Loyal") and not O.has(r, "Proud"):
+			by[r["leaning"]] = n
+	var sqs := {}
+	for team in 2:
+		for lean in by:
+			var sq = G.SquadScript.new(team, "T")
+			sq.rec = O.make(int(by[lean]))
+			G.squads[team].append(sq)
+			sqs[[team, lean]] = sq
+	var hum = sqs[[G.PLAYER, "Humane"]]
+	var rut = sqs[[G.PLAYER, "Ruthless"]]
+	var pra = sqs[[G.PLAYER, "Pragmatic"]]
+	var t0h := float(hum.rec["trust"])
+	var t0r := float(rut.rec["trust"])
+	var t0p := float(pra.rec["trust"])
+	C.record(G.PLAYER, "snipe_medic")   # a harsh act (humanity -1)
+	ok["humane_troubled"] = float(hum.rec["trust"]) < t0h and hum.rec["troubled"].has("snipe_medic")
+	ok["ruthless_pleased"] = float(rut.rec["trust"]) > t0r and rut.rec["pleased"].has("snipe_medic")
+	ok["pragmatic_neutral"] = float(pra.rec["trust"]) == t0p
+	var enemy_hum = sqs[[G.ENEMY, "Humane"]]
+	ok["team_only"] = float(enemy_hum.rec["trust"]) == 50.0
+	# the amount: strength steps times 1.5 (Humane has no Loyal/Proud here)
+	var expect := 50.0 - 1.5 * float(hum.rec["strength"])
+	ok["amount"] = is_equal_approx(float(hum.rec["trust"]), expect)
+	ok["confidence_moves"] = float(hum.rec["confidence"]) < 50.0
+	# the AI side uses the same code: an enemy truce break troubles its Humane officer
+	C.record(G.ENEMY, "truce_break")
+	ok["ai_same_code"] = float(enemy_hum.rec["trust"]) < 50.0
+	# involvement doubles the effect
+	var a1: Dictionary = O.make(int(by["Humane"]))
+	var a2: Dictionary = O.make(int(by["Humane"]))
+	O.judge(a1, "squad_wiped", "care", -2, false)
+	O.judge(a2, "squad_wiped", "care", -2, true)
+	ok["involved_doubles"] = is_equal_approx(50.0 - float(a2["trust"]), 2.0 * (50.0 - float(a1["trust"])))
+	# a capped record still moves officers (they judge the act, not the score)
+	var before := float(hum.rec["trust"])
+	for i in 6:
+		C.record(G.PLAYER, "snipe_medic")
+	ok["capped_still_judged"] = float(hum.rec["trust"]) < before and int(hum.rec["troubled"]["snipe_medic"]) == 7
+	ok["lines"] = O.leaning_line(hum.rec).begins_with("Humane (") and O.troubled_line(hum.rec).begins_with("Troubled: shot a medic (x7)")
+	ok["trust_floor"] = float(hum.rec["trust"]) >= 0.0
+	# switch off = no effect
+	var feats = G.Features
+	var t_off := float(hum.rec["trust"])
+	feats.FORCED_OFF.append("officer_conscience")
+	C.record(G.PLAYER, "snipe_medic")
+	ok["off"] = float(hum.rec["trust"]) == t_off
+	feats.FORCED_OFF.remove_at(feats.FORCED_OFF.find("officer_conscience"))
+	# older records without a leaning are ignored
+	ok["old_rec"] = O.judge({"traits": []}, "snipe_medic", "humanity", -1, false) == 0
+	G.squads = saved
+	C.reset()
+	C.force_mode = -1
+	var good := true
+	for k in ok:
+		if not ok[k]:
+			good = false
+	print("OFFICERCONSCIENCE %s %s" % ["PASS" if good else "FAIL", ok])
 	get_tree().quit()
 
 

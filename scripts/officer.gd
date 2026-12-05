@@ -33,6 +33,30 @@ const REPRIMAND_TRUST := -5.0
 const RESENT_TRUST := -8.0
 
 
+# Job change #93 slices 1-2: moral leaning. Fixed by the officer number (no RNG draw), strength 1-3.
+const LEANINGS := {
+	"Humane": "dislikes harsh treatment of prisoners, breaking truces, wasting troops",
+	"Pragmatic": "judges by results, dislikes throwing troops away",
+	"Ruthless": "respects harsh, decisive acts, dislikes going soft",
+}
+const LEANING_ORDER := ["Humane", "Pragmatic", "Ruthless"]
+const STRENGTH_WORD := ["", "mild", "firm", "hard"]
+## How each leaning judges the part of a scored decision (+1 = agrees with a good act, i.e. same sign as
+## the points; -1 = agrees with the opposite sign; 0 = no opinion). Pragmatic only cares about waste of troops.
+const STANCE := {
+	"Humane": {"humanity": 1, "integrity": 1, "care": 1},
+	"Pragmatic": {"humanity": 0, "integrity": 0, "care": 1},
+	"Ruthless": {"humanity": -1, "integrity": 0, "care": 0},
+}
+const AGREE_TRUST := 1.5        # per strength step; doubled when it was this officer's own squad
+const AGREE_CONF := 0.75
+const TROUBLE_KEEP := 6         # how many different troubles the panel lists
+
+
+static func conscience_on() -> bool:
+	return G.Features.on("officer_conscience")
+
+
 ## The officer record for the n-th squad of a team. Traits are fixed by n (two different traits, always).
 static func make(n: int) -> Dictionary:
 	var t1: String = TRAIT_ORDER[n % TRAIT_ORDER.size()]
@@ -48,6 +72,10 @@ static func make(n: int) -> Dictionary:
 		"resent": false,         # an undeserved or public reprimand: slower to obey
 		"complacent": false,     # undeserved praise: a small chance of sloppiness later
 		"transfer_request": false,
+		"leaning": LEANING_ORDER[(n * 2 + n / 3) % 3],   # Job change #93: fixed by number
+		"strength": 1 + (n / 2) % 3,
+		"troubled": {},          # key -> times a decision went against the leaning
+		"pleased": {},           # key -> times a decision agreed with it
 	}
 
 
@@ -155,3 +183,43 @@ static func card_line(o: Dictionary) -> String:
 	var c := "Confident" if float(o["confidence"]) >= 60.0 else ("Shaky" if float(o["confidence"]) < 35.0 else "Steady in mind")
 	var tr := "trusts you" if float(o["trust"]) >= 60.0 else ("does not trust you" if float(o["trust"]) < 35.0 else "is unsure of you")
 	return "%s, %s. %s, %s." % [o["traits"][0], o["traits"][1], c, tr]
+
+
+## Job change #93 slice 2: an officer judges one scored decision of their leader. `pts` are the
+## conscience points (sign = good or bad act), `involved` = it touched this officer's own squad.
+## Returns +1 agree, -1 disagree, 0 no opinion. Nudges trust and confidence by the listed amounts.
+static func judge(o: Dictionary, key: String, part: String, pts: int, involved: bool) -> int:
+	if o.is_empty() or not o.has("leaning"):
+		return 0
+	var stance: int = int(STANCE[o["leaning"]].get(part, 0))
+	var sign_pts := 1 if pts > 0 else (-1 if pts < 0 else 0)
+	var verdict := stance * sign_pts
+	if verdict == 0:
+		return 0
+	var k := float(o["strength"]) * (2.0 if involved else 1.0)
+	if has(o, "Loyal"):
+		k *= 0.75 if verdict < 0 else 1.0     # Loyal bends toward obeying
+	if has(o, "Proud") and verdict < 0:
+		k *= 1.25                             # Proud holds to their own view
+	o["trust"] = clampf(float(o["trust"]) + verdict * AGREE_TRUST * k, 0.0, 100.0)
+	o["confidence"] = clampf(float(o["confidence"]) + verdict * AGREE_CONF * k, 0.0, 100.0)
+	var book: Dictionary = o["troubled"] if verdict < 0 else o["pleased"]
+	book[key] = int(book.get(key, 0)) + 1
+	return verdict
+
+
+static func leaning_line(o: Dictionary) -> String:
+	if not o.has("leaning"):
+		return ""
+	return "%s (%s): %s." % [o["leaning"], STRENGTH_WORD[clampi(int(o["strength"]), 1, 3)], LEANINGS[o["leaning"]]]
+
+
+## "Troubled: refusing surrender (x2)" style line from the conflict ledger (empty if nothing).
+static func troubled_line(o: Dictionary) -> String:
+	var bits: PackedStringArray = []
+	for k in o.get("troubled", {}):
+		var row: Dictionary = G.Conscience.TABLE.get(k, {})
+		bits.append("%s (x%d)" % [str(row.get("what", k)).to_lower(), int(o["troubled"][k])])
+		if bits.size() >= TROUBLE_KEEP:
+			break
+	return "" if bits.is_empty() else "Troubled: " + ", ".join(bits)

@@ -51,6 +51,7 @@ const REGISTRY := {
 	"events": {"name": "Random events (#85)", "kinds": []},
 	"allegations": {"name": "Claims about prisoner treatment (#91)", "kinds": []},
 	"conscience": {"name": "Conscience record: your choices scored at the end (#92)", "kinds": []},
+	"officer_conscience": {"name": "Officers judge your decisions by their conscience (#93)", "kinds": []},
 	"director": {"name": "Game director: comeback help in a blowout (#89)", "kinds": []},
 	"director_strong": {"name": "Game director: strong help (#89)", "kinds": []},
 	"unknowns": {"name": "Forest Unknowns (#50)", "kinds": []},

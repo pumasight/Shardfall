@@ -90,6 +90,11 @@ func _refresh() -> void:
 	var v := OfficerScript.leadership(o, 0)
 	_title.text = "%s squad - officer %s" % [squad.name, squad.officer]
 	_card.text = OfficerScript.card_line(o)
+	if G.OfficerScript.conscience_on() and o.has("leaning"):
+		_card.text += "\n" + OfficerScript.leaning_line(o)
+		var tl := OfficerScript.troubled_line(o)
+		if tl != "":
+			_card.text += "\n" + tl
 	_bar.value = v
 	_lead.text = "Leadership: %s (%d)" % [OfficerScript.label(v), int(v)]
 	_why.text = "%s: %s. Confidence %d, trust %d." % [squad.officer, OfficerScript.label(v), int(o["confidence"]), int(o["trust"])]

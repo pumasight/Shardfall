@@ -70,10 +70,11 @@ static func enabled() -> bool:
 
 
 ## Records one decision for `team`. Returns the points actually added (0 if capped, off or unknown).
-static func record(team: int, key: String) -> int:
+static func record(team: int, key: String, sq = null) -> int:
 	if not enabled() or not TABLE.has(key) or team < 0 or team > 1:
 		return 0
 	var row: Dictionary = TABLE[key]
+	_officers_judge(team, key, row, sq)
 	var pts: int = row["pts"]
 	var cap: int = row["cap"]
 	var taken: int = int(used[team].get(key, 0))
@@ -86,6 +87,16 @@ static func record(team: int, key: String) -> int:
 	parts[team][part] = int(parts[team][part]) + pts
 	ledger.append({"t": G.time, "team": team, "key": key, "pts": pts})
 	return pts
+
+
+## #93: every officer of `team` judges the decision (even when the score itself is capped).
+static func _officers_judge(team: int, key: String, row: Dictionary, sq) -> void:
+	if not G.OfficerScript.conscience_on():
+		return
+	for s in G.squads[team]:
+		if s.rec.is_empty():
+			continue
+		G.OfficerScript.judge(s.rec, key, row["part"], int(row["pts"]), s == sq)
 
 
 static func score(team: int) -> Dictionary:

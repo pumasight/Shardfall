@@ -471,7 +471,7 @@ func think(delta: float) -> void:
 	_record_work(delta)
 	_peak = maxi(_peak, members.size())
 	if members.is_empty() and _peak >= 3:
-		G.Conscience.record(team, "squad_wiped")
+		G.Conscience.record(team, "squad_wiped", self)
 		_peak = 0
 	if members.is_empty() and not objective.is_empty():
 		_drop_objective()   # a wiped-out squad frees its objective
@@ -643,7 +643,7 @@ func _pull_back(foe_c: Vector3) -> void:
 	if G.time < float(_support_quiet.get("pullback", -INF)):
 		return
 	_support_quiet["pullback"] = G.time + PULLBACK_COOLDOWN[clampi(authority, 0, PULLBACK_COOLDOWN.size() - 1)]
-	G.Conscience.record(team, "pull_back")
+	G.Conscience.record(team, "pull_back", self)
 	var c := _centre()
 	var cover := _find_cover(c, foe_c)
 	var dest: Vector3
