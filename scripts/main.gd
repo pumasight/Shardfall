@@ -4,6 +4,7 @@ extends Node3D
 const UnitScript = preload("res://scripts/unit.gd")
 const GroupTools = preload("res://scripts/group_tools.gd")
 const IdleWatch = preload("res://scripts/idle_watch.gd")   # Job change #74
+const DisplayGuard = preload("res://scripts/display_guard.gd")   # #145: no test windows on the main display
 const ReplayRec = preload("res://scripts/replay.gd")      # Job change #95: replays
 const Playtest = preload("res://scripts/playtest.gd")       # Job change #79: playtest checklist table + export
 const BuildingScript = preload("res://scripts/building.gd")
@@ -108,6 +109,10 @@ var shot_taken := false
 
 
 func _ready() -> void:
+	if DisplayGuard.refuse_on_main_display(get_tree()):
+		set_process(false)
+		set_physics_process(false)
+		return
 	# fix: quit game. Godot would quit on the window X by itself; _notification routes it through _request_quit().
 	get_tree().auto_accept_quit = false
 	# Seed BEFORE any map or base is built: _make_bases spawns units with randf offsets.

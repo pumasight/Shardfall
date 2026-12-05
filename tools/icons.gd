@@ -9,6 +9,8 @@ const SIZE := 96
 
 
 func _ready() -> void:
+	if load("res://scripts/display_guard.gd").refuse_on_main_display(get_tree(), true):
+		return
 	DisplayServer.window_set_title("TEST - icon maker")
 	var kinds: Array = []
 	for k in G.BUILD_ORDER:

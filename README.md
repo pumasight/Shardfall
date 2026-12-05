@@ -128,3 +128,14 @@ by default and drawn raised; Options has "Terrain: 3D relief / Flat". For a sing
 good / needs work / broken, N/B move, Tab switches Quick check and Full list, T types a note, Esc closes and writes `reports/PROVING.md`
 (set `SHARDFALL_PROVING_OUT=<file>` to write elsewhere). Ratings are kept in `user://proving.json`. Scenes live in `scripts/lab_scenes.gd`. Tab shows the Full list, which also has one generated card per unit and building (a card returns to the Quick check when its stats change).
 Headless test: `SHARDFALL_TEST=lab godot --headless --path .`
+
+
+## Windowed tests and screenshots (never on your own screen)
+Headless modes (`--headless`) need nothing special. Anything that opens a window (SHARDFALL_SHOT, `SHARDFALL_TEST=flash`,
+tools/sheet, icons, lineup) must go through Xvfb so it cannot appear on your monitor or touch your mouse:
+
+    tools/offscreen.sh godot --path . res://tools/sheet.tscn
+    SHARDFALL_SHOT=/tmp/a.png tools/offscreen.sh godot --path . --resolution 960x540
+
+The helper uses Mesa software GL (`--rendering-driver opengl3`, llvmpipe), because Vulkan has no GPU under Xvfb.
+Without it, a windowed test/tool quits at once with a REFUSED message (override: SHARDFALL_ALLOW_MAIN_DISPLAY=1). Normal play is unaffected.

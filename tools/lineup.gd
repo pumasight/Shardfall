@@ -7,6 +7,8 @@ const Models = preload("res://scripts/models.gd")
 
 
 func _ready() -> void:
+	if load("res://scripts/display_guard.gd").refuse_on_main_display(get_tree(), true):
+		return
 	DisplayServer.window_set_title("TEST - lineup")
 	var items := [["classic", "turret", 0.0], ["new", "turret", 0.0], ["new", "turret", 1.6], ["classic", "bunker", 0.0], ["new", "bunker", 0.0], ["new", "bunker", -1.2]]
 	var x := 0.0

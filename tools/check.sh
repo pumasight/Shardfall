@@ -10,6 +10,7 @@
 # Switch:
 #   --long                 also run the slow modes (saveloop, scout; each takes 150 s or more)
 #                          with 3x TIMEOUT. Same PASS/FAIL table. Use before a release or a big save/replay change.
+# Every mode here runs with --headless (no window). Windowed runs: tools/offscreen.sh (see README).
 # The table has a "time" column (wall seconds per mode), so the slowest modes are easy to spot.
 
 GODOT="${GODOT:-godot}"

@@ -25,6 +25,8 @@ func _aabb(n: Node, xf: Transform3D) -> AABB:
 
 
 func _ready() -> void:
+	if load("res://scripts/display_guard.gd").refuse_on_main_display(get_tree(), true):
+		return
 	_ready_title()
 	var dir := OS.get_environment("SHEET_DIR")
 	var files: Array = []
