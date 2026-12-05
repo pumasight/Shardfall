@@ -11,13 +11,27 @@ const CLOSE_AT := 1.5
 const RIVAL_AT := -1.5
 const PRAISE_SOUR := -0.4       # undeserved praise to one officer sours rivals' view of the pair
 
+const NEAR := 40.0              # metres: squads this close count as "adjacent" for the effects below
+const NEAR_MORALE := 1.5        # morale for a squad per Close neighbour (rival: minus the same), capped at +-3
+const RIVAL_COHESION := -3.0    # leadership per Rival neighbour in the same area, capped at -6
+const RIVAL_DELAY := 4.0        # seconds a Rival waits before backing a support request
+const CLOSE_COOLDOWN := 0.6     # a Close neighbour makes the support request come back this much sooner
+const TOGETHER_COOLDOWN := 300.0  # per pair, "Bring together"
+const TOGETHER_GAIN := 1.0
+
 static var vals := {}           # "team:a:b" (a < b officer numbers) -> float
+static var together := {}       # pair key -> game time of the last "Bring together"
 static var _acc := 0.0
+static var _near_t := -INF      # cache of the neighbour lists, refreshed once a second of game time
+static var _near := {}
 
 
 static func reset() -> void:
 	vals = {}
+	together = {}
 	_acc = 0.0
+	_near_t = -INF
+	_near = {}
 
 
 static func _key(team: int, a: int, b: int) -> String:
@@ -109,3 +123,94 @@ static func close_ones(team: int, sq) -> Array:
 		if other != sq and not other.rec.is_empty() and get_val(team, sq.rec, other.rec) >= CLOSE_AT:
 			out.append(other)
 	return out
+
+
+## Neighbouring squads of the same team within NEAR metres: {"close": [...], "rival": [...]}. Cached for 1 s.
+static func neighbours(team: int, sq) -> Dictionary:
+	if G.time - _near_t >= 1.0 or G.time < _near_t:
+		_near = {}
+		_near_t = G.time
+	if _near.has(sq):
+		return _near[sq]
+	var out := {"close": [], "rival": []}
+	if G.OfficerScript.conscience_on() and not sq.rec.is_empty() and not sq.living().is_empty():
+		var c: Vector3 = sq._centre()
+		for other in G.squads[team]:
+			if other == sq or other.rec.is_empty() or other.living().is_empty():
+				continue
+			if other._centre().distance_to(c) > NEAR:
+				continue
+			var w := word(get_val(team, sq.rec, other.rec))
+			if w == "Close":
+				out["close"].append(other)
+			elif w == "Rival":
+				out["rival"].append(other)
+	_near[sq] = out
+	return out
+
+
+## Morale for a squad from its neighbours: Close = steadier, Rival = uneasy (capped, same for both teams).
+static func morale_for(sq) -> float:
+	if sq == null or sq.rec.is_empty():
+		return 0.0
+	var n := neighbours(sq.team, sq)
+	return clampf(NEAR_MORALE * float(n["close"].size() - n["rival"].size()), -2.0 * NEAR_MORALE, 2.0 * NEAR_MORALE)
+
+
+## Leadership lost because Rival officers share the area (shown in the panel why-line).
+static func cohesion(sq) -> float:
+	if sq == null or sq.rec.is_empty():
+		return 0.0
+	return maxf(2.0 * RIVAL_COHESION, RIVAL_COHESION * float(neighbours(sq.team, sq)["rival"].size()))
+
+
+## Seconds a squad waits before backing a request from `sq` (0 unless a Rival is the nearest helper). Returns [delay, rival squad].
+static func support_delay(sq) -> Array:
+	var n := neighbours(sq.team, sq)
+	if n["rival"].is_empty():
+		return [0.0, null]
+	return [RIVAL_DELAY, n["rival"][0]]
+
+
+## Support cooldown scale: Close neighbours answer faster.
+static func support_cooldown_scale(sq) -> float:
+	return CLOSE_COOLDOWN if not neighbours(sq.team, sq)["close"].is_empty() else 1.0
+
+
+## "Bring together" (panel button): the officer of `sq` and the worst bond he has (a Rival first, else the lowest below Close).
+## Costs nothing, +1 bond, once per pair per TOGETHER_COOLDOWN. Returns the other squad, or null when nothing was done.
+static func bring_together(sq):
+	if not G.OfficerScript.conscience_on() or sq == null or sq.rec.is_empty():
+		return null
+	var best = null
+	var best_v := CLOSE_AT
+	for other in G.squads[sq.team]:
+		if other == sq or other.rec.is_empty():
+			continue
+		var v := get_val(sq.team, sq.rec, other.rec)
+		var k := _key(sq.team, int(sq.rec.get("num", 0)), int(other.rec.get("num", 0)))
+		if G.time - float(together.get(k, -INF)) < TOGETHER_COOLDOWN:
+			continue
+		if v < best_v:
+			best_v = v
+			best = other
+	if best == null:
+		return null
+	together[_key(sq.team, int(sq.rec.get("num", 0)), int(best.rec.get("num", 0)))] = G.time
+	add(sq.team, sq.rec, best.rec, TOGETHER_GAIN)
+	return best
+
+
+## Counts for the lab: [close pairs, rival pairs] of one team (stored bonds only).
+static func pair_counts(team: int) -> Array:
+	var c := 0
+	var r := 0
+	for k in vals:
+		if not String(k).begins_with("%d:" % team):
+			continue
+		var w := word(float(vals[k]))
+		if w == "Close":
+			c += 1
+		elif w == "Rival":
+			r += 1
+	return [c, r]

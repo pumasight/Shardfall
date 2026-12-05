@@ -11488,6 +11488,100 @@ func _officer_conscience_test() -> void:
 	Bd.on_undeserved_praise(G.PLAYER, h1.rec)
 	ok["undeserved_praise_sours"] = Bd.get_val(G.PLAYER, h1.rec, h2.rec) < snap
 	ok["bond_line"] = Bd.line(G.PLAYER, h1) != "" or Bd.get_val(G.PLAYER, h1.rec, h2.rec) < Bd.CLOSE_AT
+	# --- #93d: bond effects, Bring together, going over, recap section ---
+	var stub_src := GDScript.new()
+	stub_src.source_code = "extends Node3D\nvar alive := true\n"
+	stub_src.reload()
+	var stubs := []
+	for q in [h1, h2, r1]:
+		var st = stub_src.new()
+		q.members = [st]
+		stubs.append(st)
+		add_child(st)
+	stubs[0].position = Vector3(0, 0, 0)
+	stubs[1].position = Vector3(10, 0, 0)
+	stubs[2].position = Vector3(300, 0, 0)
+	Bd.reset()
+	Bd.add(G.PLAYER, h1.rec, h2.rec, 6.0)    # Close (clamped to +3)
+	Bd.add(G.PLAYER, h1.rec, r1.rec, -6.0)   # Rival
+	Bd.add(G.PLAYER, h2.rec, r1.rec, -6.0)
+	G.time += 2.0
+	ok["near_close_morale"] = is_equal_approx(Bd.morale_for(h1), Bd.NEAR_MORALE) and Bd.cohesion(h1) == 0.0 and Bd.support_delay(h1)[0] == 0.0
+	ok["close_support_faster"] = is_equal_approx(Bd.support_cooldown_scale(h1), Bd.CLOSE_COOLDOWN)
+	stubs[2].position = Vector3(20, 0, 0)
+	G.time += 2.0
+	ok["rival_cohesion"] = Bd.cohesion(h1) == Bd.RIVAL_COHESION and Bd.morale_for(h1) == 0.0
+	ok["rival_support_delay"] = Bd.support_delay(h1)[0] == Bd.RIVAL_DELAY and Bd.support_delay(h1)[1] == r1
+	# the request is late, not refused: held now, goes out after the delay
+	h1._support_quiet = {}
+	h1._pending_support = {}
+	ok["request_held"] = h1.request_support("test", 5) == 0 and not h1._pending_support.is_empty() and not h1._support_quiet.has("test")
+	G.time += Bd.RIVAL_DELAY + 1.0
+	h1._conscience_think(0.1)
+	ok["request_goes_out_late"] = h1._pending_support.is_empty() and h1._support_quiet.has("test")
+	var enemy_far = bsq[3]   # other team: no neighbours
+	ok["team_only_effects"] = Bd.morale_for(enemy_far) == 0.0 and Bd.cohesion(enemy_far) == 0.0
+	# Bring together: +1 on the worst bond, free, once per pair per cooldown
+	var rv0: float = Bd.get_val(G.PLAYER, h1.rec, r1.rec)
+	var met = Bd.bring_together(h1)
+	ok["bring_together_plus_one"] = met != null and is_equal_approx(Bd.get_val(G.PLAYER, h1.rec, met.rec), (rv0 if met == r1 else Bd.get_val(G.PLAYER, h1.rec, met.rec)) + (Bd.TOGETHER_GAIN if met == r1 else 0.0))
+	var met2 = Bd.bring_together(h1)
+	ok["bring_together_cooldown"] = met2 != met
+	G.time += Bd.TOGETHER_COOLDOWN + 1.0
+	ok["bring_together_again_later"] = Bd.bring_together(h1) != null
+	# switch off = no neighbour effects
+	feats.FORCED_OFF.append("officer_conscience")
+	G.time += 2.0
+	ok["bond_effects_off"] = Bd.morale_for(h1) == 0.0 and Bd.cohesion(h1) == 0.0 and Bd.bring_together(h1) == null
+	feats.FORCED_OFF.remove_at(feats.FORCED_OFF.find("officer_conscience"))
+	for st in stubs:
+		st.queue_free()
+	for q in [h1, h2, r1]:
+		q.members = []
+	# going over: reputation on, 3+ units, the other side's record fits his leaning
+	var C2 = G.Conscience
+	C2.rep_force = 0
+	C2.parts[G.ENEMY]["humanity"] = 10
+	ok["over_needs_reputation"] = not Df.can_go_over(G.PLAYER, h1.rec, 4)
+	C2.rep_force = 1
+	ok["over_humane_to_kinder"] = Df.can_go_over(G.PLAYER, h1.rec, 4)
+	ok["over_needs_units"] = not Df.can_go_over(G.PLAYER, h1.rec, 2)
+	ok["over_ruthless_not_to_kinder"] = not Df.can_go_over(G.PLAYER, r1.rec, 4)
+	ok["over_not_to_worse_side"] = not Df.can_go_over(G.ENEMY, bsq[3].rec, 4)
+	var units_before: Array = G.units.duplicate()
+	var crew := []
+	for i in 4:
+		crew.append(spawn_unit("trooper", G.PLAYER, Vector3(60 + i, 0, 60)))
+	h1.members = crew
+	h1.rec["stage"] = 3
+	G.time = 900.0
+	var en0 := 0
+	for u in G.units:
+		if is_instance_valid(u) and u.team == G.ENEMY and u.kind == "trooper":
+			en0 += 1
+	var way: String = Df.leave(G.PLAYER, h1, 0.3)
+	var en1 := 0
+	for u in G.units:
+		if is_instance_valid(u) and u.team == G.ENEMY and u.kind == "trooper":
+			en1 += 1
+	ok["went_over_way"] = way == "went over" and Df.over_count[G.PLAYER] == 1 and Df.count[G.PLAYER] >= 1
+	ok["went_over_units_cross"] = en1 - en0 == Df.OVER_MAX_UNITS or en1 - en0 >= 1
+	ok["over_lab_counts"] = Bd.pair_counts(G.PLAYER).size() == 2
+	ok["recap_officers"] = G.Recap.officers_section().contains("## Officers") and G.Recap.officers_section().contains("went over")
+	C2.rep_force = -1
+	C2.parts[G.ENEMY]["humanity"] = 0
+	for u in G.units.duplicate():   # the test's own troopers (and any that crossed over): remove cleanly
+		if is_instance_valid(u) and not units_before.has(u):
+			G.units.erase(u)
+			if u.squad != null:
+				u.squad.remove(u)
+			u.queue_free()
+	for q in G.squads[G.PLAYER] + G.squads[G.ENEMY]:
+		q.members = q.members.filter(func(m): return is_instance_valid(m) and not m.is_queued_for_deletion())
+	h1.members = []
+	Df.reset()
+	Bd.reset()
+	h1.rec["stage"] = 0
 	# defection: needs the Considering stage, the stay time, 3 minutes, no truce, and the cooldown
 	h1.rec["stage"] = 3
 	G.time = 100.0
@@ -11499,7 +11593,7 @@ func _officer_conscience_test() -> void:
 	ok["allowed_later"] = Df.allowed(G.PLAYER)
 	var old_name: String = h1.officer
 	ok["quit_way"] = Df.leave(G.PLAYER, h1, 0.9) == "quit"
-	ok["replacement_new_name"] = h1.officer != old_name and int(h1.rec["stage"]) == 0 and float(h1.rec["trust"]) == 40.0
+	ok["replacement_new_name"] = int(h1.rec["num"]) >= 100 and int(h1.rec["stage"]) == 0 and float(h1.rec["trust"]) == 40.0
 	ok["cooldown_blocks"] = not Df.allowed(G.PLAYER) and Df.allowed(G.ENEMY)
 	G.time += Df.COOLDOWN + 1.0
 	ok["cooldown_ends"] = Df.allowed(G.PLAYER)

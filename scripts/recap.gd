@@ -46,7 +46,41 @@ static func markdown(result: String) -> String:
 	lines.append("")
 	lines.append("## Why it went this way")
 	lines.append("- %s" % _why(result))
-	return "\n".join(lines) + "\n" + G.Conscience.markdown_section()
+	return "\n".join(lines) + "\n" + G.Conscience.markdown_section() + officers_section()
+
+
+## #93d: who was troubled by what, who left and why, and the bonds that stand out. "" when officers' conscience is off.
+static func officers_section() -> String:
+	if not G.OfficerScript.conscience_on():
+		return ""
+	var lines: PackedStringArray = ["", "## Officers"]
+	for team in 2:
+		var side := "You" if team == G.PLAYER else "Enemy"
+		for sq in G.squads[team]:
+			if sq.rec.is_empty() or not sq.rec.has("leaning"):
+				continue
+			var bits: PackedStringArray = [G.OfficerScript.leaning_line(sq.rec)]
+			var tl: String = G.OfficerScript.troubled_line(sq.rec)
+			if tl != "":
+				bits.append(tl)
+			var sl: String = G.OfficerScript.stage_line(sq.rec)
+			if sl != "":
+				bits.append(sl)
+			var bl: String = G.Bonds.line(team, sq)
+			if bl != "":
+				bits.append(bl)
+			if sq.hesitations > 0 or sq.refusals > 0:
+				bits.append("hesitated %d, refused %d" % [sq.hesitations, sq.refusals])
+			lines.append("- %s, %s (%s): %s" % [sq.officer, sq.name, side, "; ".join(bits)])
+		var pc: Array = G.Bonds.pair_counts(team)
+		lines.append("- %s bonds: %d close pairs, %d rival pairs" % [side, pc[0], pc[1]])
+	var any := false
+	for d in G.Defection.log:
+		lines.append("- %s left (%s): %s, %s" % [d["officer"], "you" if d["team"] == G.PLAYER else "enemy", d["why"], d["how"]])
+		any = true
+	if not any:
+		lines.append("- Nobody left.")
+	return "\n".join(lines) + "\n"
 
 
 ## Rule-based one-liner: no AI call. Counts what the timeline shows.

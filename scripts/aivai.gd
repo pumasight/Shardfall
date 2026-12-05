@@ -138,6 +138,20 @@ func _cons_keys(team: int) -> String:
 	return "|".join(s) if not s.is_empty() else "-"
 
 
+## #93d lab columns: "left/over/close/rival/hesitated/refused" per side ("off" unless SHARDFALL_AIVAI_OFFICERCONSCIENCE=1).
+## Hesitated and refused count squads alive at the end (a replaced officer's count is lost).
+func _ofc(team: int) -> String:
+	if not G.OfficerScript.conscience_on():
+		return "off"
+	var h := 0
+	var r := 0
+	for sq in G.squads[team]:
+		h += sq.hesitations
+		r += sq.refusals
+	var pc: Array = G.Bonds.pair_counts(team)
+	return "%d/%d/%d/%d/%d/%d" % [G.Defection.count[team], G.Defection.over_count[team], pc[0], pc[1], h, r]
+
+
 func _finish() -> void:
 	G.Conscience.finish()   # casualty lines (no-op when the lab switch is off)
 	DirAccess.make_dir_recursive_absolute(out_dir)
@@ -153,13 +167,13 @@ func _finish() -> void:
 	tl.store_string(KINDS_HEADER + "\n" + "\n".join(rows) + "\n")
 	tl.close()
 	var sm := FileAccess.open("%s/%s_summary.tsv" % [out_dir, name_], FileAccess.WRITE)
-	sm.store_string("name\twinner\tgame_s\tfirst_loss_s\tlost_a\tlost_b\tbld_a\tbld_b\tgeneral_a\tgeneral_b\tillness_a\tillness_b\tspread_a\tspread_b\tsurprise_a\tsurprise_b\tcons_a\tcons_b\tcons_keys_a\tcons_keys_b\n")
-	sm.store_string("%s\t%s\t%d\t%d\t%d\t%d\t%d\t%d\t%s\t%s\t%d\t%d\t%d\t%d\t%d\t%d\t%s\t%s\t%s\t%s\n" % [name_, winner, int(G.time),
+	sm.store_string("name\twinner\tgame_s\tfirst_loss_s\tlost_a\tlost_b\tbld_a\tbld_b\tgeneral_a\tgeneral_b\tillness_a\tillness_b\tspread_a\tspread_b\tsurprise_a\tsurprise_b\tcons_a\tcons_b\tcons_keys_a\tcons_keys_b\tofc_a\tofc_b\n")
+	sm.store_string("%s\t%s\t%d\t%d\t%d\t%d\t%d\t%d\t%s\t%s\t%d\t%d\t%d\t%d\t%d\t%d\t%s\t%s\t%s\t%s\t%s\t%s\n" % [name_, winner, int(G.time),
 			int(first_loss_t), G.lost[0], G.lost[1], b0, b1,
 			_env("AI_A_TYPE", "none"), _env("AI_B_TYPE", "none"),
 			Illness.count[0], Illness.count[1], Illness.spread_count[0], Illness.spread_count[1],
 			Surprise.count.get(0, 0), Surprise.count.get(1, 0),
-			_cons(0), _cons(1), _cons_keys(0), _cons_keys(1)])
+			_cons(0), _cons(1), _cons_keys(0), _cons_keys(1), _ofc(0), _ofc(1)])
 	sm.close()
 	# Job change #88 slice 5: the same recap markdown as a normal game, next to the CSVs (feature switch "recap").
 	if Features.on("recap"):

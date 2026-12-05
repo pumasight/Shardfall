@@ -50,6 +50,7 @@ func _ready() -> void:
 	_btn(row, "Encourage", _encourage)
 	_btn(row, "Reprimand", _reprimand)
 	_btn(row, "Go there", go_there)
+	_btn(row, "Bring together", _bring_together)   # #93d
 	# Job change #78 slice 5: authority button (Cautious / Balanced / Bold), cycles on click.
 	_auth = Button.new()
 	_auth.focus_mode = Control.FOCUS_NONE
@@ -87,7 +88,8 @@ func _squad_of(sel: Array):
 
 func _refresh() -> void:
 	var o: Dictionary = squad.rec
-	var v := OfficerScript.leadership(o, 0)
+	var coh: float = G.Bonds.cohesion(squad) if OfficerScript.conscience_on() else 0.0
+	var v := clampf(OfficerScript.leadership(o, 0) + coh, 0.0, 100.0)
 	_title.text = "%s squad - officer %s" % [squad.name, squad.officer]
 	_card.text = OfficerScript.card_line(o)
 	if G.OfficerScript.conscience_on() and o.has("leaning"):
@@ -109,6 +111,8 @@ func _refresh() -> void:
 		_why.text += " Conflict with your orders: %s (%d)." % [["", "mild", "firm", "hard"][cl], int(OfficerScript.conflict_leadership(o))]
 	elif OfficerScript.agreeable(o):
 		_why.text += " Agrees with your decisions (+%d)." % int(OfficerScript.AGREE_LEADERSHIP)
+	if coh < 0.0:
+		_why.text += " Rival officers close by: cohesion %d." % int(coh)
 	_work.text = "Work record: held %d, lost %d, kills %d, %d in squad" % [int(o["held"]), int(o["lost"]), int(o["kills"]), squad.members.size()]
 	# Job change #86 slice 2: the squad flag for illness (green "+" on each sick trooper).
 	var sick := 0
@@ -151,6 +155,18 @@ func _praise() -> void:
 	if not good:
 		G.Bonds.on_undeserved_praise(squad.team, squad.rec)   # #93c: rivals resent unearned praise
 	_say(OfficerScript.praise(squad.rec, good)["reply"])
+
+
+## #93d: calm the worst bond this officer has (a Rival first). Free, once per pair per 5 minutes.
+func _bring_together() -> void:
+	if squad == null:
+		return
+	var other = G.Bonds.bring_together(squad)
+	if other == null:
+		_reply.text = "Nobody needs bringing together right now."
+	else:
+		_reply.text = "%s and %s talk it over." % [squad.officer, other.officer]
+	_refresh()
 
 
 func _encourage() -> void:

@@ -705,12 +705,33 @@ func _find_cover(c: Vector3, foe_c: Vector3) -> Vector3:
 ## Job change #78: the squad asks for help and the staff answers cheaply: idle reserve units (no squad,
 ## no order) near the squad are sent to its position. Returns how many were sent (0 = refused: feature
 ## off, still on cooldown, or nobody free). Team-neutral; only the player's team gets the alert line.
+var _pending_support := {}   # #93d: a request waiting for a Rival to get moving
+
+
 func request_support(kind: String, foes: int = 0) -> int:
 	if not G.Features.on("squad_leaders") or members.is_empty():
 		return 0
 	if G.time < float(_support_quiet.get(kind, -INF)):
 		return 0
-	_support_quiet[kind] = G.time + SUPPORT_COOLDOWN
+	# #93d: a Rival officer nearby backs the request a few seconds late ("hesitates", never refuses);
+	# a Close one makes the next request possible sooner.
+	if not _pending_support.is_empty() and G.time < float(_pending_support["at"]):
+		return 0
+	var late := {}
+	if not _pending_support.is_empty():
+		late = _pending_support
+		_pending_support = {}
+	elif OfficerScript.conscience_on():
+		var d: Array = G.Bonds.support_delay(self)
+		if float(d[0]) > 0.0:
+			_pending_support = {"at": G.time + float(d[0]), "kind": kind, "foes": foes}
+			if team == G.PLAYER and G.hud != null:
+				G.hud.alert("%s hesitates to back %s" % [d[1].officer, officer], Color(1.0, 0.85, 0.5), _centre())
+			return 0
+	if not late.is_empty():
+		kind = String(late["kind"])
+		foes = int(late["foes"])
+	_support_quiet[kind] = G.time + SUPPORT_COOLDOWN * G.Bonds.support_cooldown_scale(self)
 	var c := _centre()
 	# Job change #78 Y/N: on the player's team the reserves wait for Y/N from Operations (staff.ask_reinforce),
 	# which answers by doctrine if nobody does in time. Only when someone is there to send and Operations
@@ -987,6 +1008,9 @@ func _conscience_think(delta: float) -> void:
 		else:
 			hold(po["pos"])
 		_pending_order = {}
+	# a support request held back by a Rival goes out now
+	if not _pending_support.is_empty() and G.time >= float(_pending_support["at"]):
+		request_support(String(_pending_support["kind"]), int(_pending_support["foes"]))
 	# a refusal the leader let stand for a while is accepted: trust comes back a little
 	if _refused_t > -INF and G.time - _refused_t > OfficerScript.INSIST_WINDOW:
 		rec["trust"] = clampf(float(rec["trust"]) + OfficerScript.ACCEPT_TRUST, 0.0, 100.0)

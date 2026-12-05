@@ -73,6 +73,8 @@ const DISLIKED := {"Humane": ["attack", "strike"], "Pragmatic": [], "Ruthless": 
 
 
 static func conscience_on() -> bool:
+	if OS.get_environment("SHARDFALL_TEST") == "aivai" and OS.get_environment("SHARDFALL_AIVAI_OFFICERCONSCIENCE") != "1":
+		return false   # lab: off unless SHARDFALL_AIVAI_OFFICERCONSCIENCE=1 (#93d)
 	return G.Features.on("officer_conscience")
 
 
