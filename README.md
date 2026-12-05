@@ -36,6 +36,7 @@ Press **F1** in the game to show or hide the full controls list. The short versi
 | 1-9 / Ctrl+1-9 | Select / set a group |
 | WASD, arrows, screen edges | Scroll the camera |
 | Print Screen | Screenshot (PNG in ~/Pictures/Shardfall) |
+| Esc menu > Export last replay as movie | Plays the newest replay offscreen and saves an MP4 in ~/Videos/Shardfall (needs ffmpeg and xvfb-run; a few minutes) |
 | Scroll Lock or Ctrl+Print Screen | Start / stop a movie (MP4 in ~/Videos/Shardfall; needs ffmpeg, else a PNG folder). Settings in F4 > Display. Testing mode saves into a `testing` subfolder. |
 | MESSAGES card header: ? / All / any | Colour key, and filters (important only, or one category). Urgent messages have a red or orange bar, bold text and !! / !. F4 > Display > Message colours switches it off. |
 | Q / E, wheel | Rotate, zoom |
@@ -141,6 +142,8 @@ good / needs work / broken, N/B move, Tab switches Quick check and Full list, T 
 (set `SHARDFALL_PROVING_OUT=<file>` to write elsewhere). Ratings are kept in `user://proving.json`. Scenes live in `scripts/lab_scenes.gd`. Tab shows the Full list, which also has one generated card per unit and building (a card returns to the Quick check when its stats change).
 Headless test: `SHARDFALL_TEST=lab godot --headless --path .`
 
+
+Export a replay as a movie from the command line: `tools/export_replay.sh [replay.json|newest] [out.mp4]`; test it with `tools/test_export.sh`.
 
 ## Windowed tests and screenshots (never on your own screen)
 Headless modes (`--headless`) need nothing special. Anything that opens a window (SHARDFALL_SHOT, `SHARDFALL_TEST=flash`,

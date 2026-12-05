@@ -33,6 +33,10 @@ static var pending_file := ""
 # The SHARDFALL_SEED the process started with. Games started later from the menu do not inherit a seed.
 static var launch_seed := OS.get_environment("SHARDFALL_SEED")
 static var _speed_seen := 1.0
+## #159: movie export run (tools/export_replay.sh). Nothing is saved to the player's records while this is on.
+static var exporting := false
+static var export_out := ""
+static var export_frames := 0
 ## Session 253 (#95c): set by the replay watch buttons. Recorded speed changes are then ignored and the hash
 ## check stops, because a different speed gives different sim deltas (the recording no longer matches).
 static var user_speed := false

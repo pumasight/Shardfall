@@ -7,6 +7,8 @@
 ## Testing mode (#151) writes into a "testing" subfolder. Settings live in features.json (cap_* keys).
 extends Node
 
+const ReplayRec = preload("res://scripts/replay.gd")
+
 const FPS := 30                       # frame rate of the finished movie
 const SCOPES := ["whole", "game"]     # screenshot: whole screen / game view only (cards hidden for that frame)
 const QUALITIES := ["normal", "low"]
@@ -51,6 +53,9 @@ var _fps_check_ms := 0
 var _tag_layer: CanvasLayer = null
 var _tag: Label = null
 var _warned_ffmpeg := false
+var exporting := false        # #159: replay export run: one frame per game frame (--fixed-fps), no real-time pacing, quits when done
+var _export_out := ""
+var _export_end := 0          # frames recorded since the game ended
 
 
 func _ready() -> void:
@@ -218,7 +223,7 @@ func _audio_ok() -> bool:
 	return OS.execute("pactl", ["info"], [], true) == 0
 
 
-func start_movie() -> bool:
+func start_movie(path_override := "") -> bool:
 	if rec:
 		return false
 	var win := get_viewport().get_visible_rect().size
@@ -240,7 +245,8 @@ func start_movie() -> bool:
 	_pid = -1
 	rec_is_frames = false
 	if _have_ffmpeg():
-		rec_path = _unique(dir, base, ".mp4")
+		rec_path = path_override if path_override != "" else _unique(dir, base, ".mp4")
+		DirAccess.make_dir_recursive_absolute(rec_path.get_base_dir())
 		var vf := "scale=trunc(iw/2)*2:trunc(ih/2)*2"
 		if size_mode() == "720p" and _h > 720:
 			vf = "scale=-2:720"
@@ -281,9 +287,59 @@ func start_movie() -> bool:
 	_fps_check_ms = _t0_ms + 3000
 	_thread = Thread.new()
 	_thread.start(_worker)
-	_show_tag(true)
-	_say("Recording started (Scroll Lock or Ctrl+Print Screen stops it). Saving to %s" % rec_path)
+	if not exporting:
+		_show_tag(true)
+		_say("Recording started (Scroll Lock or Ctrl+Print Screen stops it). Saving to %s" % rec_path)
 	return true
+
+
+## #159: record the replay that is playing, frame by frame. Run with `--fixed-fps 30` so game time is 1/30 s per
+## picture (tools/export_replay.sh does). Quits the program when the movie file is done.
+func start_export(out_path: String) -> void:
+	exporting = true
+	_export_out = out_path
+	_export_end = 0
+	if not start_movie(out_path):
+		print("EXPORT FAIL: could not start recording")
+		get_tree().quit(2)
+
+
+func _export_step() -> void:
+	if _grabbing or not rec:
+		return
+	var max_frames := limit_min() * 60 * FPS
+	if _frame_no % 30 == 0 and OS.get_environment("SHARDFALL_EXPORT_DEBUG") != "":
+		printerr("export: movie frame %d, sim frame %d/%d, game time %.1f, paused %s, over %s" % [_frame_no, ReplayRec.frame, ReplayRec.export_frames, G.time, str(G.paused), str(G.game_over)])
+	if G.game_over or (ReplayRec.export_frames > 0 and ReplayRec.frame >= ReplayRec.export_frames):   # the replay has run out
+		_export_end += 1
+	if _export_end > FPS * 5 or _frame_no >= max_frames:   # 5 s of the result screen, or the time limit
+		stop_movie()
+		return
+	_grabbing = true
+	_grab_export_frame()
+
+
+func _grab_export_frame() -> void:
+	await RenderingServer.frame_post_draw
+	_grabbing = false
+	if not rec:
+		return
+	var img: Image = get_viewport().get_texture().get_image()
+	if img == null or img.is_empty():
+		return
+	if img.get_width() != _w or img.get_height() != _h:
+		img.resize(_w, _h)
+	while true:   # never drop a frame: wait for the writer to catch up
+		_mutex.lock()
+		var full := _queue.size() >= MAX_QUEUE
+		if not full:
+			_queue.push_back([img, 1])
+		_mutex.unlock()
+		if not full:
+			break
+		OS.delay_msec(5)
+	frames_sent += 1
+	_sem.post()
 
 
 ## Stops recording. ffmpeg finishes in the background; _process reports when the file is ready.
@@ -304,6 +360,9 @@ func stop_movie(reason := "") -> void:
 		_finishing_pid = _pid
 		_finishing_path = rec_path
 	_show_tag(false)
+	if exporting and rec_is_frames:
+		print("EXPORT FAIL: ffmpeg missing (frames in %s)" % rec_path)
+		get_tree().quit(1)
 	if rec_is_frames:
 		var rd := FileAccess.open(rec_path.path_join("README.txt"), FileAccess.WRITE)
 		if rd != null:
@@ -355,7 +414,13 @@ func _process(_dt: float) -> void:
 		_say(("Movie saved: %s" % _finishing_path) if ok else "Movie failed: ffmpeg wrote no file (%s)" % _finishing_path,
 			Color(0.75, 0.95, 1.0) if ok else Color(1, 0.6, 0.5))
 		_finishing_pid = -1
+		if exporting:
+			print("EXPORT %s %s frames=%d" % ["PASS" if ok else "FAIL", _finishing_path, frames_sent])
+			get_tree().quit(0 if ok else 1)
 	if not rec:
+		return
+	if exporting:
+		_export_step()
 		return
 	if _tag != null and now % 500 < 40:
 		_update_tag()

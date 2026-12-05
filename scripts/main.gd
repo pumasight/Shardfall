@@ -136,6 +136,7 @@ func _ready() -> void:
 	# Job change #95c: the menu Replay button plays its file's seed; a game started later from the menu draws a
 	# fresh seed (the env var set by an earlier game in this process must not be reused, or replays diverge).
 	var test_mode_now := OS.get_environment("SHARDFALL_TEST")
+	_export_boot()   # #159: SHARDFALL_EXPORT_REPLAY makes this run play a replay and record it as a movie
 	var live_seed := ReplayRec.pending_seed()
 	if live_seed == "" and ReplayRec.launch_seed == "":
 		live_seed = ReplayRec.preset_seed()
@@ -196,6 +197,8 @@ func _ready() -> void:
 	G.hud = hud
 	cap = preload("res://scripts/capture.gd").new()
 	add_child(cap)
+	if ReplayRec.exporting:
+		cap.start_export(ReplayRec.export_out)
 	ai = AiScript.new()
 	add_child(ai)
 	G.staff[G.PLAYER] = preload("res://scripts/staff.gd").new(G.PLAYER)
@@ -282,7 +285,7 @@ func _maybe_show_title() -> void:
 	if OS.get_environment("SHARDFALL_SHOW_BRIEF") != "":   # screenshots / manual look at the briefing
 		_maybe_show_brief()
 		return
-	if (shot_path != "" and OS.get_environment("SHARDFALL_SHOW_TITLE") == "") or ReplayRec.pending_file != "" or not G.Features.on("title_screen"):
+	if (shot_path != "" and OS.get_environment("SHARDFALL_SHOW_TITLE") == "") or ReplayRec.pending_file != "" or ReplayRec.mode == "play" or not G.Features.on("title_screen"):
 		return
 	if OS.get_environment("SHARDFALL_NO_TITLE") != "":
 		return
@@ -1488,12 +1491,12 @@ func _end(win: bool) -> void:
 	var result := "won" if win else "lost"
 	G.Recap.note("end", "you", "game " + result)
 	G.Conscience.finish()
-	if test_mode == "":
+	if test_mode == "" and not ReplayRec.exporting:
 		G.Conscience.campaign_save(G.Conscience.level_id())   # #92b: this level joins the campaign record
 	var recap_path: String = G.Recap.export(result)
 	if test_mode != "":
 		print("RECAP file=", recap_path, " entries=", G.Recap.entries.size())
-	if test_mode == "" and OS.get_environment("SHARDFALL_LEVEL") == "":
+	if test_mode == "" and OS.get_environment("SHARDFALL_LEVEL") == "" and not ReplayRec.exporting:
 		G.feat_record_game()
 	var t := int(G.time)
 	if test_mode == "":
@@ -3311,7 +3314,7 @@ func _sidepanel_test() -> void:
 
 
 ## One table for the Esc menu (pause_menu.gd ITEMS) and the side panel (SIDE_ITEMS). The sidepanel test checks both lists.
-const MENU_KEYS := ["restart", "skip", "resume", "save", "load", "options", "controls", "quit", "quit_game", "new_game", "replay", "screenshot", "movie"]
+const MENU_KEYS := ["restart", "skip", "resume", "save", "load", "options", "controls", "quit", "quit_game", "new_game", "replay", "screenshot", "movie", "export_replay"]
 
 
 func _menu_action(act: String) -> void:
@@ -3346,6 +3349,8 @@ func _menu_action(act: String) -> void:
 			_toggle_skip()
 		"replay":
 			replay_newest()
+		"export_replay":
+			export_replay_movie()
 
 
 var _new_dialog: ConfirmationDialog = null
@@ -3377,6 +3382,13 @@ func replay_newest() -> void:
 
 ## Sets the level the file was recorded on, hands the file to ReplayRec and reloads the scene (main._ready plays it).
 func _start_replay(f: String) -> void:
+	_prepare_replay(f)
+	get_tree().reload_current_scene()
+
+
+## Level, map and file for a replay (shared by the menu button and the movie export).
+func _prepare_replay(f: String) -> void:
+	LevelsScript.chosen_set = true   # no mission list on the reloaded scene (an export run starts with none chosen)
 	var lvl := ReplayRec.file_level(f)
 	if lvl >= 0:
 		LevelsScript.chosen = lvl
@@ -3384,7 +3396,37 @@ func _start_replay(f: String) -> void:
 	if lvl > 0:
 		MapChoice.apply_mission_tag(lvl, ReplayRec.file_map(f))   # #149: and a mission on its (custom) map
 	ReplayRec.pending_file = f
-	get_tree().reload_current_scene()
+
+
+## #159: the export run (tools/export_replay.sh) names its replay in SHARDFALL_EXPORT_REPLAY ("newest" or a path).
+func _export_boot() -> void:
+	var want := OS.get_environment("SHARDFALL_EXPORT_REPLAY")
+	if want == "" or ReplayRec.exporting:
+		return
+	var f := ReplayRec.newest_file() if want == "newest" else want
+	if f == "" or not FileAccess.file_exists(f):
+		print("EXPORT FAIL: no replay file (%s)" % want)
+		get_tree().quit(2)
+		return
+	ReplayRec.exporting = true
+	ReplayRec.export_out = OS.get_environment("SHARDFALL_EXPORT_OUT")
+	ReplayRec.export_frames = int(ReplayRec._read_field(f, "frames"))
+	_prepare_replay(f)
+
+
+## #159: Esc-menu button. Starts tools/export_replay.sh in the background (own Xvfb window, nothing on this screen).
+func export_replay_movie() -> void:
+	var f := ReplayRec.newest_file()
+	if f == "":
+		G.hud.message("No saved replay yet. Replays are written when a game ends.", Color(1.0, 0.7, 0.4))
+		return
+	var script := ProjectSettings.globalize_path("res://tools/export_replay.sh")
+	if not FileAccess.file_exists(script) or OS.execute("which", ["xvfb-run"], [], true) != 0:
+		G.hud.message("Export needs the development folder (tools/export_replay.sh) and xvfb-run.", Color(1.0, 0.7, 0.4))
+		return
+	var pid := OS.create_process("sh", [script, ProjectSettings.globalize_path(f)])
+	G.hud.message(("Exporting the last replay as a movie in the background (a few minutes). It will appear in %s." % cap.folder("Videos"))
+		if pid > 0 else "Could not start the export.", Color(0.75, 0.95, 1.0))
 
 
 ## SHARDFALL_TEST=replaymenu: writes a short replay (seed 7, level 0) and starts it the way the menu does.

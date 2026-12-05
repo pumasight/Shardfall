@@ -14,6 +14,7 @@ const HINTS := {
 	"controls": "List of keys and mouse controls (F1).",
 	"screenshot": "Save a picture of the game window.",
 	"movie": "Start or stop recording a movie of the game.",
+	"export_replay": "Turn the last saved game (replay) into a movie file, made in the background.",
 	"restart": "Start this mission again from the beginning.",
 	"replay": "Watch the last game again.",
 	"quit": "Leave this game and go to the title screen.",
@@ -27,6 +28,7 @@ const ITEMS := [
 	["controls", "Controls"],
 	["screenshot", "Screenshot"],   # Job change #152
 	["movie", "Record movie (start / stop)"],
+	["export_replay", "Export last replay as movie"],
 	["restart", "Restart this skirmish"],   # Job change #135
 	["replay", "Replay last game"],   # Job change #95c: plays the newest file in user://replays/
 	["quit", "Quit to menu"],
