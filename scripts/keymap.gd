@@ -28,6 +28,8 @@ const ROWS := [
 	["f10", KEY_F10, "playtest checklist (works / broken)", "Panels and menu"],
 	["f11", KEY_F11, "game recap panel", "Panels and menu"],
 	["f12", KEY_F12, "alerts: calm list / quiet / old pop-ups", "Panels and menu"],
+	["screenshot", KEY_PRINT, "screenshot: saves a PNG in Pictures/Shardfall", "Panels and menu"],
+	["movie", KEY_SCROLLLOCK, "record a movie on / off (also Ctrl+Print Screen)", "Panels and menu"],
 	["m", KEY_M, "level panel (switches, levels)", "Panels and menu"],
 	["i", KEY_I, "info box on hover (toggle)", "Panels and menu"],
 	["overview", KEY_SLASH, "hold to show this keys overview (release hides)", "Panels and menu"],

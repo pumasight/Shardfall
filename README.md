@@ -34,6 +34,8 @@ Press **F1** in the game to show or hide the full controls list. The short versi
 | X | Stop |
 | 1-9 / Ctrl+1-9 | Select / set a group |
 | WASD, arrows, screen edges | Scroll the camera |
+| Print Screen | Screenshot (PNG in ~/Pictures/Shardfall) |
+| Scroll Lock or Ctrl+Print Screen | Start / stop a movie (MP4 in ~/Videos/Shardfall; needs ffmpeg, else a PNG folder). Settings in F4 > Display. Testing mode saves into a `testing` subfolder. |
 | Q / E, wheel | Rotate, zoom |
 | Middle-drag | Pan |
 | H | Jump to base |

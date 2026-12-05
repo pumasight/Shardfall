@@ -12,6 +12,8 @@ const ITEMS := [
 	["load", "Load (quick slot)"],
 	["options", "Options"],
 	["controls", "Controls"],
+	["screenshot", "Screenshot"],   # Job change #152
+	["movie", "Record movie (start / stop)"],
 	["restart", "Restart this skirmish"],   # Job change #135
 	["replay", "Replay last game"],   # Job change #95c: plays the newest file in user://replays/
 	["quit", "Quit to menu"],

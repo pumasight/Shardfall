@@ -192,6 +192,8 @@ func _ready() -> void:
 	hud.main = self
 	add_child(hud)
 	G.hud = hud
+	cap = preload("res://scripts/capture.gd").new()
+	add_child(cap)
 	ai = AiScript.new()
 	add_child(ai)
 	G.staff[G.PLAYER] = preload("res://scripts/staff.gd").new(G.PLAYER)
@@ -1595,6 +1597,8 @@ func _scroll_panel_under(n: Node, pos: Vector2) -> bool:
 
 
 func _unhandled_input(ev) -> void:
+	if cap != null and cap.handle_key(ev):   # #152: Print Screen / Scroll Lock
+		return
 	if ev is InputEventMouseButton or ev is InputEventKey:
 		_last_input_ms = Time.get_ticks_msec()
 	if ev is InputEventKey and ev.pressed and preload("res://scripts/keymap.gd").translate(ev.keycode) == KEY_F11:   # Job change #88 slice 3: recap panel
@@ -2552,6 +2556,11 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "quit":   # fix: quit game (menu button, confirm rule, exit code 0)
 		_quit_test()
 		return
+	if test_mode == "capture":   # #152
+		var ct := preload("res://scripts/capture_test.gd").new()
+		add_child(ct)
+		ct.run(self)
+		return
 	if test_mode == "autosave":   # #151: autosave is opt-in, quitting without saving leaves saves alone, testing folder
 		_autosave_test()
 		return
@@ -3020,6 +3029,7 @@ var _ps := {}
 var _sur := {}
 var pause_label: Label = null
 var replay_bar: HBoxContainer = null   # Session 253 (#95c): pause and speed buttons while watching a replay
+var cap = null   # #152: screenshots and movies (scripts/capture.gd)
 var pause_menu = null   # Job change #97: Esc menu, built on first use (scripts/pause_menu.gd)
 
 
@@ -3197,7 +3207,7 @@ func _sidepanel_test() -> void:
 
 
 ## One table for the Esc menu (pause_menu.gd ITEMS) and the side panel (SIDE_ITEMS). The sidepanel test checks both lists.
-const MENU_KEYS := ["restart", "skip", "resume", "save", "load", "options", "controls", "quit", "quit_game", "new_game", "replay"]
+const MENU_KEYS := ["restart", "skip", "resume", "save", "load", "options", "controls", "quit", "quit_game", "new_game", "replay", "screenshot", "movie"]
 
 
 func _menu_action(act: String) -> void:
@@ -3214,6 +3224,10 @@ func _menu_action(act: String) -> void:
 			G.hud.message("Options: the switches are on the level panel (M) for now.", Color(0.8, 0.9, 1.0))
 		"controls":
 			G.hud.show_controls()
+		"screenshot":   # #152: the menu is hidden for the picture
+			cap.screenshot()
+		"movie":
+			cap.toggle_movie()
 		"quit":
 			_remember_mission()
 			_close_menu(true)

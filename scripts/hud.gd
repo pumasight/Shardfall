@@ -1310,6 +1310,23 @@ func toggle_features_panel() -> void:
 		lm.text = "Map order labels: %s (click)" % G.Labels.cycle()
 		_fx_now("label_mode", G.Labels.mode()))
 	_fx_add("Display", lm, "map order labels text rings squad station suggestions", "label_mode")
+	# #152: screenshot and movie settings (scripts/capture.gd). Each button cycles its choices and saves them.
+	var CapS = preload("res://scripts/capture.gd")
+	for spec in [["cap_scope", "scope", "Screenshot includes", "screenshot whole screen game view cards print", func(): return CapS.scope()],
+		["cap_quality", "quality", "Movie quality", "movie video record quality low normal", func(): return CapS.quality()],
+		["cap_size", "size", "Movie size", "movie video record size 720p native", func(): return CapS.size_mode()],
+		["cap_limit", "limit", "Movie time limit", "movie video record limit minutes stop", func(): return "%d min" % CapS.limit_min()],
+		["cap_audio", "audio", "Movie sound", "movie video record audio sound", func(): return "on" if CapS.audio() else "off"]]:
+		var cb2 := _button()
+		var getter: Callable = spec[4]
+		cb2.text = "%s: %s (click)" % [spec[2], getter.call()]
+		cb2.tooltip_text = OptHelp.line(spec[0])
+		cb2.pressed.connect(func():
+			var v: String = CapS.cycle(spec[1])
+			cb2.text = "%s: %s (click)" % [spec[2], v]
+			_fx_now(spec[0], v))
+		_fx_add("Display", cb2, spec[3], spec[0])
+		_fx_now(spec[0], getter.call())
 	_add_map_rows(null, "Display")   # #143: Map and River crossing
 	_fx_now("label_mode", G.Labels.mode())
 	for spec in [["brightness", "Brightness", G.Display.MIN_B, G.Display.MAX_B, G.Display.brightness()],

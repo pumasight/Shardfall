@@ -69,7 +69,7 @@ static func sections() -> Array:
 			["Right-click button", "cancel one queued unit"]]},
 		{"title": "CAMERA", "column": 1, "rows": ["scroll", "rmb_drag", "h", "f3", ["Wheel", "zoom in and out"]]},
 		{"title": "INFORMATION AND PANELS", "column": 1, "rows": ["i", "overview", "m", "f2", "f4", "f10",
-			"f11", "f12"]},
+			"f11", "f12", "screenshot", "movie"]},
 		{"title": "TIME AND MENU", "column": 1, "rows": ["space", "t", "slower", "faster", "skip", "esc", "quit", "f1", "f5", "f8", "f9"]},
 		{"title": "LEGEND", "column": 1, "rows": [["Green +", "on a trooper: sick (slower, weaker)"],
 			["Top banner", "a click mode is on (Esc cancels)"],
