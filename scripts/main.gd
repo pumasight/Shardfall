@@ -276,9 +276,15 @@ func _ready() -> void:
 
 ## Job visual #156 (1): title screen on a normal launch only (not tests, screenshots or replays).
 func _maybe_show_title() -> void:
+	if OS.get_environment("SHARDFALL_SHOW_BRIEF") != "":   # screenshots / manual look at the briefing
+		_maybe_show_brief()
+		return
 	if (shot_path != "" and OS.get_environment("SHARDFALL_SHOW_TITLE") == "") or ReplayRec.pending_file != "" or not G.Features.on("title_screen"):
 		return
 	if OS.get_environment("SHARDFALL_NO_TITLE") != "":
+		return
+	if LevelsScript.chosen_set:   # a mission was just chosen (scene reload): briefing instead of the title
+		_maybe_show_brief()
 		return
 	var T = preload("res://scripts/title_screen.gd")
 	title = T.new()
@@ -288,6 +294,16 @@ func _maybe_show_title() -> void:
 
 
 var title = null
+
+
+## Job visual #156 (1b): short briefing (goal, lose, lesson) after a mission is chosen; F4 switch "briefing_screen".
+func _maybe_show_brief() -> void:
+	if not G.Features.on("briefing_screen"):
+		return
+	var B = preload("res://scripts/brief_screen.gd")
+	var brief = B.new()
+	add_child(brief)
+	brief.build(level)
 
 
 func _title_action(what: String) -> void:

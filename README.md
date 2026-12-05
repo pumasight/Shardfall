@@ -18,7 +18,8 @@ godot --path .
 
 Open the project in the Godot editor and press F5, or run the command above from this folder.
 
-Campaign levels and the sandbox are chosen in the game's level select screen.
+A title screen opens first (New game, Continue, Skirmish, Options, Credits, Quit). It can be turned off in F4 ("Title screen at launch") or with `SHARDFALL_NO_TITLE=1`.
+Campaign levels and the sandbox are chosen on the mission page (Skirmish on the title screen, or M in game).
 
 ## Controls
 

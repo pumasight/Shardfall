@@ -63,6 +63,7 @@ const REGISTRY := {
 	"shroud": {"name": "Rolling fog: dark unseen ground (#110)", "kinds": []},
 	"mission_memory": {"name": "Remember settings per mission (#135)", "kinds": []},
 	"title_screen": {"name": "Title screen at launch (#156)", "kinds": []},
+	"briefing_screen": {"name": "Mission briefing screen (#156)", "kinds": []},
 	"battle_exact": {"name": "Exact balance: BATTLE card uses hidden enemy info (#134, testing)", "kinds": []},
 	"new_layout": {"name": "New layout: top bar + left panel (#116)", "kinds": []},
 	"leader_auto": {"name": "Leaders act if unanswered (#111)", "kinds": []},
