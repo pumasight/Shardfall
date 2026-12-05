@@ -95,9 +95,17 @@ func _refresh() -> void:
 		var tl := OfficerScript.troubled_line(o)
 		if tl != "":
 			_card.text += "\n" + tl
+		var sl := OfficerScript.stage_line(o)
+		if sl != "":
+			_card.text += "\n" + sl
 	_bar.value = v
 	_lead.text = "Leadership: %s (%d)" % [OfficerScript.label(v), int(v)]
 	_why.text = "%s: %s. Confidence %d, trust %d." % [squad.officer, OfficerScript.label(v), int(o["confidence"]), int(o["trust"])]
+	var cl := OfficerScript.level(o)
+	if cl > 0:
+		_why.text += " Conflict with your orders: %s (%d)." % [["", "mild", "firm", "hard"][cl], int(OfficerScript.conflict_leadership(o))]
+	elif OfficerScript.agreeable(o):
+		_why.text += " Agrees with your decisions (+%d)." % int(OfficerScript.AGREE_LEADERSHIP)
 	_work.text = "Work record: held %d, lost %d, kills %d, %d in squad" % [int(o["held"]), int(o["lost"]), int(o["kills"]), squad.members.size()]
 	# Job change #86 slice 2: the squad flag for illness (green "+" on each sick trooper).
 	var sick := 0

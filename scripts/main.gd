@@ -11375,6 +11375,70 @@ func _officer_conscience_test() -> void:
 	C.record(G.PLAYER, "snipe_medic")
 	ok["off"] = float(hum.rec["trust"]) == t_off
 	feats.FORCED_OFF.remove_at(feats.FORCED_OFF.find("officer_conscience"))
+	# --- slices 3-4: effects and warning stages ---
+	var hq: Dictionary = O.make(int(by["Humane"]))
+	hq["trust"] = 50.0
+	ok["calm_level0"] = O.level(hq) == 0 and O.order_delay(hq, "attack") == 0.0 and O.stage_now(hq) == 0
+	hq["troubled"]["snipe_medic"] = 3        # unease 3 x strength factor
+	var u3: float = O.unease(hq)
+	ok["unease_scaled"] = u3 > 2.0 and u3 <= 3.0 * 1.5
+	ok["mild_delay"] = O.level(hq) >= 1 and O.order_delay(hq, "attack") > 0.0 and O.order_delay(hq, "move") == 0.0
+	ok["leadership_drops"] = O.leadership(hq, 0) < O.leadership(O.make(int(by["Humane"])), 0)
+	ok["pragmatic_never_delays"] = O.order_delay(pra.rec, "attack") == 0.0
+	hq["troubled"]["snipe_medic"] = 12
+	ok["hard_refuses_strike_only"] = O.refuses(hq, "strike") and not O.refuses(hq, "attack") and not O.refuses(hq, "move") and not O.refuses(O.make(int(by["Ruthless"])), "strike")
+	ok["firm_pullback_bias"] = O.pullback_bias(hq) == 1 and O.morale_offset(hq) < 0.0
+	# stage ladder: Troubled -> Disillusioned -> Considering, announced once each, by unease AND trust
+	var sq_st: Dictionary = O.make(int(by["Humane"]))
+	var seen_st: Array = []
+	sq_st["troubled"]["snipe_medic"] = 1
+	for i in 40:
+		sq_st["troubled"]["snipe_medic"] = int(sq_st["troubled"]["snipe_medic"]) + 1
+		sq_st["trust"] = maxf(0.0, 50.0 - 2.5 * i)
+		var r: int = O.advance_stage(sq_st)
+		if r > 0:
+			seen_st.append(r)
+		if O.advance_stage(sq_st) > 0:
+			seen_st.append(-99)     # a second call must not announce again
+	ok["stages_once_in_order"] = seen_st == [1, 2, 3]
+	ok["stage_line"] = O.stage_line(sq_st).contains("Considering")
+	sq_st["trust"] = 80.0
+	sq_st["troubled"] = {}
+	O.advance_stage(sq_st)
+	ok["calms_down"] = int(sq_st["stage"]) == 0
+	# the squad: delayed attack, refusal and insisting
+	var hs = hum
+	hs.rec["troubled"] = {"snipe_medic": 12}
+	hs.rec["trust"] = 50.0
+	hs.members = []
+	var t_tr: float = hs.rec["trust"]
+	G.time = 500.0
+	hs.attack(Vector3(10, 0, 10))
+	ok["attack_delayed"] = hs.hesitations == 1 and not hs._pending_order.is_empty()
+	G.time = 520.0
+	hs._conscience_think(0.1)
+	ok["delayed_runs"] = hs._pending_order.is_empty() and not hs.holding
+	hs.set_role("strike")
+	ok["strike_refused"] = hs.refusals == 1 and hs.role != "strike"
+	hs.set_role("strike")
+	ok["insist_obeys_costs_trust"] = hs.role == "strike" and float(hs.rec["trust"]) < t_tr
+	hs.role = "none"
+	G.time = 600.0
+	hs.set_role("strike")
+	hs._refused_t = G.time - 100.0
+	hs._conscience_think(0.1)
+	ok["accept_restores"] = hs._refused_t == -INF
+	# AI side runs the same code
+	var ehs = enemy_hum
+	ehs.rec["troubled"] = {"truce_break": 12}
+	ehs.rec["trust"] = 20.0
+	ehs.hold(Vector3.ZERO)
+	ehs.attack(Vector3(5, 0, 5))
+	ok["ai_same"] = ehs.hesitations == 1
+	# switch off = no effects
+	feats.FORCED_OFF.append("officer_conscience")
+	ok["off_no_effects"] = O.level(hq) == 0 and O.order_delay(hq, "attack") == 0.0 and O.stage_now(hq) == 0 and O.conflict_leadership(hq) == 0.0
+	feats.FORCED_OFF.remove_at(feats.FORCED_OFF.find("officer_conscience"))
 	# older records without a leaning are ignored
 	ok["old_rec"] = O.judge({"traits": []}, "snipe_medic", "humanity", -1, false) == 0
 	G.squads = saved

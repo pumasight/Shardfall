@@ -92,6 +92,8 @@ static func unit_value(u) -> float:
 		return 60.0
 	var off := float((u.get_instance_id() * 7919) % 17) - 8.0
 	var v: float = float(value[u.team]) + off + G.Rank.morale_bonus(u)
+	if u.squad != null and not u.squad.rec.is_empty():
+		v += G.OfficerScript.morale_offset(u.squad.rec)   # #93b: an officer in conflict drags his squad down
 	var b = G.nearest_building(u.team, "bunker", u.position)
 	if b != null and b.position.distance_to(u.position) < 15.0:
 		v += 5.0

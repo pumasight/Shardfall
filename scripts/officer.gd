@@ -53,6 +53,25 @@ const AGREE_CONF := 0.75
 const TROUBLE_KEEP := 6         # how many different troubles the panel lists
 
 
+# Job change #93b slices 3-4: how much conflict with the leader's decisions changes play (one table).
+# Unease = troubled acts minus half the pleased ones, scaled by strength. Levels: 1 mild, 2 firm, 3 hard.
+const LEVEL_AT := [2.0, 4.0, 7.0]          # unease needed for mild / firm / hard
+const ORDER_DELAY := [0.0, 3.0, 5.0, 5.0]   # seconds an officer sits on an order he dislikes, per level
+const FIRM_LEADERSHIP := -5.0               # leadership lost per level (and gained, a little, by agreement)
+const AGREE_LEADERSHIP := 3.0               # leadership gained when he is pleased about 2+ more acts than troubled
+const FIRM_MORALE := -3.0                   # squad morale offset per level above mild
+const INSIST_TRUST := -5.0                  # the leader insists on a refused order
+const ACCEPT_TRUST := 3.0                   # the leader accepts the refusal
+const INSIST_WINDOW := 30.0                 # seconds the leader has to insist after a refusal
+# Warning stages before leaving (slice 4): 0 none, 1 Troubled, 2 Disillusioned, 3 Considering leaving.
+const STAGE_NAMES := ["Settled", "Troubled", "Disillusioned", "Considering leaving"]
+const STAGE_UNEASE := [1.0, 6.0, 10.0]      # unease for stage 1 / 2 / 3
+const STAGE_TRUST := [100.0, 45.0, 30.0]    # trust must also be below this for stage 1 / 2 / 3
+## The orders a leaning dislikes: "attack" = an explicit Attack order, "hold" = an explicit Hold order,
+## "strike" = the Strike role (a hard-disagreeing officer may refuse only that one). Never plain movement.
+const DISLIKED := {"Humane": ["attack", "strike"], "Pragmatic": [], "Ruthless": ["hold"]}
+
+
 static func conscience_on() -> bool:
 	return G.Features.on("officer_conscience")
 
@@ -76,6 +95,7 @@ static func make(n: int) -> Dictionary:
 		"strength": 1 + (n / 2) % 3,
 		"troubled": {},          # key -> times a decision went against the leaning
 		"pleased": {},           # key -> times a decision agreed with it
+		"stage": 0,              # #93b warning stage (STAGE_NAMES)
 	}
 
 
@@ -159,6 +179,7 @@ static func leadership(o: Dictionary, rank_level: int = 0) -> float:
 		v += 3.0
 	if has(o, "Careful"):
 		v += 2.0
+	v += conflict_leadership(o)   # #93b: conflict lowers it, agreement lifts it a little
 	return clampf(v, 0.0, 100.0)
 
 
@@ -223,3 +244,107 @@ static func troubled_line(o: Dictionary) -> String:
 		if bits.size() >= TROUBLE_KEEP:
 			break
 	return "" if bits.is_empty() else "Troubled: " + ", ".join(bits)
+
+
+## Job change #93b: unease from the conflict ledger. Loyal officers bend (x0.75), a good work record helps (x0.85).
+static func unease(o: Dictionary) -> float:
+	if not o.has("troubled"):
+		return 0.0
+	var t := 0.0
+	for k in o["troubled"]:
+		t += float(o["troubled"][k])
+	var p := 0.0
+	for k in o["pleased"]:
+		p += float(o["pleased"][k])
+	var v := maxf(0.0, t - 0.5 * p) * (1.0 + 0.25 * (float(o["strength"]) - 1.0))
+	if has(o, "Loyal"):
+		v *= 0.75
+	if good_work(o):
+		v *= 0.85
+	return v
+
+
+## 0 none .. 3 hard: what the conflict does to play right now (always 0 with the switch off).
+static func level(o: Dictionary) -> int:
+	if not conscience_on() or not o.has("troubled"):
+		return 0
+	var u := unease(o)
+	var l := 0
+	for i in LEVEL_AT.size():
+		if u >= float(LEVEL_AT[i]):
+			l = i + 1
+	return l
+
+
+static func agreeable(o: Dictionary) -> bool:
+	if not conscience_on() or not o.has("pleased"):
+		return false
+	var p := 0
+	var t := 0
+	for k in o["pleased"]:
+		p += int(o["pleased"][k])
+	for k in o["troubled"]:
+		t += int(o["troubled"][k])
+	return p - t >= 2
+
+
+## Does this officer dislike this kind of order ("attack", "hold", "strike")?
+static func dislikes(o: Dictionary, order: String) -> bool:
+	return o.has("leaning") and order in DISLIKED[o["leaning"]]
+
+
+## Seconds the officer sits on an order he dislikes (0 = none).
+static func order_delay(o: Dictionary, order: String) -> float:
+	if level(o) < 1 or not dislikes(o, order):
+		return 0.0
+	return float(ORDER_DELAY[level(o)])
+
+
+## Hard conflict: refuses the Strike role (once, unless the leader insists). Nothing else is ever refused.
+static func refuses(o: Dictionary, order: String) -> bool:
+	return level(o) >= 3 and order == "strike" and dislikes(o, order)
+
+
+## Leadership adjustment from the conflict (negative) or agreement (small positive).
+static func conflict_leadership(o: Dictionary) -> float:
+	var l := level(o)
+	if l > 0:
+		return FIRM_LEADERSHIP * float(l) if l >= 2 else -2.0
+	return AGREE_LEADERSHIP if agreeable(o) else 0.0
+
+
+static func morale_offset(o: Dictionary) -> float:
+	return FIRM_MORALE * float(maxi(0, level(o) - 1))
+
+
+## Humane officers pull back sooner (+1), Ruthless ones push on (-1), once the conflict is firm.
+static func pullback_bias(o: Dictionary) -> int:
+	if level(o) < 2 or not o.has("leaning"):
+		return 0
+	return -1 if o["leaning"] == "Ruthless" else (1 if o["leaning"] == "Humane" else 0)
+
+
+## Where the officer is on the way to leaving (0-3), from unease and trust.
+static func stage_now(o: Dictionary) -> int:
+	if not conscience_on() or not o.has("troubled"):
+		return 0
+	var u := unease(o)
+	var st := 0
+	for i in STAGE_UNEASE.size():
+		if u >= float(STAGE_UNEASE[i]) and float(o["trust"]) < float(STAGE_TRUST[i]):
+			st = i + 1
+	return st
+
+
+## Updates the stored stage; returns the new stage when it ROSE (so it is announced once), else -1.
+## When he calms down the stage falls, so a later relapse is announced again.
+static func advance_stage(o: Dictionary) -> int:
+	var now := stage_now(o)
+	var was := int(o.get("stage", 0))
+	o["stage"] = now
+	return now if now > was else -1
+
+
+static func stage_line(o: Dictionary) -> String:
+	var st := int(o.get("stage", 0))
+	return "" if st <= 0 else "Mood: %s." % STAGE_NAMES[clampi(st, 0, 3)]

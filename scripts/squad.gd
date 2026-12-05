@@ -141,6 +141,8 @@ func living() -> Array:
 
 ## Player/AI Hold order: an explicit order, so it ends any defend duty.
 func hold(p: Vector3) -> void:
+	if _delay_order("hold", p):
+		return
 	_drop_objective()
 	defend_b = null
 	_go_hold(p)
@@ -168,6 +170,8 @@ func _post() -> Vector3:
 ## Attack: attack-move the whole squad to a point and drop any hold (Job change #35 part 3).
 ## An explicit order, so it ends any defend duty.
 func attack(p: Vector3) -> void:
+	if _delay_order("attack", p):
+		return
 	_drop_objective()
 	defend_b = null
 	_go_attack(p)
@@ -246,6 +250,8 @@ func _cover_think() -> void:
 ## Give the squad a standing role (Job change #41). A role replaces a defend duty.
 func set_role(r: String, anchor = null) -> void:
 	if not ROLES.has(r) or not G.Features.on("squad_roles"):
+		return
+	if _refuses_role(r):
 		return
 	G.feat_used["squad_roles"] = G.feat_used.get("squad_roles", 0) + 1
 	_drop_objective()
@@ -468,6 +474,7 @@ func _think_escort() -> void:
 func think(delta: float) -> void:
 	members = living()
 	_pick_leader()
+	_conscience_think(delta)
 	_record_work(delta)
 	_peak = maxi(_peak, members.size())
 	if members.is_empty() and _peak >= 3:
@@ -517,6 +524,9 @@ const COUNTER_SLACK := {"Bold": 1, "Reckless": 1}  # extra foes a leader will st
 
 
 func _pulls_back_early() -> bool:
+	var bias := OfficerScript.pullback_bias(rec)
+	if bias != 0:
+		return bias > 0
 	for t in rec.get("traits", []):
 		if t in EARLY_PULLBACK_TRAITS:
 			return true
@@ -524,7 +534,7 @@ func _pulls_back_early() -> bool:
 
 
 func _counter_slack() -> int:
-	var slack := 0
+	var slack := 1 if OfficerScript.pullback_bias(rec) < 0 else 0   # a Ruthless officer in conflict pushes on
 	for t in rec.get("traits", []):
 		slack = maxi(slack, int(COUNTER_SLACK.get(t, 0)))
 	return slack
@@ -915,3 +925,82 @@ func _record_work(delta: float) -> void:
 		if _held_t >= WORK_HOLD_TIME:
 			_held_t = 0.0
 			rec["held"] = int(rec["held"]) + 1
+
+
+# Job change #93b slices 3-4: what a conflict with the leader's decisions does to this squad's officer.
+# Mild: sits on a disliked order for a few seconds. Firm: lower leadership/morale, pulls back or pushes on
+# sooner. Hard: refuses the Strike role once. Every step is announced once, before it bites (warning first).
+var _pending_order := {}       # {"kind", "pos", "at"}: a delayed hold/attack
+var _refused_t := -INF         # game time of the last refusal (the leader may insist within INSIST_WINDOW)
+var _announced_level := 0
+var stage_log: Array = []      # [[game time, stage]] for the recap and tests
+var hesitations := 0
+var refusals := 0
+
+
+func _who() -> String:
+	return officer if officer != "" else "Squad " + name
+
+
+func _say(txt: String, col: Color) -> void:
+	if team == G.PLAYER and G.hud != null:
+		G.hud.alert(txt, col, _centre())
+
+
+## Returns true when the order was put off (the officer hesitates); it runs after the delay.
+func _delay_order(kind: String, p: Vector3) -> bool:
+	if not _pending_order.is_empty() and _pending_order.get("running", false):
+		return false
+	var d := OfficerScript.order_delay(rec, kind)
+	if d <= 0.0:
+		return false
+	_pending_order = {"kind": kind, "pos": p, "at": G.time + d}
+	hesitations += 1
+	_say("%s hesitates (%s)" % [_who(), "an order he dislikes"], Color(1.0, 0.85, 0.5))
+	return true
+
+
+func _refuses_role(r: String) -> bool:
+	if not OfficerScript.refuses(rec, r):
+		return false
+	if G.time - _refused_t <= OfficerScript.INSIST_WINDOW:
+		# the leader insists: he obeys, at a cost in trust
+		rec["trust"] = clampf(float(rec["trust"]) + OfficerScript.INSIST_TRUST, 0.0, 100.0)
+		_refused_t = -INF
+		_say("%s obeys under protest (trust down)" % _who(), Color(1.0, 0.7, 0.5))
+		return false
+	_refused_t = G.time
+	refusals += 1
+	_say("%s refuses the %s order: it goes against his conscience. Give it again to insist." % [_who(), r.capitalize()], Color(1.0, 0.6, 0.5))
+	return true
+
+
+func _conscience_think(delta: float) -> void:
+	if not OfficerScript.conscience_on():
+		return
+	# a delayed order runs now
+	if not _pending_order.is_empty() and G.time >= float(_pending_order["at"]):
+		var po := _pending_order
+		po["running"] = true
+		if po["kind"] == "attack":
+			attack(po["pos"])
+		else:
+			hold(po["pos"])
+		_pending_order = {}
+	# a refusal the leader let stand for a while is accepted: trust comes back a little
+	if _refused_t > -INF and G.time - _refused_t > OfficerScript.INSIST_WINDOW:
+		rec["trust"] = clampf(float(rec["trust"]) + OfficerScript.ACCEPT_TRUST, 0.0, 100.0)
+		_refused_t = -INF
+	# warnings, once each time a step is reached
+	var lv := OfficerScript.level(rec)
+	if lv > _announced_level:
+		var words := ["", "slower to carry out orders he dislikes", "doubting your leadership: lower leadership and morale", "ready to refuse orders that go against his conscience"]
+		_say("%s is troubled: %s." % [_who(), words[clampi(lv, 1, 3)]], Color(1.0, 0.85, 0.5))
+	_announced_level = lv
+	var st := OfficerScript.advance_stage(rec)
+	if st > 0:
+		stage_log.append([G.time, st])
+		var extra := ""
+		if st >= 2:
+			extra = " Talk to him, move him, or change course."
+		_say("%s is %s with your orders.%s" % [_who(), OfficerScript.STAGE_NAMES[st].to_lower(), extra], Color(1.0, 0.7, 0.4))
