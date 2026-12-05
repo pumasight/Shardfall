@@ -11,6 +11,14 @@ const ENTRIES := [
 	["new", "New game"], ["continue", "Continue"], ["skirmish", "Skirmish"],
 	["options", "Options"], ["credits", "Credits"], ["quit", "Quit"],
 ]
+const ENTRY_HINTS := {
+	"new": "Start the campaign from the first mission.",
+	"continue": "Load your quick save.",
+	"skirmish": "Play a free game on a map of your choice.",
+	"options": "Display, sound and gameplay options.",
+	"credits": "Who made the art, sound and code.",
+	"quit": "Close Shardfall.",
+}
 const FADE_S := 0.6          # fade in and out
 const DRIFT_RADIUS := 6.0    # metres the camera wanders while the title is up
 const DRIFT_SPEED := 0.12    # radians per second
@@ -82,6 +90,8 @@ func build(can_continue: bool) -> void:
 		if e[0] == "continue" and not can_continue:
 			b.disabled = true
 			b.tooltip_text = "No quick save yet. Save with F5 during a game."
+		if b.tooltip_text == "":
+			b.tooltip_text = ENTRY_HINTS.get(e[0], "")
 		var key: String = e[0]
 		b.pressed.connect(func(): _pick(key))
 		col.add_child(b)
@@ -161,6 +171,7 @@ func _toggle_credits() -> void:
 	sc.add_child(t)
 	var back := Button.new()
 	back.text = "Back"
+	back.tooltip_text = "Return to the menu."
 	back.pressed.connect(func(): credits_box.visible = false)
 	v.add_child(back)
 	root.add_child(credits_box)

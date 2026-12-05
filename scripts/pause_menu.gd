@@ -6,6 +6,19 @@ extends Node
 
 signal action(what: String)
 
+const HINTS := {
+	"resume": "Back to the game.",
+	"save": "Save to the quick slot (F5).",
+	"load": "Load the quick slot (F8).",
+	"options": "Display, sound and gameplay options (F4).",
+	"controls": "List of keys and mouse controls (F1).",
+	"screenshot": "Save a picture of the game window.",
+	"movie": "Start or stop recording a movie of the game.",
+	"restart": "Start this mission again from the beginning.",
+	"replay": "Watch the last game again.",
+	"quit": "Leave this game and go to the title screen.",
+	"quit_game": "Close Shardfall.",
+}
 const ITEMS := [
 	["resume", "Resume"],
 	["save", "Save (quick slot)"],
@@ -63,6 +76,7 @@ func build(parent: Node) -> void:   # the HUD is a CanvasLayer, not a Control
 		b.text = item[1]
 		b.custom_minimum_size = Vector2(260, 36)
 		# The lambda captures the loop value by copy, so each button keeps its own name.
+		b.tooltip_text = HINTS.get(item[0], "")
 		b.pressed.connect(func(): action.emit(item[0]))
 		box.add_child(b)
 	# Job change #140: brightness - / + with live preview (same saved value as F4 > Display)

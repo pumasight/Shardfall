@@ -139,6 +139,7 @@ static func toggle_panel(host: Node) -> void:
 	scroll.add_child(lbl)
 	var close := Button.new()
 	close.text = "Close (F11)"
+	close.tooltip_text = "Close this recap."
 	close.pressed.connect(func(): panel.get_parent().remove_child(panel); panel.queue_free())
 	box.add_child(close)
 	host.add_child(panel)

@@ -182,6 +182,7 @@ static func build_panel(d: Dictionary, callbacks: Dictionary) -> PanelContainer:
 		for c in ["add", "keep", "drop"]:
 			var b := Button.new()
 			b.text = c.capitalize()
+			b.tooltip_text = "Decide what happens to this feature: add it, keep it as is, or drop it."
 			b.pressed.connect(func(): choose(f["id"], c); nm.text = "%s  -> %s" % [f["name"], c])
 			row.add_child(b)
 		box.add_child(row)
@@ -189,6 +190,7 @@ static func build_panel(d: Dictionary, callbacks: Dictionary) -> PanelContainer:
 	for pair in [["Continue", "continue"], ["Replay", "replay"], ["Menu", "menu"]]:
 		var b := Button.new()
 		b.text = pair[0]
+		b.tooltip_text = {"continue": "Keep playing.", "replay": "Watch this game again.", "menu": "Back to the menu."}.get(pair[1], "")
 		if callbacks.has(pair[1]):
 			b.pressed.connect(callbacks[pair[1]])
 		bar.add_child(b)

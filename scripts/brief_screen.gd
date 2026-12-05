@@ -62,6 +62,7 @@ func build(level: Dictionary) -> void:
 	start.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	start.add_theme_font_size_override("font_size", 22)
 	_style(start)
+	start.tooltip_text = "Begin the mission (Enter)."
 	start.pressed.connect(close)
 	col.add_child(start)
 	start.grab_focus()

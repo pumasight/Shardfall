@@ -56,6 +56,7 @@ func _ready() -> void:
 	# Job change #78 slice 5: authority button (Cautious / Balanced / Bold), cycles on click.
 	_auth = Button.new()
 	_auth.focus_mode = Control.FOCUS_NONE
+	_auth.tooltip_text = "How freely the officer acts: Cautious, Balanced or Bold. Click to change."
 	_auth.pressed.connect(_cycle_authority)
 	box.add_child(_auth)
 	_decision = _text(box)

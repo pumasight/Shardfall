@@ -69,6 +69,7 @@ func build() -> void:
 	_skip.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_skip.add_theme_font_size_override("font_size", 12)
 	_skip.add_theme_color_override("font_color", Pal.GLOW_CYAN)
+	_skip.tooltip_text = "Hide the guided tutorial. It will not come back."
 	_skip.pressed.connect(finish)
 	col.add_child(_skip)
 	_panel.modulate.a = 0.0
