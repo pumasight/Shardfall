@@ -1380,6 +1380,7 @@ func toggle_features_panel() -> void:
 		var vrow := HBoxContainer.new()
 		var vlab := Label.new()
 		vlab.custom_minimum_size = Vector2(110, 0)
+		vlab.clip_text = true   # a long "Ambient volume: 50%" must not widen the panel
 		var vsl := HSlider.new()
 		vsl.min_value = spec[2]
 		vsl.max_value = spec[3]
