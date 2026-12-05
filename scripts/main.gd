@@ -276,6 +276,9 @@ func _ready() -> void:
 
 ## Job visual #156 (1): title screen on a normal launch only (not tests, screenshots or replays).
 func _maybe_show_title() -> void:
+	if OS.get_environment("SHARDFALL_SHOW_GUIDE") != "":
+		_maybe_start_guide()
+		return
 	if OS.get_environment("SHARDFALL_SHOW_BRIEF") != "":   # screenshots / manual look at the briefing
 		_maybe_show_brief()
 		return
@@ -299,11 +302,36 @@ var title = null
 ## Job visual #156 (1b): short briefing (goal, lose, lesson) after a mission is chosen; F4 switch "briefing_screen".
 func _maybe_show_brief() -> void:
 	if not G.Features.on("briefing_screen"):
+		_maybe_start_guide()
 		return
 	var B = preload("res://scripts/brief_screen.gd")
 	var brief = B.new()
 	add_child(brief)
 	brief.build(level)
+	brief.closed.connect(_maybe_start_guide)
+
+
+## Job visual #156 (2): once-a-second contextual tips and the guided first level (normal play only).
+var _tip_t := 0.0
+func _tips_tick(delta: float) -> void:
+	if test_mode != "" or shot_path != "" or ReplayRec.pending_file != "" or not G.Features.on("contextual_tips"):
+		return
+	_tip_t -= delta
+	if _tip_t <= 0.0:
+		_tip_t = 1.0
+		preload("res://scripts/tips.gd").tick(G, selected)
+
+
+func _maybe_start_guide() -> void:
+	var forced := OS.get_environment("SHARDFALL_SHOW_GUIDE") != ""   # screenshots only
+	if (test_mode != "" or shot_path != "" or ReplayRec.pending_file != "") and not forced:
+		return
+	var Gd = preload("res://scripts/guide.gd")
+	if not forced and not Gd.should_show(level):
+		return
+	var gd = Gd.new()
+	add_child(gd)
+	gd.build()
 
 
 func _title_action(what: String) -> void:
@@ -1220,6 +1248,7 @@ func _physics_process(delta: float) -> void:
 		if skip.on:
 			_skip_check(delta)
 		_level_hints()
+		_tips_tick(delta)
 		_playtest_nag()
 		_lab_boot()
 		_autosave_check()
@@ -2891,6 +2920,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "modefeedback":   # Job change: mode banner, success and failure lines
 		_modefeedback_test()
 		return
+	if test_mode == "tips":   # Job visual #156 (2): once-only tips and the first-level guide are remembered
+		_tips_test()
+		return
 	if test_mode == "helpsync":   # F1 help sheet: every keymap row listed, no stale keys, no clipped lines
 		_helpsync_test()
 		return
@@ -3865,6 +3897,45 @@ func _helpsync_test() -> void:
 		print("HELPSYNC unknown: %s" % str(unknown))
 	if not long_lines.is_empty():
 		print("HELPSYNC long: %s" % str(long_lines))
+	_quit_now()
+
+
+func _tips_test() -> void:
+	if not _scn.is_empty():
+		return
+	_scn = {"done": true}
+	var T := preload("res://scripts/tips.gd")
+	var Gd := preload("res://scripts/guide.gd")
+	T.path = "user://tips_test.cfg"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(T.path))
+	T.reset()
+	var ok := {}
+	var h = null
+	for u in G.units:
+		if u.team == 0 and u.kind == "harvester":
+			h = u
+	ok["has_harvester"] = h != null
+	ok["tip_picked"] = T.pick(G, [h]) == "harvester"
+	T.mark("harvester")
+	ok["not_again"] = T.pick(G, [h]) != "harvester"
+	T.reset()
+	T._loaded = false
+	ok["remembered_on_disk"] = T.seen("harvester")
+	ok["guide_level1"] = Gd.should_show({"id": 1})
+	ok["guide_only_level1"] = not Gd.should_show({"id": 2})
+	T.mark(Gd.KEY)
+	ok["guide_once"] = not Gd.should_show({"id": 1})
+	var listed := 0
+	for sec in preload("res://scripts/helppanel.gd").entries():
+		for r in sec["resolved"]:
+			if r[1] == T.TIPS["low_power"]:
+				listed += 1
+	ok["tips_in_help"] = listed == 1
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(T.path))
+	var all_ok := true
+	for k in ok:
+		all_ok = all_ok and ok[k]
+	print("TIPS %s %s" % ["PASS" if all_ok else "FAIL", str(ok)])
 	_quit_now()
 
 

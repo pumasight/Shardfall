@@ -79,8 +79,16 @@ static func sections() -> Array:
 			["", "Harvesters also salvage wrecks and building rubble"],
 			["", "Damaged vehicles: park near the War Factory"],
 			["", "Officers have a conscience: harsh orders trouble some"],
-			["", "Right-click during a mode cancels it and orders"]]},
+			["", "Right-click during a mode cancels it and orders"]] + _tip_rows()},
 	]
+
+
+## One-time tips (scripts/tips.gd) listed here so they can be read again later.
+static func _tip_rows() -> Array:
+	var out := []
+	for id in preload("res://scripts/tips.gd").TIPS:
+		out.append(["", preload("res://scripts/tips.gd").TIPS[id]])
+	return out
 
 
 ## The rows as [key label, description, action id] with the keymap resolved. Used by build() and the test.

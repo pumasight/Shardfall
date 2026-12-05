@@ -4,6 +4,8 @@
 ## Enter, Space, Esc or the Start button begins; display only (the sim waits, nothing else changes).
 extends CanvasLayer
 
+signal closed
+
 const Pal = preload("res://scripts/art_palette.gd")
 const ObjectiveScript = preload("res://scripts/objective.gd")
 const FADE_S := 0.4
@@ -103,6 +105,7 @@ func close() -> void:
 	if _closing:
 		return
 	_closing = true
+	closed.emit()
 	G.paused = _was_paused
 	if G.hud != null:
 		G.hud.visible = true

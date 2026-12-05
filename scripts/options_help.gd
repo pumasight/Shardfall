@@ -113,6 +113,8 @@ const HELP := {
 	"shroud": ["Ground you have not seen stays dark, and the dark returns when you leave.", "on", "everyone", "", "A little slower on weak computers."],
 	"title_screen": ["Shows a title screen with the world drifting behind it when the game starts.", "on", "everyone", "", "Never shown in tests or replays."],
 	"briefing_screen": ["Shows the mission goal and lesson on a short screen when a mission starts. Enter begins.", "on", "everyone", "", "Never shown in tests or replays."],
+	"tutorial_guide": ["Mission 1 shows arrows on what to click, one step at a time. Esc skips it; it shows once.", "on", "everyone", "", "Never shown in tests or replays."],
+	"contextual_tips": ["Short one-line tips appear the first time they matter, then never again. All tips are listed in F1.", "on", "everyone", "", ""],
 	"mission_memory": ["Remembers speed and layout separately for each mission.", "off", "everyone", "",
 		"Off by default so a new mission always starts the same way."],
 	"battle_exact": ["The BATTLE card uses real enemy numbers, even for things you have not seen.", "off", "testers", "",
