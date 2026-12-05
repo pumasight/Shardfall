@@ -1569,9 +1569,7 @@ func close_mission_page() -> void:
 
 ## Picking a mission reloads the scene; main.gd reads LevelsScript.chosen at start.
 func _pick_level(id: int) -> void:
-	LevelsScript.chosen = id
-	LevelsScript.chosen_set = true
-	get_tree().reload_current_scene()
+	main.start_mission(id)
 
 
 ## Menu Load: reload the scene on the saved level, main.gd applies the slot on its first tick.

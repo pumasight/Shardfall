@@ -21,7 +21,7 @@ const ITEMS := [
 ## Side panel buttons (request 1): the same actions as the menu, shared through main._menu_action.
 ## Row: action key, button label, tooltip (with the hotkey). main.gd checks every key is handled (sidepanel test).
 const SIDE_ITEMS := [
-	["new_game", "New game", "M: choose a mission. Asks first if progress is unsaved."],
+	["new_game", "New game", "Starts the last played mission (L1 the first time). M opens the mission list. Asks first if progress is unsaved."],
 	["restart", "Restart", "Same map, same seed, from the start. Asks first if progress is unsaved."],
 	["skip", "Skip to action", "[ : run at 4x until an enemy, alert or hit, then back to your speed."],
 	["save", "Save", "F5: quick save (slot 'quick')."],

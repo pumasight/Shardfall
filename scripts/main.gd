@@ -2527,6 +2527,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "quit":   # fix: quit game (menu button, confirm rule, exit code 0)
 		_quit_test()
 		return
+	if test_mode == "startpaths":   # #147
+		_startpaths_test()
+		return
 	if test_mode == "sidepanel":   # request 1: side panel buttons share the menu actions
 		_sidepanel_test()
 		return
@@ -3138,8 +3141,10 @@ func _sidepanel_test() -> void:
 	_new_dialog.hide()
 	_last_save_t = G.time
 	G.hud.level_panel.visible = false
+	no_reload_for_test = true
+	started_id = -1
 	side["new_game"].pressed.emit()
-	ok["no_ask_saved"] = G.hud.level_panel.visible and not _new_dialog.visible
+	ok["no_ask_saved"] = started_id >= 0 and not _new_dialog.visible
 	var all_ok := true
 	for k in ok:
 		all_ok = all_ok and ok[k]
@@ -3256,10 +3261,11 @@ func _replaymenu_test() -> void:
 	_quit_now()
 
 
-## New game: opens the mission list (same as the quit-to-menu item). Asks first only if a game is running and unsaved.
+## New game: starts the last played mission (the first one if none) at once. The mission list is on M / the Missions
+## button. Asks first only if a game is running and unsaved. #147: it used to open the mission list instead.
 func _new_game() -> void:
 	if not _needs_quit_confirm():
-		G.hud.level_panel.visible = true
+		start_new_game()
 		return
 	if _new_dialog == null:
 		_new_dialog = ConfirmationDialog.new()
@@ -3267,13 +3273,47 @@ func _new_game() -> void:
 		_new_dialog.dialog_text = "Start a new game? Unsaved progress will be lost."
 		_new_dialog.ok_button_text = "New game anyway"
 		_new_dialog.add_button("Save first", true, "save")
-		_new_dialog.confirmed.connect(func(): G.hud.level_panel.visible = true)
+		_new_dialog.confirmed.connect(start_new_game)
 		_new_dialog.custom_action.connect(func(act: StringName):
 			if act == &"save":
 				_quicksave("quick")
-				G.hud.level_panel.visible = true)
+				start_new_game())
 		G.hud.add_child(_new_dialog)
 	_new_dialog.popup_centered()
+
+
+var started_id := -1          # test hook: the mission the last start path chose
+var no_reload_for_test := false
+
+
+## The mission New game would start: the last played one, else L1.
+func new_game_target() -> int:
+	var id: int = preload("res://scripts/mission_memory.gd").get_last(1)
+	return id if id == 0 or not LevelsScript.get_level(id).is_empty() else 1
+
+
+func remember_last_mission(id: int) -> void:
+	var MM = preload("res://scripts/mission_memory.gd")
+	if test_mode == "" or MM.path != MM.DEFAULT_PATH:   # tests write only to their scratch file
+		MM.put_last(id)
+
+
+## Starts mission `id` (0 = Sandbox/Skirmish with the chosen map) without showing the mission list.
+func start_mission(id: int) -> void:
+	started_id = id
+	remember_last_mission(id)
+	LevelsScript.chosen = id
+	LevelsScript.chosen_set = true
+	G.paused = false
+	if not no_reload_for_test:
+		get_tree().reload_current_scene()
+
+
+func start_new_game() -> void:
+	if G.hud != null and G.hud.mission_page != null:
+		G.hud.close_mission_page()
+	start_mission(new_game_target())
+
 
 ## Space: freeze the simulation (units, AI, production, timers, projectiles). Camera, HUD and orders keep working.
 ## F5 / F8 and the automatic save when the bunker phase changes (slot "auto"). Loading needs the same level.
@@ -3440,10 +3480,7 @@ func _restart_skirmish() -> void:
 func _restart_now() -> void:
 	_remember_mission()
 	ReplayRec.restart_seed = OS.get_environment("SHARDFALL_SEED")
-	LevelsScript.chosen = int(level.get("id", 0))
-	LevelsScript.chosen_set = true   # skip the mission list, go straight into the game
-	G.paused = false
-	get_tree().reload_current_scene()
+	start_mission(int(level.get("id", 0)))   # skips the mission list, straight into the game
 
 
 ## Job change #135 (c): per-mission remembered speed and layout (F4 switch, default off).
@@ -11812,3 +11849,96 @@ func _allegations_test() -> void:
 			good = false
 	print("ALLEGATIONS %s %s history=%s" % ["PASS" if good else "FAIL", ok, d1])
 	get_tree().quit()
+
+
+## SHARDFALL_TEST=startpaths (#147): every way to start a game ends in a running game, never the mission list.
+## Phase 1 (first scene) drives each path with the scene reload switched off and checks the mission it chose, then
+## does one real New game; phase 2 (the reloaded scene) checks that mission is really running.
+func _startpaths_test() -> void:
+	var MM = preload("res://scripts/mission_memory.gd")
+	if LevelsScript.chosen_set and LevelsScript.chosen == 2:   # phase 2: after the real reload
+		if test_t < 1.0:
+			return
+		var ok2 := {"level_2": int(level.get("id", 0)) == 2, "no_menu": not G.hud.level_panel.visible, "running": G.time > 0.5 and not G.paused}
+		var all2 := true
+		for k in ok2:
+			all2 = all2 and ok2[k]
+		print("STARTPATHS %s %s" % ["PASS" if all2 else "FAIL", str(ok2)])
+		DirAccess.remove_absolute(MM.path)
+		_quit_now()
+		return
+	if test_t < 0.5 or _startpaths_done:
+		return
+	_startpaths_done = true
+	var ok := {}
+	MM.path = "user://test_startpaths.cfg"
+	DirAccess.remove_absolute(MM.path)
+	G.game_over = false
+	G.time = 5.0
+	_last_save_t = G.time   # saved: no confirm dialog
+	no_reload_for_test = true
+	# New game with nothing remembered: the first mission
+	LevelsScript.chosen_set = false
+	_new_game()
+	ok["new_default_L1"] = started_id == 1 and LevelsScript.chosen == 1 and LevelsScript.chosen_set
+	# every entry of the mission list starts that mission, and New game then repeats the last one
+	var entries_ok := true
+	var n := 0
+	for b in G.hud.find_children("*", "Button", true, false):
+		if b.has_meta("level_entry"):
+			started_id = -1
+			b.pressed.emit()
+			entries_ok = entries_ok and started_id == int(LevelsScript.chosen) and (n != 0 or started_id == 0)
+			n += 1
+	ok["list_entries"] = entries_ok and n >= 5
+	G.hud._pick_level(3)
+	started_id = -1
+	_new_game()
+	ok["new_remembers_L3"] = started_id == 3 and MM.get_last(1) == 3
+	# Skirmish (Sandbox) with a map choice, then New game repeats it with the choice kept
+	var MC = preload("res://scripts/map_choice.gd")
+	var old_kind: String = MC.kind_now
+	MC.kind_now = "river"
+	G.hud._pick_level(0)
+	started_id = -1
+	_new_game()
+	ok["new_remembers_skirmish"] = started_id == 0 and LevelsScript.chosen == 0 and LevelsScript.chosen_set and MC.kind_now == "river"
+	MC.kind_now = old_kind
+	# Restart keeps the mission and skips the list
+	level = LevelsScript.get_level(4)
+	started_id = -1
+	LevelsScript.chosen_set = false
+	_restart_now()
+	ok["restart"] = started_id == 4 and LevelsScript.chosen_set
+	# Continue (load a slot) goes through the same start path
+	MM.put_last(2)
+	_quicksave("quick")
+	var lvl_id := int(level.get("id", 0))
+	started_id = -1
+	G.hud._load_slot("quick")
+	ok["continue"] = started_id == lvl_id and LevelsScript.pending_load == "quick"
+	LevelsScript.pending_load = ""
+	# unsaved running game: New game asks first and starts nothing
+	_last_save_t = -1.0
+	started_id = -1
+	_new_game()
+	ok["asks_when_unsaved"] = started_id == -1 and _new_dialog != null and _new_dialog.visible
+	_new_dialog.hide()
+	var all_ok := true
+	for k in ok:
+		all_ok = all_ok and ok[k]
+	print("STARTPATHS phase1 %s %s" % ["PASS" if all_ok else "FAIL", str(ok)])
+	if not all_ok:
+		DirAccess.remove_absolute(MM.path)
+		_quit_now()
+		return
+	# phase 2: a real New game with L2 remembered
+	MM.put_last(2)
+	no_reload_for_test = false
+	_last_save_t = G.time
+	LevelsScript.chosen_set = false
+	LevelsScript.chosen = 0
+	start_new_game()
+
+
+var _startpaths_done := false
