@@ -146,11 +146,24 @@ func dock_card(title: String, index := -1) -> void:
 ## Float a docked card: it keeps its place on screen.
 ## The column is as wide as its widest docked card (grows leftwards) and shrinks back when that card leaves.
 func _refit_dock() -> void:
-	var side := dock_target.get_parent() as Control if dock_target else null
+	var side := _side_panel()
 	if side:
 		side.offset_right = 0.0
 		side.offset_left = -maxf(250.0, minf(side.get_combined_minimum_size().x, 480.0))   # grows leftwards, never off the right edge
-		side.set_deferred("size", Vector2(0.0, side.size.y))
+		# #142: do NOT set side.size here. Forcing size 0 made the PanelContainer sort its child (the scroll
+		# column) at a negative x, so every docked card jumped off the panel. The offsets already give the width.
+		side.queue_sort()
+
+
+## The right-edge PanelContainer that holds the scrolling column. dock_target's parent is the ScrollContainer, and
+## #142 found that the offsets were being written to THAT (moving the scroll area to a negative x).
+func _side_panel() -> Control:
+	if dock_target == null:
+		return null
+	var p := dock_target.get_parent()
+	if p is ScrollContainer:
+		p = p.get_parent()
+	return p as Control
 
 
 func _restore_dock(title: String) -> void:
