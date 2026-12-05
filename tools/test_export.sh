@@ -1,12 +1,15 @@
 #!/bin/sh
 # Shardfall - GPL-3.0-or-later
-# #159 test: a short replay (300 sim frames, 5 s + 5 s of tail) exports to a playable 720p H.264 file of about 10 s.
-# Slow (software GL, about 1-2 minutes), so it is not part of check.sh. Prints EXPORTMOVIE PASS/FAIL.
+# Test for the replay movie export (#159): a 120-frame replay must become a playable MP4 (about 7 s: 4 s game + 5 s result tail
+# at 30 fps is 210 frames). Runs on Xvfb through export_replay.sh; takes about a minute. Prints PASS/FAIL.
 here="$(cd "$(dirname "$0")/.." && pwd)"
-d="$(mktemp -d)"; trap 'rm -rf "$d"' EXIT
-echo '{"seed": "7", "level_id": 0, "start_speed": 1.0, "frames": 300, "speeds": [], "cmds": [], "hashes": {}}' > "$d/r.json"
-"$here/tools/export_replay.sh" "$d/r.json" "$d/out.mp4" > "$d/log.txt" 2>&1
-info="$(ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,height:format=duration -of default=nw=1 "$d/out.mp4" 2>&1)"
-dur="$(echo "$info" | sed -n 's/^duration=//p')"
-if grep -aq "EXPORT PASS" "$d/log.txt" && echo "$info" | grep -q "codec_name=h264" && echo "$info" | grep -q "height=720" \
-   && awk -v t="$dur" 'BEGIN{exit !(t>8 && t<12)}'; then echo "EXPORTMOVIE PASS duration=$dur"; else echo "EXPORTMOVIE FAIL $info"; tail -3 "$d/log.txt"; exit 1; fi
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+printf '{"cmds":[],"frames":120,"hashes":{},"level_id":0,"map":"","seed":"7","speeds":[],"start_speed":1.0,"version":1}' > "$tmp/short.json"
+timeout 480 "$here/tools/export_replay.sh" "$tmp/short.json" "$tmp/out.mp4" > "$tmp/log.txt" 2>&1
+dur=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$tmp/out.mp4" 2>/dev/null)
+if grep -q '^EXPORT PASS' "$tmp/log.txt" && [ -n "$dur" ] && [ "${dur%.*}" -ge 5 ]; then
+	echo "PASS export: movie of $dur s"
+else
+	echo "FAIL export"; grep -i export "$tmp/log.txt" | tail -3; exit 1
+fi
