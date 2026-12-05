@@ -210,6 +210,7 @@ const Weather = preload("res://scripts/weather.gd")
 const Phantom = preload("res://scripts/phantom.gd")
 const Breakthrough = preload("res://scripts/breakthrough.gd")
 const Events = preload("res://scripts/events.gd")
+const Director = preload("res://scripts/director.gd")
 const Illness = preload("res://scripts/illness.gd")  # #86 slice 1
 const Prisoners = preload("res://scripts/prisoners.gd")  # #90 surrender and holding
 const Recap = preload("res://scripts/recap.gd")
@@ -286,6 +287,7 @@ func reset() -> void:
 	Fatigue.reset()
 	Breakthrough.reset()
 	Events.reset()
+	Director.reset()
 	Illness.reset()
 	Rank.reset()
 	Morale.reset()
@@ -873,6 +875,7 @@ func tick(delta: float) -> void:
 	Breakthrough.tick(delta)
 	Levelling.tick(delta)
 	Events.tick(delta)
+	Director.tick(delta)
 	Illness.tick(delta)
 	Morale.tick(delta)
 	for team in 2:   # #90 slice 2: held prisoners cost upkeep

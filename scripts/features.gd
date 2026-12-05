@@ -49,6 +49,8 @@ const REGISTRY := {
 	"playtest": {"name": "Playtest checklist (#79)", "kinds": []},
 	"breakthrough": {"name": "Tech breakthroughs (#52)", "kinds": []},
 	"events": {"name": "Random events (#85)", "kinds": []},
+	"director": {"name": "Game director: comeback help in a blowout (#89)", "kinds": []},
+	"director_strong": {"name": "Game director: strong help (#89)", "kinds": []},
 	"unknowns": {"name": "Forest Unknowns (#50)", "kinds": []},
 	"roads": {"name": "Buildable roads (#49)", "kinds": []},
 	"levelling": {"name": "Levelling ridges (#23)", "kinds": []},
@@ -83,7 +85,7 @@ static var dir := "user://"
 ## Lab only: SHARDFALL_FEATURES_OFF=spies,bunkers forces those ids off for one run without
 ## touching the player's features.json. Empty in normal play.
 ## Switches that stay off until the player turns them on (F4 shows them as off).
-const DEFAULT_OFF := ["battle_exact", "mission_memory"]
+const DEFAULT_OFF := ["battle_exact", "mission_memory", "director_strong"]
 static var FORCED_OFF: PackedStringArray = OS.get_environment("SHARDFALL_FEATURES_OFF").split(",", false)
 ## States and disables as they were when the current game started (never changes mid-game).
 static var _snap := {}
@@ -321,7 +323,7 @@ const PRESET_INFO := {
 	"chaos": "Chaos: everything built, events High. Expect the unexpected.",
 }
 ## Switches that Classic turns off. Later systems join this list as they are built.
-const CLASSIC_OFF := ["events", "surprise", "illness", "weather", "mud", "phantom", "recap"]
+const CLASSIC_OFF := ["director", "events", "surprise", "illness", "weather", "mud", "phantom", "recap"]
 const PRESET_EVENTS := {"classic": "off", "standard": "low", "chaos": "high"}
 ## Events multiplier per level (events.gd uses it in normal play; tests keep events at 0 unless the env is set).
 const EVENT_MULT := {"off": 0.0, "low": 0.5, "normal": 1.0, "high": 2.0}

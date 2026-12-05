@@ -79,6 +79,8 @@ const HELP := {
 	"playtest": ["Adds the testers' checklist card (F10) for marking what works or is broken.", "on", "testers", "", ""],
 	"breakthrough": ["Now and then one side gets a locked unit early for a few minutes.", "on", "everyone", "", ""],
 	"events": ["Random events happen during a game, such as supply drops. Presets set how often.", "on", "everyone", "", ""],
+	"director": ["If one side is far ahead for 2 minutes, the side behind gets help. Same for you and the enemy, always announced.", "on", "everyone", "", "Help is a few units, credits, or blight on the leader's shard field. Off in tutorials and on Hard."],
+	"director_strong": ["Makes the comeback help bigger and start sooner. Needs the game director on.", "off", "everyone", "", ""],
 	"unknowns": ["Strange things live in the forest and surprise units that wander in.", "on", "everyone", "", ""],
 	"roads": ["Lets you pay to build roads. Units move faster on them.", "on", "everyone", "", ""],
 	"levelling": ["Tanks and mortars in numbers can shell a plateau cliff until a new way up opens. Defenders can stop them.", "on", "everyone", "", ""],
