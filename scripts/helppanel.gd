@@ -78,6 +78,7 @@ static func sections() -> Array:
 		{"title": "TIPS", "column": 1, "rows": [["", "Shot at while moving: stop, fire back, carry on"],
 			["", "Harvesters also salvage wrecks and building rubble"],
 			["", "Damaged vehicles: park near the War Factory"],
+			["", "Officers have a conscience: harsh orders trouble some"],
 			["", "Right-click during a mode cancels it and orders"]]},
 	]
 

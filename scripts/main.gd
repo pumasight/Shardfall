@@ -11628,6 +11628,30 @@ func _officer_conscience_test() -> void:
 	Bd._share_burden(G.PLAYER, [[ba, -1], [bc, 1]])
 	ok["burden_rival_no_help"] = is_equal_approx(float(ba["trust"]), t1)
 	ok["pool_unchanged_off"] = Df.pool_number(G.PLAYER, 107) == 107
+	# #93f slice 6 with a stubbed campaign record: very humane -> mostly Humane applicants, very harsh -> mostly Ruthless;
+	# the AI side never changes.
+	var cp_old: String = C.campaign_path
+	C.campaign_path = "user://conscience_pool_test.json"
+	C.rep_force = 1
+	var stub_total := func(h: int) -> void:
+		var f := FileAccess.open(C.campaign_path, FileAccess.WRITE)
+		f.store_string(JSON.stringify({"levels": {"1": {"humanity": h, "integrity": 0, "care": 0}}}))
+		f.close()
+	var tally := func() -> Dictionary:
+		var c := {"Humane": 0, "Pragmatic": 0, "Ruthless": 0}
+		for i in 60:
+			c[O.make(Df.pool_number(G.PLAYER, 100 + i * 12))["leaning"]] += 1
+		return c
+	stub_total.call(15)
+	var kind: Dictionary = tally.call()
+	stub_total.call(-15)
+	var harsh: Dictionary = tally.call()
+	ok["pool_humane_record"] = kind["Humane"] > kind["Ruthless"] + 10
+	ok["pool_harsh_record"] = harsh["Ruthless"] > harsh["Humane"] + 10
+	ok["pool_ai_unchanged"] = Df.pool_number(1 - G.PLAYER, 107) == 107
+	DirAccess.remove_absolute(C.campaign_path)
+	C.campaign_path = cp_old
+	C.rep_force = -1
 	Bd.reset()
 	# older records without a leaning are ignored
 	ok["old_rec"] = O.judge({"traits": []}, "snipe_medic", "humanity", -1, false) == 0

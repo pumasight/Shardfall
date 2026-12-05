@@ -83,7 +83,7 @@ static func enabled() -> bool:
 	if force_mode >= 0:
 		return force_mode == 1
 	if OS.get_environment("SHARDFALL_TEST") == "aivai":   # lab: SHARDFALL_AIVAI_CONSCIENCE=1 logs both scores (default off)
-		return (OS.get_environment("SHARDFALL_AIVAI_CONSCIENCE") == "1" or OS.get_environment("SHARDFALL_AIVAI_OFFICERCONSCIENCE") == "1") and G.Features.on("conscience")
+		return (OS.get_environment("SHARDFALL_AIVAI_CONSCIENCE") == "1" or OS.get_environment("SHARDFALL_AIVAI_OFFICERCONSCIENCE") == "1" or OS.get_environment("SHARDFALL_AIVAI_FORCE") == "1") and G.Features.on("conscience")
 	return G.Features.on("conscience")
 
 

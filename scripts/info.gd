@@ -121,6 +121,10 @@ static func text_for(e) -> String:
 			lines.append("Claims against you: %d%% (fading)" % int(round(claim_s * 100.0)))
 		if G.Conscience.enabled():
 			lines.append(G.Conscience.live_line(e.team))   # #92b: the running record, only where prisoners are kept
+		if G.OfficerScript.conscience_on():
+			var lean := G.OfficerScript.leaning_summary(e.team)   # #93f: how many officers lean each way
+			if lean != "":
+				lines.append("Officers: " + lean)
 	var out := ""
 	for i in lines.size():
 		out += ("" if i == 0 else "\n") + str(lines[i])

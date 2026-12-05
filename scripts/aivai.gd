@@ -8,6 +8,9 @@ extends RefCounted
 ##   AI_A / AI_B     intelligence 1-20; applied to the brains only with AI_INTEL=1 (reaction speed so far, #31)
 ##   AI_A_TYPE / AI_B_TYPE  general type labels (recorded only, same reason)
 ##   MAX_TIME=s      game seconds before the game is called a draw (default 900)
+##   SHARDFALL_AIVAI_FORCE=1  forced-decision lab (#93f): officer judging + conscience ON and BOTH sides take the same
+##                   harsh decisions on a fixed schedule (same stimulus, so any defection gap comes from the rules/rolls).
+##                   Use with a wide AI_A/AI_B gap (reputation stays off: the lab has no campaign record).
 ##   AIVAI_OUT=dir   output folder (default user://aivai; a shell helper passes its own folder)
 ## Output: <OUT>/<name>_timeline.tsv (one row per 10 game seconds) and <OUT>/<name>_summary.tsv.
 ## Team A = team 0 (PLAYER side slot), team B = team 1 (ENEMY side slot).
@@ -39,6 +42,24 @@ func _init(m) -> void:
 	DirAccess.make_dir_recursive_absolute(out_dir)
 
 
+const FORCE_EVERY := 25.0
+const FORCE_KEYS := ["snipe_medic", "bomb_harvester", "squad_wiped", "truce_break"]
+var _force_t := 20.0
+var _force_i := 0
+
+
+## #93f: every FORCE_EVERY seconds both teams record the same decision (round robin), through the normal path,
+## so officers judge it. The record's caps stop the score, not the judging.
+func _force_tick() -> void:
+	if OS.get_environment("SHARDFALL_AIVAI_FORCE") != "1" or G.time < _force_t:
+		return
+	_force_t = G.time + FORCE_EVERY
+	var key: String = FORCE_KEYS[_force_i % FORCE_KEYS.size()]
+	_force_i += 1
+	for team in 2:
+		G.Conscience.record(team, key)
+
+
 func _env(k: String, d: String) -> String:
 	var v := OS.get_environment(k)
 	return v if v != "" else d
@@ -46,6 +67,7 @@ func _env(k: String, d: String) -> String:
 
 ## Called every physics tick. Returns true when the game is over (or out of time) and files are written.
 func tick(_delta: float) -> bool:
+	_force_tick()
 	if G.time > 1.0 and not _sym_done:
 		_sym_done = true
 		_symmetry_report()

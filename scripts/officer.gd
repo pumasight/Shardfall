@@ -73,9 +73,23 @@ const DISLIKED := {"Humane": ["attack", "strike"], "Pragmatic": [], "Ruthless": 
 
 
 static func conscience_on() -> bool:
-	if OS.get_environment("SHARDFALL_TEST") == "aivai" and OS.get_environment("SHARDFALL_AIVAI_OFFICERCONSCIENCE") != "1":
+	if OS.get_environment("SHARDFALL_TEST") == "aivai" and OS.get_environment("SHARDFALL_AIVAI_OFFICERCONSCIENCE") != "1" \
+			and OS.get_environment("SHARDFALL_AIVAI_FORCE") != "1":
 		return false   # lab: off unless SHARDFALL_AIVAI_OFFICERCONSCIENCE=1 (#93d)
 	return G.Features.on("officer_conscience")
+
+
+## #93f: "2 Humane, 1 Ruthless" for the squads of `team` (info box). Empty when there are no officers.
+static func leaning_summary(team: int) -> String:
+	var n := {}
+	for sq in G.squads[team]:
+		if not sq.rec.is_empty() and sq.rec.has("leaning"):
+			n[sq.rec["leaning"]] = int(n.get(sq.rec["leaning"], 0)) + 1
+	var parts: PackedStringArray = []
+	for k in ["Humane", "Pragmatic", "Ruthless"]:
+		if n.has(k):
+			parts.append("%d %s" % [n[k], k])
+	return ", ".join(parts)
 
 
 ## The officer record for the n-th squad of a team. Traits are fixed by n (two different traits, always).
