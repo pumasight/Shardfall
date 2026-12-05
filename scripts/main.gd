@@ -7202,7 +7202,7 @@ func _saveload_test() -> void:
 	SG.apply(loaded, self)
 	var d2: Dictionary = SG.capture(self)
 	var names := ["events", "surprise", "recap", "fatigue", "illness", "weather", "supply_drop",
-		"squads", "staff", "away", "idle_watch", "grng", "prisoners", "conscience"]
+		"squads", "staff", "away", "idle_watch", "grng", "prisoners", "conscience", "officer_ties"]
 	var all := true
 	var line := ""
 	for n in names:
@@ -11614,6 +11614,21 @@ func _officer_conscience_test() -> void:
 	feats.FORCED_OFF.remove_at(feats.FORCED_OFF.find("officer_conscience"))
 	Bd.reset()
 	Df.reset()
+	# #93e: a Close partner steadies a troubled officer; a Rival does not; pool unchanged without reputation
+	var ba: Dictionary = O.make(1)
+	var bb: Dictionary = O.make(2)
+	var bc: Dictionary = O.make(3)
+	Bd.reset()
+	Bd.add(G.PLAYER, ba, bb, 3.0)
+	Bd.add(G.PLAYER, ba, bc, -3.0)
+	var t0: float = ba["trust"]
+	Bd._share_burden(G.PLAYER, [[ba, -1], [bb, 1]])
+	ok["burden_close_helps"] = float(ba["trust"]) > t0
+	var t1: float = ba["trust"]
+	Bd._share_burden(G.PLAYER, [[ba, -1], [bc, 1]])
+	ok["burden_rival_no_help"] = is_equal_approx(float(ba["trust"]), t1)
+	ok["pool_unchanged_off"] = Df.pool_number(G.PLAYER, 107) == 107
+	Bd.reset()
 	# older records without a leaning are ignored
 	ok["old_rec"] = O.judge({"traits": []}, "snipe_medic", "humanity", -1, false) == 0
 	G.squads = saved

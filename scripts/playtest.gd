@@ -6,6 +6,9 @@ extends RefCounted
 ## Each entry: id (unique), title, how (what to do), expect (what you should see), commit (job change tag).
 
 const ITEMS := [
+	{"id": "officers93e", "title": "Officers: bonds, burden, new officers, saves", "commit": "#93e",
+		"how": "1) Sandbox, F4 Reputation on. Make two squads' officers Close (same leaning) and break a truce (F7): a troubled officer is steadied by a Close partner (trust/confidence creep up instead of down). 2) Let an officer leave: the replacement's leaning follows your campaign record (humane record, more Humane). 3) Press F5, reload: Bonds lines and the leave cooldown are kept. 4) Open the recap (F11) Officers section.",
+		"expect": "Close partners soften a troubled officer; replacement leanings lean with your record when Reputation is on and are unchanged when off; bonds survive a save."},
 	{"id": "conscience92b", "title": "Campaign decisions and your record", "commit": "#92b",
 		"how": "1) Start level 3 from the level select. At about 3 min a DECISION message appears with options 1-3: press 2 or 3 (or wait 30 s for option 1). 2) Open the Command Center info box: a Record line shows Humanity / Integrity / Care. 3) Finish the level: the scoreboard shows the Record and a Campaign record line. 4) F4 > Reputation (off by default): switch on and play another level.",
 		"expect": "Savage options pay credits now and lower the record; humane ones cost a little and raise it. The recap (F11) explains each. Reputation off changes nothing in play."},

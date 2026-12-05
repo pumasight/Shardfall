@@ -105,7 +105,7 @@ static func leave(team: int, sq, roll: float) -> String:
 		why += ", took %d units" % n
 	# a replacement officer with a new name and a fresh record takes the squad
 	_spare[team] += 1
-	var num: int = 100 + _spare[team] * 7 + team
+	var num: int = pool_number(team, 100 + _spare[team] * 7 + team)
 	sq.officer = G.SquadScript.officer_name(num)
 	sq.rec = G.OfficerScript.make(num)
 	sq.rec["trust"] = 40.0
@@ -148,3 +148,23 @@ static func _troubles(rec: Dictionary) -> int:
 	for k in rec.get("troubled", {}):
 		t += int(rec["troubled"][k])
 	return t
+
+
+## #93e slice 6: where replacement officers come from. With `reputation` on, the team's campaign record shifts the
+## odds of a Humane or Ruthless applicant (humane record: more Humane; harsh record: more Ruthless). Only the player
+## has a campaign record, so the AI and the switch-off case get `base` unchanged (and no RNG draw is spent).
+## Base odds are 1/3 each; a full record moves 25 points between Humane and Ruthless. Returns an officer number.
+const POOL_SHIFT := 0.25
+
+static func pool_number(team: int, base: int) -> int:
+	var rep: float = G.Conscience.reputation(team)
+	if rep == 0.0:
+		return base
+	var roll: float = G.grng.randf()
+	var humane := 1.0 / 3.0 + POOL_SHIFT * rep
+	var ruthless := 1.0 / 3.0 - POOL_SHIFT * rep
+	var want := "Humane" if roll < humane else ("Ruthless" if roll < humane + ruthless else "Pragmatic")
+	for k in 12:   # next numbers with the wanted leaning (leaning cycles within a few numbers)
+		if G.OfficerScript.make(base + k)["leaning"] == want:
+			return base + k
+	return base

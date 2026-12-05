@@ -297,6 +297,9 @@ static func _systems_out(main) -> Dictionary:
 			"rng": str(IllnessScript.rng.state)},
 		"conscience": {"ledger": G.Conscience.ledger.duplicate(true), "used": G.Conscience.used.duplicate(true), "parts": G.Conscience.parts.duplicate(true),
 			"pacc": G.Conscience._policy_acc.duplicate(), "hacc": G.Conscience._heal_acc.duplicate()},
+		"officer_ties": {"bonds": G.Bonds.vals.duplicate(), "together": G.Bonds.together.duplicate(),
+			"d_last": [_t_out(G.Defection.last_t[0]), _t_out(G.Defection.last_t[1])], "d_count": G.Defection.count.duplicate(),
+			"d_over": G.Defection.over_count.duplicate(), "d_spare": G.Defection._spare.duplicate()},
 		"prisoners": {"held": PrisonersScript.held.duplicate(), "owed": PrisonersScript.upkeep_owed.duplicate(), "policy": PrisonersScript.policy.duplicate()},
 		"weather": {"state": WeatherScript.state, "next_state": WeatherScript.next_state,
 			"change_at": _t_out(WeatherScript.change_at), "lead": WeatherScript.lead,
@@ -633,6 +636,18 @@ static func _systems_in(s: Dictionary, main) -> void:
 				G.Conscience.parts[t][String(k)] = int(cs["parts"][t][k])
 		G.Conscience._policy_acc = [float(cs["pacc"][0]), float(cs["pacc"][1])]
 		G.Conscience._heal_acc = [float(cs["hacc"][0]), float(cs["hacc"][1])]
+	var ot: Dictionary = s.get("officer_ties", {})   # #93e; older saves start with no bonds or departures
+	if not ot.is_empty():
+		G.Bonds.vals = {}
+		for k in ot["bonds"]:
+			G.Bonds.vals[String(k)] = float(ot["bonds"][k])
+		G.Bonds.together = {}
+		for k in ot["together"]:
+			G.Bonds.together[String(k)] = float(ot["together"][k])
+		G.Defection.last_t = [_t_in(float(ot["d_last"][0])), _t_in(float(ot["d_last"][1]))]
+		G.Defection.count = _ints(ot["d_count"])
+		G.Defection.over_count = _ints(ot["d_over"])
+		G.Defection._spare = _ints(ot["d_spare"])
 	var pr: Dictionary = s.get("prisoners", {})   # old saves have no holding state
 	if not pr.is_empty():
 		PrisonersScript.held = [int(pr["held"][0]), int(pr["held"][1])]

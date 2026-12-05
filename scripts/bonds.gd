@@ -11,6 +11,10 @@ const CLOSE_AT := 1.5
 const RIVAL_AT := -1.5
 const PRAISE_SOUR := -0.4       # undeserved praise to one officer sours rivals' view of the pair
 
+const BURDEN_TRUST := 1.0       # per Close partner who is not troubled by the same decision
+const BURDEN_CONF := 1.0
+const BURDEN_MAX := 2
+
 const NEAR := 40.0              # metres: squads this close count as "adjacent" for the effects below
 const NEAR_MORALE := 1.5        # morale for a squad per Close neighbour (rival: minus the same), capped at +-3
 const RIVAL_COHESION := -3.0    # leadership per Rival neighbour in the same area, capped at -6
@@ -73,6 +77,23 @@ static func on_judged(team: int, verdicts: Array) -> void:
 			if vi == 0 or vj == 0:
 				continue
 			add(team, verdicts[i][0], verdicts[j][0], STEP if vi == vj else -STEP)
+	_share_burden(team, verdicts)
+
+
+## #93e: an officer troubled by a decision is steadied by each Close partner who was not (trust +1, confidence +1,
+## at most two partners), so a bonded pair carries the burden together. Rivals give nothing.
+static func _share_burden(team: int, verdicts: Array) -> void:
+	for a in verdicts:
+		if int(a[1]) >= 0:
+			continue
+		var helpers := 0
+		for b in verdicts:
+			if b == a or int(b[1]) <= 0 or helpers >= BURDEN_MAX:
+				continue
+			if get_val(team, a[0], b[0]) >= CLOSE_AT:
+				a[0]["trust"] = clampf(float(a[0]["trust"]) + BURDEN_TRUST, 0.0, 100.0)
+				a[0]["confidence"] = clampf(float(a[0]["confidence"]) + BURDEN_CONF, 0.0, 100.0)
+				helpers += 1
 
 
 ## Praise or promotion of one officer that was not earned sours every pair that officer is in.
