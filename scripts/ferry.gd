@@ -1,5 +1,6 @@
 # Shardfall - GPL-3.0-or-later
 extends Node3D
+const Models = preload("res://scripts/models.gd")
 ## A ferry raft across the river (change #48 step 4). It is NOT a building: no HP, no
 ## targeting, nothing to build. It has two dock cells, one on each bank.
 ##
@@ -28,6 +29,10 @@ func init(d0: Vector3, d1: Vector3) -> void:
 	box.material = StandardMaterial3D.new()
 	box.material.albedo_color = Color(0.45, 0.32, 0.18)
 	m.mesh = box
+	if Models.art_look() == "new":
+		m.mesh = ArtKit.deck_mesh(2.2, 4.0)
+		m.material_override = ArtKit.vertex_material()
+		m.position.y = 0.125
 	add_child(m)
 	G.ferries.append(self)
 

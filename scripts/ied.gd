@@ -3,6 +3,7 @@
 ## comes close and reveals it to that enemy. Any ground unit that steps on it sets it off,
 ## friend or foe, and the blast hurts everything nearby (same rule as the suicide bomber).
 extends Node3D
+const Models = preload("res://scripts/models.gd")
 
 const TRIGGER_DIST := 1.5      # edge-to-centre distance that sets it off
 const SPLASH := 3.0            # blast radius, full damage at the centre, 40% at the edge
@@ -31,6 +32,10 @@ func setup(owner_team: int, at: Vector3) -> void:
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	marker.material_override = mat
 	marker.position.y = 0.05
+	if Models.art_look() == "new":   # faceted mine disc with a glowing core (display only)
+		marker.mesh = ArtKit.mine_mesh()
+		marker.material_override = ArtKit.vertex_material()
+		marker.scale = Vector3(0.8, 1.0, 0.8)
 	add_child(marker)
 
 

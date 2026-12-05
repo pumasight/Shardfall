@@ -43,7 +43,10 @@ func init(c_cells: Array, t: int) -> void:
 		box.size = Vector3(G.CELL, 0.25, G.CELL)
 		box.material = plank
 		m.mesh = box
-		m.position = G.cell_center(c) - position + Vector3(0.0, 0.3, 0.0)
+		if Models.art_look() == "new":   # steel deck with rails and lights (display only)
+			m.mesh = ArtKit.deck_mesh(G.CELL, G.CELL)
+			m.material_override = ArtKit.vertex_material()
+		m.position = G.cell_center(c) - position + Vector3(0.0, 0.3 + (0.125 if Models.art_look() == "new" else 0.0), 0.0)
 		add_child(m)
 	for c in cells:
 		G.set_solid(c, Vector2i.ONE, false)

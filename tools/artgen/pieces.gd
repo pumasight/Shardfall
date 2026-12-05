@@ -19,6 +19,9 @@ func _ready() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-50, -35, 0)
 	add_child(sun)
+	if OS.get_environment("SET") == "props":
+		_props()
+		return
 	# Row 0 classic (box crystals, cone tree), row 1 new.
 	for i in 3:
 		_shard(Vector3(-6 + i * 1.6, 0, 0), null)
@@ -62,3 +65,34 @@ func _inst(mesh: Mesh, mat: Material, pos: Vector3) -> void:
 	mi.material_override = mat
 	mi.position = pos
 	add_child(mi)
+
+
+## Step 4c sheet: rubble heap, bridge/ferry deck, mine marker (classic boxes behind, new in front).
+func _props() -> void:
+	var cam := Camera3D.new()
+	cam.position = Vector3(0, 6, 9)
+	add_child(cam)
+	cam.look_at(Vector3(0, 0, 0.5))
+	var old := StandardMaterial3D.new()
+	old.albedo_color = Color(0.45, 0.32, 0.18)
+	var ob := BoxMesh.new()
+	ob.size = Vector3(2.2, 0.25, 4.0)
+	_inst(ob, old, Vector3(-4, 0, -2))
+	_inst(ArtKit.deck_mesh(2.2, 4.0), ArtKit.vertex_material(), Vector3(-4, 0, 2))
+	for i in 5:
+		var sz := Vector3(0.5 + 0.2 * i, 0.3 + 0.1 * i, 0.9)
+		var col := ArtPalette.STEEL_MID.lerp(ArtPalette.ROCK, 0.6 if i % 2 == 0 else 0.2)
+		_inst(ArtKit.chunk_mesh(sz, i, col), ArtKit.vertex_material(), Vector3(-0.5 + i * 1.0, 0, 1.0 + (i % 2)))
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 1.0
+	cyl.bottom_radius = 1.0
+	cyl.height = 0.04
+	var om := StandardMaterial3D.new()
+	om.albedo_color = Color(0.9, 0.3, 0.1)
+	_inst(cyl, om, Vector3(5, 0.05, -1))
+	_inst(ArtKit.mine_mesh(), ArtKit.vertex_material(), Vector3(5, 0.05, 2))
+	await get_tree().create_timer(1.0).timeout
+	var out := OS.get_environment("OUT") if OS.get_environment("OUT") != "" else "user://props.png"
+	get_viewport().get_texture().get_image().save_png(out)
+	print("props saved ", out)
+	get_tree().quit()
