@@ -356,6 +356,8 @@ static func stage_now(o: Dictionary) -> int:
 ## Updates the stored stage; returns the new stage when it ROSE (so it is announced once), else -1.
 ## When he calms down the stage falls, so a later relapse is announced again.
 static func advance_stage(o: Dictionary) -> int:
+	if o.is_empty():   # a squad without an officer record must stay empty
+		return -1
 	var now := stage_now(o)
 	var was := int(o.get("stage", 0))
 	o["stage"] = now

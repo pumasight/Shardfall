@@ -49,8 +49,10 @@ func _ready() -> void:
 	_btn(row, "Praise", _praise)
 	_btn(row, "Encourage", _encourage)
 	_btn(row, "Reprimand", _reprimand)
-	_btn(row, "Go there", go_there)
-	_btn(row, "Bring together", _bring_together)   # #93d
+	var row2 := HBoxContainer.new()   # second row: five buttons in one row made the side column too wide
+	box.add_child(row2)
+	_btn(row2, "Go there", go_there)
+	_btn(row2, "Bring together", _bring_together)   # #93d
 	# Job change #78 slice 5: authority button (Cautious / Balanced / Bold), cycles on click.
 	_auth = Button.new()
 	_auth.focus_mode = Control.FOCUS_NONE
