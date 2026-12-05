@@ -255,6 +255,9 @@ func _ready() -> void:
 	if shot_weather.has(sw):
 		G.Weather.state = shot_weather[sw]
 	hud.message("Build up, harvest crystals, and destroy the enemy base!", Color(0.6, 1.0, 0.9))
+	if MapChoice.notice_pending and not level.is_empty():   # #148: once per campaign start
+		MapChoice.notice_pending = false
+		hud.message(MapChoice.MISSIONS_OWN_MAP, Color(1.0, 0.85, 0.5))
 	if test_mode == "":
 		_apply_mission_memory()   # Job change #135 (c): only when the F4 switch is on
 
@@ -2922,6 +2925,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "mapchoice":
 		_mapchoice_test()
 		return
+	if test_mode == "mappage":
+		_mappage_test()
+		return
 	if test_mode == "levels":
 		_levels_test()
 		return
@@ -3305,6 +3311,7 @@ func start_mission(id: int) -> void:
 	LevelsScript.chosen = id
 	LevelsScript.chosen_set = true
 	G.paused = false
+	MapChoice.notice_pending = id != 0 and MapChoice.kind_now != "desert"   # #148: say why the map choice is ignored
 	if not no_reload_for_test:
 		get_tree().reload_current_scene()
 
@@ -11144,6 +11151,62 @@ func _mapchoice_test() -> void:
 	get_tree().quit()
 
 
+## SHARDFALL_TEST=mappage (#148): the mission page shows Skirmish first plus the map controls; the running game's map matches
+## EXPECT_MAP (desert / forest / river; run with SHARDFALL_MAP_CHOICE or SHARDFALL_LEVEL=1 for a desert campaign start).
+func _mappage_test() -> void:
+	var shot := OS.get_environment("MAPPAGE_SHOT")   # screenshot of the open mission page (windowed, Xvfb)
+	if shot != "":
+		if test_t < 0.5:
+			return
+		if not _mappage_shot_open:
+			_mappage_shot_open = true
+			DisplayServer.window_set_title("TEST - mission page")
+			G.hud.open_mission_page()
+			return
+		if test_t < 2.5:
+			return
+		get_viewport().get_texture().get_image().save_png(shot)
+		get_tree().quit()
+		return
+	if test_t < 0.5:
+		return
+	var p: Array = []
+	var texts: Array = []
+	var first_entry := ""
+	var skirmish_first := false
+	for b in G.hud.level_panel.find_children("*", "Button", true, false):
+		texts.append(b.text)
+		if first_entry == "" and b.has_meta("level_entry"):
+			first_entry = b.text
+	skirmish_first = first_entry.begins_with("Skirmish")
+	if not skirmish_first:
+		p.append("no Skirmish button first: " + first_entry)
+	var has_map := false
+	var has_cross := false
+	for t in texts:
+		has_map = has_map or str(t).begins_with("Map:")
+		has_cross = has_cross or str(t).begins_with("River crossing:")
+	if not (has_map and has_cross):
+		p.append("map controls missing on the mission page")
+	var want := OS.get_environment("EXPECT_MAP")
+	var water: bool = not G.water.is_empty()
+	var forest: bool = not G.tree_cells.is_empty()
+	if want == "desert" and (water or MapChoice.tag(level.is_empty()) != "desert"):
+		p.append("expected desert, got water=%s tag=%s" % [water, MapChoice.tag(level.is_empty())])
+	if want == "forest" and (water or not forest):
+		p.append("expected forest without water: water=%s trees=%s" % [water, forest])
+	if want == "river" and not (water and forest):
+		p.append("expected forest with a river: water=%s trees=%s" % [water, forest])
+	if want == "campaign_desert" and (water or level.is_empty()):
+		p.append("expected a desert campaign level")
+	# pointing at a campaign mission greys the controls
+	var txt: String = MapChoice.mission_map_text({"name": "Forest Road", "map": "forest"})
+	if txt != "This mission has its own map (Forest Road is a forest).":
+		p.append("mission map text: " + txt)
+	print("MAPPAGE %s %s %s" % [want, "PASS" if p.is_empty() else "FAIL", "; ".join(p)])
+	get_tree().quit()
+
+
 ## Game director (#89): lead score, sustained lead, help to the trailing side (both ways), cap, off, determinism.
 func _director_test() -> void:
 	var D = G.Director
@@ -11942,3 +12005,4 @@ func _startpaths_test() -> void:
 
 
 var _startpaths_done := false
+var _mappage_shot_open := false

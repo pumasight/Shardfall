@@ -22,6 +22,15 @@ const CROSSING_INFO := {
 
 static var kind_now := "desert"       # the menu choice (survives the scene reload)
 static var crossing_now := "both"
+static var notice_pending := false   # #148: show the "missions use their own map" message once after a campaign start
+
+const MISSIONS_OWN_MAP := "Missions use their own map. Start a Skirmish to use your map choice."
+
+
+## Text for the map controls while a campaign mission is pointed at.
+static func mission_map_text(lv: Dictionary) -> String:
+	var forest_m := str(lv.get("map", "")) == "forest"
+	return "This mission has its own map (%s is %s)." % [str(lv.get("name", "it")), "a forest" if forest_m else "desert"]
 
 
 ## Effective kind for this game. `skirmish` = no campaign level. Env vars win (tests).

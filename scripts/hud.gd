@@ -938,7 +938,15 @@ func _build_level_panel() -> void:
 	box.add_child(back)
 	box.add_child(_label("Choose a mission", 18, Color(1.0, 0.95, 0.7)))
 	box.add_child(_label(G.Features.notes_line() + "  (F4: features)", 12, Color(0.7, 0.8, 0.9)))
-	var entries := [[0, "Sandbox", "Skirmish map with everything unlocked."]]
+	var skb := _button()   # #148: an obvious Skirmish entry at the top (id 0 = Sandbox, everything unlocked)
+	skb.set_meta("level_entry", true)   # the self-test counts these
+	skb.text = "Skirmish (choose a map)"
+	skb.tooltip_text = "Sandbox game on the map chosen below, everything unlocked."
+	skb.custom_minimum_size = Vector2(0, 34)
+	skb.pressed.connect(_pick_level.bind(0))
+	box.add_child(skb)
+	var map_note := _add_map_rows(box, null)   # #143/#148: Map + River crossing with a one-line explanation each
+	var entries := []
 	var ids: Array = LevelsScript.ids()
 	ids.sort()
 	for id in ids:
@@ -951,7 +959,6 @@ func _build_level_panel() -> void:
 		G.Features.set_difficulty((G.Features.difficulty() + 1) % 3)
 		db.text = "Enemy difficulty: %s" % G.Features.DIFFICULTY_NAMES[G.Features.difficulty()])
 	box.add_child(db)
-	_add_map_rows(box, null)   # Job change #143: Map + River crossing, with a one-line explanation each
 	var pb := _button()   # Presets (#94 start-screen step): same cycle as the F4 features panel
 	pb.text = "Preset: %s" % G.Features.preset_status().capitalize()
 	pb.tooltip_text = G.Features.preset_info()
@@ -1095,6 +1102,8 @@ func _build_level_panel() -> void:
 		b.tooltip_text = e[2]
 		b.custom_minimum_size = Vector2(0, 34)   # Job change #102 step 2: fills the page width
 		b.pressed.connect(_pick_level.bind(e[0]))
+		b.mouse_entered.connect(map_note.call.bind(int(e[0])))   # #148: grey the map controls, say why
+		b.mouse_exited.connect(map_note.call.bind(0))
 		box.add_child(b)
 	var qgb := _button()   # fix: quit game on the start screen (main asks only when a game is running and unsaved)
 	qgb.text = "Quit game"
@@ -1108,26 +1117,25 @@ func _build_level_panel() -> void:
 
 ## Job change #143: Map and River crossing buttons. `fx_group` null = the mission page (explanation label under each
 ## button); else the F4 page (the explanation is the help line from options_help.gd). Applies from the next Sandbox game.
-func _add_map_rows(box: Control, fx_group: Variant) -> void:
+func _add_map_rows(box: Control, fx_group: Variant) -> Callable:
 	var MC = preload("res://scripts/map_choice.gd")
 	var mb := _button()
 	var cb := _button()
-	var ml: Label = null
-	var cl: Label = null
+	var lab := {}   # explanation labels (mission page only); a dict because lambdas copy plain variables
 	var refresh := func():
 		mb.text = "Map: %s" % MC.KIND_NAMES[MC.kind_now]
 		cb.text = "River crossing: %s" % MC.CROSSING_NAMES[MC.crossing_now]
 		cb.disabled = MC.kind_now != "river"
-		if ml != null:
-			ml.text = MC.KIND_INFO[MC.kind_now] + "  (Sandbox only)"
-			cl.text = MC.CROSSING_INFO[MC.crossing_now] if MC.kind_now == "river" else "Only on the Forest + river map."
+		if not lab.is_empty():
+			lab["m"].text = MC.KIND_INFO[MC.kind_now] + "  (Skirmish only)"
+			lab["c"].text = MC.CROSSING_INFO[MC.crossing_now] if MC.kind_now == "river" else "Only on the Forest + river map."
 		else:
 			_fx_now("map_kind", MC.KIND_NAMES[MC.kind_now])
 			_fx_now("river_crossing", MC.CROSSING_NAMES[MC.crossing_now])
 	var save := func():
 		if G.Features.on("mission_memory"):
 			preload("res://scripts/mission_memory.gd").put_map(MC.kind_now, MC.crossing_now)
-	mb.tooltip_text = "Desert, Forest or Forest + river for the next Sandbox game. Campaign missions keep their own maps."
+	mb.tooltip_text = "Desert, Forest or Forest + river for the next Skirmish game. Campaign missions keep their own maps."
 	cb.tooltip_text = "How units cross the river: a bridge, ferry rafts, or both."
 	mb.pressed.connect(func():
 		MC.kind_now = MC.next_kind(MC.kind_now)
@@ -1139,11 +1147,11 @@ func _add_map_rows(box: Control, fx_group: Variant) -> void:
 		refresh.call())
 	if fx_group == null:
 		box.add_child(mb)
-		ml = _wrap_label("", 12, Color(0.62, 0.68, 0.75))
-		box.add_child(ml)
+		lab["m"] = _wrap_label("", 12, Color(0.62, 0.68, 0.75))
+		box.add_child(lab["m"])
 		box.add_child(cb)
-		cl = _wrap_label("", 12, Color(0.62, 0.68, 0.75))
-		box.add_child(cl)
+		lab["c"] = _wrap_label("", 12, Color(0.62, 0.68, 0.75))
+		box.add_child(lab["c"])
 	else:
 		_fx_add("Display", mb, "map desert forest river terrain trees", "map_kind")
 		_fx_add("Display", cb, "river crossing bridge ferry raft", "river_crossing")
@@ -1159,6 +1167,19 @@ func _add_map_rows(box: Control, fx_group: Variant) -> void:
 		_fx_add("Display", wb, "water effects river waterfall lake mist flowing simple off", "water_mode")
 		_fx_now("water_mode", WaterS.mode())
 	refresh.call()
+	# #148: pointing at a campaign mission greys the map controls and says why; id 0 / leaving restores them.
+	var note := func(id: int):
+		if lab.is_empty():
+			return
+		if id <= 0:
+			refresh.call()
+			mb.disabled = false
+			return
+		mb.disabled = true
+		cb.disabled = true
+		lab["m"].text = MC.mission_map_text(LevelsScript.get_level(id))
+		lab["c"].text = ""
+	return note
 
 
 ## Features screen (F4): one row per feature with Auto / Force on / Force off. Changes apply from the next game.
