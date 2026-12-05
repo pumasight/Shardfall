@@ -13,6 +13,22 @@ static func get_for(level_id: int) -> Dictionary:
 	return {"speed": float(cf.get_value(str(level_id), "speed", 1.0)), "layout": str(cf.get_value(str(level_id), "layout", ""))}
 
 
+## #143: the skirmish map choice, kept with the Sandbox (mission 0) settings. Missing = desert / both.
+static func get_map() -> Dictionary:
+	var cf := ConfigFile.new()
+	if cf.load(path) != OK:
+		return {}
+	return {"kind": str(cf.get_value("0", "map_kind", "desert")), "crossing": str(cf.get_value("0", "map_crossing", "both"))}
+
+
+static func put_map(kind: String, crossing: String) -> void:
+	var cf := ConfigFile.new()
+	cf.load(path)
+	cf.set_value("0", "map_kind", kind)
+	cf.set_value("0", "map_crossing", crossing)
+	cf.save(path)
+
+
 static func put_for(level_id: int, speed: float, layout: String) -> void:
 	var cf := ConfigFile.new()
 	cf.load(path)   # keep the other missions (a missing file is fine)

@@ -949,6 +949,7 @@ func _build_level_panel() -> void:
 		G.Features.set_difficulty((G.Features.difficulty() + 1) % 3)
 		db.text = "Enemy difficulty: %s" % G.Features.DIFFICULTY_NAMES[G.Features.difficulty()])
 	box.add_child(db)
+	_add_map_rows(box, null)   # Job change #143: Map + River crossing, with a one-line explanation each
 	var pb := _button()   # Presets (#94 start-screen step): same cycle as the F4 features panel
 	pb.text = "Preset: %s" % G.Features.preset_status().capitalize()
 	pb.tooltip_text = G.Features.preset_info()
@@ -1103,6 +1104,50 @@ func _build_level_panel() -> void:
 		and OS.get_environment("SHARDFALL_TEST") == "" and OS.get_environment("SHARDFALL_LEVEL") == ""
 
 
+## Job change #143: Map and River crossing buttons. `fx_group` null = the mission page (explanation label under each
+## button); else the F4 page (the explanation is the help line from options_help.gd). Applies from the next Sandbox game.
+func _add_map_rows(box: Control, fx_group: Variant) -> void:
+	var MC = preload("res://scripts/map_choice.gd")
+	var mb := _button()
+	var cb := _button()
+	var ml: Label = null
+	var cl: Label = null
+	var refresh := func():
+		mb.text = "Map: %s" % MC.KIND_NAMES[MC.kind_now]
+		cb.text = "River crossing: %s" % MC.CROSSING_NAMES[MC.crossing_now]
+		cb.disabled = MC.kind_now != "river"
+		if ml != null:
+			ml.text = MC.KIND_INFO[MC.kind_now] + "  (Sandbox only)"
+			cl.text = MC.CROSSING_INFO[MC.crossing_now] if MC.kind_now == "river" else "Only on the Forest + river map."
+		else:
+			_fx_now("map_kind", MC.KIND_NAMES[MC.kind_now])
+			_fx_now("river_crossing", MC.CROSSING_NAMES[MC.crossing_now])
+	var save := func():
+		if G.Features.on("mission_memory"):
+			preload("res://scripts/mission_memory.gd").put_map(MC.kind_now, MC.crossing_now)
+	mb.tooltip_text = "Desert, Forest or Forest + river for the next Sandbox game. Campaign missions keep their own maps."
+	cb.tooltip_text = "How units cross the river: a bridge, ferry rafts, or both."
+	mb.pressed.connect(func():
+		MC.kind_now = MC.next_kind(MC.kind_now)
+		save.call()
+		refresh.call())
+	cb.pressed.connect(func():
+		MC.crossing_now = MC.next_crossing(MC.crossing_now)
+		save.call()
+		refresh.call())
+	if fx_group == null:
+		box.add_child(mb)
+		ml = _wrap_label("", 12, Color(0.62, 0.68, 0.75))
+		box.add_child(ml)
+		box.add_child(cb)
+		cl = _wrap_label("", 12, Color(0.62, 0.68, 0.75))
+		box.add_child(cl)
+	else:
+		_fx_add("Display", mb, "map desert forest river terrain trees", "map_kind")
+		_fx_add("Display", cb, "river crossing bridge ferry raft", "river_crossing")
+	refresh.call()
+
+
 ## Features screen (F4): one row per feature with Auto / Force on / Force off. Changes apply from the next game.
 ## F4 features panel, shown in the right panel (#102 step 3). Closing it returns the status cards.
 func toggle_features_panel() -> void:
@@ -1182,6 +1227,7 @@ func toggle_features_panel() -> void:
 		lm.text = "Map order labels: %s (click)" % G.Labels.cycle()
 		_fx_now("label_mode", G.Labels.mode()))
 	_fx_add("Display", lm, "map order labels text rings squad station suggestions", "label_mode")
+	_add_map_rows(null, "Display")   # #143: Map and River crossing
 	_fx_now("label_mode", G.Labels.mode())
 	for spec in [["brightness", "Brightness", G.Display.MIN_B, G.Display.MAX_B, G.Display.brightness()],
 			["contrast", "Contrast", G.Display.MIN_C, G.Display.MAX_C, G.Display.contrast()]]:   # #140

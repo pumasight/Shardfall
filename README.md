@@ -53,12 +53,12 @@ Barracks and factories: select, then right-click the ground to set a rally point
 ## Tests
 
 The game has headless self-tests. They are selected with the `SHARDFALL_TEST` environment
-variable and print `PASS` or `FAIL`. Test runs use a fixed random seed (default 1; set `SHARDFALL_SEED=n` to try another), so a result repeats. Some modes need a map or level set too (`SHARDFALL_MAP=forest`, `SHARDFALL_LEVEL=1`). For example:
+variable and print `PASS` or `FAIL`. Test runs use a fixed random seed (default 1; set `SHARDFALL_SEED=n` to try another), so a result repeats. Some modes need a map or level set too (`SHARDFALL_MAP_CHOICE=forest|river`, `SHARDFALL_CROSSING=bridge|ferry|both|none`, `SHARDFALL_LEVEL=1`). The same map can be picked in the mission menu or F4 > Display (Map, River crossing). For example:
 
 ```
 SHARDFALL_TEST=roads godot --headless --path .
 # forest Unknowns (needs the forest map):
-SHARDFALL_TEST=unknowns SHARDFALL_MAP=forest godot --headless --path .
+SHARDFALL_TEST=unknowns SHARDFALL_MAP_CHOICE=forest godot --headless --path .
 # truces (random short peace, F7 breaks one; tests have none unless SHARDFALL_TRUCE=1):
 SHARDFALL_TEST=truce godot --headless --path .
 # truce no-go rules (#65: no attacks in a truce, a combat move into the enemy half breaks it):

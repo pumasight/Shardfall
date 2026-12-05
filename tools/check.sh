@@ -56,10 +56,10 @@ fi
 # Extra environment for a mode, from the "run with" text in its own FAIL message.
 env_for() {
 	case "$1" in
-		forest|forestsight|unknowns|canopy) echo "SHARDFALL_MAP=forest" ;;
-		river) echo "SHARDFALL_MAP=forest SHARDFALL_RIVER=1" ;;
-		bridge) echo "SHARDFALL_MAP=forest SHARDFALL_RIVER=1 SHARDFALL_BRIDGE=1" ;;
-		ferry) echo "SHARDFALL_MAP=forest SHARDFALL_RIVER=1 SHARDFALL_FERRY=1" ;;
+		forest|forestsight|unknowns|canopy) echo "SHARDFALL_MAP_CHOICE=forest" ;;   # #143: the map option, not the old env vars
+		river) echo "SHARDFALL_MAP_CHOICE=river SHARDFALL_CROSSING=none" ;;
+		bridge) echo "SHARDFALL_MAP_CHOICE=river SHARDFALL_CROSSING=bridge" ;;
+		ferry) echo "SHARDFALL_MAP_CHOICE=river SHARDFALL_CROSSING=ferry" ;;
 		levelwin|levels) echo "SHARDFALL_LEVEL=1" ;;
 		# Repair alone: a leader's new home-guard post (#111) can make the parked tank pull over.
 		autorepair) echo "SHARDFALL_FEATURES_OFF=leader_auto" ;;

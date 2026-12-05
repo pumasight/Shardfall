@@ -139,7 +139,7 @@ func _base_value(buildings: Array, team: int, seen_only: bool) -> Dictionary:
 	var v := 0.0
 	var any := false
 	for b in buildings:
-		if b.team != team or not b.alive or b.constructing:
+		if b.team != team or not b.alive or b.constructing or not G.BUILDINGS.has(b.kind):   # #143: bridges are not bases
 			continue
 		if seen_only and not b.seen:
 			continue

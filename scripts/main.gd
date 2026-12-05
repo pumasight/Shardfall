@@ -5,6 +5,7 @@ const UnitScript = preload("res://scripts/unit.gd")
 const GroupTools = preload("res://scripts/group_tools.gd")
 const IdleWatch = preload("res://scripts/idle_watch.gd")   # Job change #74
 const DisplayGuard = preload("res://scripts/display_guard.gd")   # #145: no test windows on the main display
+const MapChoice = preload("res://scripts/map_choice.gd")   # #143: skirmish map choice
 const ReplayRec = preload("res://scripts/replay.gd")      # Job change #95: replays
 const Playtest = preload("res://scripts/playtest.gd")       # Job change #79: playtest checklist table + export
 const BuildingScript = preload("res://scripts/building.gd")
@@ -113,6 +114,10 @@ func _ready() -> void:
 		set_process(false)
 		set_physics_process(false)
 		return
+	if OS.get_environment("SHARDFALL_TEST") == "" and G.Features.on("mission_memory"):   # #143: remembered map choice
+		var mm: Dictionary = preload("res://scripts/mission_memory.gd").get_map()
+		if not mm.is_empty():
+			MapChoice.apply_tag("%s:%s" % [mm["kind"], mm["crossing"]])
 	# fix: quit game. Godot would quit on the window X by itself; _notification routes it through _request_quit().
 	get_tree().auto_accept_quit = false
 	# Seed BEFORE any map or base is built: _make_bases spawns units with randf offsets.
@@ -384,7 +389,7 @@ func _make_map() -> void:
 	var placed := 0
 	var tries := 0
 	# Forest map: from the env var (testing) or a campaign level with "map": "forest".
-	var forest_map: bool = OS.get_environment("SHARDFALL_MAP") == "forest" or str(level.get("map", "")) == "forest"
+	var forest_map: bool = MapChoice.forest(level.is_empty()) or str(level.get("map", "")) == "forest"   # #143
 	if forest_map:
 		_make_forest(fields)
 		placed = 15
@@ -482,11 +487,11 @@ func _make_forest(fields: Array) -> void:
 	if G.Features.on("canopy"):
 		G.canopy = Forest.canopy(open, G.N, pb, eb)
 		_make_canopy_overlay(roads)
-	if OS.get_environment("SHARDFALL_RIVER") == "1":  # opt-in until bridges exist (#48 step 2)
+	if MapChoice.river(level.is_empty()):  # #143: the map choice (or the older env vars)
 		_make_river()
-		if OS.get_environment("SHARDFALL_BRIDGE") == "1":  # opt-in (#48 step 2)
+		if MapChoice.bridge(level.is_empty()):
 			_make_bridge()
-		if OS.get_environment("SHARDFALL_FERRY") == "1":  # opt-in (#48 step 4)
+		if MapChoice.ferry(level.is_empty()):
 			_make_ferry()
 	# Change #50: territorial Unknowns in the forest (feature "unknowns", off with SHARDFALL_UNKNOWNS=0).
 	if G.Features.on("unknowns") and OS.get_environment("SHARDFALL_UNKNOWNS") != "0":
@@ -813,7 +818,7 @@ func _river_test() -> void:
 	var eb := _free_cell_near(G.cell_of(Vector3(ENEMY_BASE.x, 0, ENEMY_BASE.y)))
 	var path := G.astar.get_id_path(pb, eb)
 	var problems: Array = []
-	if path.size() > 1:
+	if path.size() > 1 and not MapChoice.bridge():   # a bridge is meant to give a route (#143)
 		problems.append("route exists (%d cells)" % path.size())
 	if G.water.has(pb) or G.water.has(eb):
 		problems.append("a base is in the water")
@@ -2774,6 +2779,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "display":
 		_display_test()
 		return
+	if test_mode == "mapchoice":
+		_mapchoice_test()
+		return
 	if test_mode == "levels":
 		_levels_test()
 		return
@@ -3068,6 +3076,7 @@ func _start_replay(f: String) -> void:
 	var lvl := ReplayRec.file_level(f)
 	if lvl >= 0:
 		LevelsScript.chosen = lvl
+	MapChoice.apply_tag(ReplayRec.file_map(f))   # #143: play it on the map it was recorded on
 	ReplayRec.pending_file = f
 	get_tree().reload_current_scene()
 
@@ -3165,6 +3174,8 @@ func _quickload(slot: String) -> bool:
 	var d: Dictionary = SG.read(slot)
 	if d.is_empty():
 		G.hud.message("No save in slot '%s'." % slot, Color(1.0, 0.7, 0.4))
+	elif str(d.get("map_choice", "desert")) != MapChoice.tag(level.is_empty()) and level.is_empty():
+		G.hud.message("That save is from the %s map; pick it in the mission menu first." % str(d.get("map_choice", "desert")), Color(1.0, 0.7, 0.4))
 	elif int(d["level_id"]) != int(level.get("id", 0)):
 		G.hud.message("That save is from level %d; start that level first." % int(d["level_id"]), Color(1.0, 0.7, 0.4))
 	else:
@@ -10535,3 +10546,69 @@ func _f4look_test() -> void:
 		return
 	if shot_taken and test_t > shot_at + 1.0:
 		get_tree().quit()
+
+
+## SHARDFALL_TEST=mapchoice (#143): the skirmish map option, its env route, memory, save/replay tags, and a desert start.
+func _mapchoice_test() -> void:
+	var problems: Array = []
+	var MC = MapChoice
+	var MM = preload("res://scripts/mission_memory.gd")
+	for v in ["SHARDFALL_MAP_CHOICE", "SHARDFALL_CROSSING", "SHARDFALL_MAP", "SHARDFALL_RIVER", "SHARDFALL_BRIDGE", "SHARDFALL_FERRY"]:
+		OS.set_environment(v, "")
+	MC.kind_now = "desert"
+	MC.crossing_now = "both"
+	if MC.forest() or MC.river() or MC.tag() != "desert":
+		problems.append("desert default wrong")
+	if not G.tree_cells.is_empty() or not G.water.is_empty():
+		problems.append("desert map has trees or water")
+	MC.kind_now = "forest"
+	if not MC.forest() or MC.river() or MC.bridge() or MC.tag() != "forest":
+		problems.append("forest choice wrong")
+	if MC.forest(false):
+		problems.append("a campaign level must ignore the menu choice")
+	MC.kind_now = "river"
+	for c in [["bridge", true, false], ["ferry", false, true], ["both", true, true]]:
+		MC.crossing_now = c[0]
+		if MC.bridge() != c[1] or MC.ferry() != c[2] or MC.tag() != "river:" + c[0]:
+			problems.append("crossing %s wrong" % c[0])
+	if MC.next_kind("desert") != "forest" or MC.next_kind("river") != "desert" or MC.next_crossing("both") != "bridge":
+		problems.append("cycling wrong")
+	# env route wins and the old env vars still work
+	OS.set_environment("SHARDFALL_MAP_CHOICE", "forest")
+	if MC.kind() != "forest" or MC.river():
+		problems.append("env choice ignored")
+	OS.set_environment("SHARDFALL_MAP_CHOICE", "")
+	OS.set_environment("SHARDFALL_MAP", "forest")
+	OS.set_environment("SHARDFALL_RIVER", "1")
+	OS.set_environment("SHARDFALL_FERRY", "1")
+	if MC.tag() != "river:ferry":
+		problems.append("old env vars not read: " + MC.tag())
+	for v in ["SHARDFALL_MAP", "SHARDFALL_RIVER", "SHARDFALL_FERRY"]:
+		OS.set_environment(v, "")
+	# memory file
+	var old_path: String = MM.path
+	MM.path = "user://mapchoice_test.cfg"
+	DirAccess.remove_absolute(MM.path)
+	if not MM.get_map().is_empty():
+		problems.append("memory not empty at start")
+	MM.put_map("river", "ferry")
+	MM.put_for(0, 1.0, "")   # the speed row must not wipe the map row
+	var m: Dictionary = MM.get_map()
+	if m.get("kind") != "river" or m.get("crossing") != "ferry":
+		problems.append("memory lost the map")
+	DirAccess.remove_absolute(MM.path)
+	MM.path = old_path
+	# save / replay tags
+	MC.kind_now = "desert"
+	MC.apply_tag("river:bridge")
+	if MC.kind_now != "river" or MC.crossing_now != "bridge":
+		problems.append("apply_tag failed")
+	MC.apply_tag("junk:zzz")
+	if MC.kind_now != "river":
+		problems.append("junk tag changed the choice")
+	if str(preload("res://scripts/savegame.gd").capture(self).get("map_choice", "")) != "river:bridge":
+		problems.append("save file lacks the map choice")
+	MC.kind_now = "desert"
+	MC.crossing_now = "both"
+	print("MAPCHOICE %s %s" % ["PASS" if problems.is_empty() else "FAIL", "; ".join(problems)])
+	get_tree().quit()

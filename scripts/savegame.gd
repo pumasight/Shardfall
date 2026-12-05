@@ -6,6 +6,7 @@ extends RefCounted
 ## which G fields are part of a save; new saved state adds one line to each.
 
 const VERSION := 1
+const MapChoice = preload("res://scripts/map_choice.gd")
 const CrystalScript = preload("res://scripts/crystal.gd")
 const WreckScript = preload("res://scripts/wreck.gd")
 const SaveUnits = preload("res://scripts/savegame_units.gd")
@@ -27,6 +28,7 @@ static func capture(main) -> Dictionary:
 		"version": VERSION,
 		"level_id": int(main.level.get("id", 0)),
 		"map": OS.get_environment("SHARDFALL_MAP"),
+		"map_choice": MapChoice.tag(main.level.is_empty()),   # #143
 		"seed": OS.get_environment("SHARDFALL_SEED"),
 		"map_seed": OS.get_environment("SHARDFALL_MAP_SEED"),
 		"time": G.time,

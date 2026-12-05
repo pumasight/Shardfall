@@ -12,6 +12,7 @@ extends RefCounted
 
 const SaveScript = preload("res://scripts/savegame.gd")
 const VERSION := 1
+const MapChoice = preload("res://scripts/map_choice.gd")
 const CHECK_EVERY := 600
 const DIR := "user://replays/"
 
@@ -83,6 +84,12 @@ static func pending_seed() -> String:
 static func file_level(path: String) -> int:
 	var v := _read_field(path, "level_id")
 	return int(v) if v != "" else -1
+
+
+## Job change #143: the map tag a file was recorded on ("desert" for older files).
+static func file_map(path: String) -> String:
+	var v := _read_field(path, "map_choice")
+	return v if v != "" else "desert"
 
 
 ## The field as a string from a replay file ("" if the file or field is missing).
@@ -234,6 +241,7 @@ static func save_file(main, path: String) -> String:
 		"seed": OS.get_environment("SHARDFALL_SEED"),
 		"level_id": int(main.level.get("id", 0)),
 		"map": OS.get_environment("SHARDFALL_MAP"),
+		"map_choice": MapChoice.tag(main.level.is_empty()),   # #143
 		"frames": frame,
 		"start_speed": start_speed,
 		"speeds": speeds,
