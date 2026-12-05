@@ -537,6 +537,75 @@ static func field_armband(body: Node3D, tc: Color, fit: float) -> void:
 	box(body, Vector3(0.26, 0.22, 0.26) * s, Vector3(-0.3, 1.25, 0.0) * s, mat(tc, 0.2, 0.6))
 
 
+const NEW_KIT_KINDS := ["medic", "sniper", "spy", "bomber", "lure", "sensor", "mortar", "hunter"]
+
+## Role kit-bashes: a Canopus infantry/trike/quad body plus ArtKit-style parts so each role has its own
+## silhouette. Returns {} when the base model is missing (caller falls back to the classic builders).
+static func _new_kit(body: Node3D, kind: String, tc: Color, dark_m: Material, steel_m: Material) -> Dictionary:
+	var out := {}
+	var glow := func(c: Color) -> StandardMaterial3D: return mat(c, 0.1, 0.4, 2.0)
+	match kind:
+		"medic", "sniper", "spy", "bomber", "lure":
+			var h: float = {"medic": 1.9, "sniper": 2.1, "spy": 1.9, "bomber": 1.9, "lure": 1.7}[kind]
+			var tint := tc
+			if kind == "spy":
+				tint = Color(0.22, 0.22, 0.28).lerp(tc, 0.25)
+			if model(body, CANOPUS_INFANTRY, h, Vector3.ZERO, 0.0, tint, true) == null:
+				return {}
+			blob_shadow(body, 0.4)
+			match kind:
+				"medic":   # pale pack with a red cross on the back, visible from behind and above
+					var white := mat(Color(0.85, 0.86, 0.8), 0.1, 0.7)
+					var red := mat(Color(0.8, 0.12, 0.12), 0.1, 0.6, 0.4)
+					box(body, Vector3(0.6, 0.7, 0.35), Vector3(0, 1.1, -0.38), white)
+					box(body, Vector3(0.42, 0.1, 0.05), Vector3(0, 1.15, -0.57), red)
+					box(body, Vector3(0.1, 0.42, 0.05), Vector3(0, 1.15, -0.57), red)
+					box(body, Vector3(0.5, 0.06, 0.5), Vector3(0, 1.98, 0), white)   # helmet-top cross patch
+				"sniper":   # long rifle + scope + cyan lens
+					box(body, Vector3(0.1, 0.12, 1.5), Vector3(0.3, 1.1, 0.5), dark_m)
+					box(body, Vector3(0.13, 0.13, 0.3), Vector3(0.3, 1.25, 0.35), steel_m)
+					box(body, Vector3(0.1, 0.1, 0.04), Vector3(0.3, 1.25, 0.2), glow.call(Color(0.3, 0.9, 1.0)))
+					out["muzzle"] = marker(body, Vector3(0.3, 1.1, 1.3))
+				"spy":   # dark hood, cyan visor line
+					box(body, Vector3(0.4, 0.1, 0.05), Vector3(0, 1.72, 0.22), glow.call(Color(0.3, 0.9, 1.0)))
+				"bomber":   # bulky dark charge pack with a hot orange core
+					box(body, Vector3(0.75, 0.65, 0.4), Vector3(0, 1.05, -0.4), dark_m)
+					ball(body, 0.17, Vector3(0, 1.05, -0.62), glow.call(Color(1.0, 0.45, 0.1)), 8)
+					box(body, Vector3(0.78, 0.08, 0.42), Vector3(0, 1.25, -0.4), mat(tc, 0.2, 0.6))
+				"lure":   # tall pole with a yellow beacon
+					cyl(body, 0.03, 1.2, Vector3(0.25, 1.9, -0.2), steel_m)
+					ball(body, 0.15, Vector3(0.25, 2.55, -0.2), glow.call(Color(1.0, 0.85, 0.2)), 8)
+			if not out.has("muzzle") and kind in ["medic", "spy", "bomber", "lure"]:
+				out["muzzle"] = marker(body, Vector3(0, 1.0, 0.5))
+		"sensor":   # small quad hull + tall mast with a tilted dish and a blinking-green core
+			if model(body, CANOPUS_QUAD, 1.9, Vector3.ZERO, 0.0, tc) == null:
+				return {}
+			cyl(body, 0.06, 1.4, Vector3(0, 1.4, 0), steel_m)
+			cyl(body, 0.55, 0.08, Vector3(0, 2.15, 0), steel_m, Vector3(0.5, 0, 0), 0.15)
+			ball(body, 0.1, Vector3(0, 2.05, 0.2), glow.call(Color(0.4, 1.0, 0.5)), 6)
+		"mortar":   # long low hull, base plate and a steep tube: the tallest thing in its silhouette
+			if model(body, CANOPUS_QUAD, 3.2, Vector3.ZERO, 0.0, tc) == null:
+				return {}
+			var mt := marker(body, Vector3(0, 1.2, -0.2))
+			box(mt, Vector3(1.1, 0.25, 1.1), Vector3(0, 0.0, 0), dark_m)
+			cyl(mt, 0.3, 2.1, Vector3(0, 0.75, 0.55), steel_m, Vector3(-1.0, 0, 0))
+			cyl(mt, 0.36, 0.2, Vector3(0, 1.45, 1.25), dark_m, Vector3(-1.0, 0, 0))
+			out["turret"] = mt
+			out["muzzle"] = marker(mt, Vector3(0, 1.5, 1.35))
+		"hunter":   # trike hull stretched long, orange side stripe, rocket pod
+			if model(body, CANOPUS_TRIKE, 2.7, Vector3.ZERO, 0.0, tc) == null:
+				return {}
+			for sx in [-1.0, 1.0]:
+				box(body, Vector3(0.06, 0.12, 1.6), Vector3(0.62 * sx, 0.75, 0), glow.call(Color(1.0, 0.5, 0.1)))
+			var pod := marker(body, Vector3(0, 1.2, 0.1))
+			box(pod, Vector3(0.5, 0.28, 0.6), Vector3.ZERO, steel_m)
+			for px in [-0.12, 0.12]:
+				cyl(pod, 0.07, 0.4, Vector3(px, 0.0, 0.45), dark_m, Vector3(PI / 2, 0, 0))
+			out["turret"] = pod
+			out["muzzle"] = marker(pod, Vector3(0, 0, 0.7))
+	return out
+
+
 static func build_unit(root: Node3D, kind: String, tc: Color) -> Dictionary:
 	var body := Node3D.new()
 	root.add_child(body)
@@ -547,6 +616,12 @@ static func build_unit(root: Node3D, kind: String, tc: Color) -> Dictionary:
 	# Job change #12e: the other infantry use the same field palette as the trooper (olive body,
 	# small team armband). Other looks keep the plain team colour.
 	var inf_tc := FIELD_BODY if trooper_look() == "field" else tc
+	# Job visual #155 step 4b: role kit-bashes on Canopus hulls (Art look = new only).
+	if art_look() == "new" and NEW_KIT_KINDS.has(kind):
+		var kit := _new_kit(body, kind, tc, dark_m, steel_m)
+		if not kit.is_empty():
+			out.merge(kit)
+			return out
 	match kind:
 		"trooper", "rocket":
 			# Job change #12: the look comes from TROOPER_LOOKS. Rockets keep the launcher tube.
