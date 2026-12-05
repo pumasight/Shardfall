@@ -53,7 +53,7 @@ Barracks and factories: select, then right-click the ground to set a rally point
 ## Tests
 
 The game has headless self-tests. They are selected with the `SHARDFALL_TEST` environment
-variable and print `PASS` or `FAIL`. Test runs use a fixed random seed (default 1; set `SHARDFALL_SEED=n` to try another), so a result repeats. Some modes need a map or level set too (`SHARDFALL_MAP_CHOICE=forest|river`, `SHARDFALL_CROSSING=bridge|ferry|both|none`, `SHARDFALL_LEVEL=1`). The same map can be picked in the mission menu or F4 > Display (Map, River crossing). For example:
+variable and print `PASS` or `FAIL`. Test runs use a fixed random seed (default 1; set `SHARDFALL_SEED=n` to try another), so a result repeats. Some modes need a map or level set too (`SHARDFALL_MAP_CHOICE=forest|river`, `SHARDFALL_CROSSING=bridge|ferry|both|none`, `SHARDFALL_LEVEL=1`). The same map can be picked in the mission menu or F4 > Display (Map, River crossing). On the river map, F4 > Display > Water effects (full / simple / off; `SHARDFALL_WATER=` for one run) switches the flowing water, waterfall, mist, sound and two small lakes (drawing only). For example:
 
 ```
 SHARDFALL_TEST=roads godot --headless --path .
@@ -88,7 +88,7 @@ SHARDFALL_TEST=surprise godot --headless --path . --fixed-fps 60   # surprise pi
 
 `play` is the regular self-test: it runs a full game with no input and reports script errors
 and frame time. Other modes include `roads`, `roadbuild`, `hills`, `highground`, `bridge`,
-`river`, `ferry`, `forest`, `levels`, `pause`, `waypoints`, `survival`, `cover`, `sensor`,
+`river`, `water`, `ferry`, `forest`, `levels`, `pause`, `waypoints`, `survival`, `cover`, `sensor`,
 `ranged`, `sniper`, `bunker`, `spy`, `command`, `hierarchy`, `staff`, `officer`, `morale`
 and `autopilot`. Some need a map or level set in another variable, for example
 `SHARDFALL_MAP=forest` or `SHARDFALL_LEVEL=7`. Look in `scripts/main.gd` for the full list.

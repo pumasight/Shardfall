@@ -24,6 +24,8 @@ const HELP := {
 		"Click to cycle. Desert: open sand. Forest: dense woods with roads. Forest + river: woods with a river to cross.", ""],
 	"river_crossing": ["On the river map, picks how units cross: a bridge, ferry rafts, or both.", "Both", "everyone",
 		"Click to cycle: Bridge, Ferry, Both. Greyed out unless the map is Forest + river.", ""],
+	"water_mode": ["River look on the Forest + river map: full has flowing water, a waterfall, mist, a quiet sound and two small lakes.", "full", "everyone",
+		"Click to cycle: full, simple (still water, no mist or sound, for slower computers), off (the old flat blue river). Next game.", "A little graphics time in full."],
 	"layout": ["Chooses where the cards sit. Moving a card yourself switches to My layout.", "Default", "everyone",
 		"Default: top bar and left panel. Classic: the old right-hand column (next game). My layout: your own positions.", ""],
 	"layout_reset": ["Puts the cards back where the chosen layout has them.", "-", "everyone", "A button: click once.", ""],

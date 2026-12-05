@@ -1145,6 +1145,17 @@ func _add_map_rows(box: Control, fx_group: Variant) -> void:
 	else:
 		_fx_add("Display", mb, "map desert forest river terrain trees", "map_kind")
 		_fx_add("Display", cb, "river crossing bridge ferry raft", "river_crossing")
+		var wb := _button()   # #144
+		var WaterS = preload("res://scripts/water.gd")
+		wb.text = "Water effects: %s" % WaterS.mode()
+		wb.tooltip_text = "Full: flowing river, waterfall, mist, sound, lakes. Simple: still water, no mist. Off: the old flat river. Forest + river map, next game."
+		wb.pressed.connect(func():
+			var wv: String = WaterS.next_mode(WaterS.mode())
+			WaterS.set_mode_pref(wv)
+			wb.text = "Water effects: %s" % wv
+			_fx_now("water_mode", wv))
+		_fx_add("Display", wb, "water effects river waterfall lake mist flowing simple off", "water_mode")
+		_fx_now("water_mode", WaterS.mode())
 	refresh.call()
 
 

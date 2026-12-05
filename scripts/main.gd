@@ -15,6 +15,7 @@ const Hills = preload("res://scripts/hills.gd")
 const Lift = preload("res://scripts/lift.gd")
 const FxScript = preload("res://scripts/fx.gd")
 const CamScript = preload("res://scripts/rts_camera.gd")
+const Water = preload("res://scripts/water.gd")
 const HudScript = preload("res://scripts/hud.gd")
 const VignetteScript = preload("res://scripts/vignette.gd")
 const AiScript = preload("res://scripts/ai.gd")
@@ -26,6 +27,7 @@ const PLAYER_BASE := Vector2(34, 152)
 const ENEMY_BASE := Vector2(157, 39)  # cell (78,19): exact cell mirror of PLAYER_BASE cell (17,76)
 
 var cam
+var water_info := {}              # #144: what scripts/water.gd drew (for SHARDFALL_TEST=water)
 var hud
 var ai
 var aivai = null  # AI-vs-AI lab runner (SHARDFALL_TEST=aivai)
@@ -432,6 +434,9 @@ func _make_map() -> void:
 		else:
 			Hills.draw(self, G.hills)
 
+	if forest_map and MapChoice.river(level.is_empty()):
+		_make_ponds(all_fields)
+
 
 ## Change #103: raised plateaus, chosen in Options. SHARDFALL_RELIEF=0 forces the flat look for one run.
 func _relief_on() -> bool:
@@ -522,6 +527,8 @@ func _make_forest(fields: Array) -> void:
 		var sc := 0.8 + 0.5 * float((cells[i].x * 7 + cells[i].y * 13) % 5) / 4.0
 		tmm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(sc, sc, sc)), Vector3(p.x, 2.25 * sc, p.z)))
 		G.tree_idx[cells[i]] = i
+		if G.water.has(cells[i]) and Water.mode() != "off":   # #144: no trees standing in the river (drawing only; the cell is solid anyway)
+			tmm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
 	G.tree_mm = tmm
 	var tmi := MultiMeshInstance3D.new()
 	tmi.multimesh = tmm
@@ -546,7 +553,6 @@ func _make_forest(fields: Array) -> void:
 const RIVER_HALF := 3.0       # half width in cells (measured along x - y)
 const RIVER_BEND := 20.0      # how far the river shifts away from the diagonal at the centre
 func _make_river() -> void:
-	var water_m := Models.mat(Color(0.12, 0.34, 0.55), 0.1, 0.25)
 	var cells: Array = []
 	for y in G.N:
 		for x in G.N:
@@ -557,18 +563,30 @@ func _make_river() -> void:
 				cells.append(c)
 				G.water[c] = true
 				G.set_solid(c, Vector2i.ONE, true)
-	var quad := BoxMesh.new()
-	quad.size = Vector3(G.CELL, 0.05, G.CELL)
-	quad.material = water_m
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = quad
-	mm.instance_count = cells.size()
-	for i in cells.size():
-		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, G.cell_center(cells[i]) + Vector3(0, 0.04, 0)))
-	var mi := MultiMeshInstance3D.new()
-	mi.multimesh = mm
-	add_child(mi)
+	water_info = Water.river(self, cells, G.N, RIVER_BEND)   # #144: drawing only (flow, waterfall); mode "off" = the old flat quads
+
+
+## Job change #144: small decorative lakes in solid forest beside the river (drawing only: the cells stay forest).
+func _make_ponds(all_fields: Array) -> void:
+	var bases: Array = [G.cell_of(Vector3(PLAYER_BASE.x, 0, PLAYER_BASE.y)), G.cell_of(Vector3(ENEMY_BASE.x, 0, ENEMY_BASE.y))]
+	var fcs: Array = []
+	for f in all_fields + [Vector2(96, 96)]:
+		fcs.append(G.cell_of(Vector3(f.x, 0, f.y)))
+	var hill_cells := {}
+	for p in G.hills:
+		for c in p["top"] + p["ramp"] + p["ring"]:
+			hill_cells[c] = true
+	var forest_cell := func(c: Vector2i) -> bool:
+		return G.tree_cells.has(c) and not G.water.has(c) and not hill_cells.has(c)
+	var hide := func(centre: Vector3, r: float) -> void:
+		var rc := int(ceil(r / G.CELL)) + 1
+		var cc := G.cell_of(centre)
+		for dy in range(-rc, rc + 1):
+			for dx in range(-rc, rc + 1):
+				var c := cc + Vector2i(dx, dy)
+				if G.tree_idx.has(c) and G.cell_center(c).distance_to(centre) <= r + 0.5:
+					G.tree_mm.set_instance_transform(G.tree_idx[c], Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
+	water_info["ponds"] = Water.ponds(self, G.N, bases, fcs, forest_cell, hide)
 
 
 ## Change #48 step 2: a bridge across the river at the map centre (water cells with x+y in N..N+2).
@@ -830,6 +848,47 @@ func _river_test() -> void:
 	if fields_ok < 3:
 		problems.append("only %d fields dry/reachable" % fields_ok)
 	print("RIVER %s %s (water cells=%d)" % ["PASS" if problems.is_empty() else "FAIL", "; ".join(problems), G.water.size()])
+	get_tree().quit()
+
+
+## SHARDFALL_TEST=water (change #144): the water features exist, sit clear of bases, crystal fields and roads,
+## and the river cells themselves are exactly the old ones (run with SHARDFALL_MAP_CHOICE=river SHARDFALL_CROSSING=none).
+func _water_test() -> void:
+	var problems: Array = []
+	var mode := str(water_info.get("mode", ""))
+	if G.water.is_empty() or mode == "":
+		problems.append("no river (use SHARDFALL_MAP_CHOICE=river)")
+	elif mode != "off":
+		if int(water_info.get("fall_cells", 0)) < 2:
+			problems.append("no waterfall (%s)" % str(water_info.get("fall_cells")))
+		var ponds: Array = water_info.get("ponds", [])
+		if ponds.size() != 2:
+			problems.append("ponds: %d (want 2)" % ponds.size())
+		var open: PackedByteArray = forest_info.get("open", PackedByteArray())
+		var bases: Array = [G.cell_of(Vector3(PLAYER_BASE.x, 0, PLAYER_BASE.y)), G.cell_of(Vector3(ENEMY_BASE.x, 0, ENEMY_BASE.y))]
+		var fcs: Array = [G.cell_of(Vector3(96, 0, 96))]
+		for f in [Vector2(65, 147), Vector2(41, 101), Vector2(113, 167)]:
+			fcs.append(G.cell_of(Vector3(f.x, 0, f.y)))
+			fcs.append(Vector2i(G.N - 1, G.N - 1) - fcs[-1])
+		for pd in ponds:
+			var c: Vector2i = pd["cell"]
+			var rc := int(pd["r"] / G.CELL * 1.3) + 1
+			for b in bases + fcs:
+				if Vector2(c).distance_to(Vector2(b)) < 14.0:
+					problems.append("pond %s near base/field %s" % [str(c), str(b)])
+			for dy in range(-rc, rc + 1):
+				for dx in range(-rc, rc + 1):
+					var q := c + Vector2i(dx, dy)
+					if G.water.has(q) or not G.tree_cells.has(q) or (open.size() > 0 and open[q.y * G.N + q.x] == 1):
+						problems.append("pond %s covers non-forest cell %s" % [str(c), str(q)])
+						dy = rc + 1
+						break
+	# the path grid must still treat every river cell as solid (nothing opened or closed by the drawing)
+	for c in G.water.keys():
+		if not G.astar.is_in_boundsv(c) or not G.astar.is_point_solid(c):
+			problems.append("river cell %s not solid" % str(c))
+			break
+	print("WATER %s %s (mode=%s, river cells=%d, fall faces=%s, ponds=%d)" % ["PASS" if problems.is_empty() else "FAIL", "; ".join(problems), mode, G.water.size(), str(water_info.get("fall_cells", 0)), (water_info.get("ponds", []) as Array).size()])
 	get_tree().quit()
 
 
@@ -2573,6 +2632,9 @@ func _test_tick(delta: float) -> void:
 		return
 	if test_mode == "river":
 		_river_test()
+		return
+	if test_mode == "water":
+		_water_test()
 		return
 	if test_mode == "ferry":
 		_ferry_test()
@@ -7980,6 +8042,8 @@ func _salvage_test() -> void:
 
 
 func _take_shot() -> void:
+	if G.hud != null and G.hud.level_panel != null and G.hud.level_panel.visible:   # screenshot aid: the picture is of the world, not the menu
+		G.hud.close_mission_page()
 	var cpos := OS.get_environment("SHARDFALL_SHOT_CAM")
 	if cpos != "":
 		var v := cpos.split(",")
