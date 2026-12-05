@@ -77,6 +77,11 @@ env_for() {
 run_one() {
 	mode="$1"
 	log="$RES/$mode.log"
+	# Each mode gets its own user:// folder: tests write settings, saves and feature files, and modes
+	# running in parallel used to read each other's leftovers (the saveloadcont/replay hash failures).
+	XDG_DATA_HOME="$SHARDFALL_CHECK_XDG/$mode"
+	mkdir -p "$XDG_DATA_HOME"
+	export XDG_DATA_HOME
 	if [ "$mode" = replay ]; then
 		# Record, then play back the same file: every state hash must match (seed 7 is required, see replay.gd).
 		rf="$RES/replay-check.json"
