@@ -73,3 +73,6 @@ Canopus III hills, cliffs, silo, slabs (#155 step 3, art look "new")
   Files: assets/canopus/models/env_Desert_Hill_A-D, env_Desert_Cliff_A-D, env_Desert_Cliff_Base_A-B, struct_Silo_A,
          struct_Radar_Outpost_A, struct_Slab_1x1/2x2/3x3_A (.FBX) and assets/canopus/textures/txtr_canopus-iii_desert_cliffs_a_diff.png
   Same pack, author and CC-BY licence as the Canopus entries above.
+
+Generated art (Job #155 step 4): the crystal shards and desert trees of the "Art look = new" are made in code by
+scripts/artkit.gd (generators in tools/artgen/), colours from scripts/art_palette.gd. Our own work, GPL-3.0-or-later (also free to reuse as CC0).

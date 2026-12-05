@@ -535,6 +535,9 @@ func _make_forest(fields: Array) -> void:
 	var tmm := MultiMesh.new()
 	tmm.transform_format = MultiMesh.TRANSFORM_3D
 	tmm.mesh = cone
+	if Models.art_look() == "new":   # faceted desert trees, same size and centre as the cone
+		tmm.mesh = ArtKit.tree_mesh(0)
+		tmm.mesh.surface_set_material(0, ArtKit.vertex_material())
 	tmm.instance_count = cells.size()
 	for i in cells.size():
 		var p := G.cell_center(cells[i])

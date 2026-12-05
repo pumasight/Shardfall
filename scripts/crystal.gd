@@ -1,6 +1,7 @@
 extends Node3D
 ## A glowing shard cluster. Harvesters mine it; it slowly grows back.
 
+const Models = preload("res://scripts/models.gd")
 const MAX := 400.0
 
 var amount := MAX
@@ -24,13 +25,14 @@ func setup(rng: RandomNumberGenerator) -> void:
 		_mat.emission_energy_multiplier = 1.1
 		_mesh = BoxMesh.new()
 		_mesh.size = Vector3(0.35, 1.0, 0.35)
+	var new_look := Models.art_look() == "new"   # ArtKit facets; same rng draws either way (determinism)
 	for i in rng.randi_range(3, 6):
 		var mi := MeshInstance3D.new()
-		mi.mesh = _mesh
-		mi.material_override = _mat
+		mi.mesh = ArtKit.shard_mesh(i % 3) if new_look else _mesh
+		mi.material_override = ArtKit.crystal_material() if new_look else _mat
 		var h := rng.randf_range(0.8, 2.0)
 		mi.scale = Vector3(1.0, h, 1.0)
-		mi.position = Vector3(rng.randf_range(-0.6, 0.6), h * 0.4, rng.randf_range(-0.6, 0.6))
+		mi.position = Vector3(rng.randf_range(-0.6, 0.6), h * (0.0 if new_look else 0.4), rng.randf_range(-0.6, 0.6))
 		mi.rotation = Vector3(rng.randf_range(-0.45, 0.45), rng.randf() * TAU, rng.randf_range(-0.45, 0.45))
 		add_child(mi)
 	amount = rng.randf_range(250.0, MAX)
