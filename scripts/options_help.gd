@@ -20,7 +20,7 @@ const HELP := {
 	# ---- special rows (not in the switch list) ----
 	"art_look": ["Picks the look of units. New uses the Canopus models for troopers, tanks, scouts and more.", "classic", "everyone",
 		"classic: the original look. new: Canopus models. Only units built after the change use it.", ""],
-	"map_kind": ["Picks the Sandbox map: Desert, Forest, or Forest + river. Campaign missions keep their own maps.", "Desert", "everyone",
+	"map_kind": ["Picks the Skirmish map: Desert, Forest, or Forest + river. Missions pick theirs on the mission page.", "Desert", "everyone",
 		"Click to cycle. Desert: open sand. Forest: dense woods with roads. Forest + river: woods with a river to cross.", ""],
 	"river_crossing": ["On the river map, picks how units cross: a bridge, ferry rafts, or both.", "Both", "everyone",
 		"Click to cycle: Bridge, Ferry, Both. Greyed out unless the map is Forest + river.", ""],

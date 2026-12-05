@@ -35,7 +35,7 @@ general patrol squadretreat breakthrough hills level art featuresio leaders save
 popup unknowns airscout autoscout lure newsdelay reactive uiscale bridge levelselect pause roles save ferry mud
 recap fatigue medic fallcover info ranged phantom keymap sensor colourblind playtest orderfeedback supplydrop
 roadbuild water squadattack waypoints71 bldpanel alerts hierarchy squadcover repeat levels sniper hunterkiller scrap sound
-scoreboard weather away presets quit sidepanel startpaths mappage modefeedback helpsync trucerules waypoints events officer ied staff canopy saveloadcont replay replaymenu prisoners wheelzoom edgescroll rockcolour hoverinfo panelcards messagelog badges missionpage sidepage helppage playpage fogbanks squadjoin leaderbubble leaderobjective leadergather leaderspread leadermortar slots shroud rangedspot camfollow panelmove hitarc rangedreact hunter spots lab panelfuzz music layouts panelscale paneldock paneledge panelstate fxsearch nooverlap panelresize gamespeed battle skipahead helptext counters director allegations conscience officerconscience conscience92b"
+scoreboard weather away presets quit sidepanel startpaths mappage modefeedback helpsync trucerules waypoints events officer ied staff canopy saveloadcont replay replaymenu prisoners wheelzoom edgescroll rockcolour hoverinfo panelcards messagelog badges missionpage sidepage helppage playpage fogbanks squadjoin leaderbubble leaderobjective leadergather leaderspread leadermortar slots shroud rangedspot camfollow panelmove hitarc rangedreact hunter spots lab panelfuzz music layouts panelscale paneldock paneledge panelstate fxsearch nooverlap panelresize gamespeed battle skipahead helptext counters director allegations conscience officerconscience conscience92b missionmap"
 
 # Slow modes, run only with --long (each takes over the default timeout).
 LONG_MODES="saveloop scout"
@@ -66,6 +66,7 @@ env_for() {
 		bridge) echo "SHARDFALL_MAP_CHOICE=river SHARDFALL_CROSSING=bridge" ;;
 		ferry) echo "SHARDFALL_MAP_CHOICE=river SHARDFALL_CROSSING=ferry" ;;
 		levelwin|levels) echo "SHARDFALL_LEVEL=1" ;;
+		missionmap) echo "SHARDFALL_LEVEL=5 SHARDFALL_MISSION_MAP=river" ;;   # #149; all combinations: tools/missionmaps.sh
 		# Repair alone: a leader's new home-guard post (#111) can make the parked tank pull over.
 		autorepair) echo "SHARDFALL_FEATURES_OFF=leader_auto" ;;
 		*) echo "" ;;

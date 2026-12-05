@@ -120,6 +120,8 @@ func _ready() -> void:
 		var mm: Dictionary = preload("res://scripts/mission_memory.gd").get_map()
 		if not mm.is_empty():
 			MapChoice.apply_tag("%s:%s" % [mm["kind"], mm["crossing"]])
+		if MapChoice.picks.is_empty():   # #149: per-mission map overrides
+			MapChoice.picks = preload("res://scripts/mission_memory.gd").get_picks()
 	# fix: quit game. Godot would quit on the window X by itself; _notification routes it through _request_quit().
 	get_tree().auto_accept_quit = false
 	# Seed BEFORE any map or base is built: _make_bases spawns units with randf offsets.
@@ -155,6 +157,9 @@ func _ready() -> void:
 	# The level select screen (hud.gd) sets LevelsScript.chosen; the env var wins if both are set.
 	if level_env == "" and LevelsScript.chosen > 0:
 		level_env = str(LevelsScript.chosen)
+	if OS.get_environment("SHARDFALL_MISSION_MAP") != "" and level_env != "":   # #149 test hook: own|desert|forest|river
+		var mm_env := OS.get_environment("SHARDFALL_MISSION_MAP")
+		MapChoice.picks[int(level_env)] = mm_env if mm_env in MapChoice.KINDS else ""
 	if level_env != "":
 		level = LevelsScript.get_level(int(level_env))
 		if level.is_empty():
@@ -162,6 +167,7 @@ func _ready() -> void:
 		else:
 			G.money = level.get("money", [2500, 1500]).duplicate()
 	G.world = self
+	MapChoice.begin_level(level)   # #149: which mission is loaded, and its map override
 	rng.seed = 7
 	_make_environment()
 	_make_ground()
@@ -394,7 +400,7 @@ func _make_map() -> void:
 	var placed := 0
 	var tries := 0
 	# Forest map: from the env var (testing) or a campaign level with "map": "forest".
-	var forest_map: bool = MapChoice.forest(level.is_empty()) or str(level.get("map", "")) == "forest"   # #143
+	var forest_map: bool = MapChoice.forest(level.is_empty())   # #143 (#149: a mission's own forest comes from MapChoice too)
 	if forest_map:
 		_make_forest(fields)
 		placed = 15
@@ -2928,6 +2934,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "mappage":
 		_mappage_test()
 		return
+	if test_mode == "missionmap":
+		_missionmap_test()
+		return
 	if test_mode == "levels":
 		_levels_test()
 		return
@@ -3225,6 +3234,8 @@ func _start_replay(f: String) -> void:
 	if lvl >= 0:
 		LevelsScript.chosen = lvl
 	MapChoice.apply_tag(ReplayRec.file_map(f))   # #143: play it on the map it was recorded on
+	if lvl > 0:
+		MapChoice.apply_mission_tag(lvl, ReplayRec.file_map(f))   # #149: and a mission on its (custom) map
 	ReplayRec.pending_file = f
 	get_tree().reload_current_scene()
 
@@ -3311,7 +3322,7 @@ func start_mission(id: int) -> void:
 	LevelsScript.chosen = id
 	LevelsScript.chosen_set = true
 	G.paused = false
-	MapChoice.notice_pending = id != 0 and MapChoice.kind_now != "desert"   # #148: say why the map choice is ignored
+	MapChoice.notice_pending = id != 0 and MapChoice.kind_now != "desert" and MapChoice.pick_of(id) == ""   # #148: say why the map choice is ignored
 	if not no_reload_for_test:
 		get_tree().reload_current_scene()
 
@@ -3360,6 +3371,8 @@ func _quickload(slot: String) -> bool:
 		G.hud.message("No save in slot '%s'." % slot, Color(1.0, 0.7, 0.4))
 	elif str(d.get("map_choice", "desert")) != MapChoice.tag(level.is_empty()) and level.is_empty():
 		G.hud.message("That save is from the %s map; pick it in the mission menu first." % str(d.get("map_choice", "desert")), Color(1.0, 0.7, 0.4))
+	elif not level.is_empty() and str(d.get("map_choice", "m:own")).replace("desert", "m:own") != MapChoice.tag(false):
+		G.hud.message("That save is from a different map of this mission; set it on the mission page first.", Color(1.0, 0.7, 0.4))
 	elif int(d["level_id"]) != int(level.get("id", 0)):
 		G.hud.message("That save is from level %d; start that level first." % int(d["level_id"]), Color(1.0, 0.7, 0.4))
 	else:
@@ -11151,6 +11164,63 @@ func _mapchoice_test() -> void:
 	get_tree().quit()
 
 
+## SHARDFALL_TEST=missionmap (#149): run with SHARDFALL_LEVEL=<id> SHARDFALL_MISSION_MAP=own|desert|forest|river.
+## The mission loads on that map; nothing the mission places stands in water or trees; every crystal, the enemy base
+## and every start unit has a ground route from the player's base; the game then runs 60 s without trouble.
+## A combination the mission forbids (MapChoice.blocked) must be refused with a reason instead.
+func _missionmap_test() -> void:
+	if test_t < 20.0:
+		return
+	var p: Array = []
+	var want := OS.get_environment("SHARDFALL_MISSION_MAP")
+	var water: bool = not G.water.is_empty()
+	var trees: bool = not G.tree_cells.is_empty()
+	var kind: String = want if want in MapChoice.KINDS else MapChoice.cur_own
+	if level.is_empty():
+		p.append("no level")
+	if (kind == "river") != water:
+		p.append("water=%s for %s" % [water, kind])
+	if (kind != "desert") != trees:
+		p.append("trees=%s for %s" % [trees, kind])
+	if MapChoice.is_custom() != (kind != MapChoice.cur_own):
+		p.append("custom flag wrong")
+	var tag := MapChoice.tag(false)
+	if tag != ("m:own" if kind == MapChoice.cur_own else "m:" + (("river:" + MapChoice.crossing(false)) if kind == "river" else kind)):
+		p.append("tag " + tag)
+	var hq = null
+	for b in G.buildings:
+		if b.kind == "hq" and b.team == G.PLAYER:
+			hq = b
+		var c: Vector2i = G.cell_of(b.position)
+		if b.kind != "bridge" and (G.water.has(c) or G.tree_cells.has(c)):
+			p.append("%s of team %d stands in %s at %s" % [b.kind, b.team, "water" if G.water.has(c) else "trees", c])
+	if hq == null:
+		p.append("no player HQ")
+	else:
+		for b in G.buildings:
+			if b.team == G.ENEMY and b.kind != "bridge" and not G.has_route(hq.position, b.position):
+				p.append("no route to enemy %s" % b.kind)
+				break
+		var i := 0
+		var bad := 0
+		for cr in G.crystals:
+			if is_instance_valid(cr) and i % 4 == 0 and not G.has_route(hq.position, cr.position):
+				bad += 1
+			i += 1
+		if bad > 0:
+			p.append("%d crystal spots without a route" % bad)
+		for u in G.units:
+			if u.team == G.PLAYER and not G.has_route(hq.position, u.position):
+				p.append("start unit %s cut off" % u.kind)
+				break
+			var uc: Vector2i = G.cell_of(u.position)
+			if G.water.has(uc) and not u.kind in ["boat"]:
+				p.append("unit %s in water" % u.kind)
+				break
+	print("MISSIONMAP L%d %s %s %s" % [int(level.get("id", 0)), want if want != "" else "own", "PASS" if p.is_empty() else "FAIL", "; ".join(p)])
+	get_tree().quit()
+
+
 ## SHARDFALL_TEST=mappage (#148): the mission page shows Skirmish first plus the map controls; the running game's map matches
 ## EXPECT_MAP (desert / forest / river; run with SHARDFALL_MAP_CHOICE or SHARDFALL_LEVEL=1 for a desert campaign start).
 func _mappage_test() -> void:
@@ -11201,8 +11271,22 @@ func _mappage_test() -> void:
 		p.append("expected a desert campaign level")
 	# pointing at a campaign mission greys the controls
 	var txt: String = MapChoice.mission_map_text({"name": "Forest Road", "map": "forest"})
-	if txt != "This mission has its own map (Forest Road is a forest).":
+	if txt != "Forest Road has its own map (a forest). Pick another below, or keep it.":
 		p.append("mission map text: " + txt)
+	# #149: the Mission map button, its cycle and the greyed choices
+	var has_pm := false
+	for b in G.hud.level_panel.find_children("*", "Button", true, false):
+		has_pm = has_pm or b.has_meta("mission_map_button")
+	if not has_pm:
+		p.append("no Mission map button")
+	var l1: Dictionary = LevelsScript.get_level(1)
+	var l7: Dictionary = LevelsScript.get_level(7)
+	if MapChoice.next_pick(l1, "") != "forest" or MapChoice.next_pick(l1, "forest") != "river" or MapChoice.next_pick(l1, "river") != "":
+		p.append("L1 map cycle wrong")
+	if MapChoice.next_pick(l7, "") != "river" or MapChoice.next_pick(l7, "river") != "":
+		p.append("L7 cycle must skip desert")
+	if MapChoice.blocked(l7, "desert") == "" or MapChoice.blocked(l1, "desert") != "":
+		p.append("blocked() wrong")
 	print("MAPPAGE %s %s %s" % [want, "PASS" if p.is_empty() else "FAIL", "; ".join(p)])
 	get_tree().quit()
 

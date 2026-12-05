@@ -12,6 +12,7 @@ extends RefCounted
 ## Best score and best (fastest winning) time per level are saved in scores.json next to features.json.
 
 const Features = preload("res://scripts/features.gd")
+const MapChoice = preload("res://scripts/map_choice.gd")
 const STAR2 := 1500
 const STAR3 := 2200
 const DEFAULT_PAR_MIN := 10
@@ -65,7 +66,8 @@ static func collect(g, win: bool, level: Dictionary) -> Dictionary:
 		record = G.Conscience.live_line(0)
 		if int(level.get("id", 0)) > 0:
 			record += "\n" + G.Conscience.campaign_line()
-	return {"win": win, "record": record, "level_id": int(level.get("id", 0)), "level_name": level.get("name", "Skirmish"),
+	return {"win": win, "record": record, "level_id": int(level.get("id", 0)), "level_name": str(level.get("name", "Skirmish")) + (" (custom map)" if MapChoice.is_custom() else ""),
+		"custom_map": MapChoice.is_custom(), "map_kind": MapChoice.kind(false) if MapChoice.is_custom() else "",
 		"time": g.time, "par": par, "score": int(score), "stars": stars, "side": side, "features": feats,
 		"new_best_score": false, "new_best_time": false}
 
@@ -75,6 +77,8 @@ static func save_best(d: Dictionary) -> void:
 	var path: String = Features.dir + "scores.json"
 	var all: Dictionary = Features._read(path, {})
 	var key := str(d["level_id"])
+	if bool(d.get("custom_map", false)):   # #149: records on a changed map are kept apart
+		key += "@" + str(d.get("map_kind", "custom"))
 	var old: Dictionary = all.get(key, {})
 	if not old.has("score") or d["score"] > old["score"]:
 		d["new_best_score"] = old.has("score")   # a first-ever score is not announced as "new best"

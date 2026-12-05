@@ -1103,7 +1103,6 @@ func _build_level_panel() -> void:
 		b.custom_minimum_size = Vector2(0, 34)   # Job change #102 step 2: fills the page width
 		b.pressed.connect(_pick_level.bind(e[0]))
 		b.mouse_entered.connect(map_note.call.bind(int(e[0])))   # #148: grey the map controls, say why
-		b.mouse_exited.connect(map_note.call.bind(0))
 		box.add_child(b)
 	var qgb := _button()   # fix: quit game on the start screen (main asks only when a game is running and unsaved)
 	qgb.text = "Quit game"
@@ -1123,6 +1122,20 @@ func _add_map_rows(box: Control, fx_group: Variant) -> Callable:
 	var cb := _button()
 	var lab := {}   # explanation labels (mission page only); a dict because lambdas copy plain variables
 	var refresh := func():
+		if lab.has("pm"):
+			var lv: Dictionary = LevelsScript.get_level(int(lab["sel"]))
+			lab["pm"].disabled = lv.is_empty()
+			if lv.is_empty():
+				lab["pm"].text = "Mission map: point at a mission"
+				lab["pl"].text = "Campaign missions can be played on another map. Their goals and enemy stay the same."
+			else:
+				lab["pm"].text = "Mission map: %s" % MC.pick_label(lv, MC.pick_of(int(lab["sel"])))
+				var greyed := []
+				for c in MC.mission_choices(lv):
+					if not c["ok"]:
+						greyed.append("%s: %s" % [c["label"], c["why"]])
+				lab["pl"].text = str(lv.get("name", "")) + (": not available - " + "; ".join(greyed) if not greyed.is_empty() else ": any map works.") \
+					+ (" Custom-map results keep their own records." if MC.pick_of(int(lab["sel"])) != "" else "")
 		mb.text = "Map: %s" % MC.KIND_NAMES[MC.kind_now]
 		cb.text = "River crossing: %s" % MC.CROSSING_NAMES[MC.crossing_now]
 		cb.disabled = MC.kind_now != "river"
@@ -1135,7 +1148,7 @@ func _add_map_rows(box: Control, fx_group: Variant) -> Callable:
 	var save := func():
 		if G.Features.on("mission_memory"):
 			preload("res://scripts/mission_memory.gd").put_map(MC.kind_now, MC.crossing_now)
-	mb.tooltip_text = "Desert, Forest or Forest + river for the next Skirmish game. Campaign missions keep their own maps."
+	mb.tooltip_text = "Desert, Forest or Forest + river for the next Skirmish game. Missions have their own Mission map button below."
 	cb.tooltip_text = "How units cross the river: a bridge, ferry rafts, or both."
 	mb.pressed.connect(func():
 		MC.kind_now = MC.next_kind(MC.kind_now)
@@ -1152,6 +1165,21 @@ func _add_map_rows(box: Control, fx_group: Variant) -> Callable:
 		box.add_child(cb)
 		lab["c"] = _wrap_label("", 12, Color(0.62, 0.68, 0.75))
 		box.add_child(lab["c"])
+		# #149: the map of a campaign mission (point at a mission first). Default = the mission's own map.
+		var pm := _button()
+		pm.set_meta("mission_map_button", true)
+		lab["pm"] = pm
+		lab["pl"] = _wrap_label("", 12, Color(0.62, 0.68, 0.75))
+		lab["sel"] = 0
+		pm.pressed.connect(func():
+			var lv: Dictionary = LevelsScript.get_level(int(lab["sel"]))
+			if lv.is_empty():
+				return
+			MC.picks[int(lab["sel"])] = MC.next_pick(lv, MC.pick_of(int(lab["sel"])))
+			preload("res://scripts/mission_memory.gd").put_pick(int(lab["sel"]), MC.pick_of(int(lab["sel"])))
+			refresh.call())
+		box.add_child(pm)
+		box.add_child(lab["pl"])
 	else:
 		_fx_add("Display", mb, "map desert forest river terrain trees", "map_kind")
 		_fx_add("Display", cb, "river crossing bridge ferry raft", "river_crossing")
@@ -1169,16 +1197,10 @@ func _add_map_rows(box: Control, fx_group: Variant) -> Callable:
 	refresh.call()
 	# #148: pointing at a campaign mission greys the map controls and says why; id 0 / leaving restores them.
 	var note := func(id: int):
-		if lab.is_empty():
-			return
-		if id <= 0:
-			refresh.call()
-			mb.disabled = false
-			return
-		mb.disabled = true
-		cb.disabled = true
-		lab["m"].text = MC.mission_map_text(LevelsScript.get_level(id))
-		lab["c"].text = ""
+		if lab.is_empty() or id <= 0:
+			return   # leaving a mission keeps it selected, so the Mission map button can be reached
+		lab["sel"] = id
+		refresh.call()
 	return note
 
 
@@ -1599,6 +1621,8 @@ func _load_slot(slot: String) -> void:
 	if d.is_empty():
 		message("No usable save in '%s'." % slot, Color(1.0, 0.7, 0.4))
 		return
+	if int(d["level_id"]) > 0:   # #149: a mission save goes back to the map it was played on
+		preload("res://scripts/map_choice.gd").apply_mission_tag(int(d["level_id"]), str(d.get("map_choice", "m:own")))
 	LevelsScript.pending_load = slot
 	_pick_level(int(d["level_id"]))
 

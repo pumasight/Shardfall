@@ -51,3 +51,22 @@ static func put_last(level_id: int) -> void:
 	cf.load(path)
 	cf.set_value("last", "id", level_id)
 	cf.save(path)
+
+
+## #149: a mission's map override ("" = its own map). Always remembered (tiny, no sim effect).
+static func get_picks() -> Dictionary:
+	var cf := ConfigFile.new()
+	var out := {}
+	if cf.load(path) != OK:
+		return out
+	for sec in cf.get_sections():
+		if sec.is_valid_int() and int(sec) > 0 and cf.has_section_key(sec, "map_pick"):
+			out[int(sec)] = str(cf.get_value(sec, "map_pick", ""))
+	return out
+
+
+static func put_pick(level_id: int, kind: String) -> void:
+	var cf := ConfigFile.new()
+	cf.load(path)
+	cf.set_value(str(level_id), "map_pick", kind)
+	cf.save(path)
