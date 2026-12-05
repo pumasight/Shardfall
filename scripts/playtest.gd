@@ -6,6 +6,9 @@ extends RefCounted
 ## Each entry: id (unique), title, how (what to do), expect (what you should see), commit (job change tag).
 
 const ITEMS := [
+	{"id": "conscience92b", "title": "Campaign decisions and your record", "commit": "#92b",
+		"how": "1) Start level 3 from the level select. At about 3 min a DECISION message appears with options 1-3: press 2 or 3 (or wait 30 s for option 1). 2) Open the Command Center info box: a Record line shows Humanity / Integrity / Care. 3) Finish the level: the scoreboard shows the Record and a Campaign record line. 4) F4 > Reputation (off by default): switch on and play another level.",
+		"expect": "Savage options pay credits now and lower the record; humane ones cost a little and raise it. The recap (F11) explains each. Reputation off changes nothing in play."},
 	{"id": "helpreadable", "title": "F1 help is readable and matches the keys", "commit": "job",
 		"how": "1) Press F1: a QUICK START block, then SELECTING, ORDERS, GROUPS AND SQUADS on the left and the rest on the right. 2) Scroll with the mouse wheel if the panel is cut off. 3) Press F1 again to hide it. 4) Rebind one key in the Esc menu > Controls (e.g. Guard), press F1 again: the guard line shows the new key.",
 		"expect": "Each key is in one line, the key column is bold and aligned, no line is cut off, and the rebound key shows in F1 too."},

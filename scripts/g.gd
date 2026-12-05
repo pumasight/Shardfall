@@ -219,6 +219,7 @@ const Fatigue = preload("res://scripts/fatigue.gd")
 const Rank = preload("res://scripts/rank.gd")      # #34
 const Morale = preload("res://scripts/morale.gd")  # #33
 const Conscience = preload("res://scripts/conscience.gd")  # #92
+const ChoicePoints = preload("res://scripts/choicepoints.gd")  # #92b
 const Levelling = preload("res://scripts/levelling.gd")
 const Info = preload("res://scripts/info.gd")
 const Bunkers = preload("res://scripts/bunkers.gd")
@@ -291,6 +292,7 @@ func reset() -> void:
 	Events.reset()
 	Director.reset()
 	Allegations.reset()
+	ChoicePoints.reset()
 	Conscience.reset()
 	Illness.reset()
 	Rank.reset()
@@ -881,6 +883,7 @@ func tick(delta: float) -> void:
 	Events.tick(delta)
 	Director.tick(delta)
 	Allegations.tick(delta)
+	ChoicePoints.tick(delta)
 	Conscience.tick(delta)
 	Illness.tick(delta)
 	Morale.tick(delta)

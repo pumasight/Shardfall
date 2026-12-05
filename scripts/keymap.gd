@@ -71,6 +71,7 @@ const ROWS := [
 	["away", KEY_F6, "away mode: the staff holds the base (again = summary)", "Camera and building"],
 	["truce", KEY_F7, "break the truce", "Camera and building"],
 	["policy", KEY_BACKSLASH, "prisoner treatment: poor / fair / good", "Camera and building"],
+	["decide", 0, "1-3: answer a campaign decision while its message is open", "Camera and building"],
 	["respond", KEY_APOSTROPHE, "reply to a prisoner-treatment claim (cycles the reply)", "Camera and building"],
 ]
 

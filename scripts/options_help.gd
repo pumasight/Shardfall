@@ -82,6 +82,8 @@ const HELP := {
 	"allegations": ["The other side may claim you mistreat prisoners (true or false). Small, fading effects; you can reply or the staff does.", "on", "everyone", "", "The truth of each claim is shown only in the recap."],
 	"conscience": ["Your choices (prisoners, truces, honesty, care of troops) are scored in the recap. It never changes play.", "on", "everyone", "", "A mirror, not a punishment. The enemy gets a score too. Never shown during play."],
 	"officer_conscience": ["Each officer has a moral leaning (Humane, Pragmatic, Ruthless). Decisions they agree with raise their trust, ones they dislike lower it.", "on", "everyone", "", "Slices 1-2: trust and confidence only, shown in the officer panel. No refusals or defection yet."],
+	"reputation": ["Your campaign record nudges enemy surrender willingness a little (humane = more, ruthless = less).", "off", "everyone", "", "Off until Tim says so. Small and capped; savage play still has real tactical gains."],
+	"choicepoints": ["Campaign levels 2, 3, 7 and 8 offer a short decision (press 1-3; option 1 after 30 s). Savage pays now, humane earns record.", "on", "everyone", "", "Never in Sandbox, tests or AI-vs-AI games."],
 	"director": ["If one side is far ahead for 2 minutes, the side behind gets help. Same for you and the enemy, always announced.", "on", "everyone", "", "Help is a few units, credits, or blight on the leader's shard field. Off in tutorials and on Hard."],
 	"director_strong": ["Makes the comeback help bigger and start sooner. Needs the game director on.", "off", "everyone", "", ""],
 	"unknowns": ["Strange things live in the forest and surprise units that wander in.", "on", "everyone", "", ""],

@@ -60,7 +60,12 @@ static func collect(g, win: bool, level: Dictionary) -> Dictionary:
 		var v := Features.verdict({"used": used, "loss_caused": caused, "loss_total": total})
 		feats.append({"id": id, "name": Features.REGISTRY[id]["name"], "used": used, "caused": caused,
 			"verdict": v["v"], "why": v["why"], "state": Features.state_of(id)})
-	return {"win": win, "level_id": int(level.get("id", 0)), "level_name": level.get("name", "Skirmish"),
+	var record := ""
+	if G.Conscience.enabled():
+		record = G.Conscience.live_line(0)
+		if int(level.get("id", 0)) > 0:
+			record += "\n" + G.Conscience.campaign_line()
+	return {"win": win, "record": record, "level_id": int(level.get("id", 0)), "level_name": level.get("name", "Skirmish"),
 		"time": g.time, "par": par, "score": int(score), "stars": stars, "side": side, "features": feats,
 		"new_best_score": false, "new_best_time": false}
 
@@ -121,6 +126,8 @@ static func text(d: Dictionary, prog: float = 1.0) -> String:
 		["Buildings lost", "bldgs_lost"], ["Destroyed", "kills"], ["Credits earned", "earned"], ["Credits left", "credits_left"]]
 	for r in rows:
 		L.append("%-18s %8d %8d" % [r[0], d["side"][0][r[1]], d["side"][1][r[1]]])
+	if str(d.get("record", "")) != "":
+		L.append(str(d["record"]))
 	if d.has("roll"):
 		L.append(str(d["roll"]))
 	if d["features"].is_empty():

@@ -119,6 +119,8 @@ static func text_for(e) -> String:
 		var claim_s: float = G.Allegations.strength(e.team)
 		if claim_s > 0.02:
 			lines.append("Claims against you: %d%% (fading)" % int(round(claim_s * 100.0)))
+		if G.Conscience.enabled():
+			lines.append(G.Conscience.live_line(e.team))   # #92b: the running record, only where prisoners are kept
 	var out := ""
 	for i in lines.size():
 		out += ("" if i == 0 else "\n") + str(lines[i])

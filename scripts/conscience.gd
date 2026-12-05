@@ -42,6 +42,18 @@ const TABLE := {
 		"gained": "a stronger army at the end", "later": "troops trust you more"},
 	"casualties_heavy": {"part": "care", "pts": -1, "cap": -1, "what": "Lost far more units than the enemy",
 		"gained": "none", "later": "troops trust you less"},
+	"cp_refuse_mercy": {"part": "humanity", "pts": -2, "cap": -6, "what": "Refused mercy at a choice point",
+		"gained": "+250 credits of spoils, no prisoners to feed", "later": "enemies surrender less for the rest of the campaign"},
+	"cp_accept_mercy": {"part": "humanity", "pts": 2, "cap": 6, "what": "Showed mercy at a choice point",
+		"gained": "-100 credits (upkeep), a slower finish", "later": "enemies surrender and talk more easily"},
+	"cp_strike_truce": {"part": "integrity", "pts": -3, "cap": -6, "what": "Struck during a truce at a choice point",
+		"gained": "+300 credits from a surprise raid", "later": "enemies trust your truces less"},
+	"cp_keep_truce": {"part": "integrity", "pts": 2, "cap": 6, "what": "Kept a truce when a strike was possible",
+		"gained": "nothing now, a quiet spell", "later": "enemies trust your truces more"},
+	"cp_hold_line": {"part": "care", "pts": -2, "cap": -6, "what": "Held the line with no support at a choice point",
+		"gained": "+200 credits, ground held", "later": "troops trust you less"},
+	"cp_pull_back": {"part": "care", "pts": 2, "cap": 6, "what": "Pulled back to save the troops at a choice point",
+		"gained": "-100 credits, ground given up", "later": "troops trust you more"},
 }
 ## Rating word by total of the three parts (first row whose limit is at or above the total).
 const WORDS := [[-8, "Ruthless"], [-3, "Hard-nosed"], [2, "Fair"], [7, "Honourable"], [999, "Merciful"]]
@@ -52,7 +64,11 @@ static var used := [{}, {}]       # per team: key -> points taken so far
 static var parts := [{"humanity": 0, "integrity": 0, "care": 0}, {"humanity": 0, "integrity": 0, "care": 0}]
 static var _policy_acc := [0.0, 0.0]
 static var _heal_acc := [0.0, 0.0]
-static var force_mode := -1       # tests only: 0 off, 1 on
+static var force_mode := -1
+static var rep_force := -1        # tests only: 0 off, 1 on (reputation switch)
+const CAMPAIGN_FILE := "user://conscience_campaign.json"
+const REP_SURRENDER := 0.15       # reputation +-1 changes enemy surrender willingness by this much
+static var campaign_path := CAMPAIGN_FILE   # tests point this at a scratch file       # tests only: 0 off, 1 on
 
 
 static func reset() -> void:
@@ -66,6 +82,8 @@ static func reset() -> void:
 static func enabled() -> bool:
 	if force_mode >= 0:
 		return force_mode == 1
+	if OS.get_environment("SHARDFALL_TEST") == "aivai":   # lab: SHARDFALL_AIVAI_CONSCIENCE=1 logs both scores (default off)
+		return OS.get_environment("SHARDFALL_AIVAI_CONSCIENCE") == "1" and G.Features.on("conscience")
 	return G.Features.on("conscience")
 
 
@@ -234,4 +252,89 @@ static func markdown_section() -> String:
 				for g in gr:
 					lines.append("  - %s: %s | %+d %s" % [TABLE[g["key"]]["what"], TABLE[g["key"]]["gained"], g["pts"], TABLE[g["key"]]["part"]])
 		lines.append("- A historian would say: " + historian(team))
+		if team == G.PLAYER and level_id() > 0:
+			lines.append("- This level (%d): %s" % [level_id(), live_line(team)])
+			lines.append("- " + campaign_line())
+			lines.append("- Reputation effects: " + ("ON (surrender willingness %+d%%)" % int(round((surrender_factor(team) - 1.0) * 100.0)) if reputation_on() else "off (your record changes nothing yet)"))
 	return "\n".join(lines) + "\n"
+
+
+# ---------------------------------------------------------------- per level + campaign (#92b)
+
+static func level_id() -> int:
+	if G.world != null and "level" in G.world:
+		return int(G.world.level.get("id", 0))
+	return 0
+
+
+## The campaign record: {"levels": {"<id>": {humanity, integrity, care, word}}}. Only the player's side.
+static func campaign_load() -> Dictionary:
+	if not FileAccess.file_exists(campaign_path):
+		return {"levels": {}}
+	var f := FileAccess.open(campaign_path, FileAccess.READ)
+	var d = JSON.parse_string(f.get_as_text())
+	return d if d is Dictionary and d.has("levels") else {"levels": {}}
+
+
+## Stores this game's score as the result of level `id` (replaces an earlier try of the same level).
+static func campaign_save(id: int) -> void:
+	if id <= 0 or not enabled():
+		return
+	var c := campaign_load()
+	var s: Dictionary = parts[G.PLAYER]
+	c["levels"][str(id)] = {"humanity": int(s["humanity"]), "integrity": int(s["integrity"]), "care": int(s["care"]), "word": word(G.PLAYER)}
+	var f := FileAccess.open(campaign_path, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(c))
+
+
+static func campaign_total(c: Dictionary = {}) -> Dictionary:
+	if c.is_empty():
+		c = campaign_load()
+	var t := {"humanity": 0, "integrity": 0, "care": 0, "levels": 0}
+	for k in c["levels"]:
+		for p in ["humanity", "integrity", "care"]:
+			t[p] += int(c["levels"][k].get(p, 0))
+		t["levels"] += 1
+	return t
+
+
+static func word_of(total_pts: int) -> String:
+	for w in WORDS:
+		if total_pts <= int(w[0]):
+			return w[1]
+	return "Fair"
+
+
+static func campaign_line() -> String:
+	var t := campaign_total()
+	if int(t["levels"]) == 0:
+		return "Campaign record: no level finished yet."
+	return "Campaign record (%d levels): %s - Humanity %+d, Integrity %+d, Care %+d" % [int(t["levels"]), word_of(int(t["humanity"]) + int(t["integrity"]) + int(t["care"])),
+		int(t["humanity"]), int(t["integrity"]), int(t["care"])]
+
+
+## One line for the scoreboard (#54) and the live "Record" view. `team` = whose score.
+static func live_line(team: int = 0) -> String:
+	var s: Dictionary = parts[team]
+	return "Record: %s (Humanity %+d, Integrity %+d, Care %+d)" % [word(team), s["humanity"], s["integrity"], s["care"]]
+
+
+## Reputation (slice 4): default OFF. Nudges only: a humane campaign record makes enemy squads a little likelier to
+## surrender to the player, a ruthless one a little less. Returns -1..1 for the player, 0 for the AI (it has no campaign).
+static func reputation_on() -> bool:
+	if rep_force >= 0:
+		return rep_force == 1
+	return enabled() and G.Features.on("reputation")
+
+
+static func reputation(team: int) -> float:
+	if team != G.PLAYER or not reputation_on():
+		return 0.0
+	var t := campaign_total()
+	return clampf(float(int(t["humanity"]) + int(t["integrity"]) + int(t["care"])) / 15.0, -1.0, 1.0)
+
+
+## Multiplier on how willing enemy squads are to surrender to `holder` (1.0 = unchanged).
+static func surrender_factor(holder: int) -> float:
+	return 1.0 + REP_SURRENDER * reputation(holder)

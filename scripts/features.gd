@@ -52,6 +52,8 @@ const REGISTRY := {
 	"allegations": {"name": "Claims about prisoner treatment (#91)", "kinds": []},
 	"conscience": {"name": "Conscience record: your choices scored at the end (#92)", "kinds": []},
 	"officer_conscience": {"name": "Officers judge your decisions by their conscience (#93)", "kinds": []},
+	"reputation": {"name": "Reputation: your campaign record nudges surrenders (#92b)", "kinds": []},
+	"choicepoints": {"name": "Designed choice points in campaign levels (#92b)", "kinds": []},
 	"director": {"name": "Game director: comeback help in a blowout (#89)", "kinds": []},
 	"director_strong": {"name": "Game director: strong help (#89)", "kinds": []},
 	"unknowns": {"name": "Forest Unknowns (#50)", "kinds": []},
@@ -88,7 +90,7 @@ static var dir := "user://"
 ## Lab only: SHARDFALL_FEATURES_OFF=spies,bunkers forces those ids off for one run without
 ## touching the player's features.json. Empty in normal play.
 ## Switches that stay off until the player turns them on (F4 shows them as off).
-const DEFAULT_OFF := ["battle_exact", "mission_memory", "director_strong"]
+const DEFAULT_OFF := ["battle_exact", "mission_memory", "director_strong", "reputation"]
 static var FORCED_OFF: PackedStringArray = OS.get_environment("SHARDFALL_FEATURES_OFF").split(",", false)
 ## States and disables as they were when the current game started (never changes mid-game).
 static var _snap := {}
