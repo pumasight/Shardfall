@@ -6,6 +6,13 @@ extends RefCounted
 ## Opt-in with SHARDFALL_HILLS=1 for now; the AI and the rules come in later steps.
 ## Every step checks that both bases still reach every field, and that the plateau has exactly one way in.
 
+const AP = preload("res://scripts/art_palette.gd")
+const Models = preload("res://scripts/models.gd")
+const CLIFFS := ["env_Desert_Cliff_A", "env_Desert_Cliff_B", "env_Desert_Cliff_C", "env_Desert_Cliff_D"]
+const CLIFF_STEP := 0.42   # radians between cliff pieces on the ring (about 3.6 m at the ring)
+const CLIFF_R := 8.6       # metres from the plateau centre (between top edge and ring)
+const CLIFF_H := 3.4       # visual height of one piece
+const CLIFF_TINT := Color(0.55, 0.47, 0.40)   # darkens the pale cliff atlas so it sits in the palette (ROCK range)
 const RADIUS := 4          # plateau radius in cells (8 m)
 const RING := 5            # outer edge of the cliff ring in cells (10 m)
 const OFFSET := 10.0       # plateau centre distance from its field, in cells (20 m)
@@ -295,10 +302,13 @@ static func _surface_colour(p: Dictionary, v: Vector3) -> Color:
 	var gx := plan_height(p, v + Vector3(e, 0, 0)) - plan_height(p, v - Vector3(e, 0, 0))
 	var gz := plan_height(p, v + Vector3(0, 0, e)) - plan_height(p, v - Vector3(0, 0, e))
 	var steep := Vector2(gx, gz).length() / (2.0 * e)  # rise per metre
+	var new_look: bool = Models.art_look() == "new"   # #155 step 3: palette colours (scripts/art_palette.gd)
 	var grass := Color(0.42, 0.45, 0.24).lerp(Color(0.55, 0.52, 0.31), v.y / HEIGHT)
+	if new_look:
+		grass = AP.SAND_DARK.lerp(AP.SAND, v.y / HEIGHT)
 	# Blend by steepness (no hard thresholds: those drew zigzag bands across the triangles).
 	var col := grass.lerp(Color(0.56, 0.44, 0.27), smoothstep(0.1, 0.45, steep))  # trodden dirt ramp
-	col = col.lerp(Color(0.33, 0.28, 0.24), smoothstep(0.65, 1.1, steep))  # rock face
+	col = col.lerp(AP.ROCK_DARK if new_look else Color(0.33, 0.28, 0.24), smoothstep(0.65, 1.1, steep))  # rock face
 	# Cheap, repeatable speckle from the position (no RNG: the game RNG must not move).
 	var speck := fposmod(sin(v.x * 12.9898 + v.z * 78.233) * 43758.5453, 1.0)
 	return col * (0.9 + 0.2 * speck)
@@ -317,6 +327,8 @@ static func draw_relief(parent: Node3D, plans: Array) -> void:
 		mi.material_override = m
 		mi.add_to_group("relief")
 		parent.add_child(mi)
+		if Models.art_look() == "new":
+			add_cliff_props(parent, p)
 
 
 ## Change #23: redraw one plateau after its ridge was levelled.
@@ -326,3 +338,45 @@ static func refresh_relief(p: Dictionary) -> void:
 	for mi in G.world.get_tree().get_nodes_in_group("relief"):
 		if mi.has_meta("plan") and mi.get_meta("plan") == p:
 			mi.mesh = build_mesh(p)
+	for h in G.world.get_tree().get_nodes_in_group("relief_props"):
+		if h.has_meta("plan") and h.get_meta("plan") == p:
+			var par: Node = h.get_parent()
+			h.queue_free()
+			add_cliff_props(par, p)
+
+
+## #155 step 3 (art look "new" only): Canopus III cliff pieces stand on the plateau edge, skipping the ramp and any
+## levelled section. Display only: no collision, heights and cells come from the plan as before.
+static func add_cliff_props(parent: Node3D, p: Dictionary) -> void:
+	var centre := G.cell_center(p["hill"])
+	var open: Array = [ramp_dir(p)]
+	open.append_array(p.get("breach_dirs", []))
+	var holder := Node3D.new()
+	holder.add_to_group("relief_props")
+	holder.set_meta("plan", p)
+	parent.add_child(holder)
+	var n := int(TAU / CLIFF_STEP)
+	for i in n:
+		var a := i * TAU / n
+		var d := Vector2(cos(a), sin(a))
+		var skip := false
+		for o in open:
+			if d.dot(o) > 0.62:   # within about 52 degrees of a way up
+				skip = true
+		if skip:
+			continue
+		var pos := centre + Vector3(d.x, 0.0, d.y) * CLIFF_R
+		pos.y = HEIGHT * 0.0
+		# face outward: the piece's -Z side looks away from the plateau
+		var piece = Models.model(holder, "canopus/models/%s.FBX" % CLIFFS[i % CLIFFS.size()], CLIFF_H, pos, atan2(d.x, d.y) + PI, null, true)
+		if piece != null:
+			Models.paint_all(piece, _cliff_mat())
+
+
+static var _cliff_material: StandardMaterial3D
+
+static func _cliff_mat() -> StandardMaterial3D:
+	if _cliff_material == null:
+		_cliff_material = Models._env_mat().duplicate()
+		_cliff_material.albedo_color = CLIFF_TINT
+	return _cliff_material

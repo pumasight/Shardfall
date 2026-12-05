@@ -287,6 +287,19 @@ static func rock_model(parent: Node3D, path: String, fit: float, pos: Vector3, r
 		paint_all(n, mat(Color(0.42, 0.4, 0.37), 0.05, 0.95))
 	return n
 
+## #155 step 3: one shared material for Canopus rocks, cliffs and hills (the pack's cliff atlas, flat roughness).
+static var _env_material: StandardMaterial3D
+
+static func _env_mat() -> StandardMaterial3D:
+	if _env_material == null:
+		_env_material = StandardMaterial3D.new()
+		var tex = load("res://assets/canopus/textures/txtr_canopus-iii_desert_cliffs_a_diff.png")
+		if tex is Texture2D:
+			_env_material.albedo_texture = tex
+		_env_material.roughness = 0.95
+	return _env_material
+
+
 static func paint_all(n: Node, m: Material) -> void:
 	if n is MeshInstance3D:
 		(n as MeshInstance3D).material_override = m
@@ -380,6 +393,8 @@ static func model(parent: Node3D, path: String, fit: float, pos: Vector3, rot_y:
 	var c := bb.get_center()
 	n.position = Vector3(-c.x, -bb.position.y, -c.z) * s
 	holder.add_child(n)
+	if path.begins_with("canopus/models/env_"):
+		paint_all(n, _env_mat())   # the FBX points at a missing .psd: use the pack's cliff/rock atlas
 	if tc != null:
 		# Job change #122 step 2c: Canopus models paint their team region red in the texture,
 		# so that region is masked to the team colour instead of being multiplied.
@@ -673,7 +688,13 @@ static func build_building(root: Node3D, kind: String, tc: Color) -> Dictionary:
 	var ok = null
 	if art_look() == "new" and CANOPUS_BUILDINGS.has(kind):
 		var cb: Array = CANOPUS_BUILDINGS[kind]
+		# #155 step 3: a Canopus foundation slab under the building (display only) and a silo beside the refinery.
+		var slab := model(root, "canopus/models/struct_Slab_3x3_A.FBX", cb[1] * 1.05, Vector3(0, 0.02, 0))
+		if slab != null:
+			paint_all(slab, ArtPalette.mat(ArtPalette.STEEL_MID))   # palette steel, not the atlas's bright white
 		if model(root, cb[0], cb[1], Vector3.ZERO, 0.0, tc) != null:
+			if kind == "refinery":
+				model(root, "canopus/models/struct_Silo_A.FBX", 2.6, Vector3(-3.9, 0.1, -2.6), 0.0, tc)
 			return out
 	if art_look() == "new" and CANOPUS_TURRETS.has(kind):
 		var ct := _canopus_turret(root, CANOPUS_TURRETS[kind], tc)
