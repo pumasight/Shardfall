@@ -2562,6 +2562,17 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "helptext":
 		_helptext_test()
 		return
+	if test_mode == "counters":
+		var probs: Array = G.Counters.problems()
+		for pr in probs:
+			print("counters: ", pr)
+		var out_path := OS.get_environment("SHARDFALL_COUNTERS_OUT")
+		if out_path != "":
+			var f := FileAccess.open(out_path, FileAccess.WRITE)
+			f.store_string(G.Counters.markdown())
+		print("counters: PASS" if probs.is_empty() else "counters: FAIL")
+		get_tree().quit()
+		return
 	if test_mode == "fxsearch":
 		_fxsearch_test()
 		return

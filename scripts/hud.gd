@@ -471,10 +471,10 @@ func _process(delta: float) -> void:
 			else:
 				b.tooltip_text = "Requires %s" % G.BUILDINGS[s["req"]]["name"]
 		elif ok:
-			b.tooltip_text = ""
+			b.tooltip_text = "%s: %s" % [s["name"], s.get("hint", "")]
 		else:
 			var req: String = s["req"]
-			b.tooltip_text = "Requires %s" % (G.BUILDINGS[req]["name"] if req != "" else "Command Center")
+			b.tooltip_text = "Requires %s\n%s" % [(G.BUILDINGS[req]["name"] if req != "" else "Command Center"), s.get("hint", "")]
 	for k in unit_btns:
 		var b: Button = unit_btns[k]
 		var s: Dictionary = G.UNITS[k]

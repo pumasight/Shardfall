@@ -51,15 +51,15 @@ const REPAIR_RANGE := 11.0
 
 const UNITS := {
 	"trooper": {"name": "Trooper", "cost": 100, "time": 4.0, "hp": 70, "speed": 4.5, "range": 11.0, "sight": 15.0,
-		"dmg": 8.0, "rof": 0.7, "weapon": "bullet", "armor": "infantry", "radius": 0.5, "from": "barracks"},
+		"dmg": 8.0, "rof": 0.7, "weapon": "bullet", "armor": "infantry", "radius": 0.5, "from": "barracks", "hint": "cheap, shreds infantry, barely hurts vehicles or buildings. Tanks, turrets and mortar splash beat it"},
 	"rocket": {"name": "Rocket Trooper", "cost": 250, "time": 6.0, "hp": 55, "speed": 4.0, "range": 15.0, "sight": 17.0,
-		"dmg": 34.0, "rof": 2.2, "weapon": "rocket", "armor": "infantry", "radius": 0.5, "from": "barracks"},
+		"dmg": 34.0, "rof": 2.2, "weapon": "rocket", "armor": "infantry", "radius": 0.5, "from": "barracks", "hint": "cracks armour, weak against infantry. Rifle troopers and buggies close in on it"},
 	"buggy": {"name": "Raider Buggy", "cost": 300, "time": 6.0, "hp": 150, "speed": 12.0, "range": 11.0, "sight": 18.0,
-		"dmg": 6.0, "rof": 0.22, "weapon": "bullet", "armor": "vehicle", "radius": 1.1, "from": "factory"},
+		"dmg": 6.0, "rof": 0.22, "weapon": "bullet", "armor": "vehicle", "radius": 1.1, "from": "factory", "hint": "fast raider, fragile. Any turret or tank kills it; good for harvester raids"},
 	"tank": {"name": "Battle Tank", "cost": 600, "time": 9.0, "hp": 380, "speed": 6.5, "range": 15.0, "sight": 17.0,
-		"dmg": 36.0, "rof": 1.7, "weapon": "shell", "armor": "vehicle", "radius": 1.5, "from": "factory"},
+		"dmg": 36.0, "rof": 1.7, "weapon": "shell", "armor": "vehicle", "radius": 1.5, "from": "factory", "hint": "strong vs vehicles and buildings, weak vs infantry. Rockets and hunters beat it"},
 	"scout": {"name": "Scout", "cost": 60, "time": 3.0, "hp": 35, "speed": 11.0, "range": 0.0, "sight": 11.0,
-		"dmg": 0.0, "rof": 1.0, "weapon": "", "armor": "infantry", "radius": 0.5, "from": "barracks"},
+		"dmg": 0.0, "rof": 1.0, "weapon": "", "armor": "infantry", "radius": 0.5, "from": "barracks", "hint": "cheap, quiet, sees little. Does not fight; armed units that spot it kill it"},
 	# Change #40 aerial scout: flies over everything, no weapon, big sight, dies fast, avoids armed enemies.
 	"airscout": {"name": "Air Scout", "cost": 40, "time": 3.0, "hp": 18, "speed": 16.0, "range": 0.0, "sight": 28.0,
 		"dmg": 0.0, "rof": 1.0, "weapon": "", "armor": "infantry", "radius": 0.5, "from": "factory", "air": true,
@@ -101,17 +101,18 @@ const UNITS := {
 		"dmg": 90.0, "rof": 1.0, "weapon": "", "armor": "infantry", "radius": 0.5, "from": "barracks",
 		"hint": "big blast, hits friend and foe, keep your own troops back"},
 	"harvester": {"name": "Harvester", "cost": 900, "time": 10.0, "hp": 600, "speed": 5.0, "range": 0.0, "sight": 10.0,
-		"dmg": 0.0, "rof": 1.0, "weapon": "", "armor": "vehicle", "radius": 1.7, "from": "factory"},
+		"dmg": 0.0, "rof": 1.0, "weapon": "", "armor": "vehicle", "radius": 1.7, "from": "factory", "hint": "your income. Tough but unarmed, and the main raid target; guard its field and keep two"},
 }
 
 const BUILDINGS := {
-	"hq": {"name": "Command Center", "cost": 0, "time": 1.0, "hp": 2000, "size": Vector2i(4, 4), "power": 20, "req": "", "sight": 18.0},
-	"power": {"name": "Power Plant", "cost": 300, "time": 6.0, "hp": 700, "size": Vector2i(3, 3), "power": 100, "req": "", "sight": 10.0},
-	"refinery": {"name": "Refinery", "cost": 1400, "time": 12.0, "hp": 1000, "size": Vector2i(4, 3), "power": -40, "req": "power", "sight": 10.0},
-	"barracks": {"name": "Barracks", "cost": 300, "time": 7.0, "hp": 700, "size": Vector2i(3, 3), "power": -20, "req": "power", "sight": 10.0},
-	"factory": {"name": "War Factory", "cost": 1000, "time": 12.0, "hp": 1100, "size": Vector2i(4, 4), "power": -30, "req": "refinery", "sight": 10.0},
+	"hq": {"name": "Command Center", "cost": 0, "time": 1.0, "hp": 2000, "size": Vector2i(4, 4), "power": 20, "req": "", "sight": 18.0, "hint": "your base; lose it and the game is lost. Guard it with turrets"},
+	"power": {"name": "Power Plant", "cost": 300, "time": 6.0, "hp": 700, "size": Vector2i(3, 3), "power": 100, "req": "", "sight": 10.0, "hint": "low power slows production and turns off turrets. Raiding plants is a cheap way to cripple a base"},
+	"refinery": {"name": "Refinery", "cost": 1400, "time": 12.0, "hp": 1000, "size": Vector2i(4, 3), "power": -40, "req": "power", "sight": 10.0, "hint": "turns crystals into credits. Losing it stops income; raiders and mortars hunt it"},
+	"barracks": {"name": "Barracks", "cost": 300, "time": 7.0, "hp": 700, "size": Vector2i(3, 3), "power": -20, "req": "power", "sight": 10.0, "hint": "trains infantry, snipers and medics. Destroy it and the enemy loses its cheap troops"},
+	"factory": {"name": "War Factory", "cost": 1000, "time": 12.0, "hp": 1100, "size": Vector2i(4, 4), "power": -30, "req": "refinery", "sight": 10.0, "hint": "trains vehicles and repairs them. The key target of any tank or mortar raid"},
 	"turret": {"name": "Gun Turret", "cost": 500, "time": 8.0, "hp": 650, "size": Vector2i(2, 2), "power": -20, "req": "barracks", "sight": 20.0,
-		"range": 18.0, "dmg": 30.0, "rof": 1.3, "weapon": "shell"},
+		"range": 18.0, "dmg": 30.0, "rof": 1.3, "weapon": "shell",
+		"hint": "strong vs vehicles, weak vs infantry rushes. Mortars and bombers out-trade it; needs power"},
 	# Job change #38: hidden until an enemy walks inside its range, then pops up (0.5 s) and fires.
 	# Retracts after POPUP_HIDE_AFTER seconds with nobody near. Cheap, short range, fragile.
 	# Change #55: a bunker is a cheap-ish gun on a road; limited to one per phase per side.
@@ -197,6 +198,7 @@ const RoadBuild = preload("res://scripts/road_build.gd")
 const SquadScript = preload("res://scripts/squad.gd")
 const OfficerScript = preload("res://scripts/officer.gd")
 const Features = preload("res://scripts/features.gd")
+const Counters = preload("res://scripts/counters.gd")
 const Slots = preload("res://scripts/slots.gd")
 const Unknowns = preload("res://scripts/unknowns.gd")
 const Truce = preload("res://scripts/truce.gd")
