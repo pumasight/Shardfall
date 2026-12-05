@@ -4,7 +4,7 @@
 extends Node
 
 const MK = preload("res://scripts/message_kinds.gd")
-const SKIP_FILES := ["message_kinds_test.gd", "panel_dock_test.gd", "layout_overlap_test.gd", "panel_fuzz_test.gd", "capture_test.gd", "flash_test.gd"]
+const SKIP_FILES := ["message_kinds_test.gd", "voice_test.gd", "panel_dock_test.gd", "layout_overlap_test.gd", "panel_fuzz_test.gd", "capture_test.gd", "flash_test.gd"]
 
 
 static var started := false

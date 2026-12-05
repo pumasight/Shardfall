@@ -20,6 +20,7 @@ const SETTINGS_PATH := "user://music.cfg"
 
 static var enabled := true
 static var volume := DEFAULT_VOLUME
+static var duck := 1.0   # voice lines lower the music a little (#153)
 
 var mood := "calm"
 var mix := {"menu": 0.0, "calm": 0.0, "combat": 0.0}   # current level of each track, 0..1
@@ -110,7 +111,7 @@ func _process(dt: float) -> void:
 		if not _players.has(k):
 			continue
 		var pl: AudioStreamPlayer = _players[k]
-		var lin: float = mix[k] * volume if on else 0.0
+		var lin: float = mix[k] * volume * duck if on else 0.0
 		pl.volume_db = linear_to_db(maxf(lin, 0.0001))
 		if lin > 0.001 and not pl.playing:
 			pl.play()

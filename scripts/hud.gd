@@ -695,6 +695,7 @@ func log_line(text: String, col: Color = Color.WHITE, kind: String = "") -> void
 	l.set_meta("kind", info[2])
 	l.set_meta("raw", text)
 	l.set_meta("call_col", col)
+	_make_clickable(l, text, info[2])
 	_style_msg_label(l)
 	l.visible = MK.passes(imp, info[1], msg_filter_max, msg_filter_cat)
 	if imp == 1:
@@ -710,9 +711,22 @@ func log_line(text: String, col: Color = Color.WHITE, kind: String = "") -> void
 		log_box.remove_child(old)
 		old.queue_free()
 	log_scroll.scroll_vertical = 0
+	if G.voice != null:
+		G.voice.on_message(text, info[2])   # #153: speaks it when the Quiet - Noisy slider allows
 	if card_folded.get("MESSAGES", false):
 		msg_unread += 1
 		set_card_folded("MESSAGES", true)   # refreshes the header counter
+
+
+## #153: click a line to hear it (any importance). Lines stay pass-through so drag, scroll and resize still work.
+func _make_clickable(l: Label, text: String, kind: String) -> void:
+	l.mouse_filter = Control.MOUSE_FILTER_PASS
+	var voiced: bool = G.voice != null and G.voice.has_voice(text, kind)
+	l.tooltip_text = "Click to hear it" if voiced else "No voice for this line"
+	l.gui_input.connect(func(ev: InputEvent):
+		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT and G.voice != null:
+			if not G.voice.play_clicked(text, kind):
+				l.tooltip_text = "No voice for this line")
 
 
 func message(text: String, col: Color = Color.WHITE, kind: String = "") -> void:
@@ -1330,6 +1344,46 @@ func toggle_features_panel() -> void:
 		_fx_now("msg_colours", "on" if MK.colours_on() else "off"))
 	_fx_add("Display", mcb, "message colours colors importance bar bold messages", "msg_colours")
 	_fx_now("msg_colours", "on" if MK.colours_on() else "off")
+	# #153: commander voices. On/off, Quiet - Noisy level (0-5), volume. Recorded radio lines, display only.
+	var VoiceS = preload("res://scripts/voice.gd")
+	var vob := _button()
+	vob.text = "Voice responses: %s (click)" % ("on" if VoiceS.is_on() else "off")
+	vob.pressed.connect(func():
+		VoiceS.set_on(not VoiceS.is_on())
+		vob.text = "Voice responses: %s (click)" % ("on" if VoiceS.is_on() else "off")
+		_fx_now("voice_on", "on" if VoiceS.is_on() else "off"))
+	_fx_add("Display", vob, "voice voices responses radio speech sound on off", "voice_on")
+	_fx_now("voice_on", "on" if VoiceS.is_on() else "off")
+	for spec in [["voice_level", "Quiet-Noisy", 0.0, 5.0, 1.0, float(VoiceS.level())], ["voice_vol", "Voice volume", 0.0, 1.0, 0.05, VoiceS.volume()]]:
+		var vrow := HBoxContainer.new()
+		var vlab := Label.new()
+		vlab.custom_minimum_size = Vector2(110, 0)
+		var vsl := HSlider.new()
+		vsl.min_value = spec[2]
+		vsl.max_value = spec[3]
+		vsl.step = spec[4]
+		vsl.value = spec[5]
+		vsl.custom_minimum_size = Vector2(60, 24)
+		vsl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var upd := func(v: float):
+			if spec[0] == "voice_level":
+				vlab.text = "%s: %d" % [spec[1], int(v)]
+				_fx_now("voice_level", VoiceS.LEVEL_NAMES[int(v)])
+			else:
+				vlab.text = "%s: %d%%" % [spec[1], roundi(v * 100.0)]
+		upd.call(vsl.value)
+		vsl.value_changed.connect(func(v: float):
+			if spec[0] == "voice_level":
+				VoiceS.set_level(int(v))
+			else:
+				VoiceS.set_volume(v)
+				if G.voice != null:
+					G.voice.apply_volume()
+			upd.call(v))
+		vrow.add_child(vlab)
+		vrow.add_child(vsl)
+		_fx_add("Display", vrow, "voice level quiet noisy volume responses radio", spec[0])
+		display_sliders[spec[0]] = vsl
 	_fx_add("Display", hs, "hit arrow size red arrows damage direction", "hit_arrow_size")
 	_fx_now("hit_arrow_size", G.HitArc.size_name())
 	var lm := _button()   # #139: map label text

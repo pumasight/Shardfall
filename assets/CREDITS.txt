@@ -62,3 +62,7 @@ Kenney audio and particles (Job change #137), all CC0 1.0, licence texts in asse
   rocket=thrusterFire_001, thud=impactMetal_heavy_001, boom=explosionCrunch_001, mortar=lowFrequency_explosion_000,
   blip=confirmation_001, click=click_003). "UI Audio" pack downloaded but not used.
   assets/particles/*.png: Kenney "Particle Pack" sprites smoke_01, smoke_05, fire_01, spark_04, resized to 160 px.
+
+Commander voices (Job change #153): assets/voice/**/*.ogg are our own spoken lines, generated with Kokoro-82M (Apache-2.0)
+  via kokoro-onnx, radio-filtered with ffmpeg. Text: scripts/voice_lines.gd. Re-make: tools/voices/render.sh.
+  Licence note: assets/licenses/kokoro-voices.txt

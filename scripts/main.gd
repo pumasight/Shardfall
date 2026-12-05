@@ -177,6 +177,8 @@ func _ready() -> void:
 	add_child(G.sfx)
 	G.music = preload("res://scripts/music.gd").new()
 	add_child(G.music)
+	G.voice = preload("res://scripts/voice.gd").new()   # #153
+	add_child(G.voice)
 	G.fx = FxScript.new()
 	add_child(G.fx)
 	cam = CamScript.new()
@@ -2560,6 +2562,11 @@ func _test_tick(delta: float) -> void:
 		var ct := preload("res://scripts/capture_test.gd").new()
 		add_child(ct)
 		ct.run(self)
+		return
+	if test_mode == "voice":   # #153
+		var vt := preload("res://scripts/voice_test.gd").new()
+		add_child(vt)
+		vt.run(self)
 		return
 	if test_mode == "messagekinds":   # #154
 		var mkt := preload("res://scripts/message_kinds_test.gd").new()

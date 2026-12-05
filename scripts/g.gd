@@ -250,6 +250,7 @@ var world
 var fx
 var sfx
 var music   # #123, see music.gd
+var voice   # #153, see voice.gd
 var hud
 var cam
 var paused := false

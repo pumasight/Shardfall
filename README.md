@@ -98,6 +98,12 @@ and frame time. Other modes include `roads`, `roadbuild`, `hills`, `highground`,
 and `autopilot`. Some need a map or level set in another variable, for example
 `SHARDFALL_MAP=forest` or `SHARDFALL_LEVEL=7`. Look in `scripts/main.gd` for the full list.
 
+### Commander voices (#153)
+Important messages are spoken as short radio calls (recorded, subtitles stay). F4 > Display: "Voice responses" on/off, a
+Quiet-Noisy level 0-5 (0 off, 1 critical, 2 important = default, 3 + reports, 4 + order answers, 5 everything) and a voice
+volume. Click any line in MESSAGES to hear it at any level. Lines and voices live in `scripts/voice_lines.gd`; re-make the
+recordings with `tools/voices/render.sh` (needs Kokoro outside the repo, see the script). Test: `SHARDFALL_TEST=voice`.
+
 ## Project layout
 
 - `scripts/main.gd`: game setup, input, the main loop and the test runner.
