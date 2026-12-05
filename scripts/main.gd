@@ -11169,7 +11169,9 @@ func _fxsearch_test() -> void:
 	get_window().size = Vector2i(1280, 720)
 	var FX = preload("res://scripts/fx_filter.gd")
 	var saved_folds: Dictionary = FX.load_folds()
+	var saved_tab: String = FX.load_tab()
 	FX.save_folds({})
+	FX.save_tab("")
 	await get_tree().process_frame
 	hud.toggle_features_panel()
 	await get_tree().process_frame
@@ -11227,11 +11229,21 @@ func _fxsearch_test() -> void:
 	fold_ok = fold_ok and hud.fx_groups["Gameplay helpers"]["body"].visible
 	hud.fx_search.text_changed.emit("")
 	fold_ok = fold_ok and not hud.fx_groups["Gameplay helpers"]["body"].visible
+	# tabs: Display shows only that group, remembered on disk; a search still spans all groups; All restores
+	hud.fx_tab_btns["Display"].pressed.emit()
+	var tab_ok: bool = hud.fx_groups["Display"]["body"].visible and not hud.fx_groups["Pinned"]["body"].visible \
+		and not hud.fx_groups["Gameplay helpers"]["head"].visible and FX.load_tab() == "Display"
+	hud.fx_search.text_changed.emit("preset")
+	tab_ok = tab_ok and hud.fx_groups["Gameplay helpers"]["body"].visible
+	hud.fx_search.text_changed.emit("")
+	hud.fx_tab_btns[""].pressed.emit()
+	tab_ok = tab_ok and hud.fx_groups["Pinned"]["head"].visible and FX.load_tab() == ""
 	hud.toggle_features_panel()   # close
 	FX.save_folds(saved_folds)
-	var line := "fxsearch: total=%d typed=%s kw=%s none=%s clear=%s esc=%s fold=%s" % [total, typed_ok, kw_ok, none_ok, clear_ok, esc_ok, fold_ok]
+	FX.save_tab(saved_tab)
+	var line := "fxsearch: total=%d typed=%s kw=%s none=%s clear=%s esc=%s fold=%s tab=%s" % [total, typed_ok, kw_ok, none_ok, clear_ok, esc_ok, fold_ok, tab_ok]
 	print(line)
-	ok = ok and typed_ok and kw_ok and none_ok and clear_ok and esc_ok and fold_ok
+	ok = ok and typed_ok and kw_ok and none_ok and clear_ok and esc_ok and fold_ok and tab_ok
 	print("fxsearch: PASS" if ok else "fxsearch: FAIL")
 	get_tree().quit()
 

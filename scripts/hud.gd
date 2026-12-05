@@ -1507,6 +1507,8 @@ var fx_folded := {}   # group name -> bool, saved in user://fx_folds.cfg
 var fx_search: LineEdit
 var fx_empty: Label
 var fx_show_help := true
+var fx_tab := ""      # which group the tab bar shows ("" = all); saved in the fold file
+var fx_tab_btns := {}
 var fx_help := {}     # option id -> its grey explanation Label (#136)
 
 
@@ -1524,6 +1526,22 @@ func _fx_begin(box: VBoxContainer) -> void:
 		FxFilter.save_show_help(v)
 		_fx_apply())
 	box.add_child(sh)
+	fx_tab = FxFilter.load_tab()
+	fx_tab_btns = {}
+	var tabs := HFlowContainer.new()
+	for t in FxFilter.TABS:
+		var tb := _button()
+		tb.text = t[1]
+		tb.toggle_mode = true
+		tb.tooltip_text = "Show %s options only. Searching always looks at every tab." % t[1] if t[0] != "" else "Show every option group."
+		tb.pressed.connect(func():
+			fx_tab = t[0]
+			FxFilter.save_tab(fx_tab)
+			_fx_apply())
+		_fit_button(tb)
+		tabs.add_child(tb)
+		fx_tab_btns[t[0]] = tb
+	box.add_child(tabs)
 	fx_search = LineEdit.new()
 	fx_search.placeholder_text = "Search options... (Esc clears)"
 	fx_search.clear_button_enabled = true
@@ -1594,12 +1612,16 @@ func _fx_apply() -> void:
 				it[2].visible = vis and fx_show_help
 			any = any or vis
 		any_total = any_total or any
-		var folded: bool = fx_folded.get(name, false) and fx_query == ""
-		g["body"].visible = any and not folded
+		var in_tab: bool = fx_tab == "" or fx_tab == name or fx_query != ""
+		var folded: bool = fx_folded.get(name, false) and fx_query == "" and fx_tab == ""
+		g["body"].visible = any and not folded and in_tab
 		g["intro"].visible = fx_show_help
-		g["head"].visible = not g["items"].is_empty()
+		g["head"].visible = not g["items"].is_empty() and in_tab
+		g["intro"].visible = fx_show_help and in_tab
 		g["head"].text = "%s %s%s" % ["+" if folded else "-", name, "" if any or fx_query == "" else " (no match)"]
 	fx_empty.visible = fx_query != "" and not any_total
+	for k in fx_tab_btns:
+		fx_tab_btns[k].set_pressed_no_signal(k == fx_tab)
 
 
 

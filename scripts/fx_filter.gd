@@ -46,3 +46,24 @@ static func save_show_help(v: bool) -> void:
 	cf.load(FOLD_FILE)   # keep the folded groups
 	cf.set_value("page", "show_help", v)
 	cf.save(FOLD_FILE)
+
+
+## Tab on the F4 page ("" = All). Tabs just pick which group shows; a search still looks at every group.
+const TABS := [["", "All"], ["Pinned", "Pinned"], ["Display", "Display"], ["Panels and layouts", "Panels"], ["Gameplay helpers", "Gameplay"]]
+
+
+static func load_tab() -> String:
+	var cf := ConfigFile.new()
+	if cf.load(FOLD_FILE) == OK:
+		var t := str(cf.get_value("page", "tab", ""))
+		for x in TABS:
+			if x[0] == t:
+				return t
+	return ""
+
+
+static func save_tab(t: String) -> void:
+	var cf := ConfigFile.new()
+	cf.load(FOLD_FILE)
+	cf.set_value("page", "tab", t)
+	cf.save(FOLD_FILE)
