@@ -36,6 +36,9 @@ func _ready() -> void:
 	_streams["victory"] = _tone([523.0, 659.0, 784.0, 1046.0], 0.2, 0.25)
 	_streams["defeat"] = _tone([392.0, 311.0], 0.3, 0.3)
 	_load_files()
+	var st: Dictionary = G.Features.load_state()   # #156: saved loudness
+	master = clampf(float(st.get("sfx_master", 1.0)), 0.0, 1.0)
+	effects = clampf(float(st.get("sfx_effects", 1.0)), 0.0, 1.0)
 	for i in VOICES:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
@@ -110,6 +113,18 @@ func has_cue(name: String) -> bool:
 func cue_length(name: String) -> float:
 	var s = _streams.get(name)
 	return s.get_length() if s != null else 0.0
+
+
+## Sets and saves "sfx_master" or "sfx_effects" (0..1). Audio only.
+func set_level(key: String, v: float) -> void:
+	v = clampf(v, 0.0, 1.0)
+	if key == "sfx_master":
+		master = v
+	else:
+		effects = v
+	var d: Dictionary = G.Features.load_state()
+	d[key] = v
+	G.Features.save_state(d)
 
 
 func toggle_mute() -> bool:

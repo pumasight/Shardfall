@@ -1376,7 +1376,7 @@ func toggle_features_panel() -> void:
 		_fx_now("voice_on", "on" if VoiceS.is_on() else "off"))
 	_fx_add("Display", vob, "voice voices responses radio speech sound on off", "voice_on")
 	_fx_now("voice_on", "on" if VoiceS.is_on() else "off")
-	for spec in [["voice_level", "Quiet-Noisy", 0.0, 5.0, 1.0, float(VoiceS.level())], ["voice_vol", "Voice volume", 0.0, 1.0, 0.05, VoiceS.volume()]]:
+	for spec in [["voice_level", "Quiet-Noisy", 0.0, 5.0, 1.0, float(VoiceS.level())], ["voice_vol", "Voice volume", 0.0, 1.0, 0.05, VoiceS.volume()], ["sfx_master", "Master volume", 0.0, 1.0, 0.05, G.sfx.master], ["sfx_effects", "Effects volume", 0.0, 1.0, 0.05, G.sfx.effects]]:
 		var vrow := HBoxContainer.new()
 		var vlab := Label.new()
 		vlab.custom_minimum_size = Vector2(110, 0)
@@ -1397,6 +1397,9 @@ func toggle_features_panel() -> void:
 		vsl.value_changed.connect(func(v: float):
 			if spec[0] == "voice_level":
 				VoiceS.set_level(int(v))
+			elif spec[0] == "sfx_master" or spec[0] == "sfx_effects":
+				G.sfx.set_level(spec[0], v)
+				G.sfx.play("click")   # #156: hear the new loudness
 			else:
 				VoiceS.set_volume(v)
 				if G.voice != null:
