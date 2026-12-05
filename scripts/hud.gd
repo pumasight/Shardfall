@@ -2172,12 +2172,25 @@ func _btn_box(bg: Color, border: Color) -> StyleBoxFlat:
 
 ## Art look "new": a small picture of the model on the build button (assets/ui/icons_new, made by tools/icons.gd).
 ## Classic look keeps text-only buttons.
+var _icon_look := "classic"
+var _icon_look_ms := -1000000
+var _icon_tex := {}   # kind -> Texture2D or null, so _process never touches the disk
+
+
 func _set_icon(b: Button, kind: String) -> void:
+	var now := Time.get_ticks_msec()
+	if now - _icon_look_ms >= 500:   # look changes rarely; no need to ask every frame
+		_icon_look_ms = now
+		var look: String = Models.art_look()
+		if look != _icon_look:
+			_icon_look = look
+			_icon_tex.clear()
 	var want: Texture2D = null
-	if Models.art_look() == "new":
-		var path := "res://assets/ui/icons_new/%s.png" % kind
-		if ResourceLoader.exists(path):
-			want = load(path)
+	if _icon_look == "new":
+		if not _icon_tex.has(kind):
+			var path := "res://assets/ui/icons_new/%s.png" % kind
+			_icon_tex[kind] = load(path) if ResourceLoader.exists(path) else null
+		want = _icon_tex[kind]
 	if b.icon != want:
 		b.icon = want
 		b.expand_icon = false

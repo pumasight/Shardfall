@@ -22,11 +22,16 @@ cd "$(dirname "$0")/.." || exit 1
 RES="${SHARDFALL_CHECK_RES:-}"
 [ -n "$RES" ] || RES=$(mktemp -d "${TMPDIR:-/tmp}/shardfall-check.XXXXXX") || exit 1
 export SHARDFALL_CHECK_RES="$RES"
+# Own data dir: Godot's user:// lives under XDG_DATA_HOME, so a check run never touches the player's saved files
+# and the real game can run at the same time. XDG_DATA_HOME=... in the caller still wins.
+[ -n "$SHARDFALL_CHECK_XDG" ] || SHARDFALL_CHECK_XDG="$RES/xdg"
+mkdir -p "$SHARDFALL_CHECK_XDG"
+export SHARDFALL_CHECK_XDG XDG_DATA_HOME="$SHARDFALL_CHECK_XDG"
 
 # Modes in the table, in table order. saveloadcont is a two-run comparison, handled in run_one.
 MODES="jam resultpage terrain3d autorepair difficulty survival quartermaster steward bomber groups command levelwin river
 daynight illness rank morale idleassign objective spy bunker highground roads truceborder surprise guard defend
-general patrol squadretreat breakthrough hills level art leaders saveload truce autopilot forest forestsight
+general patrol squadretreat breakthrough hills level art featuresio leaders saveload truce autopilot forest forestsight
 popup unknowns airscout autoscout lure newsdelay reactive uiscale bridge levelselect pause roles save ferry mud
 recap fatigue medic fallcover info ranged phantom keymap sensor colourblind playtest orderfeedback supplydrop
 roadbuild water squadattack waypoints71 bldpanel alerts hierarchy squadcover repeat levels sniper hunterkiller scrap sound

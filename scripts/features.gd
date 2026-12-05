@@ -86,7 +86,27 @@ const REGISTRY := {
 }
 
 ## Where the files live. Tests point this at a scratch folder.
-static var dir := "user://"
+## SHARDFALL_DATA_DIR (a folder path) moves everything for one run, so tests never touch the player's files.
+static var dir := _default_dir()
+## In-memory copy of features.json. Re-read only after our own writes, or when the file's
+## modified time changes (checked at most once per second), so per-frame callers cost nothing.
+static var _cache := {}
+static var _cache_path := ""
+static var _cache_mtime := -1
+static var _cache_check_ms := -1000000
+
+
+static func _default_dir() -> String:
+	var e := OS.get_environment("SHARDFALL_DATA_DIR")
+	if e == "":
+		return "user://"
+	DirAccess.make_dir_recursive_absolute(e)
+	return e.rstrip("/") + "/"
+
+
+## Forget the cached copy (tests that edit the file by hand call this).
+static func invalidate() -> void:
+	_cache_path = ""
 ## Lab only: SHARDFALL_FEATURES_OFF=spies,bunkers forces those ids off for one run without
 ## touching the player's features.json. Empty in normal play.
 ## Switches that stay off until the player turns them on (F4 shows them as off).
@@ -138,7 +158,26 @@ static func snapshot() -> void:
 
 
 static func load_state() -> Dictionary:
-	var d := _read(dir + "features.json", {})
+	var path := dir + "features.json"
+	var now := Time.get_ticks_msec()
+	if path != _cache_path:
+		_cache = {}
+		_cache_path = path
+		_cache_mtime = -2
+		_cache_check_ms = -1000000
+	if now - _cache_check_ms >= 1000:
+		_cache_check_ms = now
+		var mt := FileAccess.get_modified_time(path) if FileAccess.file_exists(path) else -1
+		if mt != _cache_mtime:
+			var parsed = _read_or_null(path)
+			# A missing file is a valid empty state; an empty or half-written one keeps the last good copy.
+			if parsed != null:
+				_cache = parsed
+				_cache_mtime = mt
+			elif mt == -1:
+				_cache = {}
+				_cache_mtime = mt
+	var d: Dictionary = _cache.duplicate(true)
 	if not d.has("states"):
 		d["states"] = {}
 	if not d.has("disabled"):
@@ -147,7 +186,12 @@ static func load_state() -> Dictionary:
 
 
 static func save_state(d: Dictionary) -> void:
-	_write(dir + "features.json", d)
+	var path := dir + "features.json"
+	_write(path, d)
+	_cache = d.duplicate(true)
+	_cache_path = path
+	_cache_mtime = FileAccess.get_modified_time(path)
+	_cache_check_ms = Time.get_ticks_msec()
 
 
 ## Player override: "auto", "on" or "off". Applies from the next game.
@@ -488,14 +532,30 @@ static func _log(text: String) -> void:
 		f.store_string(old + text + "\n")
 
 
-static func _read(path: String, fallback: Dictionary) -> Dictionary:
+## Parsed dictionary, or null when the file is missing, empty, half written or not an object. Never prints.
+static func _read_or_null(path: String):
 	if not FileAccess.file_exists(path):
-		return fallback.duplicate(true)
-	var v = JSON.parse_string(FileAccess.get_file_as_string(path))
-	return v if v is Dictionary else fallback.duplicate(true)
+		return null
+	var text := FileAccess.get_file_as_string(path)
+	if text.strip_edges() == "":
+		return null
+	var j := JSON.new()
+	if j.parse(text) != OK or not (j.data is Dictionary):
+		return null
+	return j.data
 
 
+static func _read(path: String, fallback: Dictionary) -> Dictionary:
+	var v = _read_or_null(path)
+	return v if v != null else fallback.duplicate(true)
+
+
+## Atomic: write a temp file, then rename over the real one, so a reader never sees half a file.
 static func _write(path: String, d: Dictionary) -> void:
-	var f := FileAccess.open(path, FileAccess.WRITE)
-	if f != null:
-		f.store_string(JSON.stringify(d, "  "))
+	var tmp := path + ".tmp"
+	var f := FileAccess.open(tmp, FileAccess.WRITE)
+	if f == null:
+		return
+	f.store_string(JSON.stringify(d, "  "))
+	f.close()
+	DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp), ProjectSettings.globalize_path(path))
