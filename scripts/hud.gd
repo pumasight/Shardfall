@@ -1295,7 +1295,7 @@ func toggle_features_panel() -> void:
 	_fx_now("art_look", G.Features.art_look())
 	var feel_pin := _button()   # #156 area 3
 	feel_pin.text = "Game feel: %s" % G.Features.feel()
-	feel_pin.tooltip_text = "Off, Light or Full. Camera shake, +$ floats and the selection pulse. Looks only; the game itself is unchanged."
+	feel_pin.tooltip_text = "Off, Light or Full. Camera shake, +$ floats, hit flashes and the selection pulse. Looks only; the game itself is unchanged."
 	feel_pin.pressed.connect(func():
 		var fv: String = G.Features.next_feel(G.Features.feel())
 		G.Features.set_feel(fv)

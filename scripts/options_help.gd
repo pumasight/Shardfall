@@ -22,7 +22,7 @@ const HELP := {
 	# ---- special rows (not in the switch list) ----
 	"art_look": ["Picks the look of units. New uses the Canopus models for troopers, tanks, scouts and more.", "classic", "everyone",
 		"classic: the original look. new: Canopus models. Only units built after the change use it.", ""],
-	"game_feel": ["Strength of camera shake, +$ floats and the selection pulse. Looks only.", "full", "everyone",
+	"game_feel": ["Strength of camera shake, +$ floats, hit flashes and the selection pulse. Looks only.", "full", "everyone",
 		"off: none. light: half strength. full: all of it. Takes effect at once.", ""],
 	"map_kind": ["Picks the Skirmish map: Desert, Forest, or Forest + river. Missions pick theirs on the mission page.", "Desert", "everyone",
 		"Click to cycle. Desert: open sand. Forest: dense woods with roads. Forest + river: woods with a river to cross.", ""],

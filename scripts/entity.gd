@@ -87,6 +87,7 @@ func take_damage(amount: float, weapon: String, attacker) -> void:
 	if is_instance_valid(attacker):
 		G.Rank.engaged(attacker)
 	hp -= amount * mult
+	_hit_flash()
 	if is_instance_valid(attacker):
 		G.Incoming.report(self, attacker)
 		G.HitArc.report(self, attacker, amount * mult)
@@ -103,6 +104,38 @@ func take_damage(amount: float, weapon: String, attacker) -> void:
 		if is_instance_valid(attacker) and "squad" in attacker and attacker.squad != null:
 			attacker.squad.record_kill()
 		die()
+
+
+## Display only: a very short white-ish flash on every mesh when hit (Game feel Off disables it).
+var _flashing := false
+static var _flash_mat: StandardMaterial3D
+
+
+func _hit_flash() -> void:
+	if _flashing or not is_inside_tree() or DisplayServer.get_name() == "headless":
+		return
+	var fs: float = G.Features.feel_scale()
+	if fs <= 0.0:
+		return
+	if _flash_mat == null:
+		_flash_mat = StandardMaterial3D.new()
+		_flash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_flash_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_flash_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_flash_mat.albedo_color = Color(1, 0.95, 0.85, 0.35 * fs)
+	var meshes: Array = find_children("*", "MeshInstance3D", true, false)
+	for m in meshes:
+		if m != ring:
+			m.material_overlay = _flash_mat
+	_flashing = true
+	get_tree().create_timer(0.07).timeout.connect(_end_flash.bind(meshes))
+
+
+func _end_flash(meshes: Array) -> void:
+	_flashing = false
+	for m in meshes:
+		if is_instance_valid(m):
+			m.material_overlay = null
 
 
 ## Job change #92: sniping a medic, or bombs/mines killing a harvester, go in the conscience ledger.
