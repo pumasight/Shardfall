@@ -27,6 +27,7 @@ var cam
 var hud
 var ai
 var aivai = null  # AI-vs-AI lab runner (SHARDFALL_TEST=aivai)
+var flash_test = null  # paused-view flash detector (SHARDFALL_TEST=flash)
 var perf_test = null  # frame-time budget runner (SHARDFALL_TEST=perf)
 var playtest_store = null  # Job change #79: playtest checklist results (created on first use)
 var playtest_nag_done := false  # Job change #79 part 3: the "N new things to test" toast shows once per game
@@ -888,6 +889,10 @@ func _field(center: Vector2, n: int, mirror_of: Array = []) -> Array:
 	var pmat := StandardMaterial3D.new()
 	pmat.albedo_color = Color(0.15, 0.32, 0.3, 0.45)
 	pmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	# Job #141: lit + shadowed, this thin see-through disc produced stray NaN/over-bright pixels that the glow
+	# spread into random full-width white flashes (even while paused). Unlit and shadow-free is stable.
+	pmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	patch.material_override = pmat
 	patch.position = Vector3(center.x, 0.015, center.y)
 	add_child(patch)
@@ -2314,6 +2319,12 @@ func _test_tick(delta: float) -> void:
 		if perf_test == null:
 			perf_test = preload("res://scripts/perf_test.gd").new(self)
 		if perf_test.step():
+			get_tree().quit(0)
+		return
+	if test_mode == "flash":   # job #141: paused-view brightness jumps (windowed only)
+		if flash_test == null:
+			flash_test = preload("res://scripts/flash_test.gd").new(self)
+		if flash_test.step(delta):
 			get_tree().quit(0)
 		return
 	if test_mode == "aivai":
