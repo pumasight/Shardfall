@@ -299,6 +299,8 @@ func _make_environment() -> void:
 	# Job visual: mild depth fog so far-off ground fades into the sky colour.
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.72, 0.7, 0.64)
+	if Models.art_look() == "new":   # #155 step 6: haze graded to the palette (worn steel mixed with sand)
+		env.fog_light_color = ArtPalette.STEEL_WORN.lerp(ArtPalette.SAND, 0.4)
 	env.fog_density = 0.0015
 	env.fog_aerial_perspective = 0.3
 	env.glow_enabled = true
@@ -392,6 +394,9 @@ func _desert_ground_material() -> Material:
 	nt.width = 256
 	nt.height = 256
 	sm.set_shader_parameter("mix_noise", nt)
+	# #155 step 6: ground tint comes from the palette sand (brightened a little for the pale photo texture)
+	var t: Color = ArtPalette.SAND * 1.35
+	sm.set_shader_parameter("tint", Vector3(minf(t.r, 1.0), minf(t.g, 1.0), minf(t.b, 1.0)))
 	return sm
 
 

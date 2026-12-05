@@ -5,11 +5,12 @@ extends CanvasLayer
 const SHADER_SRC := """
 shader_type canvas_item;
 uniform float strength = 0.3;
+uniform vec3 tint = vec3(0.02, 0.03, 0.05);
 void fragment() {
 	vec2 p = (UV - vec2(0.5)) * vec2(1.0, 0.8);
 	float d = length(p);
 	float v = smoothstep(0.42, 0.78, d);
-	COLOR = vec4(0.02, 0.03, 0.05, v * strength);
+	COLOR = vec4(tint, v * strength);
 }
 """
 
@@ -26,6 +27,8 @@ func _ready() -> void:
 	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rect.material = mat
+	if Models.art_look() == "new":   # #155 step 6: vignette in the UI background colour, not blue-black
+		mat.set_shader_parameter("tint", Vector3(ArtPalette.UI_BG.r, ArtPalette.UI_BG.g, ArtPalette.UI_BG.b) * 0.5)
 	add_child(rect)
 
 
