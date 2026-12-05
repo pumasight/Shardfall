@@ -60,6 +60,21 @@ func _force_tick() -> void:
 		G.Conscience.record(team, key)
 
 
+## #156 area 7: SOAK_LOG=file appends one row per sample (memory, objects, nodes, frame cost) so tools/soak.sh
+## can check for growth and spikes. Display/diagnostics only; the sim is not touched.
+func _soak_sample() -> void:
+	var path := OS.get_environment("SOAK_LOG")
+	if path == "":
+		return
+	var f := FileAccess.open(path, FileAccess.READ_WRITE if FileAccess.file_exists(path) else FileAccess.WRITE)
+	if f == null:
+		return
+	f.seek_end()
+	var ms := (Performance.get_monitor(Performance.TIME_PROCESS) + Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)) * 1000.0
+	f.store_line("%.0f\t%.1f\t%d\t%d\t%.2f" % [G.time, Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0,
+			int(Performance.get_monitor(Performance.OBJECT_COUNT)), int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)), ms])
+
+
 func _env(k: String, d: String) -> String:
 	var v := OS.get_environment(k)
 	return v if v != "" else d
@@ -74,6 +89,7 @@ func tick(_delta: float) -> bool:
 	if G.time >= t_next:
 		t_next = G.time + SAMPLE_EVERY
 		rows.append(_row())
+		_soak_sample()
 	var lost_sum: int = G.lost[0] + G.lost[1]
 	if first_loss_t < 0.0 and lost_sum > last_lost_sum:
 		first_loss_t = G.time
