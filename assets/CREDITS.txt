@@ -76,3 +76,4 @@ Canopus III hills, cliffs, silo, slabs (#155 step 3, art look "new")
 
 Generated art (Job #155 step 4): the crystal shards and desert trees of the "Art look = new" are made in code by
 scripts/artkit.gd (generators in tools/artgen/), colours from scripts/art_palette.gd. Our own work, GPL-3.0-or-later (also free to reuse as CC0).
+Generated base props (crate, barrel, antenna mast) in scripts/artkit.gd: made by this project, GPL-3.0-or-later / CC0.
