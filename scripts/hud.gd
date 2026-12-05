@@ -1900,6 +1900,7 @@ func show_scoreboard(d: Dictionary) -> void:
 	var next_ok: bool = d["win"] and LevelsScript.ids().has(id + 1)
 	close_side_pages()
 	var panel := G.Scoreboard.build_panel(d, {
+		"next_ok": next_ok,
 		"continue": func(): _pick_level(id + 1 if next_ok else id),
 		"replay": func(): _pick_level(id),
 		"menu": func():

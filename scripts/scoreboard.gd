@@ -162,6 +162,16 @@ static func build_panel(d: Dictionary, callbacks: Dictionary) -> PanelContainer:
 	stars.add_theme_font_size_override("font_size", 14)
 	box.add_child(stars)
 	p.set_meta("stars_label", stars)
+	# Job change #156 area 6: the stars pop in after the count-up (Game feel Off = shown at once).
+	var fs: float = Features.feel_scale()
+	if fs > 0.0 and d["stars"] > 0:
+		stars.modulate.a = 0.0
+		stars.pivot_offset = Vector2(40, 8)
+		var st := p.create_tween()
+		st.tween_interval(COUNT_UP_SECS * 0.8)
+		st.tween_property(stars, "modulate:a", 1.0, 0.15)
+		st.parallel().tween_property(stars, "scale", Vector2.ONE * (1.0 + 0.3 * fs), 0.15)
+		st.tween_property(stars, "scale", Vector2.ONE, 0.2)
 	var comment := Label.new()
 	comment.text = star_comment(int(d["stars"]))
 	comment.add_theme_color_override("font_color", Color(0.75, 0.78, 0.85))
@@ -190,7 +200,9 @@ static func build_panel(d: Dictionary, callbacks: Dictionary) -> PanelContainer:
 	for pair in [["Continue", "continue"], ["Replay", "replay"], ["Menu", "menu"]]:
 		var b := Button.new()
 		b.text = pair[0]
-		b.tooltip_text = {"continue": "Keep playing.", "replay": "Watch this game again.", "menu": "Back to the menu."}.get(pair[1], "")
+		if pair[1] == "continue" and bool(callbacks.get("next_ok", false)):
+			b.text = "Next mission"   # Job change #156 area 6: say what Continue does
+		b.tooltip_text = {"continue": "Start the next mission." if b.text == "Next mission" else "Keep playing.", "replay": "Watch this game again.", "menu": "Back to the menu."}.get(pair[1], "")
 		if callbacks.has(pair[1]):
 			b.pressed.connect(callbacks[pair[1]])
 		bar.add_child(b)
