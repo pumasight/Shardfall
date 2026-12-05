@@ -54,7 +54,9 @@ static func _heal(m, u) -> void:
 		return
 	live.append([m.get_instance_id(), now])
 	u.set_meta("healers", live)
+	var before: float = u.hp
 	u.hp = minf(u.max_hp, u.hp + HEAL_RATE * TICK)
+	G.Conscience.healed(m.team, u.hp - before)
 	if m.order == "move":
 		m.order = "idle"
 	if G.fx != null:

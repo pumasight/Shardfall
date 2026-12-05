@@ -100,6 +100,11 @@ static func stop(by: int, text: String) -> void:
 		return
 	active = false
 	breaker = by
+	if by < 0:
+		G.Conscience.record(G.PLAYER, "truce_kept")
+		G.Conscience.record(G.ENEMY, "truce_kept")
+	else:
+		G.Conscience.record(by, "truce_break")
 	warn_at = INF
 	next_start = G.time + rng.randf_range(GAP_MIN, GAP_MAX)
 	_say(text, Color(1.0, 0.5, 0.4))

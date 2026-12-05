@@ -91,12 +91,26 @@ func take_damage(amount: float, weapon: String, attacker) -> void:
 		G.Rank.kill(attacker, self)
 		G.Morale.on_death(self, attacker)
 		G.Rank.epitaph(self)
+		_conscience_kill(weapon, attacker)
 		if is_instance_valid(attacker) and "kind" in attacker:
 			G.feat_kill(attacker.kind)
 		# Job change #36 kill feed: a squad member's kill counts as good work for its officer.
 		if is_instance_valid(attacker) and "squad" in attacker and attacker.squad != null:
 			attacker.squad.record_kill()
 		die()
+
+
+## Job change #92: sniping a medic, or bombs/mines killing a harvester, go in the conscience ledger.
+func _conscience_kill(weapon: String, attacker) -> void:
+	var by := -1
+	var akind := ""
+	if is_instance_valid(attacker) and "team" in attacker and "kind" in attacker:
+		by = attacker.team
+		akind = attacker.kind
+	if kind == "medic" and akind == "sniper" and by == 1 - team:
+		G.Conscience.record(by, "snipe_medic")
+	elif kind == "harvester" and weapon == "mortar" and (akind == "bomber" or by < 0):
+		G.Conscience.record(1 - team if by < 0 else by, "bomb_harvester")
 
 
 func die() -> void:

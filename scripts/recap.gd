@@ -46,7 +46,7 @@ static func markdown(result: String) -> String:
 	lines.append("")
 	lines.append("## Why it went this way")
 	lines.append("- %s" % _why(result))
-	return "\n".join(lines) + "\n"
+	return "\n".join(lines) + "\n" + G.Conscience.markdown_section()
 
 
 ## Rule-based one-liner: no AI call. Counts what the timeline shows.

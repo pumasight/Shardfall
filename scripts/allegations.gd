@@ -204,6 +204,13 @@ static func respond(accused: int, choice: String, p: Dictionary = {}) -> bool:
 	G.money[accused] = maxi(0, G.money[accused] - cost)
 	var truth: bool = bool(p.get("truth", false))
 	var mult := 1.0
+	if p.has("truth"):   # Job change #92: honesty and care go in the conscience ledger
+		if choice == "denial" and truth:
+			G.Conscience.record(accused, "deny_true")
+		elif choice == "inspect" and not truth:
+			G.Conscience.record(accused, "correct_false")
+		elif choice == "improve" and truth:
+			G.Conscience.record(accused, "improve_true")
 	match choice:
 		"denial":
 			# Works better when the side really treated prisoners fairly or well.

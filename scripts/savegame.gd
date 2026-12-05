@@ -295,6 +295,8 @@ static func _systems_out(main) -> Dictionary:
 			"last": [_t_out(IllnessScript._last[0]), _t_out(IllnessScript._last[1])], "acc": IllnessScript._acc,
 			"spread_left": IllnessScript._spread_left.duplicate(), "spread_count": IllnessScript.spread_count.duplicate(),
 			"rng": str(IllnessScript.rng.state)},
+		"conscience": {"ledger": G.Conscience.ledger.duplicate(true), "used": G.Conscience.used.duplicate(true), "parts": G.Conscience.parts.duplicate(true),
+			"pacc": G.Conscience._policy_acc.duplicate(), "hacc": G.Conscience._heal_acc.duplicate()},
 		"prisoners": {"held": PrisonersScript.held.duplicate(), "owed": PrisonersScript.upkeep_owed.duplicate(), "policy": PrisonersScript.policy.duplicate()},
 		"weather": {"state": WeatherScript.state, "next_state": WeatherScript.next_state,
 			"change_at": _t_out(WeatherScript.change_at), "lead": WeatherScript.lead,
@@ -618,6 +620,19 @@ static func _systems_in(s: Dictionary, main) -> void:
 	IllnessScript.history = il["history"].duplicate()
 	IllnessScript._last = [_t_in(float(il["last"][0])), _t_in(float(il["last"][1]))]
 	IllnessScript._acc = float(il["acc"])
+	var cs: Dictionary = s.get("conscience", {})   # #92; older saves start a fresh record
+	if not cs.is_empty():
+		G.Conscience.ledger = []
+		for ce in cs["ledger"]:
+			G.Conscience.ledger.append({"t": float(ce["t"]), "team": int(ce["team"]), "key": String(ce["key"]), "pts": int(ce["pts"])})
+		for t in 2:
+			G.Conscience.used[t] = {}
+			for k in cs["used"][t]:
+				G.Conscience.used[t][String(k)] = int(cs["used"][t][k])
+			for k in cs["parts"][t]:
+				G.Conscience.parts[t][String(k)] = int(cs["parts"][t][k])
+		G.Conscience._policy_acc = [float(cs["pacc"][0]), float(cs["pacc"][1])]
+		G.Conscience._heal_acc = [float(cs["hacc"][0]), float(cs["hacc"][1])]
 	var pr: Dictionary = s.get("prisoners", {})   # old saves have no holding state
 	if not pr.is_empty():
 		PrisonersScript.held = [int(pr["held"][0]), int(pr["held"][1])]

@@ -218,6 +218,7 @@ const Recap = preload("res://scripts/recap.gd")
 const Fatigue = preload("res://scripts/fatigue.gd")
 const Rank = preload("res://scripts/rank.gd")      # #34
 const Morale = preload("res://scripts/morale.gd")  # #33
+const Conscience = preload("res://scripts/conscience.gd")  # #92
 const Levelling = preload("res://scripts/levelling.gd")
 const Info = preload("res://scripts/info.gd")
 const Bunkers = preload("res://scripts/bunkers.gd")
@@ -290,6 +291,7 @@ func reset() -> void:
 	Events.reset()
 	Director.reset()
 	Allegations.reset()
+	Conscience.reset()
 	Illness.reset()
 	Rank.reset()
 	Morale.reset()
@@ -879,6 +881,7 @@ func tick(delta: float) -> void:
 	Events.tick(delta)
 	Director.tick(delta)
 	Allegations.tick(delta)
+	Conscience.tick(delta)
 	Illness.tick(delta)
 	Morale.tick(delta)
 	for team in 2:   # #90 slice 2: held prisoners cost upkeep

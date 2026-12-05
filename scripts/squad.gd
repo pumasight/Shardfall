@@ -20,6 +20,7 @@ var team: int
 var name := ""
 var officer := ""            # the named squad leader, e.g. "Wren Varga" (Job change #36)
 var rec: Dictionary = {}     # the officer record: traits, confidence, trust, work (officer.gd)
+var _peak := 0              # most living members seen (a wiped squad of 3+ goes in the conscience ledger)
 var _alive_prev := -1        # living member count at the last work-record check (-1 = unknown)
 var _held_t := 0.0           # seconds held with no loss since the last "held" point
 var members: Array = []
@@ -126,6 +127,7 @@ func remove(u) -> void:
 		u.squad = null
 	if members.is_empty():
 		holding = false
+		_peak = 0
 	_pick_leader()
 
 
@@ -467,6 +469,10 @@ func think(delta: float) -> void:
 	members = living()
 	_pick_leader()
 	_record_work(delta)
+	_peak = maxi(_peak, members.size())
+	if members.is_empty() and _peak >= 3:
+		G.Conscience.record(team, "squad_wiped")
+		_peak = 0
 	if members.is_empty() and not objective.is_empty():
 		_drop_objective()   # a wiped-out squad frees its objective
 	if locked:
@@ -607,6 +613,7 @@ func _check_surrender(foes: int, foe_c: Vector3, roll := -1.0) -> bool:
 		remove(u)
 		u.surrender()
 	var held_n: int = G.take_prisoners(team, fit)
+	G.Conscience.record(1 - team, "surrender_accept")
 	last_decision = "surrendered: %d taken prisoner, %d held" % [fit.size(), held_n]
 	if G.hud != null:
 		var who := officer if officer != "" else "Squad " + name
@@ -636,6 +643,7 @@ func _pull_back(foe_c: Vector3) -> void:
 	if G.time < float(_support_quiet.get("pullback", -INF)):
 		return
 	_support_quiet["pullback"] = G.time + PULLBACK_COOLDOWN[clampi(authority, 0, PULLBACK_COOLDOWN.size() - 1)]
+	G.Conscience.record(team, "pull_back")
 	var c := _centre()
 	var cover := _find_cover(c, foe_c)
 	var dest: Vector3
