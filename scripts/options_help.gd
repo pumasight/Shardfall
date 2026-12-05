@@ -53,6 +53,8 @@ const HELP := {
 		"Slider 0% to 100%. A click plays so you hear the change.", ""],
 	"sfx_effects": ["Loudness of sound effects alone (guns, explosions, clicks); voices and music stay as they are.", "100%", "everyone",
 		"Slider 0% to 100%. Multiplied with Master volume.", ""],
+	"sfx_ambient": ["Loudness of the quiet wind bed under the game; 0 turns it off. Buttons also tick softly when you point at them.", "50%", "everyone",
+		"Slider 0% to 100%. Multiplied with Master volume.", ""],
 	"cap_scope": ["Picks what a screenshot (Print Screen) shows: the whole screen with its cards, or the game view alone.", "whole", "everyone",
 		"Click to cycle: whole (everything), game (the cards are hidden for one frame while the picture is taken).", ""],
 	"cap_quality": ["Picks the quality of recorded movies (Scroll Lock). Low makes smaller files.", "normal", "everyone",

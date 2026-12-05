@@ -14,6 +14,8 @@ var _recent := {}
 var master := 1.0
 var effects := 1.0
 var muted := false
+var ambient := 0.5       # #156: level of the quiet wind bed (0 = off)
+var _amb: AudioStreamPlayer
 var from_file := {}      # cue name -> true when a real sound file replaced the generated one
 var last_played := ""   # name of the last sound that actually started (tests read it)
 
@@ -39,10 +41,31 @@ func _ready() -> void:
 	var st: Dictionary = G.Features.load_state()   # #156: saved loudness
 	master = clampf(float(st.get("sfx_master", 1.0)), 0.0, 1.0)
 	effects = clampf(float(st.get("sfx_effects", 1.0)), 0.0, 1.0)
+	ambient = clampf(float(st.get("sfx_ambient", 0.5)), 0.0, 1.0)
+	_start_ambient()
 	for i in VOICES:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
 		_players.append(p)
+
+
+## #156: quiet looping wind bed (generated, so no licence or file). Display/feel only.
+func _start_ambient() -> void:
+	var w := _make(6.0, 0.0, 0.03, 0.0, 0.0, 0.5, false)
+	w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	w.loop_end = int(6.0 * RATE)
+	_amb = AudioStreamPlayer.new()
+	_amb.stream = w
+	add_child(_amb)
+	_apply_ambient()
+	_amb.play()
+
+
+func _apply_ambient() -> void:
+	if _amb == null:
+		return
+	var v := 0.0 if muted else ambient * master
+	_amb.volume_db = linear_to_db(maxf(0.0001, v * 0.35))
 
 
 ## Job change #137: real CC0 sounds (Kenney) replace the generated cue of the same name.
@@ -120,15 +143,19 @@ func set_level(key: String, v: float) -> void:
 	v = clampf(v, 0.0, 1.0)
 	if key == "sfx_master":
 		master = v
+	elif key == "sfx_ambient":
+		ambient = v
 	else:
 		effects = v
 	var d: Dictionary = G.Features.load_state()
 	d[key] = v
 	G.Features.save_state(d)
+	_apply_ambient()
 
 
 func toggle_mute() -> bool:
 	muted = not muted
+	_apply_ambient()
 	return muted
 
 

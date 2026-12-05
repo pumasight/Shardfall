@@ -1376,7 +1376,7 @@ func toggle_features_panel() -> void:
 		_fx_now("voice_on", "on" if VoiceS.is_on() else "off"))
 	_fx_add("Display", vob, "voice voices responses radio speech sound on off", "voice_on")
 	_fx_now("voice_on", "on" if VoiceS.is_on() else "off")
-	for spec in [["voice_level", "Quiet-Noisy", 0.0, 5.0, 1.0, float(VoiceS.level())], ["voice_vol", "Voice volume", 0.0, 1.0, 0.05, VoiceS.volume()], ["sfx_master", "Master volume", 0.0, 1.0, 0.05, G.sfx.master], ["sfx_effects", "Effects volume", 0.0, 1.0, 0.05, G.sfx.effects]]:
+	for spec in [["voice_level", "Quiet-Noisy", 0.0, 5.0, 1.0, float(VoiceS.level())], ["voice_vol", "Voice volume", 0.0, 1.0, 0.05, VoiceS.volume()], ["sfx_master", "Master volume", 0.0, 1.0, 0.05, G.sfx.master], ["sfx_effects", "Effects volume", 0.0, 1.0, 0.05, G.sfx.effects], ["sfx_ambient", "Ambient volume", 0.0, 1.0, 0.05, G.sfx.ambient]]:
 		var vrow := HBoxContainer.new()
 		var vlab := Label.new()
 		vlab.custom_minimum_size = Vector2(110, 0)
@@ -1397,7 +1397,7 @@ func toggle_features_panel() -> void:
 		vsl.value_changed.connect(func(v: float):
 			if spec[0] == "voice_level":
 				VoiceS.set_level(int(v))
-			elif spec[0] == "sfx_master" or spec[0] == "sfx_effects":
+			elif spec[0] == "sfx_master" or spec[0] == "sfx_effects" or spec[0] == "sfx_ambient":
 				G.sfx.set_level(spec[0], v)
 				G.sfx.play("click")   # #156: hear the new loudness
 			else:
@@ -2475,6 +2475,7 @@ func _button() -> Button:
 	b.add_theme_font_size_override("font_size", 12)
 	# Every HUD button gives the same soft tick (the "click" cue was unused before).
 	b.pressed.connect(_button_click)
+	b.mouse_entered.connect(_button_hover)
 	# Job change #106 step 3: thin border, a clear hover, a visible disabled state.
 	b.add_theme_stylebox_override("normal", _btn_box(Color(0.15, 0.17, 0.21), Color(0.3, 0.34, 0.42)))
 	b.add_theme_stylebox_override("hover", _btn_box(Color(0.22, 0.26, 0.33), Color(0.6, 0.68, 0.8)))
@@ -2527,6 +2528,11 @@ func _set_icon(b: Button, kind: String) -> void:
 func _button_click() -> void:
 	if G.sfx != null:
 		G.sfx.play("click", null, -14.0)
+
+
+func _button_hover() -> void:
+	if G.sfx != null:
+		G.sfx.play("click", null, -24.0)
 
 
 func _style(c: Color) -> StyleBoxFlat:
