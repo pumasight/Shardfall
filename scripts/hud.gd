@@ -98,6 +98,14 @@ func _ready() -> void:
 	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(overlay)
+	if G.Features.testing():   # #151: small reminder that saves go to the testing folder
+		var tt := Label.new()
+		tt.text = "testing: saves go to the testing folder"
+		tt.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 6)
+		tt.add_theme_font_size_override("font_size", 11)
+		tt.add_theme_color_override("font_color", Color(1.0, 0.8, 0.4))
+		tt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(tt)
 	# Truce / war frame (#73): above the game view, under the menu panels built below.
 	# Job change #99b: the frame sits in its own CanvasLayer above the HUD, so the side panel
 	# (added below) cannot cover its right edge.
@@ -976,6 +984,22 @@ func _build_level_panel() -> void:
 		get_window().content_scale_factor = v
 		ub.text = "UI size: %d%%" % roundi(v * 100))
 	box.add_child(ub)
+	var asb := _button()   # #151: autosave is the player's choice; default off
+	var as_text := func(m: String) -> String: return "Autosave: %s" % {"off": "off", "phase": "at phase changes", "timed": "every 5 minutes"}[m]
+	asb.text = as_text.call(G.Features.autosave())
+	asb.tooltip_text = "Off (default): the game never saves by itself. Otherwise it writes only the 'auto' slot, never your own saves. 'Quit without saving' also removes this session's autosave."
+	asb.pressed.connect(func():
+		var v: String = G.Features.next_autosave(G.Features.autosave())
+		G.Features.set_autosave(v)
+		asb.text = as_text.call(v))
+	box.add_child(asb)
+	var tmb := _button()
+	tmb.text = "Testing mode: %s" % ("on" if G.Features.testing() else "off")
+	tmb.tooltip_text = "On: every save goes to a separate testing folder, so a test save can never replace one of your own. Saves in both folders stay listed under Load; testing ones are marked [testing]."
+	tmb.pressed.connect(func():
+		G.Features.set_testing(not G.Features.testing())
+		tmb.text = "Testing mode: %s" % ("on" if G.Features.testing() else "off"))
+	box.add_child(tmb)
 	var cbb := _button()   # colourblind palette (#63 step 2): blue/orange + minimap shapes; units pick it up on the next game
 	cbb.text = "Colourblind palette: %s" % ("on" if G.Features.colourblind() else "off")
 	cbb.tooltip_text = "Blue vs orange teams and diamond-shaped enemies on the minimap. Applies to units built after the change; restart a level to recolour everything."
@@ -1082,11 +1106,14 @@ func _build_level_panel() -> void:
 	mcl.add_theme_color_override("font_color", Color(0.65, 0.7, 0.75))
 	box.add_child(mcl)
 	var SG = preload("res://scripts/savegame.gd")
-	for slot in ["quick", "auto"]:   # Load buttons (Job change #59 step 4): only for slots that exist
+	var load_slots := ["quick", "auto"]
+	if G.Features.testing():   # #151: both folders are listed, testing saves are marked
+		load_slots += ["t:quick", "t:auto"]
+	for slot in load_slots:   # Load buttons (Job change #59 step 4): only for slots that exist
 		if SG.exists(slot):
 			var lb := _button()
-			lb.text = "Load %s save" % slot
-			lb.tooltip_text = "Continue the %s save (F5 writes 'quick'; 'auto' is written at phase changes)." % slot
+			lb.text = ("Load %s save [testing]" % slot.trim_prefix("t:")) if slot.begins_with("t:") else ("Load %s save" % slot)
+			lb.tooltip_text = "Continue the %s save (F5 writes 'quick'; 'auto' only exists if you switched Autosave on)." % slot.trim_prefix("t:")
 			lb.pressed.connect(_load_slot.bind(slot))
 			box.add_child(lb)
 	if ReplayRec.newest_file() != "":   # Job change #95c: watch the newest saved game (main asks if a game runs)

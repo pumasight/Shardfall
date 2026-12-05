@@ -219,6 +219,41 @@ static func set_difficulty(v: int) -> void:
 	save_state(d)
 
 
+## Autosave (#151): "off" (default) / "phase" (at bunker phase changes) / "timed" (every 5 minutes). Only the player sets it.
+const AUTOSAVE_MODES := ["off", "phase", "timed"]
+
+
+static func autosave() -> String:
+	var e := OS.get_environment("SHARDFALL_AUTOSAVE")
+	if e in AUTOSAVE_MODES:
+		return e
+	var v := str(load_state().get("autosave", "off"))
+	return v if v in AUTOSAVE_MODES else "off"
+
+
+static func set_autosave(v: String) -> void:
+	var d := load_state()
+	d["autosave"] = v
+	save_state(d)
+
+
+static func next_autosave(cur: String) -> String:
+	return AUTOSAVE_MODES[(AUTOSAVE_MODES.find(cur) + 1) % AUTOSAVE_MODES.size()]
+
+
+## Testing mode (#151): every save goes to user://testing-saves/, never the normal folder. SHARDFALL_TESTING=1 forces it on.
+static func testing() -> bool:
+	if OS.get_environment("SHARDFALL_TESTING") == "1":
+		return true
+	return bool(load_state().get("testing", false))
+
+
+static func set_testing(v: bool) -> void:
+	var d := load_state()
+	d["testing"] = v
+	save_state(d)
+
+
 ## UI scale (Job change #63 step 1): 1.0 / 1.25 / 1.5 / 2.0, stored in features.json, applied to the window at start.
 ## SHARDFALL_UI_SCALE overrides. Larger text and buttons for small or high-resolution screens.
 const UI_SCALES := [1.0, 1.25, 1.5, 2.0]

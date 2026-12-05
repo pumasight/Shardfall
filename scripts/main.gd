@@ -1730,7 +1730,7 @@ func _key(ev) -> void:
 	elif k == KEY_F5:
 		_quicksave("quick")
 	elif k == KEY_F8:
-		_quickload("quick")
+		_quickload(preload("res://scripts/savegame.gd").slot("quick"))
 	elif k == KEY_F9:
 		var muted: bool = G.sfx.toggle_mute()
 		hud.message("Sound " + ("muted (F9)" if muted else "on (F9)"), Color(0.8, 0.85, 0.9))
@@ -2536,6 +2536,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "quit":   # fix: quit game (menu button, confirm rule, exit code 0)
 		_quit_test()
 		return
+	if test_mode == "autosave":   # #151: autosave is opt-in, quitting without saving leaves saves alone, testing folder
+		_autosave_test()
+		return
 	if test_mode == "startpaths":   # #147
 		_startpaths_test()
 		return
@@ -3043,7 +3046,6 @@ func _request_quit() -> void:
 	if _quit_dialog == null:
 		_quit_dialog = ConfirmationDialog.new()
 		_quit_dialog.title = "Quit Shardfall?"
-		_quit_dialog.dialog_text = "You have unsaved progress.\n'Save and quit' writes the quick-save slot (F5/F8)."
 		_quit_dialog.ok_button_text = "Save and quit"
 		_quit_dialog.cancel_button_text = "Keep playing"
 		_quit_dialog.add_button("Quit without saving", false, "nosave")
@@ -3052,12 +3054,22 @@ func _request_quit() -> void:
 		_quit_dialog.custom_action.connect(_on_quit_custom)
 		_quit_dialog.close_requested.connect(_quit_keep)   # Esc / the dialog's own X
 		G.hud.add_child(_quit_dialog)
+	_quit_dialog.dialog_text = _quit_text()
 	_quit_was_paused = G.paused
 	G.paused = true
 	_quit_dialog.popup_centered()
 
 
 var _quit_was_paused := false
+
+
+## #151: says exactly what each button does to the saves.
+func _quit_text() -> String:
+	var where := "the testing folder" if G.Features.testing() else "your save folder"
+	var t := "You have unsaved progress.\n'Save and quit' writes the 'quick' slot in %s (replacing the old quick save) and quits.\n'Quit without saving' writes nothing and leaves every save as it was." % where
+	if _auto_written:
+		t += "\nThe autosave made in this session is removed too (the older one comes back)."
+	return t
 
 
 func _quit_keep() -> void:
@@ -3073,6 +3085,7 @@ func _quit_save() -> void:
 
 func _on_quit_custom(act: StringName) -> void:
 	if act == &"nosave":
+		_undo_autosave()
 		_quit_now()
 
 
@@ -3179,7 +3192,7 @@ func _menu_action(act: String) -> void:
 			_quicksave("quick")
 		"load":
 			# The side panel can load with the Esc menu never opened, so only close a menu that is open.
-			if _quickload("quick") and pause_menu != null and pause_menu.is_open():
+			if _quickload(preload("res://scripts/savegame.gd").slot("quick")) and pause_menu != null and pause_menu.is_open():
 				_close_menu(true)
 		"options":
 			G.hud.message("Options: the switches are on the level panel (M) for now.", Color(0.8, 0.9, 1.0))
@@ -3347,21 +3360,58 @@ func _lab_boot() -> void:
 	(load("res://scripts/lab_session.gd") as GDScript).start(self)
 
 
+var _auto_written := false     # #151: an autosave was written in THIS session
+var _auto_prev_text := ""      # what the "auto" slot held before this session's first autosave ("" = nothing)
+var _auto_next_t := 300.0      # timed mode: next autosave (game seconds)
+
+
+## #151: autosave is the player's choice (F4 / start menu: off, phase changes, every 5 minutes). Default off.
+## It only ever writes the "auto" slot (testing folder in Testing mode), never "quick".
 func _autosave_check() -> void:
 	if lab_on:   # the Playtest Lab never writes saved games
 		return
 	var ph: int = G.bunker_phase()
-	if _last_phase >= 0 and ph != _last_phase and G.time > 5.0:
-		_quicksave("auto")
+	var mode: String = G.Features.autosave()
+	var due := false
+	if mode == "phase":
+		due = _last_phase >= 0 and ph != _last_phase and G.time > 5.0
+	elif mode == "timed":
+		due = G.time >= _auto_next_t
+	if G.time >= _auto_next_t:
+		_auto_next_t = G.time + 300.0
 	_last_phase = ph
+	if due:
+		_quicksave("auto")
 
 
 func _quicksave(slot: String) -> void:
 	var SG = preload("res://scripts/savegame.gd")
-	var ok: bool = SG.write(SG.capture(self), slot)
-	if ok:
-		_last_save_t = G.time   # fix: quit game uses this to tell unsaved progress
-	G.hud.message(("Saved (%s)." if ok else "Save FAILED (%s).") % slot, Color(0.6, 1.0, 0.7) if ok else Color(1.0, 0.5, 0.4))
+	var sl: String = SG.slot(slot)
+	if slot == "auto" and not _auto_written:   # remember the old auto slot so "Quit without saving" can put it back
+		_auto_prev_text = FileAccess.get_file_as_string(SG.path_of(sl)) if FileAccess.file_exists(SG.path_of(sl)) else ""
+	var ok: bool = SG.write(SG.capture(self), sl)
+	if ok and slot == "auto":
+		_auto_written = true
+	if ok and slot != "auto":
+		_last_save_t = G.time   # fix: quit game uses this to tell unsaved progress (an autosave does not count)
+	var tag := " [testing]" if sl.begins_with("t:") else ""
+	var word := "Autosaved" if slot == "auto" else "Saved"
+	G.hud.message(("%s (%s)%s." if ok else "Save FAILED (%s)%s.") % ([word, slot, tag] if ok else [slot, tag]), Color(0.6, 1.0, 0.7) if ok else Color(1.0, 0.5, 0.4))
+
+
+## #151: "Quit without saving": undo this session's autosave (restore the old auto slot, or delete it if there was none).
+func _undo_autosave() -> void:
+	if not _auto_written:
+		return
+	var SG = preload("res://scripts/savegame.gd")
+	var path: String = SG.path_of(SG.slot("auto"))
+	if _auto_prev_text == "":
+		DirAccess.remove_absolute(path)
+	else:
+		var f := FileAccess.open(path, FileAccess.WRITE)
+		if f != null:
+			f.store_string(_auto_prev_text)
+	_auto_written = false
 
 
 func _quickload(slot: String) -> bool:
@@ -12090,3 +12140,93 @@ func _startpaths_test() -> void:
 
 var _startpaths_done := false
 var _mappage_shot_open := false
+
+
+## SHARDFALL_TEST=autosave (#151): default off writes nothing; "phase"/"timed" write only the auto slot; "Quit without saving"
+## restores the saves as they were; Save and quit writes quick; Testing mode writes only to its own folder.
+func _autosave_test() -> void:
+	var SG = preload("res://scripts/savegame.gd")
+	var ok := {}
+	var base := "user://autosave_test/"
+	var old_dir: String = SG.dir
+	var old_tdir: String = SG.testing_dir
+	var old_fdir: String = G.Features.dir
+	var da := DirAccess.open("user://")
+	for sub in ["n", "t", "f"]:
+		var p: String = ProjectSettings.globalize_path(base + sub)
+		if DirAccess.dir_exists_absolute(p):
+			for fn in DirAccess.get_files_at(p):
+				DirAccess.remove_absolute(p + "/" + fn)
+	DirAccess.make_dir_recursive_absolute(base + "f")
+	SG.dir = base + "n/"
+	SG.testing_dir = base + "t/"
+	G.Features.dir = base + "f/"
+	G.time = 10.0
+	var qpath: String = SG.dir + "quick.json"
+	var apath: String = SG.dir + "auto.json"
+	DirAccess.make_dir_recursive_absolute(SG.dir)
+	var f := FileAccess.open(qpath, FileAccess.WRITE)
+	f.store_string("PLAYER-QUICK")
+	f.close()
+	ok["default_off"] = G.Features.autosave() == "off" and not G.Features.testing()
+	_last_phase = 99
+	_autosave_check()
+	ok["off_writes_nothing"] = not FileAccess.file_exists(apath) and FileAccess.get_file_as_string(qpath) == "PLAYER-QUICK"
+	G.Features.set_autosave("phase")
+	_last_phase = 99
+	_autosave_check()
+	ok["phase_writes_auto_only"] = FileAccess.file_exists(apath) and FileAccess.get_file_as_string(qpath) == "PLAYER-QUICK" and SG.exists("auto")
+	ok["autosave_not_a_save"] = _needs_quit_confirm() or G.time <= 1.0 or _last_save_t < G.time
+	_undo_autosave()
+	ok["quit_nosave_removes_auto"] = not FileAccess.file_exists(apath) and FileAccess.get_file_as_string(qpath) == "PLAYER-QUICK"
+	# an older auto slot comes back
+	var of := FileAccess.open(apath, FileAccess.WRITE)
+	of.store_string("OLD-AUTO")
+	of.close()
+	_last_phase = 99
+	_autosave_check()
+	var wrote_new: bool = FileAccess.get_file_as_string(apath) != "OLD-AUTO"
+	_undo_autosave()
+	ok["old_auto_restored"] = wrote_new and FileAccess.get_file_as_string(apath) == "OLD-AUTO"
+	ok["quit_text_plain"] = _quit_text().contains("writes nothing") and not _quit_text().contains("testing folder")
+	# timed mode
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(apath))
+	G.Features.set_autosave("timed")
+	_auto_next_t = 100.0
+	G.time = 50.0
+	_autosave_check()
+	var early: bool = FileAccess.file_exists(apath)
+	G.time = 101.0
+	_autosave_check()
+	ok["timed_5min"] = not early and FileAccess.file_exists(apath) and _auto_next_t > 300.0
+	_undo_autosave()
+	# Save and quit
+	G.Features.set_autosave("off")
+	_quicksave("quick")
+	ok["save_and_quit_writes"] = SG.exists("quick") and _last_save_t == G.time
+	# Testing mode: own folder, normal folder untouched, corrupt file in one does not break the other
+	var normal_before := FileAccess.get_file_as_string(qpath)
+	G.Features.set_testing(true)
+	_quicksave("quick")
+	G.Features.set_autosave("phase")
+	_last_phase = 99
+	_autosave_check()
+	ok["testing_own_folder"] = FileAccess.file_exists(SG.testing_dir + "quick.json") and FileAccess.file_exists(SG.testing_dir + "auto.json") and SG.exists("t:quick")
+	ok["testing_leaves_normal"] = FileAccess.get_file_as_string(qpath) == normal_before and not FileAccess.file_exists(apath)
+	ok["testing_quit_text"] = _quit_text().contains("testing folder")
+	var cf := FileAccess.open(SG.testing_dir + "auto.json", FileAccess.WRITE)
+	cf.store_string("{not json")
+	cf.close()
+	ok["corrupt_isolated"] = SG.read("t:auto").is_empty() and SG.exists("quick") and SG.exists("t:quick")
+	G.Features.set_testing(false)
+	var tbefore := FileAccess.get_file_as_string(SG.testing_dir + "quick.json")
+	_quicksave("quick")
+	ok["normal_leaves_testing"] = FileAccess.get_file_as_string(SG.testing_dir + "quick.json") == tbefore
+	SG.dir = old_dir
+	SG.testing_dir = old_tdir
+	G.Features.dir = old_fdir
+	var all_ok := true
+	for k in ok:
+		all_ok = all_ok and ok[k]
+	print("AUTOSAVE %s %s" % ["PASS" if all_ok else "FAIL", str(ok)])
+	get_tree().quit(0 if all_ok else 1)

@@ -717,13 +717,26 @@ static func _bools(a: Array) -> Array:
 	return out
 
 
-static func path_of(slot: String) -> String:
-	return dir + slot + ".json"
+## Slot names: "quick" is the normal folder; "t:quick" is the testing folder (Testing mode, #151).
+## Reading never crosses over by itself; writing in Testing mode only ever goes to the testing folder.
+static var testing_dir := "user://testing-saves/"
 
 
-static func write(d: Dictionary, slot: String) -> bool:
-	DirAccess.make_dir_recursive_absolute(dir)
-	var f := FileAccess.open(path_of(slot), FileAccess.WRITE)
+static func slot(name: String) -> String:
+	return ("t:" + name) if G.Features.testing() else name
+
+
+static func folder_of(slot_name: String) -> String:
+	return testing_dir if slot_name.begins_with("t:") else dir
+
+
+static func path_of(slot_name: String) -> String:
+	return folder_of(slot_name) + slot_name.trim_prefix("t:") + ".json"
+
+
+static func write(d: Dictionary, slot_name: String) -> bool:
+	DirAccess.make_dir_recursive_absolute(folder_of(slot_name))
+	var f := FileAccess.open(path_of(slot_name), FileAccess.WRITE)
 	if f == null:
 		return false
 	f.store_string(JSON.stringify(d, "\t", true, true))   # full precision: default JSON drops float digits, which broke exact resume
@@ -731,14 +744,14 @@ static func write(d: Dictionary, slot: String) -> bool:
 
 
 ## Empty Dictionary when the slot is missing, unreadable or from a newer version.
-static func read(slot: String) -> Dictionary:
-	if not FileAccess.file_exists(path_of(slot)):
+static func read(slot_name: String) -> Dictionary:
+	if not FileAccess.file_exists(path_of(slot_name)):
 		return {}
-	var v = JSON.parse_string(FileAccess.get_file_as_string(path_of(slot)))
+	var v = JSON.parse_string(FileAccess.get_file_as_string(path_of(slot_name)))
 	if typeof(v) != TYPE_DICTIONARY or int(v.get("version", 0)) != VERSION:
 		return {}
 	return v
 
 
-static func exists(slot: String) -> bool:
-	return not read(slot).is_empty()
+static func exists(slot_name: String) -> bool:
+	return not read(slot_name).is_empty()
