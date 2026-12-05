@@ -36,6 +36,7 @@ Press **F1** in the game to show or hide the full controls list. The short versi
 | WASD, arrows, screen edges | Scroll the camera |
 | Print Screen | Screenshot (PNG in ~/Pictures/Shardfall) |
 | Scroll Lock or Ctrl+Print Screen | Start / stop a movie (MP4 in ~/Videos/Shardfall; needs ffmpeg, else a PNG folder). Settings in F4 > Display. Testing mode saves into a `testing` subfolder. |
+| MESSAGES card header: ? / All / any | Colour key, and filters (important only, or one category). Urgent messages have a red or orange bar, bold text and !! / !. F4 > Display > Message colours switches it off. |
 | Q / E, wheel | Rotate, zoom |
 | Middle-drag | Pan |
 | H | Jump to base |

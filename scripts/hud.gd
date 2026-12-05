@@ -5,6 +5,7 @@ const MinimapScript = preload("res://scripts/minimap.gd")
 const LevelsScript = preload("res://scripts/levels.gd")
 const FxFilter = preload("res://scripts/fx_filter.gd")
 const OptHelp = preload("res://scripts/options_help.gd")   # #136
+const MK = preload("res://scripts/message_kinds.gd")   # #154
 const ReplayRec = preload("res://scripts/replay.gd")   # Job change #95c: Replay button on the start screen
 const OverlayScript = preload("res://scripts/overlay.gd")
 const ObjectiveScript = preload("res://scripts/objective.gd")
@@ -679,11 +680,25 @@ var log_scroll: ScrollContainer
 var old_places := false   # Options "Messages: Old places" will set this; off = right panel only
 
 
-func log_line(text: String, col: Color = Color.WHITE) -> void:
+func log_line(text: String, col: Color = Color.WHITE, kind: String = "") -> void:
 	if log_box == null:
 		return
 	var ms := Time.get_ticks_msec()
-	var l := _label("%d:%02d  %s" % [ms / 60000, (ms / 1000) % 60, text], 14, col)
+	var info: Array = MK.classify(text, kind)   # [importance, category, kind id] (#154)
+	var imp: int = info[0]
+	var on := MK.colours_on()
+	var cb: bool = G.Features.colourblind()
+	var shown := ("%d:%02d  " % [ms / 60000, (ms / 1000) % 60]) + (MK.symbol(imp) if on else "") + text
+	var l := _label(shown, 14, MK.text_colour(imp, col, cb) if on else col)
+	l.set_meta("imp", imp)
+	l.set_meta("cat", info[1])
+	l.set_meta("kind", info[2])
+	l.set_meta("raw", text)
+	l.set_meta("call_col", col)
+	_style_msg_label(l)
+	l.visible = MK.passes(imp, info[1], msg_filter_max, msg_filter_cat)
+	if imp == 1:
+		msg_flash = 1.6   # header pulses briefly; nothing pops up and focus is never taken
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	log_box.add_child(l)
@@ -700,8 +715,10 @@ func log_line(text: String, col: Color = Color.WHITE) -> void:
 		set_card_folded("MESSAGES", true)   # refreshes the header counter
 
 
-func message(text: String, col: Color = Color.WHITE) -> void:
-	log_line(text, col)
+func message(text: String, col: Color = Color.WHITE, kind: String = "") -> void:
+	log_line(text, col, kind)
+	if MK.colours_on():
+		col = MK.text_colour(MK.classify(text, kind)[0], col, G.Features.colourblind())
 	var l := _label(text, 19, col)
 	l.add_theme_color_override("font_outline_color", Color.BLACK)
 	l.add_theme_constant_override("outline_size", 5)
@@ -718,9 +735,11 @@ func message(text: String, col: Color = Color.WHITE) -> void:
 ## calm list instead of covering the screen. Urgent news keeps using message(). `at` = where to jump on click.
 var alert_count := 0   # Job change #135: skip-ahead stops when this changes
 
-func alert(text: String, col: Color = Color.WHITE, at: Vector3 = Vector3.INF) -> void:
+func alert(text: String, col: Color = Color.WHITE, at: Vector3 = Vector3.INF, kind: String = "") -> void:
 	alert_count += 1
-	log_line(text, col)
+	log_line(text, col, kind)
+	if MK.colours_on():
+		col = MK.text_colour(MK.classify(text, kind)[0], col, G.Features.colourblind())
 	if not old_places:
 		return   # right-panel log only (Job change #100 step 1)
 	if digest_mode == 2:
@@ -1301,6 +1320,16 @@ func toggle_features_panel() -> void:
 	hs.pressed.connect(func():
 		hs.text = "Hit arrow size: %s (click)" % G.HitArc.cycle_size()
 		_fx_now("hit_arrow_size", G.HitArc.size_name()))
+	var mcb := _button()   # #154: colour-coded messages on / off
+	mcb.text = "Message colours: %s (click)" % ("on" if MK.colours_on() else "off")
+	mcb.tooltip_text = OptHelp.line("msg_colours")
+	mcb.pressed.connect(func():
+		MK.set_colours(not MK.colours_on())
+		mcb.text = "Message colours: %s (click)" % ("on" if MK.colours_on() else "off")
+		refresh_msg_colours()
+		_fx_now("msg_colours", "on" if MK.colours_on() else "off"))
+	_fx_add("Display", mcb, "message colours colors importance bar bold messages", "msg_colours")
+	_fx_now("msg_colours", "on" if MK.colours_on() else "off")
 	_fx_add("Display", hs, "hit arrow size red arrows damage direction", "hit_arrow_size")
 	_fx_now("hit_arrow_size", G.HitArc.size_name())
 	var lm := _button()   # #139: map label text
@@ -2048,8 +2077,136 @@ func _setup_msg_states() -> void:
 	msg_pin_btn.add_theme_font_size_override("font_size", 11)
 	msg_pin_btn.tooltip_text = "Keep the message log expanded"
 	msg_pin_btn.toggled.connect(func(on: bool): set_msg_pinned(on))
-	card_heads["MESSAGES"].add_child(msg_pin_btn)
-	msg_pin_btn.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
+	var chips := HBoxContainer.new()   # #154: filter chips and the legend '?' sit left of the pin button
+	chips.add_theme_constant_override("separation", 2)
+	chips.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card_heads["MESSAGES"].add_child(chips)
+	chips.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
+	chips.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	msg_imp_btn = _msg_chip("All", "Show all messages, or only the important ones (red and orange).")
+	msg_imp_btn.pressed.connect(func(): set_msg_filter(2 if msg_filter_max == 5 else 5, msg_filter_cat))
+	msg_cat_btn = _msg_chip("any", "Show one category only: combat, economy, intel, orders, staff, system.")
+	msg_cat_btn.pressed.connect(func():
+		var cats: Array = [""] + Array(MK.CATEGORIES)
+		set_msg_filter(msg_filter_max, cats[(cats.find(msg_filter_cat) + 1) % cats.size()]))
+	var help_btn := _msg_chip("?", "What the message colours mean.")
+	help_btn.pressed.connect(func(): toggle_msg_legend())
+	for b in [msg_imp_btn, msg_cat_btn, help_btn, msg_pin_btn]:
+		if b.get_parent() != null:
+			b.get_parent().remove_child(b)
+		chips.add_child(b)
+	msg_filter_max = MK.filter_max()
+	msg_filter_cat = MK.filter_cat()
+	_refresh_msg_chips()
+
+
+var msg_filter_max := 5
+var msg_filter_cat := ""
+var msg_flash := 0.0
+var msg_imp_btn: Button
+var msg_cat_btn: Button
+var msg_legend: PanelContainer
+var _msg_bold: FontVariation
+
+
+func _msg_chip(t: String, tip: String) -> Button:
+	var b := Button.new()
+	b.text = t
+	b.flat = true
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size", 11)
+	b.tooltip_text = tip
+	return b
+
+
+func _refresh_msg_chips() -> void:
+	if msg_imp_btn != null:
+		msg_imp_btn.text = "All" if msg_filter_max == 5 else "1-2"
+		msg_cat_btn.text = msg_filter_cat if msg_filter_cat != "" else "any"
+
+
+## #154: apply the filter to every line already in the log, remember it.
+func set_msg_filter(max_imp: int, cat: String, save := true) -> void:
+	msg_filter_max = 2 if max_imp == 2 else 5
+	msg_filter_cat = cat
+	if save:
+		MK.set_filter(msg_filter_max, msg_filter_cat)
+	_refresh_msg_chips()
+	for l in log_box.get_children():
+		if l.has_meta("imp"):
+			l.visible = MK.passes(l.get_meta("imp"), l.get_meta("cat"), msg_filter_max, msg_filter_cat)
+
+
+## Bar on the left (a coloured border), bold for importance 1-2. Plain when message colours are off.
+func _style_msg_label(l: Label) -> void:
+	var imp: int = l.get_meta("imp")
+	var on := MK.colours_on()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0, 0, 0, 0)
+	var w := MK.bar_width(imp) if on else 0
+	sb.border_width_left = w
+	sb.border_color = MK.bar_colour(imp, G.Features.colourblind())
+	sb.content_margin_left = w + 4 if w > 0 else 0
+	l.add_theme_stylebox_override("normal", sb)
+	if on and MK.is_bold(imp):
+		if _msg_bold == null:
+			_msg_bold = FontVariation.new()
+			_msg_bold.base_font = ThemeDB.fallback_font
+			_msg_bold.variation_embolden = 0.8
+		l.add_theme_font_override("font", _msg_bold)
+	else:
+		l.remove_theme_font_override("font")
+
+
+## F4 "Message colours" switch: restyle the existing lines too.
+func refresh_msg_colours() -> void:
+	var on := MK.colours_on()
+	var cb: bool = G.Features.colourblind()
+	for l in log_box.get_children():
+		if not l.has_meta("imp"):
+			continue
+		var imp: int = l.get_meta("imp")
+		var ts := String(l.text)
+		var pre := ts.substr(0, ts.find("  ") + 2)
+		var body := String(l.get_meta("raw"))
+		l.text = pre + (MK.symbol(imp) if on else "") + body
+		l.add_theme_color_override("font_color", MK.text_colour(imp, l.get_meta("call_col"), cb) if on else l.get_meta("call_col"))
+		_style_msg_label(l)
+
+
+func toggle_msg_legend() -> void:
+	if msg_legend != null and is_instance_valid(msg_legend):
+		msg_legend.visible = not msg_legend.visible
+		return
+	msg_legend = PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.05, 0.07, 0.1, 0.96)
+	sb.set_border_width_all(1)
+	sb.border_color = Color(0.6, 0.8, 1.0, 0.8)
+	sb.set_content_margin_all(8)
+	msg_legend.add_theme_stylebox_override("panel", sb)
+	var v := VBoxContainer.new()
+	msg_legend.add_child(v)
+	var cb: bool = G.Features.colourblind()
+	for row in MK.LEGEND:
+		var r := HBoxContainer.new()
+		var bar := ColorRect.new()
+		bar.color = MK.bar_colour(row[0], cb)
+		bar.custom_minimum_size = Vector2(8, 16)
+		r.add_child(bar)
+		var t := _label(row[2], 13, MK.text_colour(row[0], Color.WHITE, cb))
+		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		t.custom_minimum_size = Vector2(260, 0)
+		r.add_child(t)
+		v.add_child(r)
+	var close := _msg_chip("close", "Hide this key.")
+	close.pressed.connect(func(): msg_legend.visible = false)
+	v.add_child(close)
+	msg_legend.top_level = true
+	msg_legend.z_index = 80
+	add_child(msg_legend)
+	var head: Control = card_heads["MESSAGES"]
+	msg_legend.global_position = head.global_position + Vector2(0, head.size.y)
 
 
 func set_msg_pinned(on: bool) -> void:
@@ -2150,6 +2307,9 @@ func _tick_msg_state(delta: float) -> void:
 		return
 	if msg_unread > 0 and card_folded.get("MESSAGES", false):   # blink the header while lines wait
 		card_heads["MESSAGES"].modulate.a = 0.55 + 0.45 * sin(Time.get_ticks_msec() * 0.008)
+	elif msg_flash > 0.0:   # #154: a critical line makes the header pulse for a moment (no pop-up, no focus)
+		msg_flash -= delta
+		card_heads["MESSAGES"].modulate.a = 1.0 if msg_flash <= 0.0 else 0.55 + 0.45 * sin(Time.get_ticks_msec() * 0.015)
 	if msg_expanded and msg_overlay and (card_folded.get("MESSAGES", false) or not log_scroll.is_visible_in_tree()):
 		set_msg_expanded(false)   # folded or hidden while floating
 	elif msg_expanded and msg_overlay:

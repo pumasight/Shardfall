@@ -3,6 +3,8 @@
 # One table, so the page, the tooltips and the "no undocumented option" test all read the same words.
 extends RefCounted
 
+const MK = preload("res://scripts/message_kinds.gd")
+
 ## Switch rows (every id in Features.REGISTRY) all have the same three buttons.
 const SWITCH_CHOICES := "Auto lets the game decide, Force on / Force off override it."
 
@@ -37,6 +39,8 @@ const HELP := {
 		"Click to cycle: small, normal, big.", ""],
 	"label_mode": ["Sets the text next to numbered map rings (suggested positions): all of it, only the best one, or just the numbers.", "all", "everyone",
 		"Click to cycle: all, selected (best ring + the one under the mouse), off (numbers only).", ""],
+	"msg_colours": ["Colours messages by importance, with a bar and bold text for the urgent ones. Click ? on the MESSAGES header for the key.", "on", "everyone",
+		MK.LEGEND_SHORT + " Click to switch on or off; the chips by the ? filter.", ""],
 	"cap_scope": ["Picks what a screenshot (Print Screen) shows: the whole screen with its cards, or the game view alone.", "whole", "everyone",
 		"Click to cycle: whole (everything), game (the cards are hidden for one frame while the picture is taken).", ""],
 	"cap_quality": ["Picks the quality of recorded movies (Scroll Lock). Low makes smaller files.", "normal", "everyone",

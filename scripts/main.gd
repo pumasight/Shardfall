@@ -2561,6 +2561,11 @@ func _test_tick(delta: float) -> void:
 		add_child(ct)
 		ct.run(self)
 		return
+	if test_mode == "messagekinds":   # #154
+		var mkt := preload("res://scripts/message_kinds_test.gd").new()
+		add_child(mkt)
+		mkt.run(self)
+		return
 	if test_mode == "autosave":   # #151: autosave is opt-in, quitting without saving leaves saves alone, testing folder
 		_autosave_test()
 		return
