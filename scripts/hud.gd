@@ -453,6 +453,8 @@ func _process(delta: float) -> void:
 		power_bar.add_theme_stylebox_override("fill", _bar_box(fill))
 	if G.Fatigue.percent(0) > 0:
 		power_lbl.text += "   War fatigue %d%%" % G.Fatigue.percent(0)
+	if G.Morale.on():
+		power_lbl.text += "   Morale: %s" % G.Morale.word(0)
 	for k in build_btns:
 		var b: Button = build_btns[k]
 		var s: Dictionary = G.BUILDINGS[k]

@@ -73,6 +73,8 @@ const REGISTRY := {
 	"phantom": {"name": "Night phantom sounds (#81 step 6)", "kinds": []},
 	"recap": {"name": "Game recap file and panel (#88)", "kinds": []},
 	"illness": {"name": "Illness among the troops (#86)", "kinds": []},
+	"rank": {"name": "Unit rank (#34)", "kinds": []},
+	"morale": {"name": "Army morale (#33)", "kinds": []},
 	"surprise": {"name": "Surprise attacks: neglected route (#85 amendment)", "kinds": []},
 }
 

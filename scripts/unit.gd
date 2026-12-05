@@ -552,6 +552,8 @@ func sick_mark_visible() -> bool:
 
 func _think() -> void:
 	hurt_t -= 0.25
+	G.Rank.think(self)
+	G.Morale.think_unit(self)
 	if retreating and order != "move":
 		retreating = false
 	if kind == "scout" or kind == "airscout":
@@ -862,8 +864,8 @@ func _fire_at(delta: float) -> void:
 		rotation.y = lerp_angle(rotation.y, want, minf(1.0, turn_rate * delta))
 		aimed = absf(wrapf(want - rotation.y, -PI, PI)) < 0.3
 	if aimed and cooldown <= 0.0 and aim_t <= 0.0:
-		cooldown = rof * G.grng.randf_range(0.9, 1.1)
-		G.fx.fire(weapon, G.Lift.flat_global(muzzle), target, dmg * G.Illness.dmg_mult(self), self)
+		cooldown = rof * G.grng.randf_range(0.9, 1.1) * G.Rank.reload_mult(self) * G.Morale.reload_mult(self)
+		G.fx.fire(weapon, G.Lift.flat_global(muzzle), target, dmg * G.Illness.dmg_mult(self) * G.Rank.dmg_mult(self), self)
 
 
 func _on_damaged(attacker) -> void:
@@ -937,7 +939,7 @@ func _end_react(resume: bool) -> void:
 ## Hurt, not told what to do, and not on hold ground: go back to repair (see _retreat).
 func _should_retreat() -> bool:
 	return alive and weapon != "" and not hold_ground and not retreating and hurt_t > 0.0 \
-		and hp < max_hp * RETREAT_HP and (order == "idle" or order == "amove")
+		and hp < max_hp * G.Morale.retreat_hp(self, RETREAT_HP) and (order == "idle" or order == "amove")
 
 
 ## Nearest own War Factory, else Command Center, else null. Retreat and repair both use it.
@@ -1111,7 +1113,7 @@ func _follow(delta: float) -> bool:
 		return path_i >= path.size()
 	var dir := to / d
 	var want := atan2(dir.x, dir.z)
-	var step := speed * delta * G.RoadBuild.speed_mult(position, armor != "infantry") * G.Illness.speed_mult(self)
+	var step := speed * delta * G.RoadBuild.speed_mult(position, armor != "infantry") * G.Illness.speed_mult(self) * G.Morale.speed_mult(self)
 	if armor == "infantry" or d < 2.5:
 		# People (and any unit doing its final small adjustment) walk straight at the point.
 		rotation.y = lerp_angle(rotation.y, want, minf(1.0, turn_rate * delta))

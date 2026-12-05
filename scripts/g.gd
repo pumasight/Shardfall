@@ -214,6 +214,8 @@ const Illness = preload("res://scripts/illness.gd")  # #86 slice 1
 const Prisoners = preload("res://scripts/prisoners.gd")  # #90 surrender and holding
 const Recap = preload("res://scripts/recap.gd")
 const Fatigue = preload("res://scripts/fatigue.gd")
+const Rank = preload("res://scripts/rank.gd")      # #34
+const Morale = preload("res://scripts/morale.gd")  # #33
 const Levelling = preload("res://scripts/levelling.gd")
 const Info = preload("res://scripts/info.gd")
 const Bunkers = preload("res://scripts/bunkers.gd")
@@ -285,6 +287,8 @@ func reset() -> void:
 	Breakthrough.reset()
 	Events.reset()
 	Illness.reset()
+	Rank.reset()
+	Morale.reset()
 	Prisoners.reset()
 	Weather.reset()
 	Recap.reset()   # game recap timeline (#88)
@@ -870,6 +874,7 @@ func tick(delta: float) -> void:
 	Levelling.tick(delta)
 	Events.tick(delta)
 	Illness.tick(delta)
+	Morale.tick(delta)
 	for team in 2:   # #90 slice 2: held prisoners cost upkeep
 		money[team] = maxi(0, money[team] - Prisoners.upkeep_tick(team, delta))
 	if not road_jobs.is_empty():

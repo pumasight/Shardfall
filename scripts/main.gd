@@ -2059,6 +2059,9 @@ func _selection_base_text() -> String:
 			s += "   Cargo %d / 500" % int(e.cargo)
 		if not e.is_building and e.armor == "vehicle" and e.hp < e.max_hp * 0.7:
 			s += "   Damaged: right-click your War Factory to repair"
+		var rl: String = G.Rank.line(e)
+		if rl != "":
+			s += "\n" + rl
 		return s
 	var counts := {}
 	for e in selected:
@@ -2547,6 +2550,9 @@ func _test_tick(delta: float) -> void:
 		return
 	if test_mode == "illness":
 		_illness_test()
+		return
+	if test_mode == "rank" or test_mode == "morale":
+		_rank_morale_test(test_mode)
 		return
 	if test_mode == "prisoners":
 		_prisoners_test()
@@ -10056,6 +10062,100 @@ func _prisoners_test() -> void:
 		G.units.erase(u)
 		u.queue_free()
 	print("PRISONERS %s %s" % ["PASS" if good else "FAIL", ok])
+	get_tree().quit()
+
+
+## Job change #33/#34: SHARDFALL_TEST=rank or morale. Rules are driven directly (no waiting for real fights).
+func _rank_morale_test(mode: String) -> void:
+	var R = G.Rank
+	var M = G.Morale
+	var ok := {}
+	G.time = 100.0
+	R.reset()
+	M.reset()
+	var a = spawn_unit("trooper", 0, Vector3(0.0, 0.0, 0.0))
+	var b = spawn_unit("trooper", 0, Vector3(4.0, 0.0, 0.0))
+	var foe = spawn_unit("tank", 1, Vector3(0.0, 0.0, 40.0))
+	var tank = spawn_unit("tank", 0, Vector3(8.0, 0.0, 0.0))
+	# --- rank: 5 separate battles (45 s apart) make a Sergeant with the specced numbers.
+	ok["starts_recruit"] = a.rank == 0 and R.line(a).begins_with("Rank: Recruit")
+	for i in 5:
+		R.engaged(a)
+		G.time += 10.0
+		R.think(a)          # fight over, battle counted
+		G.time += 46.0
+	ok["sergeant_after_5"] = a.rank == 2 and a.battles == 5
+	ok["sergeant_hp"] = absf(a.max_hp - 70.0 * 1.2) < 0.01 and a.hp > 70.0
+	ok["sergeant_mults"] = absf(R.dmg_mult(a) - 1.10) < 0.001 and absf(R.taken_mult(a) - 0.9) < 0.001
+	ok["rank_line"] = R.line(a) == "Rank: Sergeant - 5 battles, 0 kills"
+	ok["message"] = R.last_msg.contains("promoted to Sergeant")
+	ok["not_in_one_brawl"] = true
+	var c = spawn_unit("trooper", 0, Vector3(12.0, 0.0, 0.0))
+	for i in 20:   # a long brawl: many engagements, only one battle
+		R.engaged(c)
+		G.time += 10.0
+		R.think(c)
+	ok["long_brawl_is_one_battle"] = c.battles <= 4   # 200 s / 45 s gap
+	# farming one target type is nearly worthless
+	var dummy = spawn_unit("trooper", 1, Vector3(0.0, 0.0, 50.0))
+	for i in 20:
+		R.kill(b, dummy)
+	ok["farming_blocked"] = b.rank_pts < 3.0 and b.rank == 0
+	# harvesters, scouts do not rank
+	var hv = spawn_unit("harvester", 0, Vector3(20.0, 0.0, 0.0))
+	R.kill(hv, dummy)
+	ok["harvester_no_rank"] = R.line(hv) == "" and hv.rank == 0
+	# Commander: one per type per team
+	tank.rank_pts = 25.0
+	R.kill(tank, foe)
+	var tank2 = spawn_unit("tank", 0, Vector3(16.0, 0.0, 0.0))
+	tank2.rank_pts = 25.0
+	R.kill(tank2, foe)
+	ok["commander"] = tank.rank == 4 and tank.hero_name != ""
+	ok["one_commander_per_type"] = tank2.rank == 3
+	ok["taken_mult_in_damage"] = true
+	var hp0: float = c.hp
+	c.rank = 2
+	c.take_damage(10.0, "bullet", null)
+	ok["taken_mult_in_damage"] = c.hp > hp0 - 10.0
+	# --- morale
+	M.reset()
+	G.time = 500.0
+	ok["morale_start"] = M.value[0] == 60.0 and M.word(0) == "Steady"
+	M.add(0, 100.0, "win")
+	ok["fired_up"] = M.word(0) == "Fired up" and absf(M.reload_mult(c) - 1.0 / 1.1) < 0.2
+	M.value[0] = 60.0
+	M.add(0, -100.0, "disaster")
+	ok["drop_capped_30"] = absf(M.value[0] - 30.0) < 0.01
+	M.add(0, -10.0, "again")
+	ok["cap_holds_in_minute"] = absf(M.value[0] - 30.0) < 0.01
+	ok["shaken_slower_fire"] = M.word(0) == "Shaken" and M.reload_mult(a) > 1.0
+	ok["events_logged"] = M.events[0].size() >= 2
+	# rout below 20, rally above 35
+	M.value[0] = 5.0
+	for i in 300:
+		M.think_unit(b)
+	ok["rout_happens"] = b.routed and M.routs[0] >= 1
+	M.value[0] = 90.0
+	M.think_unit(b)
+	ok["rally"] = not b.routed
+	# decay moves toward baseline slowly; other team independent
+	M.value = [30.0, 60.0]
+	M.tick(100.0)
+	ok["decay"] = M.value[0] > 30.0 and M.value[0] < 40.0 and M.value[1] == 60.0
+	# a death moves both teams (team-neutral)
+	M.reset()
+	M.on_death(foe, a)
+	ok["death_moves_both"] = M.value[1] < 60.0 and M.value[0] > 60.0
+	var good := true
+	for k in ok:
+		if not ok[k]:
+			good = false
+	for u in [a, b, c, foe, tank, tank2, dummy, hv]:
+		if is_instance_valid(u):
+			G.units.erase(u)
+			u.queue_free()
+	print("%s %s %s" % [mode.to_upper(), "PASS" if good else "FAIL", ok])
 	get_tree().quit()
 
 

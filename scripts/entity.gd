@@ -14,6 +14,18 @@ var is_building := false
 var constructing := false
 var armor := "vehicle"
 var selected := false
+# Rank (#34) and morale (#33) state; rank.gd / morale.gd own the rules.
+var rank := 0
+var battles := 0
+var rank_kills := 0
+var rank_pts := 0.0
+var fight_t := -999.0
+var fight_pending := false
+var last_battle_t := -999.0
+var last_kill_kind := ""
+var last_kill_t := -999.0
+var hero_name := ""
+var routed := false
 var seen := false
 var ring: MeshInstance3D
 
@@ -65,6 +77,10 @@ func take_damage(amount: float, weapon: String, attacker) -> void:
 	# High ground: shots coming up from a lower level hurt less.
 	if is_instance_valid(attacker) and attacker is Node3D and G.level_at(position) > G.level_at(attacker.position):
 		mult *= G.HIGH_GROUND_DAMAGE
+	mult *= G.Rank.taken_mult(self)
+	G.Rank.engaged(self)
+	if is_instance_valid(attacker):
+		G.Rank.engaged(attacker)
 	hp -= amount * mult
 	if is_instance_valid(attacker):
 		G.Incoming.report(self, attacker)
@@ -72,6 +88,9 @@ func take_damage(amount: float, weapon: String, attacker) -> void:
 		_on_damaged(attacker)
 		G.notify_attacked(self, attacker)
 	if hp <= 0.0:
+		G.Rank.kill(attacker, self)
+		G.Morale.on_death(self, attacker)
+		G.Rank.epitaph(self)
 		if is_instance_valid(attacker) and "kind" in attacker:
 			G.feat_kill(attacker.kind)
 		# Job change #36 kill feed: a squad member's kill counts as good work for its officer.

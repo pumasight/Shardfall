@@ -141,3 +141,6 @@ tools/sheet, icons, lineup) must go through Xvfb so it cannot appear on your mon
 
 The helper uses Mesa software GL (`--rendering-driver opengl3`, llvmpipe), because Vulkan has no GPU under Xvfb.
 Without it, a windowed test/tool quits at once with a REFUSED message (override: SHARDFALL_ALLOW_MAIN_DISPLAY=1). Normal play is unaffected.
+
+### Rank and morale (#33, #34)
+Units that survive battles are promoted (Recruit, Private, Sergeant, Captain, Commander; one Commander per unit type) and get more HP, damage and toughness; the rank shows in the selection panel and as pips over the unit. Each army has a morale value (shown in the power line): wins raise it, losses lower it (at most 30 points a minute); shaken troops fire slower and retreat sooner, and below 20 some break and run until morale recovers. Tests: `SHARDFALL_TEST=rank` and `SHARDFALL_TEST=morale`. Rank is not saved in save files yet.

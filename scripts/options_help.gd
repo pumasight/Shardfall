@@ -104,6 +104,8 @@ const HELP := {
 	"mud": ["In rain, off-road ground turns to mud and slows vehicles.", "on", "everyone", "", ""],
 	"phantom": ["At night a unit may freeze for a few seconds, hearing something. Harmless.", "on", "everyone", "", ""],
 	"recap": ["Writes a short recap file and shows a recap panel after each game.", "on", "everyone", "", ""],
+	"rank": ["Units that survive battles are promoted and get tougher.", "on", "everyone", "", ""],
+	"morale": ["Army morale rises with wins and falls with losses; shaken troops fight worse and may rout.", "on", "everyone", "", ""],
 	"illness": ["Troops can fall ill and fight worse for a while.", "on", "everyone", "", ""],
 	"surprise": ["Now and then an enemy wave hits your least-watched building instead of the nearest.", "on", "everyone", "", ""],
 }
