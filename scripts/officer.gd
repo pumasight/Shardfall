@@ -81,6 +81,7 @@ static func make(n: int) -> Dictionary:
 	var t1: String = TRAIT_ORDER[n % TRAIT_ORDER.size()]
 	var t2: String = TRAIT_ORDER[(n * 3 + 5) % TRAIT_ORDER.size()]   # 2n+5 is odd, so t2 never equals t1
 	return {
+		"num": n,                # officer number (bonds are keyed by it)
 		"traits": [t1, t2],
 		"confidence": 50.0,      # initiative and decisiveness
 		"trust": 50.0,           # how exactly he follows the commander's orders

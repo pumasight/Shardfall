@@ -219,6 +219,8 @@ const Fatigue = preload("res://scripts/fatigue.gd")
 const Rank = preload("res://scripts/rank.gd")      # #34
 const Morale = preload("res://scripts/morale.gd")  # #33
 const Conscience = preload("res://scripts/conscience.gd")  # #92
+const Bonds = preload("res://scripts/bonds.gd")  # #93c
+const Defection = preload("res://scripts/defection.gd")  # #93c
 const ChoicePoints = preload("res://scripts/choicepoints.gd")  # #92b
 const Levelling = preload("res://scripts/levelling.gd")
 const Info = preload("res://scripts/info.gd")
@@ -294,6 +296,8 @@ func reset() -> void:
 	Allegations.reset()
 	ChoicePoints.reset()
 	Conscience.reset()
+	Bonds.reset()
+	Defection.reset()
 	Illness.reset()
 	Rank.reset()
 	Morale.reset()
@@ -885,6 +889,8 @@ func tick(delta: float) -> void:
 	Allegations.tick(delta)
 	ChoicePoints.tick(delta)
 	Conscience.tick(delta)
+	Bonds.tick(delta)
+	Defection.tick(delta)
 	Illness.tick(delta)
 	Morale.tick(delta)
 	for team in 2:   # #90 slice 2: held prisoners cost upkeep

@@ -11439,6 +11439,87 @@ func _officer_conscience_test() -> void:
 	feats.FORCED_OFF.append("officer_conscience")
 	ok["off_no_effects"] = O.level(hq) == 0 and O.order_delay(hq, "attack") == 0.0 and O.stage_now(hq) == 0 and O.conflict_leadership(hq) == 0.0
 	feats.FORCED_OFF.remove_at(feats.FORCED_OFF.find("officer_conscience"))
+	# --- #93c: bonds and defection ---
+	var Bd = G.Bonds
+	var Df = G.Defection
+	Bd.reset()
+	Df.reset()
+	G.squads = [[], []]
+	var bsq := []
+	for team in 2:
+		for lean in ["Humane", "Humane", "Ruthless"]:
+			var sq2 = G.SquadScript.new(team, "B")
+			var nn := 0
+			var want: String = lean
+			for n in 60:
+				var r2: Dictionary = O.make(n)
+				if r2["leaning"] == want and not O.has(r2, "Proud") and not O.has(r2, "Loyal"):
+					var taken := false
+					for q in G.squads[team]:
+						if q.rec["num"] == n:
+							taken = true
+					if not taken:
+						nn = n
+						break
+			sq2.rec = O.make(nn)
+			sq2.officer = G.SquadScript.officer_name(nn)
+			G.squads[team].append(sq2)
+			bsq.append(sq2)
+	var h1 = bsq[0]
+	var h2 = bsq[1]
+	var r1 = bsq[2]
+	var b0: float = Bd.get_val(G.PLAYER, h1.rec, h2.rec)
+	var b1: float = Bd.get_val(G.PLAYER, h1.rec, r1.rec)
+	ok["bond_start_same_leaning_warmer"] = b0 > b1 and b1 < 0.0
+	ok["bond_start_deterministic"] = b0 == Bd.base(h1.rec, h2.rec)
+	C.record(G.PLAYER, "snipe_medic")    # Humane x2 troubled, Ruthless pleased
+	ok["shared_view_closer"] = Bd.get_val(G.PLAYER, h1.rec, h2.rec) > b0
+	ok["opposite_view_apart"] = Bd.get_val(G.PLAYER, h1.rec, r1.rec) < b1
+	ok["bond_team_only"] = Bd.get_val(G.ENEMY, bsq[3].rec, bsq[4].rec) == Bd.base(bsq[3].rec, bsq[4].rec)
+	for i in 10:
+		C.record(G.PLAYER, "snipe_medic")
+	ok["bond_capped"] = Bd.get_val(G.PLAYER, h1.rec, h2.rec) <= 3.0 and Bd.get_val(G.PLAYER, h1.rec, r1.rec) >= -3.0
+	var before_bond: float = Bd.get_val(G.PLAYER, h1.rec, r1.rec)
+	Bd.tick(10.0)
+	Bd.add(G.PLAYER, h1.rec, r1.rec, -1.0)
+	Bd.tick(300.0 * 4)
+	ok["bond_decays_to_neutral"] = absf(Bd.get_val(G.PLAYER, h1.rec, r1.rec)) < absf(before_bond - 1.0) or Bd.get_val(G.PLAYER, h1.rec, r1.rec) == 0.0
+	var snap: float = Bd.get_val(G.PLAYER, h1.rec, h2.rec)
+	Bd.on_undeserved_praise(G.PLAYER, h1.rec)
+	ok["undeserved_praise_sours"] = Bd.get_val(G.PLAYER, h1.rec, h2.rec) < snap
+	ok["bond_line"] = Bd.line(G.PLAYER, h1) != "" or Bd.get_val(G.PLAYER, h1.rec, h2.rec) < Bd.CLOSE_AT
+	# defection: needs the Considering stage, the stay time, 3 minutes, no truce, and the cooldown
+	h1.rec["stage"] = 3
+	G.time = 100.0
+	ok["no_defect_first_3min"] = not Df.allowed(G.PLAYER)
+	G.time = 400.0
+	G.Truce.active = true
+	ok["no_defect_in_truce"] = not Df.allowed(G.PLAYER)
+	G.Truce.active = false
+	ok["allowed_later"] = Df.allowed(G.PLAYER)
+	var old_name: String = h1.officer
+	ok["quit_way"] = Df.leave(G.PLAYER, h1, 0.9) == "quit"
+	ok["replacement_new_name"] = h1.officer != old_name and int(h1.rec["stage"]) == 0 and float(h1.rec["trust"]) == 40.0
+	ok["cooldown_blocks"] = not Df.allowed(G.PLAYER) and Df.allowed(G.ENEMY)
+	G.time += Df.COOLDOWN + 1.0
+	ok["cooldown_ends"] = Df.allowed(G.PLAYER)
+	ok["defect_logged"] = Df.count[G.PLAYER] == 1 and Df.log.size() == 1 and Df.log[0]["how"] == "quit"
+	# tick does nothing without the Considering stage (no surprise defection)
+	Df.reset()
+	for i in 60:
+		Df.tick(10.0)
+		G.time += 10.0
+	ok["no_stage_no_defection"] = Df.count[0] == 0 and Df.count[1] == 0
+	# AI team uses the same path
+	bsq[3].rec["stage"] = 3
+	ok["ai_same_path"] = Df.leave(G.ENEMY, bsq[3], 0.9) == "quit" and Df.count[G.ENEMY] == 1
+	# switch off = no defection allowed
+	feats.FORCED_OFF.append("officer_conscience")
+	Df.reset()
+	ok["off_no_defection"] = not Df.allowed(G.PLAYER)
+	feats.FORCED_OFF.remove_at(feats.FORCED_OFF.find("officer_conscience"))
+	Bd.reset()
+	Df.reset()
 	# older records without a leaning are ignored
 	ok["old_rec"] = O.judge({"traits": []}, "snipe_medic", "humanity", -1, false) == 0
 	G.squads = saved

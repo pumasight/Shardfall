@@ -111,10 +111,12 @@ static func record(team: int, key: String, sq = null) -> int:
 static func _officers_judge(team: int, key: String, row: Dictionary, sq) -> void:
 	if not G.OfficerScript.conscience_on():
 		return
+	var verdicts: Array = []
 	for s in G.squads[team]:
 		if s.rec.is_empty():
 			continue
-		G.OfficerScript.judge(s.rec, key, row["part"], int(row["pts"]), s == sq)
+		verdicts.append([s.rec, G.OfficerScript.judge(s.rec, key, row["part"], int(row["pts"]), s == sq)])
+	G.Bonds.on_judged(team, verdicts)   # #93c: shared or opposite views move two officers together or apart
 
 
 static func score(team: int) -> Dictionary:

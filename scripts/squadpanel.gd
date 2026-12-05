@@ -98,6 +98,9 @@ func _refresh() -> void:
 		var sl := OfficerScript.stage_line(o)
 		if sl != "":
 			_card.text += "\n" + sl
+		var bl: String = G.Bonds.line(squad.team, squad)
+		if bl != "":
+			_card.text += "\n" + bl
 	_bar.value = v
 	_lead.text = "Leadership: %s (%d)" % [OfficerScript.label(v), int(v)]
 	_why.text = "%s: %s. Confidence %d, trust %d." % [squad.officer, OfficerScript.label(v), int(o["confidence"]), int(o["trust"])]
@@ -144,7 +147,10 @@ func _cycle_authority() -> void:
 func _praise() -> void:
 	if squad == null:
 		return
-	_say(OfficerScript.praise(squad.rec, OfficerScript.good_work(squad.rec))["reply"])
+	var good: bool = OfficerScript.good_work(squad.rec)
+	if not good:
+		G.Bonds.on_undeserved_praise(squad.team, squad.rec)   # #93c: rivals resent unearned praise
+	_say(OfficerScript.praise(squad.rec, good)["reply"])
 
 
 func _encourage() -> void:
