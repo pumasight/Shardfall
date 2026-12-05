@@ -116,6 +116,9 @@ static func text_for(e) -> String:
 		var per_min := int(round(float(held) * Prisoners.UPKEEP_PER_SEC * Prisoners.upkeep_scale(e.team) * 60.0))
 		lines.append("Prisoners held: %d of %d, upkeep %d credits/min" % [held, G.prisoner_capacity(e.team), per_min])
 		lines.append("Treatment: %s (how you treat prisoners)" % String(Prisoners.policy[e.team]).capitalize())
+		var claim_s: float = G.Allegations.strength(e.team)
+		if claim_s > 0.02:
+			lines.append("Claims against you: %d%% (fading)" % int(round(claim_s * 100.0)))
 	var out := ""
 	for i in lines.size():
 		out += ("" if i == 0 else "\n") + str(lines[i])

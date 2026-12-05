@@ -49,6 +49,7 @@ const REGISTRY := {
 	"playtest": {"name": "Playtest checklist (#79)", "kinds": []},
 	"breakthrough": {"name": "Tech breakthroughs (#52)", "kinds": []},
 	"events": {"name": "Random events (#85)", "kinds": []},
+	"allegations": {"name": "Claims about prisoner treatment (#91)", "kinds": []},
 	"director": {"name": "Game director: comeback help in a blowout (#89)", "kinds": []},
 	"director_strong": {"name": "Game director: strong help (#89)", "kinds": []},
 	"unknowns": {"name": "Forest Unknowns (#50)", "kinds": []},
@@ -323,7 +324,7 @@ const PRESET_INFO := {
 	"chaos": "Chaos: everything built, events High. Expect the unexpected.",
 }
 ## Switches that Classic turns off. Later systems join this list as they are built.
-const CLASSIC_OFF := ["director", "events", "surprise", "illness", "weather", "mud", "phantom", "recap"]
+const CLASSIC_OFF := ["allegations", "director", "events", "surprise", "illness", "weather", "mud", "phantom", "recap"]
 const PRESET_EVENTS := {"classic": "off", "standard": "low", "chaos": "high"}
 ## Events multiplier per level (events.gd uses it in normal play; tests keep events at 0 unless the env is set).
 const EVENT_MULT := {"off": 0.0, "low": 0.5, "normal": 1.0, "high": 2.0}
