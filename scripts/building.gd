@@ -134,7 +134,13 @@ func _process(delta: float) -> void:
 		if smoke_t <= 0.0:
 			smoke_t = 0.35 if hp > max_hp * 0.25 else 0.15
 			var off := Vector3(G.vis_rng.randf_range(-1.5, 1.5), 3.0, G.vis_rng.randf_range(-1.5, 1.5))
-			G.fx.puff(position + off, 0.7, Color(0.12, 0.12, 0.12, 0.6), 1.8)
+			if Models.art_look() == "new":
+				# Damage state in the palette: dark smoke, plus orange embers when nearly dead.
+				G.fx.puff(position + off, 0.7, Color(ArtPalette.BURNT, 0.65), 1.8)
+				if hp <= max_hp * 0.25:
+					G.fx.puff(position + off * 0.5, 0.35, Color(ArtPalette.GLOW_ORANGE, 0.8), 0.6)
+			else:
+				G.fx.puff(position + off, 0.7, Color(0.12, 0.12, 0.12, 0.6), 1.8)
 
 
 ## Determinism: construction, turrets, repair, popup and auto-mend run in the fixed sim tick

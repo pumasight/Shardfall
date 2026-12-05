@@ -2,6 +2,7 @@ extends Node3D
 ## Visual effects: gunfire, tracers, shells, rockets, explosions, smoke, debris, markers.
 
 const ProjectileScript = preload("res://scripts/projectile.gd")
+const Models = preload("res://scripts/models.gd")
 
 var _sphere: SphereMesh
 var _box: BoxMesh
@@ -32,6 +33,11 @@ func _ready() -> void:
 	_disc.bottom_radius = 1.0
 	_disc.height = 0.02
 	_disc.radial_segments = 24
+
+
+## Art look = new: effects use ArtPalette colours (display only). Classic keeps the original colours.
+func _pal(classic: Color, styled: Color) -> Color:
+	return styled if Models.art_look() == "new" else classic
 
 
 func _fade_mat(c: Color, emit: float) -> StandardMaterial3D:
@@ -116,12 +122,12 @@ func fire(weapon: String, from: Vector3, target, dmg: float, shooter) -> void:
 		"shell":
 			_flash(from, 0.9)
 			G.sfx.play("cannon", from, -2.0)
-			puff(from, 0.6, Color(0.6, 0.6, 0.6, 0.5), 0.7)
+			puff(from, 0.6, _pal(Color(0.6, 0.6, 0.6, 0.5), Color(ArtPalette.STEEL_LIGHT, 0.5)), 0.7)
 			_projectile(from, target, aim, 75.0, dmg, weapon, shooter, team, false)
 		"mortar":
 			_flash(from, 0.8)
 			G.sfx.play("mortar", from, -4.0)
-			puff(from, 0.7, Color(0.6, 0.6, 0.6, 0.5), 0.8)
+			puff(from, 0.7, _pal(Color(0.6, 0.6, 0.6, 0.5), Color(ArtPalette.STEEL_LIGHT, 0.5)), 0.8)
 			var land: Vector3 = target.position + Vector3(G.grng.randf_range(-1.5, 1.5), 0.0, G.grng.randf_range(-1.5, 1.5))   # gameplay (landing spot): gameplay RNG G.grng
 			_projectile(from, target, land, 0.0, dmg, weapon, shooter, team, false)
 		"rocket":
@@ -151,23 +157,23 @@ func _projectile(from: Vector3, target, aim: Vector3, spd: float, dmg: float, we
 	if homing:
 		mi.mesh = _box
 		mi.scale = Vector3(0.18, 0.18, 0.7)
-		mi.material_override = _glow(Color(1.0, 0.6, 0.3), 4.0)
+		mi.material_override = _glow(_pal(Color(1.0, 0.6, 0.3), ArtPalette.GLOW_ORANGE), 4.0)
 	else:
 		mi.mesh = _sphere
 		mi.scale = Vector3.ONE * 0.3
-		mi.material_override = _glow(Color(1.0, 0.8, 0.4), 6.0)
+		mi.material_override = _glow(_pal(Color(1.0, 0.8, 0.4), ArtPalette.GLOW_YELLOW), 6.0)
 	p.add_child(mi)
 	add_child(p)
 
 
 func _flash(pos: Vector3, s: float) -> void:
-	var mi := _mesh(_sphere, pos, _glow(Color(1.0, 0.85, 0.5), 8.0), s * 0.7)
+	var mi := _mesh(_sphere, pos, _glow(_pal(Color(1.0, 0.85, 0.5), ArtPalette.GLOW_YELLOW), 8.0), s * 0.7)
 	var tw := create_tween()
 	tw.tween_interval(0.05)
 	tw.tween_callback(mi.queue_free)
-	_light(pos, Color(1.0, 0.8, 0.45), 2.5 * s + 1.0, 3.0 + 4.0 * s, 0.08)
+	_light(pos, _pal(Color(1.0, 0.8, 0.45), ArtPalette.GLOW_ORANGE), 2.5 * s + 1.0, 3.0 + 4.0 * s, 0.08)
 	if _tex.has("spark_04"):
-		var sm := _sprite_mat(_tex["spark_04"], Color(1.0, 0.85, 0.5, 1.0), true)
+		var sm := _sprite_mat(_tex["spark_04"], _pal(Color(1.0, 0.85, 0.5, 1.0), Color(ArtPalette.GLOW_ORANGE, 1.0)), true)
 		var si := _mesh(_quad, pos, sm, s * 1.6)
 		var st := create_tween()
 		st.tween_property(sm, "albedo_color:a", 0.0, 0.08)
@@ -192,7 +198,7 @@ func line_flash(a: Vector3, b: Vector3, col: Color, life: float) -> void:
 func _tracer(a: Vector3, b: Vector3) -> void:
 	a = G.lifted(a)
 	b = G.lifted(b)
-	var m := _fade_mat(Color(1.0, 0.85, 0.4), 4.0)
+	var m := _fade_mat(_pal(Color(1.0, 0.85, 0.4), ArtPalette.GLOW_YELLOW), 4.0)
 	var mi := _mesh(_box, Vector3.ZERO, m, 1.0)
 	mi.position = (a + b) * 0.5
 	var len := a.distance_to(b)
@@ -222,15 +228,15 @@ func puff(pos: Vector3, size: float, col: Color, life: float) -> void:
 
 
 func explosion(pos: Vector3, s: float, big: bool) -> void:
-	var m := _fade_mat(Color(1.0, 0.55, 0.15), 5.0)
+	var m := _fade_mat(_pal(Color(1.0, 0.55, 0.15), ArtPalette.GLOW_ORANGE), 5.0)
 	var mi := _mesh(_sphere, pos, m, 0.3 * s)
 	var tw := create_tween().set_parallel(true)
 	tw.tween_property(mi, "scale", Vector3.ONE * 3.0 * s, 0.35).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_EXPO)
 	tw.tween_property(m, "albedo_color:a", 0.0, 0.45)
 	tw.chain().tween_callback(mi.queue_free)
-	_light(pos + Vector3.UP, Color(1.0, 0.6, 0.25), 6.0 * s, 6.0 + 6.0 * s, 0.5)
+	_light(pos + Vector3.UP, _pal(Color(1.0, 0.6, 0.25), ArtPalette.GLOW_ORANGE), 6.0 * s, 6.0 + 6.0 * s, 0.5)
 	if _tex.has("fire_01"):
-		var fm := _sprite_mat(_tex["fire_01"], Color(1.0, 0.7, 0.35, 1.0), true)
+		var fm := _sprite_mat(_tex["fire_01"], _pal(Color(1.0, 0.7, 0.35, 1.0), Color(ArtPalette.GLOW_ORANGE, 1.0)), true)
 		var fi := _mesh(_quad, pos + Vector3.UP * 0.6 * s, fm, 1.0 * s)
 		var ft := create_tween().set_parallel(true)
 		ft.tween_property(fi, "scale", Vector3.ONE * 4.5 * s, 0.4).set_ease(Tween.EASE_OUT)
@@ -238,7 +244,7 @@ func explosion(pos: Vector3, s: float, big: bool) -> void:
 		ft.chain().tween_callback(fi.queue_free)
 	for i in int(2 + 3 * s):
 		var off := Vector3(G.vis_rng.randf_range(-1, 1), G.vis_rng.randf_range(0, 1), G.vis_rng.randf_range(-1, 1)) * s
-		puff(pos + off, 0.6 * s, Color(0.2, 0.19, 0.18, 0.7), 1.2 + G.vis_rng.randf())
+		puff(pos + off, 0.6 * s, _pal(Color(0.2, 0.19, 0.18, 0.7), Color(ArtPalette.STEEL_DARK, 0.7)), 1.2 + G.vis_rng.randf())
 	G.sfx.play("boom" if big else "thud", pos, 0.0 if big else -5.0)
 	if big:
 		_debris(pos, s)
@@ -263,7 +269,7 @@ func _debris(pos: Vector3, s: float) -> void:
 	p.angular_velocity_max = 360.0
 	var bm := BoxMesh.new()
 	bm.size = Vector3.ONE * 0.22 * s
-	bm.material = _glow(Color(0.25, 0.2, 0.15), 0.3)
+	bm.material = _glow(_pal(Color(0.25, 0.2, 0.15), ArtPalette.ROCK_DARK), 0.3)
 	p.mesh = bm
 	add_child(p)
 	p.emitting = true
@@ -273,7 +279,7 @@ func _debris(pos: Vector3, s: float) -> void:
 
 
 func scorch(pos: Vector3, r: float) -> void:
-	var m := _fade_mat(Color(0.05, 0.05, 0.04, 0.75), 0.0)
+	var m := _fade_mat(_pal(Color(0.05, 0.05, 0.04, 0.75), Color(ArtPalette.BURNT, 0.75)), 0.0)
 	var mi := _mesh(_disc, Vector3(pos.x, 0.03, pos.z), m, 1.0)
 	mi.scale = Vector3(r, 1.0, r)
 	var tw := create_tween()
@@ -283,7 +289,7 @@ func scorch(pos: Vector3, r: float) -> void:
 
 
 func sparkle(pos: Vector3) -> void:
-	var m := _fade_mat(Color(0.4, 1.0, 0.9, 0.9), 3.0)
+	var m := _fade_mat(_pal(Color(0.4, 1.0, 0.9, 0.9), Color(ArtPalette.GLOW_CYAN, 0.9)), 3.0)
 	var start := pos + Vector3(G.vis_rng.randf_range(-0.6, 0.6), 0.8, G.vis_rng.randf_range(-0.6, 0.6))
 	var mi := _mesh(_box, start, m, 0.18)
 	var tw := create_tween().set_parallel(true)
@@ -293,7 +299,7 @@ func sparkle(pos: Vector3) -> void:
 
 
 func repair_spark(pos: Vector3) -> void:
-	var m := _fade_mat(Color(1.0, 0.85, 0.3, 0.95), 4.0)
+	var m := _fade_mat(_pal(Color(1.0, 0.85, 0.3, 0.95), Color(ArtPalette.GLOW_ORANGE, 0.95)), 4.0)
 	var start := pos + Vector3(G.vis_rng.randf_range(-0.8, 0.8), G.vis_rng.randf_range(0.0, 0.6), G.vis_rng.randf_range(-0.8, 0.8))
 	var mi := _mesh(_box, start, m, 0.12)
 	var tw := create_tween().set_parallel(true)
