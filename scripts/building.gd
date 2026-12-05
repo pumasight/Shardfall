@@ -217,6 +217,9 @@ func _repair(delta: float) -> void:
 func _complete() -> void:
 	if team == G.PLAYER and G.hud != null:
 		G.hud.message("%s complete" % stats["name"], Color(0.6, 0.85, 1.0))
+		G.hud.bounce_button(kind)
+		if G.sfx != null:
+			G.sfx.play("chime")
 	if kind == "refinery":
 		G.world.spawn_unit("harvester", team, dock_point(), null)
 

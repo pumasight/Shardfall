@@ -729,6 +729,18 @@ func _make_clickable(l: Label, text: String, kind: String) -> void:
 				l.tooltip_text = "No voice for this line")
 
 
+## #156 (3): short scale "bounce" on a build/unit button when something finishes (display only).
+func bounce_button(k: String) -> void:
+	var fs: float = G.Features.feel_scale()
+	var b: Button = build_btns.get(k, unit_btns.get(k))
+	if b == null or fs <= 0.0 or not is_inside_tree():
+		return
+	b.pivot_offset = b.size * 0.5
+	var t: Tween = b.create_tween()
+	t.tween_property(b, "scale", Vector2.ONE * (1.0 + 0.18 * fs), 0.1)
+	t.tween_property(b, "scale", Vector2.ONE, 0.16)
+
+
 func message(text: String, col: Color = Color.WHITE, kind: String = "") -> void:
 	log_line(text, col, kind)
 	if MK.colours_on():

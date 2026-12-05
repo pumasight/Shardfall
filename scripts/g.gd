@@ -932,6 +932,9 @@ func tick(delta: float) -> void:
 				world.spawn_unit(ukind, team, b.exit_point(), b.rally)
 				if team == PLAYER and hud != null:
 					hud.message("%s ready" % s["name"], Color(0.6, 1.0, 0.6))
+					hud.bounce_button(ukind)
+					if sfx != null:
+						sfx.play("bell")
 
 
 func notify_attacked(victim, attacker) -> void:
