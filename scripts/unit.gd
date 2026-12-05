@@ -63,6 +63,7 @@ var last_pos := Vector3.ZERO
 var moving := false
 var anim_t := 0.0
 var smoke_t := 0.0
+var unload_sum := 0.0   # display only: credits shown in the +$ float
 var dust_t := 0.0
 var patrol: Array = []         # Job change #82: patrol route points (empty = no patrol)
 var patrol_loop := true        # closed loop (true) or back-and-forth (false)
@@ -1437,8 +1438,12 @@ func _do_harvest(delta: float) -> void:
 				cargo -= amt
 				G.money[team] += G.Fatigue.income(team, amt)
 				G.earned[team] += int(amt)
+				unload_sum += amt
 				if cargo <= 0.5:
 					cargo = 0.0
+					if team == G.PLAYER and visible and G.fx != null:
+						G.fx.money_float(position, int(unload_sum))
+					unload_sum = 0.0
 					if salvaged >= BIG_SALVAGE and team == G.PLAYER and G.hud != null:
 						G.hud.message("Harvester salvaged %d credits of scrap" % int(salvaged), Color(0.85, 0.7, 0.4))
 					salvaged = 0.0

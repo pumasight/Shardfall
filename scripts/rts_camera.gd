@@ -67,7 +67,7 @@ func zoom(dir: float) -> void:
 
 func shake_at(p: Vector3, s: float) -> void:
 	var d := p.distance_to(position)
-	shake = minf(1.2, shake + s * 0.5 * clampf(1.0 - d / 90.0, 0.0, 1.0))
+	shake = minf(1.2, shake + s * 0.5 * clampf(1.0 - d / 90.0, 0.0, 1.0) * G.Features.feel_scale())
 
 
 ## Pan direction from the cursor (x: right, y: forward), each axis -1..1. Zero when the cursor is outside the

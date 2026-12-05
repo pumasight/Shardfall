@@ -321,3 +321,23 @@ func marker(pos: Vector3, col: Color) -> void:
 	tw.tween_property(mi, "scale", Vector3.ONE * 0.3, 0.35)
 	tw.tween_property(m, "albedo_color:a", 0.0, 0.35)
 	tw.chain().tween_callback(mi.queue_free)
+
+
+## "+$N" that floats up where credits were delivered (display only; scaled by Game feel).
+func money_float(pos: Vector3, amount: int) -> void:
+	if G.Features.feel_scale() <= 0.0:
+		return
+	var l := Label3D.new()
+	l.text = "+$%d" % amount
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.no_depth_test = true
+	l.pixel_size = 0.012
+	l.font_size = 48
+	l.modulate = _pal(Color(0.5, 1.0, 0.8), Color(ArtPalette.GLOW_CYAN))
+	l.outline_size = 8
+	l.position = pos + Vector3(0, 3.0, 0)
+	add_child(l)
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(l, "position:y", l.position.y + 2.0, 0.9)
+	tw.tween_property(l, "modulate:a", 0.0, 0.9)
+	tw.chain().tween_callback(l.queue_free)

@@ -1293,6 +1293,16 @@ func toggle_features_panel() -> void:
 		_fx_now("art_look", av))
 	_fx_add("Pinned", art_pin, "art look graphics models skin look new classic canopus", "art_look")
 	_fx_now("art_look", G.Features.art_look())
+	var feel_pin := _button()   # #156 area 3
+	feel_pin.text = "Game feel: %s" % G.Features.feel()
+	feel_pin.tooltip_text = "Off, Light or Full. Camera shake, +$ floats and the selection pulse. Looks only; the game itself is unchanged."
+	feel_pin.pressed.connect(func():
+		var fv: String = G.Features.next_feel(G.Features.feel())
+		G.Features.set_feel(fv)
+		feel_pin.text = "Game feel: %s" % fv
+		_fx_now("game_feel", fv))
+	_fx_add("Pinned", feel_pin, "game feel shake float pulse feedback effects off light full", "game_feel")
+	_fx_now("game_feel", G.Features.feel())
 	var rp := _button()   # #120 step 2
 	rp.text = "Reset all panels"
 	rp.tooltip_text = "Put every dragged card back in the side panel and forget saved positions."

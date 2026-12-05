@@ -359,6 +359,29 @@ static func next_art_look(cur: String) -> String:
 	return ART_MODES[(i + 1) % ART_MODES.size()]
 
 
+## Game feel (#156): strength of display-only feedback (camera shake, +$ floats, selection pulse). Never touches the sim.
+const FEEL_MODES := ["off", "light", "full"]
+
+
+static func feel() -> String:
+	var v := str(load_state().get("game_feel", "full"))
+	return v if v in FEEL_MODES else "full"
+
+
+static func feel_scale() -> float:
+	return {"off": 0.0, "light": 0.5, "full": 1.0}[feel()]
+
+
+static func set_feel(v: String) -> void:
+	var d := load_state()
+	d["game_feel"] = v
+	save_state(d)
+
+
+static func next_feel(cur: String) -> String:
+	return FEEL_MODES[(FEEL_MODES.find(cur) + 1) % FEEL_MODES.size()]
+
+
 ## Hover info (Job change #104 option). "tag" = name tag after a short rest (default), "off" = none.
 ## A "panel only" mode is not built yet (it needs the right-panel info area).
 const HOVER_MODES := ["tag", "off"]

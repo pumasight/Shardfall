@@ -52,9 +52,14 @@ func setup_ring() -> void:
 
 
 func set_selected(v: bool) -> void:
+	var was := selected
 	selected = v
 	if ring != null:
 		ring.visible = v
+		var fs: float = G.Features.feel_scale()
+		if v and not was and fs > 0.0 and is_inside_tree():   # one short pulse on select (display only)
+			ring.scale = Vector3.ONE * (1.0 + 0.5 * fs)
+			create_tween().tween_property(ring, "scale", Vector3.ONE, 0.25)
 
 
 func center() -> Vector3:
