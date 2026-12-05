@@ -1,4 +1,6 @@
 extends CanvasLayer
+
+const Models = preload("res://scripts/models.gd")
 # Subtle screen-edge vignette (visual item 6). One full-screen ColorRect with a tiny shader.
 # Hidden while the help panel is open, so the help text is never darkened.
 

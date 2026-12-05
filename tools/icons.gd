@@ -5,6 +5,7 @@ extends Node3D
 ## Run (windowed, closes itself): SHARDFALL_ART=new godot --path . res://tools/icons.tscn
 
 const Models = preload("res://scripts/models.gd")
+const ArtPalette = preload("res://scripts/art_palette.gd")
 const SIZE := 96
 
 
@@ -53,10 +54,30 @@ func _ready() -> void:
 		await get_tree().process_frame
 		await get_tree().process_frame
 		var img := vp.get_texture().get_image()
+		img.convert(Image.FORMAT_RGBA8)
+		_plate(img, e[0] == "b")
 		img.save_png("%s/%s.png" % [out_dir, e[1]])
 		print("icon ", e[1], " ", bb.size)
 		vp.queue_free()
 	get_tree().quit()
+
+
+## #155 step 7: dark UI plate (palette UI_BG) under the model, thin accent rim: orange for buildings, cyan for units.
+func _plate(img: Image, building: bool) -> void:
+	var bg: Color = ArtPalette.UI_BG
+	var rim: Color = ArtPalette.UI_ACCENT if building else ArtPalette.UI_ACCENT2
+	rim = rim.darkened(0.35)
+	var n := img.get_width()
+	for y in n:
+		for x in n:
+			var c := img.get_pixel(x, y)
+			var base := bg.lightened(0.06 * (1.0 - float(y) / n))   # faint top-to-bottom gradient
+			var out := base.blend(c) if c.a < 1.0 else c
+			out.a = 1.0
+			var edge := minf(minf(x, n - 1 - x), minf(y, n - 1 - y))
+			if edge < 2:
+				out = rim
+			img.set_pixel(x, y, out)
 
 
 func _aabb(n: Node, xf: Transform3D) -> AABB:
