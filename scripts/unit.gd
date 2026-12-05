@@ -3,6 +3,9 @@ extends "res://scripts/entity.gd"
 
 const Models = preload("res://scripts/models.gd")
 const WreckScript = preload("res://scripts/wreck.gd")
+## Scrap: how far an otherwise idle harvester will travel for a pile, and the load size worth a message.
+const SCRAP_IDLE_RANGE := 90.0
+const BIG_SALVAGE := 100.0
 const CAP := 500.0
 const RETREAT_HP := 0.35   # below this share of max HP a hurt unit pulls back (change #10); 0 = never
 const REPAIR_RATE := 0.03  # share of max HP per second recovered by an idle unit next to its home base
@@ -67,6 +70,7 @@ var waypoints: Array = []   # queued legs after the current move/attack-move: {"
 
 # harvester state
 var cargo := 0.0
+var salvaged := 0.0   # scrap part of the current load (for the "big salvage" message)
 var hstate := ""
 var crystal = null
 var refinery = null
@@ -1293,17 +1297,21 @@ func _effects(delta: float) -> void:
 
 # ---------------------------------------------------------------- harvesting
 
-func _find_crystal(p: Vector3, maxd: float):
+## Nearest crystal field (or scrap pile, if scrap_cap > 0 and within that many metres). Scrap counts a
+## little closer than it is, but a field right next to you still wins (crystals stay the priority).
+func _find_crystal(p: Vector3, maxd: float, scrap_cap := 40.0):
 	var best = null
 	var bd := maxd * maxd
+	if not G.Features.on("harvester_scrap"):
+		scrap_cap = 0.0
 	for c in G.crystals:
 		if c.amount < 30.0:
 			continue
 		var d := p.distance_squared_to(c.position)
 		if c.is_wreck:
-			if d > 40.0 * 40.0:
+			if scrap_cap <= 0.0 or d > scrap_cap * scrap_cap:
 				continue
-			d *= 0.6
+			d *= 0.8
 		if d < bd:
 			bd = d
 			best = c
@@ -1320,7 +1328,9 @@ func _next_crystal() -> void:
 		if cargo > 50.0:
 			_go_return()
 			return
-		c = _find_crystal(position, 1e9)
+		c = _find_crystal(position, 1e9, 0.0)   # any crystal field first
+		if c == null:
+			c = _find_crystal(position, 1e9, SCRAP_IDLE_RANGE)   # nothing to mine: go and scavenge
 	if c == null:
 		if cargo > 0.0:
 			_go_return()
@@ -1400,6 +1410,8 @@ func _do_harvest(delta: float) -> void:
 			if htimer <= 0.0:
 				htimer = 0.3
 				var take: float = minf(20.0, crystal.amount)
+				if crystal.is_wreck:
+					salvaged += take
 				crystal.take(take)
 				cargo += take
 				if visible:
@@ -1423,6 +1435,9 @@ func _do_harvest(delta: float) -> void:
 				G.earned[team] += int(amt)
 				if cargo <= 0.5:
 					cargo = 0.0
+					if salvaged >= BIG_SALVAGE and team == G.PLAYER and G.hud != null:
+						G.hud.message("Harvester salvaged %d credits of scrap" % int(salvaged), Color(0.85, 0.7, 0.4))
+					salvaged = 0.0
 					start_harvest(null)
 		_:
 			start_harvest(null)

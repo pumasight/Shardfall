@@ -28,7 +28,7 @@ Press **F1** in the game to show or hide the full controls list. The short versi
 |---|---|
 | Left-click / drag | Select units (double-click: all units of that type) |
 | Right-click | Move, attack, or send harvesters to crystals |
-| Right-click a wreck | Harvesters salvage it for credits |
+| Right-click a wreck | Harvesters salvage it for credits (also building rubble; F4 switch "Harvesters salvage scrap") |
 | F, then left-click | Attack-move (fight anything on the way) |
 | X | Stop |
 | 1-9 / Ctrl+1-9 | Select / set a group |

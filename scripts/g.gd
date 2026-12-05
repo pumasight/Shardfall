@@ -37,6 +37,8 @@ var TEAM_COLORS: Array = TEAM_COLORS_NORMAL
 
 ## Share of a vehicle's price left in its wreck for harvesters to salvage.
 const SALVAGE := 0.4
+## Share of a building's price left as rubble when it is destroyed.
+const RUBBLE := 0.25
 ## War Factory repair: health per second (share of max) and credits per point of health.
 const REPAIR_RATE := 0.06
 # High ground: direct fire from a lower level does this much damage (tunable).

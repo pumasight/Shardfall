@@ -238,6 +238,9 @@ func _turret(delta: float) -> void:
 func _on_die() -> void:
 	G.set_solid(cell0, size, false)
 	G.buildings.erase(self)
+	# Rubble worth a share of the price, for harvesters to scavenge (switch: harvester_scrap).
+	if G.Features.on("harvester_scrap") and float(stats.get("cost", 0)) > 0.0:
+		preload("res://scripts/wreck.gd").make(null, float(stats["cost"]) * G.RUBBLE, position)
 	if visible:
 		for i in 3:
 			var off := Vector3(G.vis_rng.randf_range(-radius, radius) * 0.6, 1.5, G.vis_rng.randf_range(-radius, radius) * 0.6)

@@ -76,7 +76,7 @@ static func sections() -> Array:
 			["Screen frame", "green dashed = truce, red solid = war"],
 			["Unit flags", "group numbers (C hides them)"]]},
 		{"title": "TIPS", "column": 1, "rows": [["", "Shot at while moving: stop, fire back, carry on"],
-			["", "Harvesters also salvage vehicle wrecks"],
+			["", "Harvesters also salvage wrecks and building rubble"],
 			["", "Damaged vehicles: park near the War Factory"],
 			["", "Right-click during a mode cancels it and orders"]]},
 	]

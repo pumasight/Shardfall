@@ -23,9 +23,38 @@ static func make(body: Node3D, value: float, at: Vector3) -> Node3D:
 		body.position.y = -0.15
 		body.rotation += Vector3(G.vis_rng.randf_range(-0.12, 0.12), G.vis_rng.randf_range(-0.4, 0.4), G.vis_rng.randf_range(-0.12, 0.12))
 		w._scorch(body)
+	else:
+		w._rubble()
 	w.add_to_group("wrecks")   # G.tick calls sim_step on this group
 	G.crystals.append(w)
 	return w
+
+
+## A small heap of broken slabs, for rubble with no hull (building ruins, loaded saves).
+func _rubble() -> void:
+	if _char == null:
+		_scorch(Node3D.new())
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(position.x * 31.0 + position.z * 17.0)   # same heap for the same spot
+	for i in 5:
+		var m := MeshInstance3D.new()
+		var b := BoxMesh.new()
+		b.size = Vector3(rng.randf_range(0.5, 1.3), rng.randf_range(0.2, 0.6), rng.randf_range(0.5, 1.3))
+		m.mesh = b
+		m.material_override = _rubble_mat()
+		m.position = Vector3(rng.randf_range(-1.0, 1.0), b.size.y * 0.4, rng.randf_range(-1.0, 1.0))
+		m.rotation = Vector3(rng.randf_range(-0.3, 0.3), rng.randf_range(0.0, 3.0), rng.randf_range(-0.3, 0.3))
+		add_child(m)
+
+
+static var _rub: StandardMaterial3D
+
+static func _rubble_mat() -> StandardMaterial3D:
+	if _rub == null:
+		_rub = StandardMaterial3D.new()
+		_rub.albedo_color = Color(0.22, 0.2, 0.18)
+		_rub.roughness = 1.0
+	return _rub
 
 
 func _scorch(n: Node) -> void:
