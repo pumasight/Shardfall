@@ -68,3 +68,8 @@ Kenney audio and particles (Job change #137), all CC0 1.0, licence texts in asse
 Commander voices (Job change #153): assets/voice/**/*.ogg are our own spoken lines, generated with Kokoro-82M (Apache-2.0)
   via kokoro-onnx, radio-filtered with ffmpeg. Text: scripts/voice_lines.gd. Re-make: tools/voices/render.sh.
   Licence note: assets/licenses/kokoro-voices.txt
+
+Canopus III hills, cliffs, silo, slabs (#155 step 3, art look "new")
+  Files: assets/canopus/models/env_Desert_Hill_A-D, env_Desert_Cliff_A-D, env_Desert_Cliff_Base_A-B, struct_Silo_A,
+         struct_Radar_Outpost_A, struct_Slab_1x1/2x2/3x3_A (.FBX) and assets/canopus/textures/txtr_canopus-iii_desert_cliffs_a_diff.png
+  Same pack, author and CC-BY licence as the Canopus entries above.
