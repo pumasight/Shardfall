@@ -1285,6 +1285,8 @@ func _release_title_hold() -> void:
 	if title_hold and not any_side_page_open():
 		title_hold = false
 		G.paused = false
+		if main != null and main.has_method("end_menu_backdrop"):
+			main.end_menu_backdrop()
 
 
 ## F4 features panel, shown in the right panel (#102 step 3). Closing it returns the status cards.

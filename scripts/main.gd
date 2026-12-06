@@ -297,9 +297,27 @@ func _maybe_show_title() -> void:
 	add_child(title)
 	title.build(preload("res://scripts/savegame.gd").exists("quick"))
 	title.chosen.connect(_title_action)
+	menu_backdrop = true   # menus show bare ground, not a game in progress
 
 
 var title = null
+var menu_backdrop := false   # true while the title / Options / mission list are up: units, buildings and crystals stay hidden
+
+
+## Menus sit on an empty map. Hidden every frame so fog-of-war code cannot show them again.
+func _hide_menu_world() -> void:
+	for arr in [G.units, G.buildings, G.crystals]:
+		for n in arr:
+			if is_instance_valid(n) and n is Node3D:
+				n.visible = false
+
+
+func end_menu_backdrop() -> void:
+	menu_backdrop = false
+	for arr in [G.units, G.buildings, G.crystals]:
+		for n in arr:
+			if is_instance_valid(n) and n is Node3D:
+				n.visible = true
 
 
 ## Job visual #156 (1b): short briefing (goal, lose, lesson) after a mission is chosen; F4 switch "briefing_screen".
@@ -343,10 +361,12 @@ func _title_action(what: String) -> void:
 			_request_quit()
 			return
 		"continue":
+			end_menu_backdrop()
 			if not _quickload(preload("res://scripts/savegame.gd").slot("quick")):
 				return
 		"new":
 			title.close()
+			end_menu_backdrop()
 			start_new_game()
 			return
 		"skirmish":
@@ -1292,6 +1312,8 @@ func _follow_target() -> Variant:
 
 func _process(_delta: float) -> void:
 	# Visuals only: the sim never reads these, and headless test runs skip them.
+	if menu_backdrop:
+		_hide_menu_world()
 	if cam.follow_dropped:
 		cam.follow_dropped = false
 		G.hud.message("Follow selection off (you moved the camera)", Color(0.7, 0.9, 1.0))
