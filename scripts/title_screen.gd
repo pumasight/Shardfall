@@ -183,10 +183,26 @@ func _toggle_credits() -> void:
 ## Slow circular camera drift around where the camera started, so the world behind looks alive.
 func _process(dt: float) -> void:
 	_t += dt
-	if G.cam != null and not _closing and _cam_home != Vector3.ZERO:
+	if G.cam != null and not _closing and root.visible and _cam_home != Vector3.ZERO:
 		G.cam.position = _cam_home + Vector3(cos(_t * DRIFT_SPEED), 0.0, sin(_t * DRIFT_SPEED)) * DRIFT_RADIUS
 	if Input.is_action_just_pressed("ui_cancel") and credits_box != null and credits_box.visible:
 		credits_box.visible = false
+
+
+## Options / mission list sit on the HUD's right panel: show the HUD, hide the title, keep the game paused.
+func suspend() -> void:
+	root.visible = false
+	if G.hud != null:
+		G.hud.visible = true
+
+
+## The page was closed: bring the title back (HUD hidden again).
+func resume() -> void:
+	root.visible = true
+	root.modulate.a = 1.0
+	if G.hud != null:
+		G.hud.visible = false
+	buttons["continue" if not buttons["continue"].disabled else "new"].grab_focus()
 
 
 ## Fades out, puts the camera back, then frees itself.

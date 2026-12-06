@@ -1291,6 +1291,9 @@ var title_hold := false   # Options / mission list opened from the title screen:
 func _release_title_hold() -> void:
 	if title_hold and not any_side_page_open():
 		title_hold = false
+		if main != null and main.title != null and is_instance_valid(main.title) and not main.title._closing:
+			main.title.resume()   # back to the beginning menu; the game stays paused behind it
+			return
 		G.paused = false
 		if main != null and main.has_method("end_menu_backdrop"):
 			main.end_menu_backdrop()
