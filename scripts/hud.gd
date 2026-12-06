@@ -1277,6 +1277,16 @@ func _add_map_rows(box: Control, fx_group: Variant) -> Callable:
 
 
 ## Features screen (F4): one row per feature with Auto / Force on / Force off. Changes apply from the next game.
+var title_hold := false   # Options / mission list opened from the title screen: the game waits until the player starts or closes it
+
+
+## Deferred so a page swap or rebuild (close then open) does not resume the game in between.
+func _release_title_hold() -> void:
+	if title_hold and not any_side_page_open():
+		title_hold = false
+		G.paused = false
+
+
 ## F4 features panel, shown in the right panel (#102 step 3). Closing it returns the status cards.
 func toggle_features_panel() -> void:
 	if features_panel != null:
@@ -1639,6 +1649,7 @@ func _hide_features_page() -> void:
 		features_panel.queue_free()
 		features_panel = null
 	features_page.visible = false
+	call_deferred("_release_title_hold")
 	_refresh_side_cards()
 
 
@@ -1782,6 +1793,7 @@ func close_mission_page() -> void:
 		G.music.set_menu(false)
 	mission_page.visible = false
 	level_panel.visible = false
+	call_deferred("_release_title_hold")
 	_refresh_side_cards()
 
 

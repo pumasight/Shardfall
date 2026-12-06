@@ -354,6 +354,9 @@ func _title_action(what: String) -> void:
 		"options":
 			G.hud.toggle_features_panel()
 	title.close()
+	if what == "options" or what == "skirmish":   # title.close() un-pauses; nothing starts until the player says so
+		G.hud.title_hold = true
+		G.paused = true
 
 
 # ---------------------------------------------------------------- world building
