@@ -254,6 +254,7 @@ var voice   # #153, see voice.gd
 var hud
 var cam
 var paused := false
+var menu_world_hidden := false   # menus show bare ground: crystals check this when they refresh
 var sim_speed := 1.0
 var game_over := false
 var time := 0.0

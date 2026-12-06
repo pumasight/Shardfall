@@ -306,6 +306,7 @@ var menu_backdrop := false   # true while the title / Options / mission list are
 
 ## Menus sit on an empty map. Hidden every frame so fog-of-war code cannot show them again.
 func _hide_menu_world() -> void:
+	G.menu_world_hidden = true
 	for arr in [G.units, G.buildings, G.crystals]:
 		for n in arr:
 			if is_instance_valid(n) and n is Node3D:
@@ -314,6 +315,7 @@ func _hide_menu_world() -> void:
 
 func end_menu_backdrop() -> void:
 	menu_backdrop = false
+	G.menu_world_hidden = false
 	for arr in [G.units, G.buildings, G.crystals]:
 		for n in arr:
 			if is_instance_valid(n) and n is Node3D:

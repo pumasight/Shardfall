@@ -59,4 +59,4 @@ func sim_step(delta: float) -> void:
 func _refresh() -> void:
 	var s := 0.2 + 0.8 * amount / MAX
 	scale = Vector3(s, s, s)
-	visible = amount >= 5.0
+	visible = amount >= 5.0 and not G.menu_world_hidden
