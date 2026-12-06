@@ -2,6 +2,7 @@ extends CanvasLayer
 ## Sidebar (credits, power, build and train buttons, minimap), messages, selection info, help, end screen.
 
 const MinimapScript = preload("res://scripts/minimap.gd")
+const TrainingScript = preload("res://scripts/training.gd")
 const LevelsScript = preload("res://scripts/levels.gd")
 const FxFilter = preload("res://scripts/fx_filter.gd")
 const OptHelp = preload("res://scripts/options_help.gd")   # #136
@@ -997,6 +998,9 @@ func _build_level_panel() -> void:
 	skb.tooltip_text = "Sandbox game on the map chosen below, everything unlocked."
 	skb.custom_minimum_size = Vector2(0, 34)
 	skb.pressed.connect(_pick_level.bind(0))
+	if not TrainingScript.available(0):
+		skb.disabled = true
+		skb.tooltip_text = TrainingScript.why_locked(0)
 	box.add_child(skb)
 	var map_note := _add_map_rows(box, null)   # #143/#148: Map + River crossing with a one-line explanation each
 	var entries := []
@@ -1174,6 +1178,9 @@ func _build_level_panel() -> void:
 		b.tooltip_text = e[2]
 		b.custom_minimum_size = Vector2(0, 34)   # Job change #102 step 2: fills the page width
 		b.pressed.connect(_pick_level.bind(e[0]))
+		if not TrainingScript.available(int(e[0])):
+			b.disabled = true
+			b.tooltip_text = TrainingScript.why_locked(int(e[0]))
 		b.mouse_entered.connect(map_note.call.bind(int(e[0])))   # #148: grey the map controls, say why
 		box.add_child(b)
 	var qgb := _button()   # fix: quit game on the start screen (main asks only when a game is running and unsaved)

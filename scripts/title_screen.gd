@@ -90,6 +90,9 @@ func build(can_continue: bool) -> void:
 		if e[0] == "continue" and not can_continue:
 			b.disabled = true
 			b.tooltip_text = "No quick save yet. Save with F5 during a game."
+		if e[0] == "skirmish" and not preload("res://scripts/training.gd").available(0):
+			b.disabled = true
+			b.tooltip_text = preload("res://scripts/training.gd").why_locked(0)
 		if b.tooltip_text == "":
 			b.tooltip_text = ENTRY_HINTS.get(e[0], "")
 		var key: String = e[0]
