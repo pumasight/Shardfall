@@ -199,6 +199,7 @@ var ieds: Array = []   # change #43: planted IEDs (armed, not yet triggered)
 const RoadBuild = preload("res://scripts/road_build.gd")
 const SquadScript = preload("res://scripts/squad.gd")
 const SquadView = preload("res://scripts/squad_view.gd")
+const HarvGuard = preload("res://scripts/harvester_guard.gd")   # Job change #171
 const OfficerScript = preload("res://scripts/officer.gd")
 const Features = preload("res://scripts/features.gd")
 const Counters = preload("res://scripts/counters.gd")
@@ -292,6 +293,7 @@ func reset() -> void:
 	relief = false
 	unknowns.clear()
 	Truce.reset()
+	HarvGuard.reset()
 	Fatigue.reset()
 	Breakthrough.reset()
 	Events.reset()
@@ -905,6 +907,7 @@ func tick(delta: float) -> void:
 			sq.think(delta)
 		if staff[team] != null:
 			staff[team].think(delta)
+		HarvGuard.tick(team, delta)   # Job change #171
 	for d in ieds.duplicate():
 		d.think(delta)
 		if d.triggered:
@@ -968,7 +971,7 @@ func issue(team: int, cmd: Dictionary) -> void:
 	# Job change #160: a guard order the player gave lasts until the player cancels it: orders from the staff or
 	# a squad (from_squad / auto) skip units that are guarding something.
 	if cmd.get("from_squad", false) or cmd.get("auto", false):
-		list = list.filter(func(u): return u.guard_of == null)
+		list = list.filter(func(u): return u.guard_of == null or u.auto_guard)   # #171: game-given posts may be re-tasked
 		if list.is_empty():
 			return
 	# Job change #65: during a truce, attacks are refused and a combat move into the no-go zone breaks it.

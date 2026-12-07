@@ -19,9 +19,14 @@ static func describe(level: Dictionary, g) -> Dictionary:
 ## One plain "Next:" line telling the player what to do now (mission 1: power plant, refinery, harvester, deliver).
 ## "" when there is nothing to say. Reads the live game state, never changes it.
 static func next_step(c: Dictionary, g) -> String:
-	if c.get("type", "") != "credits_earned" or g == null:
+	if g == null:
 		return ""
 	var P: int = 0
+	if c.get("type", "") != "credits_earned":
+		# Other missions: only the harvester advice (#171). Nothing to say until a Refinery stands.
+		if g.count_buildings(P, "refinery", true) > 0 and not g.units.any(func(u): return u.team == P and u.kind == "harvester" and u.alive):
+			return "Next: build a Harvester ($%d) from UNITS." % int(g.UNITS["harvester"]["cost"])
+		return ""
 	for kind in ["power", "refinery"]:
 		var done: int = g.count_buildings(P, kind, true)
 		var any: int = g.count_buildings(P, kind, false)

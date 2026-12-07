@@ -259,7 +259,8 @@ static func _buildings(team: int, threatened: bool) -> Array:
 
 static func _harvesters(team: int, threatened: bool) -> Array:
 	return G.units.filter(func(u): return u.team == team and u.alive and u.kind == "harvester" \
-		and (not threatened or G.find_enemy(team, u.position, HARVESTER_RANGE, false) != null))
+		and (not threatened or G.find_enemy(team, u.position, HARVESTER_RANGE, false) != null) \
+		and (threatened or G.HarvGuard.guards_of(u) == 0))   # #171: a harvester that already has guards is not unguarded
 
 
 ## Own Mortar Crawlers (step 5): each one wants a guarding squad.

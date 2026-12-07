@@ -122,6 +122,7 @@ var auto_told := false       # "heading out" message shown (#113)
 var flying := false          # change #40: air units ignore terrain, units and buildings on the ground
 var scout_fled := 0          # flee legs made (tests / debug)
 var cover_resume = null      # amove goal to resume after a cover move (null = none)
+var auto_guard := false      # Job change #171: this guard post was given by the game (harvester_guard.gd), not by the player
 var guard_of = null          # Job change #83: friendly unit or building this unit guards (null = none)
 var guard_pt := Vector3.ZERO # Job change #83: fixed post next to a guarded building
 var guard_bearing := 0.0     # Job change #115: side of a guarded unit this guard stands on (radians)
@@ -332,6 +333,7 @@ func cmd_guard(e) -> void:
 	if not can_guard() or e == null or not is_instance_valid(e) or not e.alive or e.team != team or e == self:
 		return
 	guard_of = e
+	auto_guard = false
 	if e.is_building:
 		var away: Vector3 = position - e.position
 		away.y = 0.0
