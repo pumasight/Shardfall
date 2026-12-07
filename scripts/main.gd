@@ -3535,10 +3535,12 @@ var no_reload_for_test := false
 ## The mission New game would start by default: while training is unfinished, the first mission not yet won (L1
 ## for a new player); afterwards the last played one, else L1. The title screen's dropdown can pick another one.
 func new_game_target() -> int:
-	var nu: int = preload("res://scripts/training.gd").next_unwon()
+	var MM = preload("res://scripts/mission_memory.gd")
+	var scratch: bool = test_mode != "" and MM.path != MM.DEFAULT_PATH   # tests must not read real progress
+	var nu: int = -1 if scratch else preload("res://scripts/training.gd").next_unwon()
 	if nu > 0:
 		return nu
-	var id: int = preload("res://scripts/mission_memory.gd").get_last(1)
+	var id: int = MM.get_last(1)
 	return id if id == 0 or not LevelsScript.get_level(id).is_empty() else 1
 
 
