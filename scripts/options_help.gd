@@ -79,7 +79,7 @@ const HELP := {
 	"news_delay": ["The enemy hears of your new tech late and vaguely, not at once.", "on", "everyone", "", ""],
 	"glow": ["Soft bloom around bright things (explosions, crystals). Switch off if you see random white flashes. Applies from the next game.", "on", "everyone", "", ""],
 	"flash_cues": ["A very short white flash on a unit when it is hit. Off by default (no flashing).", "off", "everyone", "", ""],
-	"power_bar_status": ["Shows the always-on power bar on the STATUS card. Off: power is on the hover tag of each Power Plant, and the card warns only when power is short.", "off", "everyone", "", ""],
+	"power_bar_status": ["Always shows the power bar on the STATUS card. Off: power is on each Power Plant hover tag; the card warns only when short.", "off", "everyone", "", ""],
 	"fatigue": ["In a long war, income slowly shrinks for both sides so stalemates do not last forever.", "on", "everyone", "", ""],
 	"bldpanel": ["Clicking a building shows its own small command card.", "on", "everyone", "", ""],
 	"squadpanel": ["Shows a card with your squad leader's name, mood and orders.", "on", "everyone", "", ""],
