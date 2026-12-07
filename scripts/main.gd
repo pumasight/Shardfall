@@ -3,6 +3,7 @@ extends Node3D
 
 const UnitScript = preload("res://scripts/unit.gd")
 const GroupTools = preload("res://scripts/group_tools.gd")
+const CamNav = preload("res://scripts/cam_nav.gd")   # #179
 const IdleWatch = preload("res://scripts/idle_watch.gd")   # Job change #74
 const DisplayGuard = preload("res://scripts/display_guard.gd")   # #145: no test windows on the main display
 const MapChoice = preload("res://scripts/map_choice.gd")   # #143: skirmish map choice
@@ -1905,6 +1906,7 @@ func _key(ev) -> void:
 	elif k == KEY_H:
 		var hq = G.nearest_building(G.PLAYER, "hq", cam.position)
 		if hq != null:
+			CamNav.remember(cam.position)
 			cam.position = hq.position
 	elif k == KEY_G:
 		var sel := _sel_units()
@@ -1982,7 +1984,22 @@ func _key(ev) -> void:
 		_toggle_pause()
 	elif k == KEY_TAB:
 		if not selected.is_empty():
+			CamNav.remember(cam.position)
 			cam.position = selected[0].position
+	elif k == KEY_QUOTELEFT:   # Job change #179: back to where the camera was before the last jump
+		if not CamNav.go_back(cam):
+			hud.message("No earlier camera spot.")
+	elif k == KEY_PAGEDOWN or k == KEY_PAGEUP:   # #179: cycle through the squads
+		var sq = CamNav.cycle_squad(G.squads[G.PLAYER], 1 if k == KEY_PAGEDOWN else -1)
+		if sq == null:
+			hud.message("No squads.")
+		else:
+			_clear_sel()
+			for u in sq.living():
+				_add_sel(u)
+			CamNav.remember(cam.position)
+			cam.position = CamNav.centre_of(sq.living())
+			hud.message("Squad %s selected" % sq.name)
 	elif k == KEY_F3:
 		# Follow the selection (Tim 2026-12-03): the camera glides after whatever is selected.
 		cam.follow_on = not cam.follow_on
@@ -2024,6 +2041,7 @@ func _key(ev) -> void:
 			var c := Vector3.ZERO
 			for u in idle_list:
 				c += u.position
+			CamNav.remember(cam.position)
 			cam.position = c / idle_list.size()
 	elif k == KEY_BACKSPACE:   # Job change #74: give back the last auto-assign
 		hud.message(idle_watch.undo(groups))
@@ -2041,6 +2059,11 @@ func _key(ev) -> void:
 			for u in groups[n]:
 				if is_instance_valid(u) and u.alive:
 					_add_sel(u)
+			if CamNav.tap(n, Time.get_ticks_msec()):   # #179: double-tap centres the camera on the group
+				var gc := CamNav.centre_of(groups[n])
+				if gc != Vector3.INF:
+					CamNav.remember(cam.position)
+					cam.position = Vector3(gc.x, cam.position.y, gc.z)
 
 
 # ---------------------------------------------------------------- selection and orders
@@ -2787,6 +2810,9 @@ func _test_tick(delta: float) -> void:
 		return
 	if test_mode == "saveload":
 		_saveload_test()
+		return
+	if test_mode == "camnav":   # #179: camera return, double-tap group, squad cycling
+		_camnav_test()
 		return
 	if test_mode == "keymap":   # Job change #97 part 2a: the controls table has no duplicate keys
 		_keymap_test()
@@ -13240,4 +13266,51 @@ func _autosave_test() -> void:
 	for k in ok:
 		all_ok = all_ok and ok[k]
 	print("AUTOSAVE %s %s" % ["PASS" if all_ok else "FAIL", str(ok)])
+	get_tree().quit(0 if all_ok else 1)
+
+
+## Job change #179: camera return swaps back and forth, a double-tap of a group number is detected only within the
+## window, squads cycle in both directions, and the new keys are in the keymap with no conflicts.
+func _camnav_test() -> void:
+	var ok := {}
+	var KM := preload("res://scripts/keymap.gd")
+	CamNav.reset()
+	var fake := Node3D.new()
+	fake.position = Vector3(1, 0, 2)
+	ok["no_back_yet"] = not CamNav.go_back(fake)
+	CamNav.remember(fake.position)
+	fake.position = Vector3(50, 0, 60)
+	ok["back"] = CamNav.go_back(fake) and fake.position == Vector3(1, 0, 2)
+	ok["back_again"] = CamNav.go_back(fake) and fake.position == Vector3(50, 0, 60)
+	CamNav.reset()
+	ok["tap1"] = not CamNav.tap(3, 1000)
+	ok["tap2"] = CamNav.tap(3, 1300)
+	ok["tap3_new_pair"] = not CamNav.tap(3, 1400)
+	ok["other_number"] = not CamNav.tap(4, 1500)
+	ok["too_slow"] = not CamNav.tap(4, 2500)
+	# a tiny stand-in squad: only living() and name are used
+	var Fake := GDScript.new()
+	Fake.source_code = "extends RefCounted\nvar name := ''\nvar m := []\nfunc living(): return m\n"
+	Fake.reload()
+	var live := [Node3D.new()]
+	var list := []
+	for nm in ["Alpha", "Bravo", "Charlie"]:
+		var f = Fake.new()
+		f.name = nm
+		f.m = live if nm != "Bravo" else []
+		list.append(f)
+	CamNav.reset()
+	var a = CamNav.cycle_squad(list, 1)
+	var b = CamNav.cycle_squad(list, 1)
+	var c = CamNav.cycle_squad(list, 1)
+	var d = CamNav.cycle_squad(list, -1)
+	ok["cycle"] = a.name == "Alpha" and b.name == "Charlie" and c.name == "Alpha" and d.name == "Charlie"
+	ok["none"] = CamNav.cycle_squad([], 1) == null
+	for id in ["camback", "squadnext", "squadprev"]:
+		ok["row_" + id] = KM.bound_key(id) != 0
+	ok["no_conflicts"] = KM.conflicts().is_empty()
+	var all_ok := true
+	for k in ok:
+		all_ok = all_ok and ok[k]
+	print("CAMNAV %s %s" % ["PASS" if all_ok else "FAIL", str(ok)])
 	get_tree().quit(0 if all_ok else 1)

@@ -1,6 +1,7 @@
 extends CanvasLayer
 ## Sidebar (credits, power, build and train buttons, minimap), messages, selection info, help, end screen.
 
+const CamNav = preload("res://scripts/cam_nav.gd")   # #179
 const MinimapScript = preload("res://scripts/minimap.gd")
 const TrainingScript = preload("res://scripts/training.gd")
 const LevelsScript = preload("res://scripts/levels.gd")
@@ -909,6 +910,7 @@ func digest_jump(it: Dictionary) -> void:
 	var at: Vector3 = it["at"]
 	if at == Vector3.INF or G.cam == null:
 		return
+	CamNav.remember(G.cam.position)   # #179: the camera-return key comes back
 	G.cam.position = Vector3(at.x, G.cam.position.y, at.z)
 
 

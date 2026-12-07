@@ -26,7 +26,10 @@ const TEXT_KEYS := {
 const SHORT := {
 	"report": "save a folder for a bug report",
 	"select": "select units (double-click: all of that type)",
-	"group_set": "set a group (then 1-9 selects it)",
+	"group_set": "set a group (1-9 selects, tap twice: centre)",
+	"camback": "camera back to before the last jump",
+	"squadnext": "next squad: select it and centre",
+	"squadprev": "previous squad: select it and centre",
 	"group_add": "add the selection to a group",
 	"scroll": "screen edges too; Q / E rotate; wheel zooms",
 	"rmb_drag": "pan the camera",
@@ -59,12 +62,12 @@ static func _quick() -> Array:
 static func sections() -> Array:
 	return [
 		{"title": "QUICK START", "column": 0, "rows": _quick()},
-		{"title": "SELECTING", "column": 0, "rows": ["select", "tab", "idle", "undo",
+		{"title": "SELECTING", "column": 0, "rows": ["select", "tab", "camback", "idle", "undo",
 			["Click", "a soldier: its squad (Alt+click: one unit)"],
 			["Double-click", "a unit: all of that type; a building: all of that kind"]]},
 		{"title": "ORDERS", "column": 0, "rows": [["Right-click", "move, attack, or send harvesters to crystals"],
 			"f", "x", "comma", "a", "shift_rmb", "g", "j", "e"]},
-		{"title": "GROUPS AND SQUADS", "column": 0, "rows": ["group_set", "group_add", "group_flags",
+		{"title": "GROUPS AND SQUADS", "column": 0, "rows": ["group_set", "group_add", "group_flags", "squadnext", "squadprev",
 			"k", "r", "enter", "rollcall"]},
 		{"title": "STAFF AND DOCTRINE", "column": 1, "rows": ["o", "u", "p", "b", "y", "n", "away", "truce"]},
 		{"title": "BUILDINGS AND PRODUCTION", "column": 1, "rows": ["rally", "repeat", "road", "ied", "policy", "respond", "decide",
