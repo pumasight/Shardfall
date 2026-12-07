@@ -30,12 +30,15 @@ func setup(owner_team: int, at: Vector3) -> void:
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color(0.9, 0.3, 0.1, 0.35)
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED   # #162: thin transparent disc must not take lights/shadows
+	marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	marker.material_override = mat
 	marker.position.y = 0.05
 	if Models.art_look() == "new":   # faceted mine disc with a glowing core (display only)
 		marker.mesh = ArtKit.mine_mesh()
 		marker.material_override = ArtKit.vertex_material()
 		marker.scale = Vector3(0.8, 1.0, 0.8)
+	marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(marker)
 
 

@@ -115,7 +115,7 @@ func _hit_flash() -> void:
 	if _flashing or not is_inside_tree() or DisplayServer.get_name() == "headless":
 		return
 	var fs: float = G.Features.feel_scale()
-	if fs <= 0.0:
+	if fs <= 0.0 or not G.Features.on("flash_cues"):   # #162: default off
 		return
 	if _flash_mat == null:
 		_flash_mat = StandardMaterial3D.new()

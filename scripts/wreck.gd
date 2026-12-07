@@ -68,6 +68,7 @@ func _scorch(n: Node) -> void:
 		_char.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		_char.albedo_color = Color(ArtPalette.BURNT, 0.8) if Models.art_look() == "new" else Color(0.06, 0.05, 0.045, 0.72)
 		_char.roughness = 1.0
+		_char.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED   # #162: overlay must not z-fight lit/shadowed
 	if n is GeometryInstance3D:
 		n.material_overlay = _char
 	for c in n.get_children():

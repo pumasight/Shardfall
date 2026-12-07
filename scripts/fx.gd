@@ -8,6 +8,9 @@ var _sphere: SphereMesh
 var _box: BoxMesh
 var _disc: CylinderMesh
 var _glows := {}
+const MAX_EMIT := 2.5          # #162: emission cap for explosion/muzzle materials
+const MAX_LIGHTS := 6          # #162: at most this many flash OmniLights at once
+var _live_lights := 0
 var _quad: QuadMesh
 var _tex := {}      # Job change #137: Kenney particle sprites (CC0), loaded once; missing = old sphere look
 
@@ -41,10 +44,12 @@ func _pal(classic: Color, styled: Color) -> Color:
 
 
 func _fade_mat(c: Color, emit: float) -> StandardMaterial3D:
+	emit = minf(emit, MAX_EMIT)   # #162: cap so bloom cannot blow out
 	var m := StandardMaterial3D.new()
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.albedo_color = c
 	m.roughness = 1.0
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	if emit > 0.0:
 		m.emission_enabled = true
 		m.emission = Color(c.r, c.g, c.b)
@@ -53,6 +58,7 @@ func _fade_mat(c: Color, emit: float) -> StandardMaterial3D:
 
 
 func _glow(c: Color, emit: float) -> StandardMaterial3D:
+	emit = minf(emit, MAX_EMIT)
 	var key := "%s%s" % [c.to_html(), emit]
 	if not _glows.has(key):
 		var m := StandardMaterial3D.new()
@@ -90,7 +96,11 @@ func _mesh(mesh: Mesh, pos: Vector3, m: Material, scl: float) -> MeshInstance3D:
 
 
 func _light(pos: Vector3, col: Color, energy: float, rng: float, life: float) -> void:
+	if _live_lights >= MAX_LIGHTS:
+		return
+	_live_lights += 1
 	var l := OmniLight3D.new()
+	l.shadow_enabled = false
 	l.position = G.lifted(pos)
 	l.light_color = col
 	l.light_energy = energy
@@ -98,7 +108,9 @@ func _light(pos: Vector3, col: Color, energy: float, rng: float, life: float) ->
 	add_child(l)
 	var tw := create_tween()
 	tw.tween_property(l, "light_energy", 0.0, life)
-	tw.tween_callback(l.queue_free)
+	tw.tween_callback(func() -> void:
+		_live_lights -= 1
+		l.queue_free())
 
 
 func _orient(dir: Vector3) -> Basis:

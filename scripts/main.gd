@@ -412,9 +412,11 @@ func _make_environment() -> void:
 		env.fog_light_color = ArtPalette.STEEL_WORN.lerp(ArtPalette.SAND, 0.4)
 	env.fog_density = 0.0015
 	env.fog_aerial_perspective = 0.3
-	env.glow_enabled = true
+	env.glow_enabled = G.Features.on("glow")   # #162: F4 switch, default on
 	env.glow_intensity = 0.9
 	env.glow_bloom = 0.08
+	env.glow_hdr_threshold = 1.6   # only really bright things bloom
+	env.glow_hdr_luminance_cap = 4.0   # clamp, so one bright pixel cannot flood the screen
 	env.ssao_enabled = true
 	sky_env = env
 	G.Display.live_env = env   # Job change #140: brightness/contrast (display only)
