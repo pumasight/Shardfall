@@ -12,6 +12,7 @@ const MusicS = preload("res://scripts/music.gd")
 
 const REPEAT_SECS := 20.0
 const QUEUE_MAX := 3
+const STALE_SECS := 8.0   # a queued line older than this is dropped, never spoken late
 const DUCK := 0.6   # music volume factor while a voice speaks
 const LEVEL_NAMES := ["Off", "Critical only", "Important", "+ routine reports", "+ order answers", "Everything"]
 const DEFAULT_LEVEL := 2
@@ -75,13 +76,25 @@ static func allowed(imp: int) -> bool:
 # ---------- events ----------
 
 ## A message was raised. Plays it when the slider allows (not while paused).
-func on_message(text: String, kind: String = "") -> void:
-	if G.paused or not is_on():
+## `shown` = the line is visible in the MESSAGES log; voice never speaks what the log does not show (#165).
+func on_message(text: String, kind: String = "", shown: bool = true) -> void:
+	if G.paused or not is_on() or not shown:
 		return
 	var lid := VL.line_for(text, kind)
 	if lid == "" or not allowed(VL.importance_of(lid)):
 		return
-	_enqueue(lid, text, false)
+	if _enqueue(lid, text, false):
+		_trace(lid, text, kind)
+
+
+## One line per spoken line in user://voice.log: game time, line id, kind, the message text (for tracing #165).
+func _trace(lid: String, text: String, kind: String) -> void:
+	var f := FileAccess.open("user://voice.log", FileAccess.READ_WRITE if FileAccess.file_exists("user://voice.log") else FileAccess.WRITE)
+	if f == null:
+		return
+	f.seek_end()
+	f.store_line("t=%.1f line=%s kind=%s text=%s" % [G.time, lid, kind, text.replace("\n", " ")])
+	f.close()
 
 
 ## The player clicked a message: plays regardless of level (and of the switch, and of pause). False = no recording.
@@ -106,23 +119,25 @@ func _path(lid: String, text: String) -> String:
 	return VL.path_for(lid, n, String(OfficerS.make(n)["traits"][0]))
 
 
-func _enqueue(lid: String, text: String, force: bool) -> void:
+## True when the line was started or queued.
+func _enqueue(lid: String, text: String, force: bool) -> bool:
 	if not force and _clock - float(_last_t.get(lid, -1000.0)) < REPEAT_SECS:
-		return
+		return false
 	var p := _path(lid, text)
 	if not ResourceLoader.exists(p):
-		return
+		return false
 	var imp := VL.importance_of(lid)
 	if now_playing == "" and queue.is_empty():
 		_start(lid, p)
-		return
+		return true
 	for q in queue:
 		if q[2] == lid:
-			return
-	queue.append([imp, p, lid])
+			return false
+	queue.append([imp, p, lid, _clock])
 	queue.sort_custom(func(a, b): return a[0] < b[0])   # stable enough: most urgent first
 	while queue.size() > QUEUE_MAX:
 		queue.pop_back()   # least important goes
+	return true
 
 
 func _start(lid: String, p: String) -> void:
@@ -148,4 +163,6 @@ func _process(delta: float) -> void:
 			queue.clear()   # a line that waited through a pause is stale
 			return
 		var q: Array = queue.pop_front()
+		if _clock - float(q[3]) > STALE_SECS:
+			return   # waited too long: its text has scrolled away (#165)
 		_start(q[2], q[1])

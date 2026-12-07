@@ -743,7 +743,9 @@ func log_line(text: String, col: Color = Color.WHITE, kind: String = "") -> void
 		old.queue_free()
 	log_scroll.scroll_vertical = 0
 	if G.voice != null:
-		G.voice.on_message(text, info[2])   # #153: speaks it when the Quiet - Noisy slider allows
+		# #153/#165: speaks it when the Quiet - Noisy slider allows, and ONLY when the line is visible in the log
+		# (a filtered-out line used to be spoken with no text on screen).
+		G.voice.on_message(text, info[2], l.visible)
 	if card_folded.get("MESSAGES", false):
 		msg_unread += 1
 		set_card_folded("MESSAGES", true)   # refreshes the header counter

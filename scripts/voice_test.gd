@@ -63,7 +63,9 @@ func run(m) -> void:
 		var got := [Vo.allowed(1), Vo.allowed(2), Vo.allowed(3)]
 		if got != exp[lvl]:
 			bad.append("level %d allowed %s want %s" % [lvl, str(got), str(exp[lvl])])
+	Vo.set_on(true)
 	Vo.set_level(5)
+	G.paused = false
 	if not Vo.allowed(5):
 		bad.append("level 5 should allow chatter")
 	Vo.set_on(false)
@@ -130,6 +132,55 @@ func run(m) -> void:
 	# 6. voices are deterministic from the officer number + trait (no RNG)
 	if VL.officer_voice(3, "Bold") != VL.officer_voice(3, "Bold") or VL.path_for("report__officer", 2, "Bold") == "":
 		bad.append("officer voice path")
+	# 7. #165: a hidden (filtered) message is never spoken; every message literal in the scripts only gets a
+	# loss/contact line when its words really say so.
+	v.played.clear()
+	v._last_t.clear()
+	v.queue.clear()
+	v.now_playing = ""
+	Vo.set_on(true)
+	Vo.set_level(5)
+	G.paused = false
+	v.on_message("Base under attack at the north gate!", "base_attacked", false)
+	if not v.played.is_empty():
+		bad.append("spoke a line the log hides")
+	v.on_message("Base under attack at the north gate!", "base_attacked", true)
+	if v.played.size() != 1:
+		bad.append("did not speak a visible line")
+	h.set_msg_filter(5, "intel", false)
+	v.played.clear()
+	v._last_t.clear()
+	v.now_playing = ""
+	v.queue.clear()
+	h.message("Our base is under attack!", Color.WHITE)   # combat: hidden by the Intel filter
+	if not v.played.is_empty():
+		bad.append("spoke a combat line while the log filter hides combat")
+	h.set_msg_filter(5, "", false)
+	var re := RegEx.new()
+	re.compile("(?:message|alert|log_line)\\(\\s*\"((?:[^\"\\\\]|\\\\.)*)\"")
+	var checked := 0
+	for f in DirAccess.get_files_at("res://scripts"):
+		if not f.ends_with(".gd") or f.ends_with("_test.gd"):
+			continue
+		var src := FileAccess.get_file_as_string("res://scripts/" + f)
+		for mt in re.search_all(src):
+			var t: String = mt.get_string(1).replace("\\n", " ").replace("%s", "Barracks").replace("%d", "3")
+			var low := t.to_lower()
+			var lid := VL.line_for(t)
+			checked += 1
+			if lid.begins_with("building_lost") and not (low.contains("destroyed") or low.contains("breaking")):
+				bad.append("loss line for non-loss message: " + t.left(50))
+			if lid.begins_with("building_lost") and low.begins_with("enemy"):
+				bad.append("loss line for an enemy loss: " + t.left(50))
+			if lid.begins_with("support_request"):
+				var ok := false
+				for k in ["request", "outnumbered", "counter-attacking", "pulling back", "is in contact", "surrendered", "hesitates", "refuse"]:
+					if low.contains(k):
+						ok = true
+				if not ok:
+					bad.append("support line for non-support message: " + t.left(50))
+	if checked < 100:
+		bad.append("message scan found only %d literals" % checked)
 	G.Features.save_state(d)
 	print("VOICE %s lines=%d files=%d bytes=%d %s" % ["PASS" if bad.is_empty() else "FAIL", VL.LINES.size(), nfiles, total, str(bad)])
 	get_tree().quit(0 if bad.is_empty() else 1)
