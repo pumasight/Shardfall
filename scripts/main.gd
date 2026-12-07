@@ -3531,8 +3531,15 @@ var started_id := -1          # test hook: the mission the last start path chose
 var no_reload_for_test := false
 
 
-## The mission New game would start: the last played one, else L1.
+## The mission New game would start: while training is unfinished, the first mission not yet won (L1 for a new
+## player); afterwards the last played one, else L1.
 func new_game_target() -> int:
+	if not preload("res://scripts/training.gd").open_all():
+		var ids: Array = LevelsScript.ids()
+		ids.sort()
+		for lid in ids:
+			if not preload("res://scripts/training.gd").won(int(lid)):
+				return int(lid)
 	var id: int = preload("res://scripts/mission_memory.gd").get_last(1)
 	return id if id == 0 or not LevelsScript.get_level(id).is_empty() else 1
 
