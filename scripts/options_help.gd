@@ -135,6 +135,7 @@ const HELP := {
 	"new_layout": ["Uses the newer layout with a top bar and a left panel instead of the old right column.", "on", "everyone", "", ""],
 	"leader_auto": ["If you ignore a leader's request for long enough, the leader acts on their own.", "on", "everyone", "", ""],
 	"reactive_move": ["A unit on a move order that gets shot stops, fights back, then carries on moving.", "on", "everyone", "", ""],
+	"squad_view": ["Rings where an officer gathers a squad, leader star and lines for a selected squad, and log lines when squads form.", "on", "everyone", "", "Display only."],
 	"groups_ui": ["Shows a small flag over each numbered group and a bar listing the groups.", "on", "everyone", "", ""],
 	"truce_border": ["Draws a thin frame round the screen: dashed green in a truce, solid red at war.", "on", "everyone", "", ""],
 	"truce_rules": ["During a truce, units may not enter the other side's no-go zone.", "on", "everyone", "", ""],

@@ -47,6 +47,7 @@ Press **F1** in the game to show or hide the full controls list. The short versi
 | J / K / R | Hold squad position / squad attack / cycle squad role |
 | O | Autopilot on or off |
 | Enter | Take command of, or hand back, the selected squad |
+| ; (semicolon) | Roll call: members and jobs of the selected squad (nothing selected: all squads). Also the OFFICER card's Roll call button. A ring marks where an officer is gathering a squad; selecting a squad shows a star and thin lines (F4 "Squad rings...") |
 | Esc | Cancel the current mode or autopilot; with nothing active, open the pause menu (Resume, Save, Load, Options, Controls, Quit to menu) |
 | F5 / F8 | Quicksave / quickload (same level only; autosave is off by default; switch it on in the options: it writes only the 'auto' slot. Testing mode keeps all saves in a separate folder) |
 | L, then two clicks | Lay a road (units move faster on it) |
@@ -72,6 +73,7 @@ SHARDFALL_TEST=truce godot --headless --path .
 SHARDFALL_TEST=trucerules godot --headless --path .
 SHARDFALL_TEST=leaders godot --headless --path .
 SHARDFALL_TEST=fallcover godot --headless --path .   # #78 slice 3: outnumbered squad falls back behind a friendly building
+SHARDFALL_TEST=squadview godot --headless --path .   # #170: squad log lines, roll call, selection text
 SHARDFALL_TEST=squadjoin godot --headless --path .   # #108: new units join a nearby squad of their own class
 SHARDFALL_TEST=breakthrough godot --headless --path .
 SHARDFALL_TEST=newsdelay godot --headless --path .   # #66: intel report delay (30-90 s), sensor shortens it

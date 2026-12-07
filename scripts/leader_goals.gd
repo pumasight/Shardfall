@@ -23,6 +23,7 @@ const ARRIVE_RADIUS := 12.0    # this close to the objective = arrived: the grou
 ## Job change #119 step 3 HUNTER squad: goes for a mortar / sniper its team has SEEN, from the flank, inside
 ## the mortar's blind zone. Team-neutral; the enemy side is only slower (RangedReact.delay_for, never 0).
 const Ranged = preload("res://scripts/ranged_react.gd")
+const SquadView = preload("res://scripts/squad_view.gd")
 const HUNT_KINDS := ["mortar", "sniper"]   # weapons a hunter squad answers
 const HUNT_FORGET := 30.0      # s a shooter not seen again is forgotten
 const HUNT_MAX_DIST := 110.0   # m: not worth a trip farther than this
@@ -103,10 +104,12 @@ static func take(sq, o: Dictionary) -> void:
 	var far: Array = list.filter(func(m): return m.position.distance_to(sq.gather_pos) > 3.0)
 	if not far.is_empty():
 		G.issue(sq.team, {"type": "move", "units": far, "pos": sq.gather_pos, "from_squad": true})
+	SquadView.gathering(sq, str(o["label"]))
 
 
 ## The squad has gathered (or waited long enough): the ordinary orders for this objective.
 static func _launch(sq, o: Dictionary) -> void:
+	SquadView.gathered(sq)
 	sq.gathering = false
 	match o["kind"]:
 		"building":

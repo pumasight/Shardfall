@@ -22,6 +22,7 @@ func _draw() -> void:
 	_draw_groups(cam)
 	_draw_guard_shields(cam)
 	_draw_leader_bubble(cam)
+	_draw_squad_view(cam)
 	_draw_hit_arcs(cam)
 	_draw_spot_hints(cam)
 	_draw_unit_spots(cam)
@@ -167,6 +168,44 @@ func _draw_leader_bubble(cam: Camera3D) -> void:
 	draw_rect(box, Color(0.05, 0.08, 0.14, 0.9))
 	draw_rect(box, Color(1.0, 0.85, 0.4), false, 1.5)
 	draw_string(font, box.position + Vector2(8.0, 15.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
+
+
+## Job change #170 (display only): a ring where an officer is gathering a squad, and for each selected
+## squad a star over the leader with thin lines to the members. Switch "squad_view" (F4) turns it off.
+func _draw_squad_view(cam: Camera3D) -> void:
+	if not G.Features.on("squad_view"):
+		return
+	var font := ThemeDB.fallback_font
+	for sq in G.squads[G.PLAYER]:
+		if sq.gathering and not sq.living().is_empty():
+			_ring(cam, sq.gather_pos, 7.0, Color(0.75, 0.85, 1.0, 0.75))
+			if not cam.is_position_behind(sq.gather_pos):
+				var sp := cam.unproject_position(G.lifted(sq.gather_pos))
+				Labels.backed(self, font, sp + Vector2(-30.0, -8.0), "%s: %s" % [sq.name, G.SquadView.here_text(sq)], 14, Color(0.85, 0.92, 1.0))
+	var shown := []
+	for e in main.selected:
+		if is_instance_valid(e) and not e.is_building and e.squad != null and not shown.has(e.squad):
+			shown.append(e.squad)
+	for sq in shown:
+		var ld = sq.leader
+		if ld == null or not is_instance_valid(ld) or not ld.alive or cam.is_position_behind(ld.position):
+			continue
+		var a := cam.unproject_position(G.lifted(ld.position))
+		for m in sq.living():
+			if m != ld and not cam.is_position_behind(m.position):
+				draw_line(a, cam.unproject_position(G.lifted(m.position)), Color(1.0, 0.9, 0.5, 0.35), 1.0)
+		var top := cam.unproject_position(G.lifted(ld.position + Vector3(0.0, ld.height + 1.6, 0.0)))
+		Labels.backed(self, font, top + Vector2(-18.0, -4.0), "* %s" % sq.name, 14, Color(1.0, 0.9, 0.5))
+
+
+func _ring(cam: Camera3D, centre: Vector3, r: float, col: Color) -> void:
+	var pts := PackedVector2Array()
+	for i in range(33):
+		var gp: Vector3 = centre + Vector3(cos(TAU * i / 32.0), 0.0, sin(TAU * i / 32.0)) * r
+		if not cam.is_position_behind(gp):
+			pts.append(cam.unproject_position(G.lifted(gp)))
+	if pts.size() > 2:
+		draw_polyline(pts, col, 2.0)
 
 
 func _draw_guard_shields(cam: Camera3D) -> void:

@@ -198,6 +198,7 @@ var ieds: Array = []   # change #43: planted IEDs (armed, not yet triggered)
 ## Squads per team (Job change #35). Each entry is a squad.gd object.
 const RoadBuild = preload("res://scripts/road_build.gd")
 const SquadScript = preload("res://scripts/squad.gd")
+const SquadView = preload("res://scripts/squad_view.gd")
 const OfficerScript = preload("res://scripts/officer.gd")
 const Features = preload("res://scripts/features.gd")
 const Counters = preload("res://scripts/counters.gd")
@@ -1054,6 +1055,7 @@ func join_squad(u) -> void:
 	var cls := squad_class(u)
 	var sq = null
 	var empty = null
+	var formed := false
 	var best := INF    # distance to the nearest member; anything within JOIN_RADIUS beats anything outside
 	for s in list:
 		var alive: Array = s.living()
@@ -1080,7 +1082,9 @@ func join_squad(u) -> void:
 		sq.officer = SquadScript.officer_name(n)
 		sq.rec = OfficerScript.make(n)   # traits, confidence, trust, work record (Job change #36 part 2)
 		list.append(sq)
+		formed = true
 	sq.add(u)
+	SquadView.joined(sq, u, formed)
 
 
 ## The class a unit squads up with (#108). Long-range guns that need guarding are "support".

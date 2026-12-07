@@ -53,6 +53,7 @@ func _ready() -> void:
 	box.add_child(row2)
 	_btn(row2, "Go there", go_there)
 	_btn(row2, "Bring together", _bring_together)   # #93d
+	_btn(row2, "Roll call", _roll_call)
 	# Job change #78 slice 5: authority button (Cautious / Balanced / Bold), cycles on click.
 	_auth = Button.new()
 	_auth.focus_mode = Control.FOCUS_NONE
@@ -148,6 +149,12 @@ func _cycle_authority() -> void:
 	_refresh()
 	if hud_ref != null:
 		hud_ref.message("%s (Squad %s): authority now %s" % [squad.officer, squad.name, squad.authority_name()])
+
+
+func _roll_call() -> void:
+	if squad != null:
+		for line in G.SquadView.roll_call(squad):
+			hud_ref.message(line, Color(0.85, 0.92, 1.0), "report")
 
 
 ## Praise after good work (judged by the work record) or poor work.

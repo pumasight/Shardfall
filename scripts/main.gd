@@ -1869,6 +1869,9 @@ func _key(ev) -> void:
 		if not _sel_units().is_empty():
 			_cancel_mode()
 			mode = "amove"
+	elif k == KEY_SEMICOLON:
+		for line in G.SquadView.roll_call_selection(selected):
+			hud.message(line, Color(0.85, 0.92, 1.0), "report")
 	elif k == KEY_I:
 		info_on = not info_on
 		if not info_on:
@@ -2274,7 +2277,8 @@ func _selection_base_text() -> String:
 		if not e.is_building:
 			s += "\nOrder: " + order_words(e)
 			if e.squad != null:
-				s += "\nSquad %s (%d men), officer %s" % [e.squad.name, e.squad.living().size(), e.squad.officer]
+				s += "\nSquad %s (%d men: %s), officer %s%s" % [e.squad.name, e.squad.living().size(), G.SquadView.make_up(e.squad),
+						e.squad.officer, " (this unit)" if e.squad.leader == e else ""]
 			elif e.team == G.PLAYER and e.kind != "harvester":
 				s += "\nNot in a squad"
 		return s
@@ -2289,6 +2293,10 @@ func _selection_base_text() -> String:
 	var sq0 = selected[0].squad if not selected[0].is_building else null
 	if sq0 != null and selected.all(func(e): return not e.is_building and e.squad == sq0):
 		text += "\nSquad %s (%d men), officer %s" % [sq0.name, sq0.living().size(), sq0.officer]
+	else:
+		var sl: String = G.SquadView.squads_of(selected)
+		if sl != "":
+			text += "\n" + sl
 	return text
 
 
@@ -3057,6 +3065,9 @@ func _test_tick(delta: float) -> void:
 		return
 	if test_mode == "command":
 		_command_test()
+		return
+	if test_mode == "squadview":
+		_squadview_test()
 		return
 	if test_mode == "squadjoin":
 		_squadjoin_test()
@@ -5418,6 +5429,35 @@ func _command_test() -> void:
 	var e = _cmd["e"]
 	var ok: bool = is_instance_valid(e) and e.order == "idle" and e.goal.distance_to(_cmd["before"]) < 0.01
 	print("COMMAND %s enemy_order=%s goal=(%.1f,%.1f)" % ["PASS" if ok else "FAIL", e.order, e.goal.x, e.goal.z])
+	get_tree().quit()
+
+
+## Job change #170 SHARDFALL_TEST=squadview: forming and gathering produce log lines, the roll call lists the
+## members with jobs, and the selection text names squad, officer and (for a mixed selection) the squads.
+func _squadview_test() -> void:
+	for u in G.units.duplicate():
+		if u.squad != null:
+			u.squad.remove(u)
+	G.squads[G.PLAYER] = []
+	var a = spawn_unit("trooper", G.PLAYER, Vector3(20.0, 0.0, 20.0))
+	var forms: bool = G.SquadView.last_line.find("forms") >= 0
+	var b = spawn_unit("trooper", G.PLAYER, Vector3(22.0, 0.0, 20.0))
+	var tank = spawn_unit("tank", G.PLAYER, Vector3(60.0, 0.0, 60.0))
+	var sq = a.squad
+	sq.gathering = true
+	sq.gather_pos = Vector3(21.0, 0.0, 20.0)
+	G.SquadView.gathering(sq, "test")
+	var gather: bool = G.SquadView.last_line.find("gathering") >= 0 and G.SquadView.last_line.find("2 of 2 here") >= 0
+	var rc: PackedStringArray = G.SquadView.roll_call(sq)
+	var roll: bool = rc.size() == 3 and rc[0].find(sq.officer) >= 0 and rc[1].find("Trooper") >= 0
+	selected = [a]
+	var one: String = selection_text()
+	var one_ok: bool = one.find("Squad %s" % sq.name) >= 0 and one.find(sq.officer) >= 0 and one.find("1 Trooper") < 0 and one.find("2 Trooper") >= 0
+	selected = [a, tank]
+	var many: String = selection_text()
+	var many_ok: bool = many.find("Squads: ") >= 0 and many.find(sq.name) >= 0 and many.find(tank.squad.name) >= 0
+	var ok: bool = forms and gather and roll and one_ok and many_ok
+	print("SQUADVIEW %s forms=%s gather=%s roll=%s one=%s many=%s" % ["PASS" if ok else "FAIL", forms, gather, roll, one_ok, many_ok])
 	get_tree().quit()
 
 
