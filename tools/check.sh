@@ -113,14 +113,14 @@ run_one() {
 	# env_for() prints several VAR=value words on purpose; unquoted, they become arguments to env.
 	# shellcheck disable=SC2046
 	# airscout plays 120 s of game time, so it gets twice the usual limit.
-	mt="$TIMEOUT"
+	mt="$TIMEOUT"; xa=""
 	case "$mode" in
 		airscout) mt=$((TIMEOUT * 2)) ;;
 		autorepair) mt=$((TIMEOUT * 2)) ;;
-		guardlong) mt=$((TIMEOUT * 4)) ;;   # about 85 s alone; 240 s timed out under load
+		guardlong) mt=$((TIMEOUT * 4)); xa="--fixed-fps 60" ;;   # 10 game minutes: needs fixed-fps to run faster than real time (about 70 s)
 		saveloop|scout) mt=$((TIMEOUT * 3)) ;;
 	esac
-	timeout "$mt" env $(env_for "$mode") SHARDFALL_TEST="$mode" "$GODOT" --headless --path . > "$log" 2>&1
+	timeout "$mt" env $(env_for "$mode") SHARDFALL_TEST="$mode" "$GODOT" --headless $xa --path . > "$log" 2>&1
 	rc=$?
 	if [ $rc -eq 124 ]; then
 		echo "FAIL $mode timeout after ${mt} s" > "$RES/$mode.txt"
