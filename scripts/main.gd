@@ -3696,6 +3696,7 @@ func _set_speed(s: float) -> void:
 		speed_label.visible = absf(G.sim_speed - 1.0) > 0.001
 		speed_label.text = "SPEED %sx" % str(G.sim_speed)
 	if G.hud != null:
+		G.hud.set_speed_ui(G.sim_speed)
 		G.hud.message("Game speed %sx" % str(G.sim_speed), Color(0.7, 0.9, 1.0))
 
 ## Job change #135 (b): skip to the action. 4x until the first enemy in sight / alert / hit / player order, then back.

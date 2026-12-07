@@ -221,6 +221,23 @@ func _ready() -> void:
 	badge_truce = _badge()
 	bg.add_child(badge_truce)
 	st.add_child(bg)
+	# Tim 2026-12-06: game speed on screen (keys - and = do the same).
+	var sp := HBoxContainer.new()
+	var spd_down := _button()
+	spd_down.text = "<<"
+	spd_down.tooltip_text = "Slower game speed (- key)"
+	spd_down.pressed.connect(func(): if main != null: main._step_speed(-1))
+	sp.add_child(spd_down)
+	speed_ui = _label("Speed 1x", 14, Color(0.8, 0.9, 1.0))
+	speed_ui.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	speed_ui.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sp.add_child(speed_ui)
+	var spd_up := _button()
+	spd_up.text = ">>"
+	spd_up.tooltip_text = "Faster game speed (= key). Replays stay identical at any speed."
+	spd_up.pressed.connect(func(): if main != null: main._step_speed(1))
+	sp.add_child(spd_up)
+	st.add_child(sp)
 	vb.add_child(_card("STATUS", Color(1.0, 0.8, 0.35), st, Vector2(150, 0), false))
 	# Job change #129 step 2: the objective is a collapsible card right under STATUS (header click folds it).
 	var obj_body := VBoxContainer.new()
@@ -1301,6 +1318,14 @@ func _add_map_rows(box: Control, fx_group: Variant) -> Callable:
 
 
 ## Features screen (F4): one row per feature with Auto / Force on / Force off. Changes apply from the next game.
+var speed_ui: Label
+
+
+func set_speed_ui(v: float) -> void:
+	if speed_ui != null:
+		speed_ui.text = "Speed %sx" % str(v)
+
+
 var title_hold := false   # Options / mission list opened from the title screen: the game waits until the player starts or closes it
 
 
