@@ -119,6 +119,7 @@ func set_rally() -> void:
 
 func reset_rally(b) -> void:
 	b.rally = b.exit_point()
+	b.rally_custom = true
 	_say("Rally point reset to the exit")
 
 

@@ -8,6 +8,8 @@ var size := Vector2i(2, 2)
 var cell0 := Vector2i.ZERO
 var built := 1.0
 var rally := Vector3.ZERO
+var rally_custom := false   # #175: true once the player chose a rally point (then it is used as is)
+const FORWARD_RALLY := 14.0   # #175: new vehicles wait this far from the factory door, toward the crystals
 var parts: Dictionary = {}
 var head: Node3D
 var muzzle: Node3D
@@ -55,6 +57,24 @@ func init(k: String, t: int, c0: Vector2i, instant: bool) -> void:
 	seen = t == G.PLAYER
 	if stats.has("popup"):
 		_make_hatch()
+
+
+## #175: where a new unit goes. Barracks and a factory with a player-chosen point use `rally`; a plain factory
+## sends vehicles out toward the nearest crystal field so the tanks are the mobile force, not a base guard.
+func spawn_rally() -> Vector3:
+	if rally_custom or kind != "factory":
+		return rally
+	var best = null
+	var bd := INF
+	for c in get_tree().get_nodes_in_group("crystals"):
+		if c.amount > 0.0 and c.position.distance_to(position) < bd:
+			bd = c.position.distance_to(position)
+			best = c
+	if best == null:
+		return rally
+	var ex := exit_point()
+	var dir: Vector3 = (best.position - ex).normalized()
+	return G.cell_center(G.nearest_open(G.cell_of(ex + dir * minf(FORWARD_RALLY, bd * 0.5))))
 
 
 ## True while a popup turret is retracted: not targetable by anyone (enemy units, towers, AI).

@@ -934,7 +934,7 @@ func tick(delta: float) -> void:
 				progress[team][kind] = 0.0
 				var ukind: String = q.pop_front()
 				var b = prods[0]
-				world.spawn_unit(ukind, team, b.exit_point(), b.rally)
+				world.spawn_unit(ukind, team, b.exit_point(), b.spawn_rally())
 				if team == PLAYER and hud != null:
 					hud.message("%s ready" % s["name"], Color(0.6, 1.0, 0.6))
 					hud.bounce_button(ukind)

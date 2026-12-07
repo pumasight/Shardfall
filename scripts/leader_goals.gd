@@ -238,6 +238,11 @@ static func _speaker(sq) -> String:
 
 
 static func _home_guard(sq) -> Dictionary:
+	# #175: tanks are the mobile force. Only infantry stand the base guard, unless the team has no infantry squad.
+	if G.squad_class(sq.living()[0]) == "vehicle":
+		for q in G.squads[sq.team]:
+			if q != sq and not q.living().is_empty() and G.squad_class(q.living()[0]) == "infantry":
+				return {}
 	# The post is open ground in front of the Command Center, toward the enemy: its middle cannot be stood on.
 	var home: Vector3 = sq._home()
 	var foe = sq._nearest_enemy_building(home)
