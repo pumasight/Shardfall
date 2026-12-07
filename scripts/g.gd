@@ -200,6 +200,7 @@ const RoadBuild = preload("res://scripts/road_build.gd")
 const SquadScript = preload("res://scripts/squad.gd")
 const SquadView = preload("res://scripts/squad_view.gd")
 const HighView = preload("res://scripts/high_ground_view.gd")
+const CrystalBars = preload("res://scripts/crystal_bars.gd")   # Job change #173
 const HarvGuard = preload("res://scripts/harvester_guard.gd")   # Job change #171
 const SquadAttack = preload("res://scripts/squad_attack.gd")   # Job change #180
 const OfficerScript = preload("res://scripts/officer.gd")

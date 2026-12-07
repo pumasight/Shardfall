@@ -1638,6 +1638,10 @@ func _info_text_at(sp: Vector2, tag: bool) -> String:
 		if G.hills.is_empty() or not G.HighView.on():
 			return ""
 		return G.HighView.ground_line(G.HighView.ground_point(cam.cam, sp))   # #172: height under the cursor
+	if hit["kind"] == "crystal" and G.CrystalBars.on() and hit.has("node"):   # #173: the whole field, not one shard
+		var ft: String = G.CrystalBars.text_for(G.CrystalBars.field_of(hit["node"]), shroud.state_at(hit["node"].position) if G.Features.on("shroud") else 2)
+		if ft != "":
+			return ft
 	var full2 := G.Info.scenery_text(hit["kind"], float(hit.get("amount", -1.0)))
 	return G.Info.tag_text(full2) if tag else full2
 
@@ -1663,7 +1667,7 @@ func scenery_at_world(p: Vector3) -> Dictionary:
 		if not is_instance_valid(cr) or cr.amount <= 0.0:
 			continue
 		if Vector2(cr.position.x - p.x, cr.position.z - p.z).length() < 1.2:
-			return {"kind": "wreck" if cr.is_wreck else "crystal", "amount": cr.amount}
+			return {"kind": "wreck" if cr.is_wreck else "crystal", "amount": cr.amount, "node": cr}
 	var cell := G.cell_of(p)
 	if scenery_kind.has(cell):
 		return {"kind": scenery_kind[cell]}
@@ -3179,6 +3183,9 @@ func _test_tick(delta: float) -> void:
 		return
 	if test_mode == "highview":
 		_highview_test()
+		return
+	if test_mode == "fieldbars":
+		_fieldbars_test()
 		return
 	if test_mode == "highground":
 		_highground_test()
@@ -9326,6 +9333,45 @@ func _highground_test() -> void:
 	var ok: bool = G.level_at(hill.position) == 2 and G.level_at(atk.position) == 0 and absf(ratio - G.HIGH_GROUND_DAMAGE) < 0.01 \
 		and hill_reach and not flat_reach
 	print("HIGHGROUND %s hill_loss=%.2f flat_loss=%.2f ratio=%.3f expected=%.2f hill_reach_13m=%s flat_reach_13m=%s" % ["PASS" if ok else "FAIL", hill_loss, flat_loss, ratio, G.HIGH_GROUND_DAMAGE, str(hill_reach), str(flat_reach)])
+	get_tree().quit()
+
+
+## Job change #173 SHARDFALL_TEST=fieldbars: half-full field = half bar in the middle colour, an emptied one is "empty",
+## an unseen one gives no text, a remembered one shows the last known amount, hover text counts the amounts, switch works.
+func _fieldbars_test() -> void:
+	G.CrystalBars.reset()
+	var CB = G.CrystalBars
+	var fs: Array = CB.fields()
+	var f: Dictionary = fs[0]
+	var start := 0.0
+	for n in f["nodes"]:
+		n.amount = n.start_amount
+		start += n.amount
+	var full: Dictionary = CB.info(f, 2)
+	for n in f["nodes"]:
+		n.amount = n.start_amount * 0.5
+	var half: Dictionary = CB.info(f, 2)
+	var half_ok: bool = absf(half["frac"] - 0.5) < 0.01 and CB.colour(half["frac"]) == CB.YELLOW and CB.colour(full["frac"]) == CB.BLUE
+	var cols_ok: bool = CB.colour(0.2) == CB.ORANGE and CB.colour(0.05) == CB.RED
+	var txt: String = CB.text_for(f, 2)
+	var txt_ok: bool = txt.begins_with("Crystal field: ") and txt.find(" of ") > 0 and txt.find("harvesters working it") > 0
+	var fog_none: bool = CB.text_for(f, 0) == ""
+	for n in f["nodes"]:
+		n.amount = 1.0   # changes while out of sight
+	var remembered: Dictionary = CB.info(f, 1)
+	var mem_ok: bool = absf(remembered["frac"] - 0.5) < 0.01 and not remembered["live"] and CB.text_for(f, 1).find("last seen") > 0
+	for n in f["nodes"]:
+		n.amount = 0.0
+	var empty_ok: bool = CB.info(f, 2)["empty"] and CB.text_for(f, 2) == "Crystal field: used up"
+	var one_per_field: bool = fs.size() <= G.crystals.size() and fs.size() >= 1
+	G.Features.on("crystal_bars")
+	G.Features._snap["states"]["crystal_bars"] = "off"
+	var off_ok: bool = not CB.on()
+	G.Features._snap["states"].erase("crystal_bars")
+	var mode_ok: bool = CB.next_mode("always") == "near" and CB.next_mode("near") == "always"
+	var grp := G.crystals.size() > 0 and CB.near_shown(f, {"frac": 1.0}, []) == false
+	var ok: bool = half_ok and cols_ok and txt_ok and fog_none and mem_ok and empty_ok and one_per_field and off_ok and mode_ok and grp
+	print("FIELDBARS %s half=%s cols=%s text=%s fog=%s memory=%s empty=%s fields=%d off=%s mode=%s near=%s" % ["PASS" if ok else "FAIL", half_ok, cols_ok, txt_ok, fog_none, mem_ok, empty_ok, fs.size(), off_ok, mode_ok, grp])
 	get_tree().quit()
 
 

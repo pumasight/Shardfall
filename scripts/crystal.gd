@@ -5,6 +5,7 @@ const Models = preload("res://scripts/models.gd")
 const MAX := 400.0
 
 var amount := MAX
+var start_amount := MAX   # what the field began with (display only: the quantity bar, #173)
 var is_wreck := false
 var regrow_mult := 1.0   # random events (#85): 0 = blight, 4 = surge; 1 = normal
 var _t := 0.0
@@ -36,6 +37,7 @@ func setup(rng: RandomNumberGenerator) -> void:
 		mi.rotation = Vector3(rng.randf_range(-0.45, 0.45), rng.randf() * TAU, rng.randf_range(-0.45, 0.45))
 		add_child(mi)
 	amount = rng.randf_range(250.0, MAX)
+	start_amount = amount
 	_refresh()
 
 

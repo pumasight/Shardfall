@@ -1147,6 +1147,14 @@ func _build_level_panel() -> void:
 		G.TEAM_COLORS = G.TEAM_COLORS_CB if v else G.TEAM_COLORS_NORMAL
 		cbb.text = "Colourblind palette: %s" % ("on" if v else "off"))
 	box.add_child(cbb)
+	var cfb := _button()   # Job change #173: crystal field bars always / near (switch them off in F4)
+	cfb.text = "Crystal field bars: %s" % G.CrystalBars.mode()
+	cfb.tooltip_text = "The bar above each crystal field. Always: every field you have seen. Near: only damaged fields or ones with a selected harvester close. Switch it off completely in F4."
+	cfb.pressed.connect(func():
+		var v: String = G.CrystalBars.next_mode(G.CrystalBars.mode())
+		G.CrystalBars.set_mode(v)
+		cfb.text = "Crystal field bars: %s" % v)
+	box.add_child(cfb)
 	var fab := _button()   # Job change #105 step 5: end-of-level fanfare on / quiet / off
 	fab.text = "Victory fanfare: %s" % G.Features.fanfare()
 	fab.tooltip_text = "What happens when a level ends. On: banner and fanfare. Quiet: banner, no sound. Off: no banner, no sound. The message log line and result card always appear."

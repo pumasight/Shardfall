@@ -29,6 +29,7 @@ func _draw() -> void:
 	_draw_unit_spots(cam)
 	_draw_sensor_cones(cam)
 	_draw_height_hint(cam)
+	G.CrystalBars.draw(self, cam, main)
 	if _tip != "":
 		Labels.pill(self, ThemeDB.fallback_font, _tip_at + Vector2(0.0, -34.0), _tip, 15, Color(1, 1, 0.85), Rect2(Vector2.ZERO, size))
 	for e in G.units + G.buildings:
