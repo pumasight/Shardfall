@@ -23,6 +23,14 @@ const LEGEND := [
 	[5, "", "Chatter: tips and small changes. Dim grey."],
 ]
 
+## Kinds that mean "something is happening to you": they stop skip-to-the-action and the slow-down for fights.
+## Routine news (dusk, idle reminders, staff decisions, tips) never does.
+const FIGHT_KINDS := ["base_attacked", "building_lost", "wave_warning", "enemy_sighted", "support_request", "harvester_lost"]
+
+static func is_fight_kind(kind_id: String) -> bool:
+	return kind_id in FIGHT_KINDS
+
+
 ## id -> [importance, category, [patterns]]. Order matters: specific rows first.
 const KINDS := {
 	"enemy_building_down": [2, "combat", ["enemy&destroyed", "unknown was destroyed"]],

@@ -3724,7 +3724,7 @@ func _toggle_skip() -> void:
 		return
 	if G.game_over or ReplayRec.mode == "play":
 		return
-	skip.start(G.sim_speed, G.hud.alert_count, G.HitArc.player_hits, G.player_orders)
+	skip.start(G.sim_speed, G.hud.fight_alert_count, G.HitArc.player_hits, G.player_orders)
 	_set_speed(skip.FAST)
 	G.hud.message("Skipping to the action at 4x (stops at the first enemy, alert or hit)", Color(0.7, 0.9, 1.0))
 
@@ -3749,7 +3749,7 @@ var _skip_seen := false
 
 
 func _skip_check(delta: float) -> void:
-	var why: String = skip.stop_reason(G.hud.alert_count, G.HitArc.player_hits, G.player_orders, _enemy_in_sight(delta))
+	var why: String = skip.stop_reason(G.hud.fight_alert_count, G.HitArc.player_hits, G.player_orders, _enemy_in_sight(delta))
 	if why != "":
 		_skip_end("Back to normal speed: " + why)
 
@@ -3766,10 +3766,10 @@ func _fight_check(delta: float) -> void:
 		return
 	var seen := _enemy_in_sight(delta)
 	if not fight.on:
-		fight.start(G.sim_speed, G.hud.alert_count, G.HitArc.player_hits, G.player_orders)
+		fight.start(G.sim_speed, G.hud.fight_alert_count, G.HitArc.player_hits, G.player_orders)
 		_fight_seen0 = seen   # an enemy already in view when armed is not news
 		return
-	var why: String = fight.stop_reason(G.hud.alert_count, G.HitArc.player_hits, G.player_orders, seen and not _fight_seen0)
+	var why: String = fight.stop_reason(G.hud.fight_alert_count, G.HitArc.player_hits, G.player_orders, seen and not _fight_seen0)
 	if why == "you gave an order":   # orders do not slow the game here; just take the new baseline
 		fight.orders0 = G.player_orders
 		why = ""
@@ -7714,7 +7714,11 @@ func _skipahead_test() -> void:
 	_set_speed(2.0)
 	_toggle_skip()
 	ok["fast"] = skip.on and G.sim_speed == 4.0
-	G.hud.alert("test alert")
+	G.hud.alert("Dusk: ground sight is shorter for a while.")   # routine news must NOT stop the skip
+	G.hud.alert("1 idle unit waiting for orders. Press . to find them.")
+	_skip_check(0.1)
+	ok["routine_alert_keeps"] = skip.on and G.sim_speed == 4.0
+	G.hud.alert("Enemy attack wave 1 incoming from the north!")
 	_skip_check(0.1)
 	ok["alert_stops"] = not skip.on and G.sim_speed == 2.0
 	_toggle_skip()
@@ -7783,7 +7787,10 @@ func _skipahead_test() -> void:
 	ok["fight_no_retrigger"] = G.sim_speed == 1.0
 	_set_speed(2.0)
 	_fight_check(0.1)   # re-arm at the new speed
-	G.hud.alert("test alert 2")
+	G.hud.alert("Dusk: ground sight is shorter for a while.")
+	_fight_check(0.1)
+	ok["fight_routine_keeps"] = G.sim_speed == 2.0
+	G.hud.alert("Our base is under attack!")
 	_fight_check(0.1)
 	ok["fight_alert_slows"] = G.sim_speed == 1.0
 	_set_speed(0.25)

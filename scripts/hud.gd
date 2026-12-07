@@ -840,9 +840,12 @@ func message(text: String, col: Color = Color.WHITE, kind: String = "") -> void:
 ## Job change #76: non-urgent news (waves, truces, sightings, idle reminders, staff notes) goes into the
 ## calm list instead of covering the screen. Urgent news keeps using message(). `at` = where to jump on click.
 var alert_count := 0   # Job change #135: skip-ahead stops when this changes
+var fight_alert_count := 0   # only alerts that mean a fight (see MK.FIGHT_KINDS): what skip-ahead and slow-down watch
 
 func alert(text: String, col: Color = Color.WHITE, at: Vector3 = Vector3.INF, kind: String = "") -> void:
 	alert_count += 1
+	if MK.is_fight_kind(str(MK.classify(text, kind)[2])):
+		fight_alert_count += 1
 	log_line(text, col, kind)
 	if MK.colours_on():
 		col = MK.text_colour(MK.classify(text, kind)[0], col, G.Features.colourblind())
