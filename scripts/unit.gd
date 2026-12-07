@@ -122,6 +122,7 @@ var auto_told := false       # "heading out" message shown (#113)
 var flying := false          # change #40: air units ignore terrain, units and buildings on the ground
 var scout_fled := 0          # flee legs made (tests / debug)
 var cover_resume = null      # amove goal to resume after a cover move (null = none)
+var hill_post := -1          # Job change #174: index in G.hills of the plateau this man garrisons (-1 = none)
 var auto_guard := false      # Job change #171: this guard post was given by the game (harvester_guard.gd), not by the player
 var guard_of = null          # Job change #83: friendly unit or building this unit guards (null = none)
 var guard_pt := Vector3.ZERO # Job change #83: fixed post next to a guarded building

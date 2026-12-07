@@ -203,6 +203,7 @@ const HighView = preload("res://scripts/high_ground_view.gd")
 const CrystalBars = preload("res://scripts/crystal_bars.gd")   # Job change #173
 const HarvGuard = preload("res://scripts/harvester_guard.gd")   # Job change #171
 const SquadAttack = preload("res://scripts/squad_attack.gd")   # Job change #180
+const HillGarrison = preload("res://scripts/hill_garrison.gd")   # Job change #174
 const OfficerScript = preload("res://scripts/officer.gd")
 const Features = preload("res://scripts/features.gd")
 const Counters = preload("res://scripts/counters.gd")
@@ -298,6 +299,7 @@ func reset() -> void:
 	Truce.reset()
 	HarvGuard.reset()
 	SquadAttack.reset()
+	HillGarrison.reset()
 	Fatigue.reset()
 	Breakthrough.reset()
 	Events.reset()
@@ -911,6 +913,7 @@ func tick(delta: float) -> void:
 			sq.think(delta)
 		if staff[team] != null:
 			staff[team].think(delta)
+		HillGarrison.tick(team, delta)   # Job change #174 (before the harvester escorts, which take what is left)
 		HarvGuard.tick(team, delta)   # Job change #171
 		SquadAttack.tick(team)   # Job change #180
 	for d in ieds.duplicate():
@@ -1015,6 +1018,7 @@ func issue(team: int, cmd: Dictionary) -> void:
 	if not cmd.get("auto", false):
 		for u in list:
 			u.last_order_t = time
+			u.hill_post = -1   # Job change #174: the player's order ends a hill post
 	# A direct order (not from a squad's own hold logic) takes the unit out of its squad (Job change #35).
 	# Clearing a queue does not change squad membership (Job change #71).
 	if not cmd.get("from_squad", false) and cmd.get("type", "") != "clear_waypoints":

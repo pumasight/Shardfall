@@ -23,6 +23,7 @@ func _draw() -> void:
 	_draw_guard_shields(cam)
 	_draw_leader_bubble(cam)
 	_draw_squad_view(cam)
+	_draw_garrison(cam)
 	_draw_squad_attacks(cam)
 	_draw_hit_arcs(cam)
 	_draw_spot_hints(cam)
@@ -171,6 +172,22 @@ func _draw_leader_bubble(cam: Camera3D) -> void:
 	draw_rect(box, Color(0.05, 0.08, 0.14, 0.9))
 	draw_rect(box, Color(1.0, 0.85, 0.4), false, 1.5)
 	draw_string(font, box.position + Vector2(8.0, 15.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
+
+
+## Job change #174 (display only, steady): a ring and a small tag on each plateau your men garrison.
+func _draw_garrison(cam: Camera3D) -> void:
+	if not G.Features.on("hill_garrison") or not G.HighView.on():
+		return
+	var font := ThemeDB.fallback_font
+	for idx in G.HillGarrison.counts[G.PLAYER]:
+		var n: int = int(G.HillGarrison.counts[G.PLAYER][idx])
+		if n <= 0 or idx >= G.hills.size():
+			continue
+		var c: Vector3 = G.cell_center(G.hills[idx]["hill"])
+		_ring(cam, c, 8.0, Color(0.6, 0.85, 1.0, 0.5))
+		if not cam.is_position_behind(c):
+			var sp := cam.unproject_position(G.lifted(c))
+			Labels.backed(self, font, sp + Vector2(-40.0, -10.0), "Garrison: %d" % n, 13, Color(0.8, 0.92, 1.0))
 
 
 ## Job change #170 (display only): a ring where an officer is gathering a squad, and for each selected

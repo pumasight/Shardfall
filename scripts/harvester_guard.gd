@@ -40,7 +40,7 @@ static func guards_of(h) -> int:
 static func free_unit(u, team: int) -> bool:
 	if not u.alive or u.team != team or u.weapon == "" or u.kind == "harvester" or not u.can_guard():
 		return false
-	if u.order != "idle" or u.guard_of != null or not u.waypoints.is_empty() or u.hold_ground or u.garrison:
+	if u.hill_post >= 0 or u.order != "idle" or u.guard_of != null or not u.waypoints.is_empty() or u.hold_ground or u.garrison:
 		return false
 	if u.riding != null or u.ferry_goal != null or u.auto_fixing or u.retreating or u.hp < u.max_hp * FIT_HP:
 		return false
