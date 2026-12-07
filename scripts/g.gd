@@ -57,7 +57,7 @@ const UNITS := {
 	"rocket": {"name": "Rocket Trooper", "cost": 250, "time": 6.0, "hp": 55, "speed": 4.0, "range": 15.0, "sight": 17.0,
 		"dmg": 34.0, "rof": 2.2, "weapon": "rocket", "armor": "infantry", "radius": 0.5, "from": "barracks", "hint": "cracks armour, weak against infantry. Rifle troopers and buggies close in on it"},
 	"buggy": {"name": "Raider Buggy", "cost": 300, "time": 6.0, "hp": 150, "speed": 12.0, "range": 11.0, "sight": 18.0,
-		"dmg": 6.0, "rof": 0.22, "weapon": "bullet", "armor": "vehicle", "radius": 1.1, "from": "factory", "hint": "fast raider, fragile. Any turret or tank kills it; good for harvester raids"},
+		"dmg": 3.5, "rof": 0.22, "weapon": "bullet", "armor": "vehicle", "radius": 1.1, "from": "factory", "hint": "fast raider, fragile. Any turret or tank kills it; good for harvester raids"},
 	"tank": {"name": "Battle Tank", "cost": 600, "time": 9.0, "hp": 380, "speed": 6.5, "range": 15.0, "sight": 17.0,
 		"dmg": 36.0, "rof": 1.7, "weapon": "shell", "armor": "vehicle", "radius": 1.5, "from": "factory", "hint": "strong vs vehicles and buildings, weak vs infantry. Rockets and hunters beat it", "siege": true},
 	"scout": {"name": "Scout", "cost": 60, "time": 3.0, "hp": 35, "speed": 11.0, "range": 0.0, "sight": 11.0,

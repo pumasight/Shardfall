@@ -31,6 +31,8 @@ var cam
 var water_info := {}              # #144: what scripts/water.gd drew (for SHARDFALL_TEST=water)
 var hud
 var ai
+var mission_lab = null  # scripted-player mission runner (SHARDFALL_TEST=mission)
+var duel_lab = null  # balance duel runner (SHARDFALL_TEST=duel)
 var aivai = null  # AI-vs-AI lab runner (SHARDFALL_TEST=aivai)
 var flash_test = null  # paused-view flash detector (SHARDFALL_TEST=flash)
 var stuckwp = null  # SHARDFALL_TEST=stuckwp (job #166)
@@ -1486,6 +1488,8 @@ func _level_hints() -> void:
 
 
 func _check_end() -> void:
+	if test_mode == "duel":
+		return
 	# Campaign levels use their own win/lose rules (scripts/levels.gd); skirmish uses the rule below.
 	if not level.is_empty():
 		if _level_cond(level.win):
@@ -2676,6 +2680,18 @@ func _test_tick(delta: float) -> void:
 		return
 	if test_mode == "aivai":
 		if aivai.tick(delta):
+			get_tree().quit(0)
+		return
+	if test_mode == "mission":   # balance lab #178 (scripts/mission_lab.gd)
+		if mission_lab == null:
+			mission_lab = preload("res://scripts/mission_lab.gd").new(self)
+		if mission_lab.tick(delta):
+			get_tree().quit(0)
+		return
+	if test_mode == "duel":   # balance lab #178 (scripts/duel_lab.gd)
+		if duel_lab == null:
+			duel_lab = preload("res://scripts/duel_lab.gd").new(self)
+		if duel_lab.tick(delta):
 			get_tree().quit(0)
 		return
 	if test_mode == "replay":   # Job change #95
