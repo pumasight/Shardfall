@@ -69,6 +69,7 @@ static func run(main: Node) -> void:
 	var win: Vector2 = h.get_viewport().get_visible_rect().size
 	var bad := []
 	var worst_ms := 0.0
+	var quit_boxes := 0
 	var total_ms := 0.0
 	var n_ms := 0
 	await main.get_tree().process_frame
@@ -120,6 +121,12 @@ static func run(main: Node) -> void:
 		await main.get_tree().process_frame   # the HUD re-clamps in _process, layout settles a frame later
 		# a hidden card (menu "Hide") is legal; bring it back so later checks stay meaningful
 		pl.show_all()
+		# A click on the side panel's "Quit game" button legally opens the quit box, which pauses the sim and
+		# swallows later clicks (seen once under heavy load). Answer "Keep playing" so the fuzz goes on.
+		if main._quit_dialog != null and main._quit_dialog.visible:
+			main._quit_dialog.hide()
+			main._quit_dialog.canceled.emit()
+			quit_boxes += 1
 		var pr := problems(h, paused0, hidden0)
 		if not pr.is_empty():
 			bad.append("step %d kind %d at %s: %s" % [i, kind, p, str(pr)])
