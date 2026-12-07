@@ -2205,6 +2205,49 @@ func order_move_to(p: Vector3) -> void:
 		G.issue(G.PLAYER, {"type": "move", "units": units, "pos": p})
 
 
+## STATUS card line: what the player has right now (alive units only; buildings and queued units are not counted).
+func forces_text() -> String:
+	var troops := 0
+	var vehicles := 0
+	var harv := 0
+	for u in G.units:
+		if not is_instance_valid(u) or not u.alive or u.team != G.PLAYER:
+			continue
+		if u.kind == "harvester":
+			harv += 1
+		elif u.armor == "vehicle":
+			vehicles += 1
+		else:
+			troops += 1
+	var sq := 0
+	for q in G.squads[G.PLAYER]:
+		if q.living().size() > 0:
+			sq += 1
+	var s := "Troops %d   Vehicles %d   Harvesters %d" % [troops, vehicles, harv]
+	if sq > 0:
+		s += "   Squads %d" % sq
+	return s
+
+
+## What a unit is doing, in plain words (selection panel).
+func order_words(e) -> String:
+	if e.guard_of != null and is_instance_valid(e.guard_of):
+		var tn: String = e.guard_of.stats["name"] if "stats" in e.guard_of else "a unit"
+		return "Guarding the %s" % tn
+	match e.order:
+		"move":
+			return "Moving"
+		"amove":
+			return "Attack-moving"
+		"attack":
+			return "Attacking"
+		"harvest":
+			return "Harvesting"
+		"react":
+			return "Fighting back"
+	return "Idle"
+
+
 func selection_text() -> String:
 	return mode_banner() + _selection_base_text()
 
@@ -2228,6 +2271,12 @@ func _selection_base_text() -> String:
 		var rl: String = G.Rank.line(e)
 		if rl != "":
 			s += "\n" + rl
+		if not e.is_building:
+			s += "\nOrder: " + order_words(e)
+			if e.squad != null:
+				s += "\nSquad %s (%d men), officer %s" % [e.squad.name, e.squad.living().size(), e.squad.officer]
+			elif e.team == G.PLAYER and e.kind != "harvester":
+				s += "\nNot in a squad"
 		return s
 	var counts := {}
 	for e in selected:
@@ -2236,7 +2285,11 @@ func _selection_base_text() -> String:
 	var parts := PackedStringArray()
 	for k in counts:
 		parts.append("%d %s" % [counts[k], k])
-	return ",  ".join(parts)
+	var text := ",  ".join(parts)
+	var sq0 = selected[0].squad if not selected[0].is_building else null
+	if sq0 != null and selected.all(func(e): return not e.is_building and e.squad == sq0):
+		text += "\nSquad %s (%d men), officer %s" % [sq0.name, sq0.living().size(), sq0.officer]
+	return text
 
 
 # ---------------------------------------------------------------- building placement

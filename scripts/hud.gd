@@ -31,6 +31,7 @@ var main
 var credits_lbl: Label
 var power_lbl: Label
 var power_bar: ProgressBar
+var forces_lbl: Label   # how many troops / vehicles / harvesters / squads the player has
 var status_extra: Label   # #161: war fatigue / morale words when the power bar is hidden
 var power_state := -1   # 0 ok, 1 tight, 2 low: which fill colour is showing
 var sel_lbl: Label
@@ -206,6 +207,9 @@ func _ready() -> void:
 	status_extra.visible = false
 	st.add_child(status_extra)
 	st.move_child(status_extra, 2)
+	forces_lbl = _label("", 14, Color(0.85, 0.9, 1.0))
+	st.add_child(forces_lbl)
+	st.move_child(forces_lbl, 3)
 	# Job change #102 step 1: one compact grid of words; normal = dim, abnormal = bright.
 	var bg := GridContainer.new()
 	bg.columns = 2
@@ -494,6 +498,7 @@ func _process(delta: float) -> void:
 	if bar_on and xtra != "":
 		power_lbl.text += "   " + xtra
 	status_extra.text = xtra
+	forces_lbl.text = main.forces_text()
 	status_extra.visible = xtra != "" and not bar_on
 	for k in build_btns:
 		var b: Button = build_btns[k]
