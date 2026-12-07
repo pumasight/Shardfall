@@ -80,7 +80,10 @@ func sting(win: bool) -> void:
 	for k in mix:
 		mix[k] = minf(mix[k], 0.2)
 	if audible() and _players.has(last_sting):
-		_players[last_sting].volume_db = linear_to_db(volume)
+		# The result sting is a short event, not background music: it plays well above the (deliberately low) music
+		# level so it is heard, but a music volume of 0 still silences it.
+		var sv := 0.0 if volume <= 0.001 else clampf(maxf(volume * 3.0, 0.7), 0.0, 1.0)
+		_players[last_sting].volume_db = linear_to_db(maxf(sv, 0.0001))
 		_players[last_sting].play()
 
 
