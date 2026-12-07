@@ -2390,7 +2390,7 @@ func _begin_msg_overlay() -> void:
 	var parent := log_scroll.get_parent()
 	msg_spacer = Control.new()
 	msg_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	msg_spacer.custom_minimum_size = Vector2(maxf(log_scroll.size.x, log_scroll.custom_minimum_size.x), msg_normal_h)
+	msg_spacer.custom_minimum_size = Vector2(0.0, msg_normal_h)   # #163: width 0, it only holds the height; a wide floating card left an 800 px spacer that blew up the docked column
 	parent.add_child(msg_spacer)
 	parent.move_child(msg_spacer, log_scroll.get_index())
 	var sb := StyleBoxFlat.new()

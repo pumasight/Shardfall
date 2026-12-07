@@ -45,7 +45,11 @@ static func problems(h, paused0: bool, hidden0: int) -> Array:
 	var side: Control = h.side_cards.get_parent().get_parent()   # column > scroll > panel
 	var sr: Rect2 = side.get_global_rect()
 	if absf(sr.end.x - win.x) > 1.0 or sr.size.x > 480.0:
-		out.append("side panel moved/grew %s" % sr)
+		var wide := []
+		for ch in h.side_cards.get_children():
+			if ch is Control and ch.get_combined_minimum_size().x > 240.0:
+				wide.append("%s min=%s title=%s" % [ch.name, ch.get_combined_minimum_size(), str(h.panel_layout.cards.keys().filter(func(t): return h.panel_layout.cards[t]["card"] == ch))])
+		out.append("side panel moved/grew %s wide children: %s" % [sr, str(wide)])
 	# no two big cards may fully cover each other beyond reach: each header must stay clickable (top-most at its point)
 	return out
 
@@ -57,7 +61,7 @@ static func run(main: Node) -> void:
 	var h = G.hud
 	var pl = h.panel_layout
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 12345
+	rng.seed = int(OS.get_environment("SHARDFALL_FUZZ_SEED")) if OS.get_environment("SHARDFALL_FUZZ_SEED") != "" else 12345
 	var paused0: bool = G.paused
 	var hidden0: int = pl.hidden_titles().size()
 	main.get_window().size = Vector2i(1600, 900)   # headless windows start at 64x64
