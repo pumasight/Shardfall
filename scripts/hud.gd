@@ -31,6 +31,7 @@ var main
 var credits_lbl: Label
 var power_lbl: Label
 var power_bar: ProgressBar
+var status_extra: Label   # #161: war fatigue / morale words when the power bar is hidden
 var power_state := -1   # 0 ok, 1 tight, 2 low: which fill colour is showing
 var sel_lbl: Label
 var sel_card: PanelContainer   # #129 step 3: the SELECTED card
@@ -201,6 +202,10 @@ func _ready() -> void:
 	power_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	power_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	power_bar.add_child(power_lbl)
+	status_extra = _label("", 13, Color(0.8, 0.85, 0.9))
+	status_extra.visible = false
+	st.add_child(status_extra)
+	st.move_child(status_extra, 2)
 	# Job change #102 step 1: one compact grid of words; normal = dim, abnormal = bright.
 	var bg := GridContainer.new()
 	bg.columns = 2
@@ -461,10 +466,18 @@ func _process(delta: float) -> void:
 		var fills: Array[Color] = [Color(0.3, 0.75, 0.4), Color(0.9, 0.7, 0.2), Color(0.85, 0.3, 0.25)]
 		var fill: Color = fills[state]
 		power_bar.add_theme_stylebox_override("fill", _bar_box(fill))
+	# #161: the bar shows only when power is short, or when F4 "Power bar on status" is on; otherwise hover a Power Plant.
+	var bar_on := state == 2 or G.Features.on("power_bar_status")
+	power_bar.visible = bar_on
+	var xtra := ""
 	if G.Fatigue.percent(0) > 0:
-		power_lbl.text += "   War fatigue %d%%" % G.Fatigue.percent(0)
+		xtra += "War fatigue %d%%" % G.Fatigue.percent(0)
 	if G.Morale.on():
-		power_lbl.text += "   Morale: %s" % G.Morale.word(0)
+		xtra += ("   " if xtra != "" else "") + "Morale: %s" % G.Morale.word(0)
+	if bar_on and xtra != "":
+		power_lbl.text += "   " + xtra
+	status_extra.text = xtra
+	status_extra.visible = xtra != "" and not bar_on
 	for k in build_btns:
 		var b: Button = build_btns[k]
 		var s: Dictionary = G.BUILDINGS[k]

@@ -6793,7 +6793,18 @@ func _hoverinfo_test() -> void:
 	var opt_bogus: bool = G.Features.next_hover_mode("bogus") == "tag"
 	G.Features.set_hover_mode(saved_hover)
 	var opt_ok: bool = opt_default and opt_cycle and opt_bogus
-	var ok: bool = tree_ok and rock_ok and crystal_ok and empty_ok and hidden_ok and tag_ok and tag_lines_ok and opt_ok
+	# #161: an own Power Plant's tag shows power used / made and this plant's output
+	var pp = null
+	for b in G.buildings:
+		if b.team == G.PLAYER and b.kind == "power":
+			pp = b
+			break
+	var power_ok := false
+	if pp != null:
+		var pt: String = G.Info.tag_text(G.Info.text_for(pp))
+		power_ok = pt.split("\n").size() == 2 and pt.contains("Power: %d used / %d made" % [G.power_used(G.PLAYER), G.power_made(G.PLAYER)]) and pt.contains("this plant +")
+	var ok: bool = tree_ok and rock_ok and crystal_ok and empty_ok and hidden_ok and tag_ok and tag_lines_ok and opt_ok and power_ok
+	print("hoverinfo: power plant tag %s" % power_ok)
 	print("hoverinfo: trees %s rocks %s crystal %s empty %s hidden %s tag %s option %s" % [tree_ok, rock_ok, crystal_ok, empty_ok, hidden_ok, tag_ok and tag_lines_ok, opt_ok])
 	print("hoverinfo: PASS" if ok else "hoverinfo: FAIL")
 	get_tree().quit()

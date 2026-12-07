@@ -20,6 +20,7 @@ const REGISTRY := {
 	"air_scout": {"name": "Air scout (#40)", "kinds": ["airscout"]},
 	"news_delay": {"name": "Intel news delay (#66)", "kinds": []},
 	"fatigue": {"name": "War fatigue (#67)", "kinds": []},
+	"power_bar_status": {"name": "Power bar on status card (#161)", "kinds": []},
 "bldpanel": {"name": "Building command panels (#68)", "kinds": []},
 	"squadpanel": {"name": "Squad officer panel (#36)", "kinds": []},
 	"squad_roles": {"name": "Squad roles (#41)", "kinds": []},
@@ -114,7 +115,7 @@ static func invalidate() -> void:
 ## Lab only: SHARDFALL_FEATURES_OFF=spies,bunkers forces those ids off for one run without
 ## touching the player's features.json. Empty in normal play.
 ## Switches that stay off until the player turns them on (F4 shows them as off).
-const DEFAULT_OFF := ["battle_exact", "mission_memory", "director_strong", "reputation"]
+const DEFAULT_OFF := ["power_bar_status", "battle_exact", "mission_memory", "director_strong", "reputation"]
 static var FORCED_OFF: PackedStringArray = OS.get_environment("SHARDFALL_FEATURES_OFF").split(",", false)
 ## States and disables as they were when the current game started (never changes mid-game).
 static var _snap := {}

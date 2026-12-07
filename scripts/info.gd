@@ -77,6 +77,15 @@ static func scenery_text(kind: String, amount: float = -1.0) -> String:
 		out += ("" if i == 0 else "\n") + str(lines[i])
 	return out
 
+## #161: "Power: 140 used / 200 made (this plant +100)", plus what is short. Own plants only.
+static func power_line(e) -> String:
+	var made: int = G.power_made(e.team)
+	var used: int = G.power_used(e.team)
+	var s := "Power: %d used / %d made (this plant +%d)" % [used, made, int(e.stats["power"])]
+	if used > made:
+		s += " - SHORT by %d, build another plant" % (used - made)
+	return s
+
 ## Short hover tag from a full info text: the name line plus the first sentence of the next line.
 ## Keeps the tag to two lines so it does not cover the map.
 static func tag_text(full: String) -> String:
@@ -86,6 +95,8 @@ static func tag_text(full: String) -> String:
 	if lines.size() < 2:
 		return lines[0]
 	var s: String = lines[1]
+	if s.begins_with("Power:"):
+		return lines[0] + "\n" + s   # the power line is the point of a plant's tag
 	var cut := s.find(". ")
 	if cut >= 0:
 		s = s.substr(0, cut + 1)
@@ -101,6 +112,8 @@ static func text_for(e) -> String:
 	var spec: Dictionary = G.UNITS[k] if G.UNITS.has(k) else G.BUILDINGS[k]
 	var own: bool = e.team == G.PLAYER
 	var lines: Array = ["%s%s" % [spec["name"], "" if own else " (enemy)"], TABLE[k]]
+	if own and k == "power":
+		lines.insert(1, power_line(e))   # #161: the power meter lives here, not on the status card
 	if own:
 		lines.append("HP %d / %d" % [int(e.hp), int(e.max_hp)])
 		# Change modefeedback 2: the guard steps, shown for units that can guard (#83).
