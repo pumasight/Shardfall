@@ -472,7 +472,7 @@ func _process(delta: float) -> void:
 		b.disabled = not ok or G.game_over
 		_set_icon(b, k)
 		b.text = "%s\n$%d" % [s["name"], s["cost"]]
-		b.modulate = Color.WHITE if ok and m >= int(s["cost"]) else Color(0.6, 0.6, 0.6)
+		b.modulate = READY_GREEN if _ready_now(k) else (Color.WHITE if ok and m >= int(s["cost"]) else Color(0.6, 0.6, 0.6))
 		if k == "bunker":
 			# Change #55 step 2: say why a bunker is unavailable (its slot is per phase, not a tech rule).
 			var phase_name: String = G.Bunkers.phase_name(G.bunker_phase())
@@ -505,7 +505,7 @@ func _process(delta: float) -> void:
 		if G.repeat_kind[0][s["from"]] == k:
 			extra += "  (repeat)"   # Job change #84
 		b.text = "%s\n$%d%s" % [s["name"], G.unit_cost(0, k), extra]
-		b.modulate = Color.WHITE if ok and m >= int(s["cost"]) else Color(0.6, 0.6, 0.6)
+		b.modulate = READY_GREEN if _ready_now(k) else (Color.WHITE if ok and m >= int(s["cost"]) else Color(0.6, 0.6, 0.6))
 		b.tooltip_text = _counter_hint(k) + ("" if ok else ("\nNot yet available (tech)" if G.Breakthrough.locked(0, k) else "\nRequires %s" % G.BUILDINGS[s["from"]]["name"])) + "\nBreakthrough: the other side may field new units early; scout and expect surprises."
 	sel_lbl.text = main.selection_text() if not main.selected.is_empty() else "Nothing selected"
 	for l in msgs.get_children():
@@ -730,16 +730,20 @@ func _make_clickable(l: Label, text: String, kind: String) -> void:
 				l.tooltip_text = "No voice for this line")
 
 
-## #156 (3): short scale "bounce" on a build/unit button when something finishes (display only).
+## Tim 2026-12-06: no flashing. When something finishes its button turns steady green for a few seconds, then goes back.
 func bounce_button(k: String) -> void:
-	var fs: float = G.Features.feel_scale()
-	var b: Button = build_btns.get(k, unit_btns.get(k))
-	if b == null or fs <= 0.0 or not is_inside_tree():
-		return
-	b.pivot_offset = b.size * 0.5
-	var t: Tween = b.create_tween()
-	t.tween_property(b, "scale", Vector2.ONE * (1.0 + 0.18 * fs), 0.1)
-	t.tween_property(b, "scale", Vector2.ONE, 0.16)
+	_ready_until[k] = Time.get_ticks_msec() + int(READY_SECS * 1000.0)   # the refresh paints it green, then lets go
+
+
+var _ready_until := {}
+
+
+func _ready_now(k: String) -> bool:
+	return _ready_until.get(k, 0) > Time.get_ticks_msec()
+
+
+const READY_GREEN := Color(0.55, 1.0, 0.6)
+const READY_SECS := 4.0
 
 
 func message(text: String, col: Color = Color.WHITE, kind: String = "") -> void:
@@ -2441,10 +2445,10 @@ func _tick_msg_state(delta: float) -> void:
 	if log_scroll == null:
 		return
 	if msg_unread > 0 and card_folded.get("MESSAGES", false):   # blink the header while lines wait
-		card_heads["MESSAGES"].modulate.a = 0.55 + 0.45 * sin(Time.get_ticks_msec() * 0.008)
+		card_heads["MESSAGES"].modulate = Color(1.0, 0.85, 0.4)   # steady amber, no blinking
 	elif msg_flash > 0.0:   # #154: a critical line makes the header pulse for a moment (no pop-up, no focus)
 		msg_flash -= delta
-		card_heads["MESSAGES"].modulate.a = 1.0 if msg_flash <= 0.0 else 0.55 + 0.45 * sin(Time.get_ticks_msec() * 0.015)
+		card_heads["MESSAGES"].modulate = Color.WHITE if msg_flash <= 0.0 else Color(1.0, 0.6, 0.4)
 	if msg_expanded and msg_overlay and (card_folded.get("MESSAGES", false) or not log_scroll.is_visible_in_tree()):
 		set_msg_expanded(false)   # folded or hidden while floating
 	elif msg_expanded and msg_overlay:
