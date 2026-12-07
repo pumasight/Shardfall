@@ -7761,7 +7761,7 @@ func _skipahead_test() -> void:
 	ok["memory_default_off"] = not G.Features.on("mission_memory")
 	DirAccess.remove_absolute(MM.path)
 	# #168 slow down for fights: option on, 4x, a hit -> 1x; off -> unchanged; slow motion untouched; no re-trigger
-	ok["fight_default_off"] = not G.Features.on("slow_for_fights")
+	ok["fight_default_on"] = G.Features.on("slow_for_fights")
 	G.Features.snapshot()
 	var was_st = G.Features._snap.get("states", {}).get("slow_for_fights", "auto")
 	G.Features._snap["states"]["slow_for_fights"] = "off"
@@ -7808,6 +7808,8 @@ func _gamespeed_test() -> void:
 				u.cmd_stop()
 		var t = spawn_unit("tank", G.PLAYER, Vector3(18.0, 0.0, 153.0))
 		_ps = {"u": t, "i": 0, "res": [], "t0": test_t, "p0": t.position}
+		G.Features.snapshot()
+		G.Features._snap["states"]["slow_for_fights"] = "off"   # this test measures raw speed ratios
 		_set_speed(0.5)
 		t.cmd_move(Vector3(200.0, 0.0, 153.0))
 		return
