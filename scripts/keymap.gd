@@ -27,6 +27,7 @@ const ROWS := [
 	["f9", KEY_F9, "sound mute", "Panels and menu"],
 	["f10", KEY_F10, "playtest checklist (works / broken)", "Panels and menu"],
 	["f11", KEY_F11, "game recap panel", "Panels and menu"],
+	["report", KEY_END, "report a problem: saves a folder in Documents/Shardfall Reports (nothing is sent)", "Panels and menu"],
 	["f12", KEY_F12, "alerts: calm list / quiet / old pop-ups", "Panels and menu"],
 	["screenshot", KEY_PRINT, "screenshot: saves a PNG in Pictures/Shardfall", "Panels and menu"],
 	["movie", KEY_SCROLLLOCK, "record a movie on / off (also Ctrl+Print Screen)", "Panels and menu"],

@@ -37,7 +37,7 @@ const KINDS := {
 	"base_attacked": [1, "combat", ["under attack", "away alert"]],
 	"building_lost": [1, "combat", ["destroyed", "breaking"]],
 	"objective": [1, "system", ["objective complete", "objective failed", "victory", "defeat", "level complete"]],
-	"save_failed": [1, "system", ["save failed"]],
+	"save_failed": [1, "system", ["save failed", "report failed"]],
 	"wave_warning": [2, "combat", ["attack wave", "leveling the", "has been leveled", "wearing down", "incoming fire", "killed our", "trees rustle", "shelling the ridge"]],
 	"enemy_sighted": [2, "intel", ["spotted", "enemy units in the", "intel report", "unknowns located", "heard something", "unusual activity"]],
 	"promotion": [2, "staff", ["promoted", "fell after", "has fallen"]],
@@ -52,7 +52,7 @@ const KINDS := {
 	"staff_setting": [4, "staff", ["doctrine:", "quartermaster:", "autopilot", "authority now", "understood", "noted.", "proposal", "no answer", "reply to the claim", "you chose", "(no answer)", "prisoner", "reserves stay"]],
 	"order_ack": [4, "orders", ["heavy units sent", "patrol set", "road ordered", "planted", "hold ground", "hunter mission", "deployed", "packed up", "repeat", "group flags", "waypoints cleared", "group ", "undoes", "spy on the way", "scout heading", "to test", "new things to test", "assigned", "saved (", "saved.", "autosaved", "loaded", "ordered", "exported", "report written", "game speed", "skipping to the action", "back to normal speed", "paused:", "attacking.", "defending the building", "handed back", "direct control", "role:", "holding position"]],
 	"order_fail": [4, "orders", ["can't", "cannot", "not enough", "requires ", "already built", "no idle", "needs a ", "no saved replay", "needs the development folder", "no usable save", "no save in", "that save is from", "needs selected squad", "no attacks during", "nobody reached", "failed", "cancelled", "skipped", "no claim"]],
-	"tip": [5, "system", ["tip:", "hint:", "click ", "press ", "numbered rings", "follow selection", "sound ", "map edge", "mode cancelled", "squad attack", "defend:", "guard:", "build road", "plant ied", "patrol:", "options:", "art look", "dock test", "build up", "away mode is switched", "show ", "switched off", "idle unit", "idle units"]],
+	"tip": [5, "system", ["tip:", "report saved", "hint:", "click ", "press ", "numbered rings", "follow selection", "sound ", "map edge", "mode cancelled", "squad attack", "defend:", "guard:", "build road", "plant ied", "patrol:", "options:", "art look", "dock test", "build up", "away mode is switched", "show ", "switched off", "idle unit", "idle units"]],
 }
 
 const OTHER := [3, "system"]

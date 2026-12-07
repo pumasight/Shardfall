@@ -1745,6 +1745,9 @@ func _unhandled_input(ev) -> void:
 	if ev is InputEventKey and not ev.echo and not hud.controls_open and preload("res://scripts/keymap.gd").translate(ev.keycode) == KEY_SLASH:
 		hud.show_overview(ev.pressed)
 		return
+	if ev is InputEventKey and ev.pressed and not ev.echo and preload("res://scripts/keymap.gd").translate(ev.keycode) == KEY_END:
+		_report_start()   # Job change #176
+		return
 	if G.game_over:
 		if ev is InputEventKey and ev.pressed and ev.keycode == KEY_R:
 			get_tree().reload_current_scene()
@@ -3187,6 +3190,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "highview":
 		_highview_test()
 		return
+	if test_mode == "report":
+		_report_test()
+		return
 	if test_mode == "fieldbars":
 		_fieldbars_test()
 		return
@@ -3280,6 +3286,14 @@ var _ps := {}
 var _sur := {}
 var pause_label: Label = null
 var replay_bar: HBoxContainer = null   # Session 253 (#95c): pause and speed buttons while watching a replay
+var report = null   # #176: "Report a problem" (scripts/report.gd)
+func _report_start() -> void:
+	if report == null:
+		report = preload("res://scripts/report.gd").new()
+		add_child(report)
+	report.start(self)
+
+
 var cap = null   # #152: screenshots and movies (scripts/capture.gd)
 var pause_menu = null   # Job change #97: Esc menu, built on first use (scripts/pause_menu.gd)
 
@@ -3458,7 +3472,7 @@ func _sidepanel_test() -> void:
 
 
 ## One table for the Esc menu (pause_menu.gd ITEMS) and the side panel (SIDE_ITEMS). The sidepanel test checks both lists.
-const MENU_KEYS := ["restart", "skip", "resume", "save", "load", "options", "controls", "quit", "quit_game", "new_game", "replay", "screenshot", "movie", "export_replay"]
+const MENU_KEYS := ["restart", "skip", "resume", "save", "load", "options", "controls", "quit", "quit_game", "new_game", "replay", "screenshot", "movie", "export_replay", "report"]
 
 
 func _menu_action(act: String) -> void:
@@ -3479,6 +3493,8 @@ func _menu_action(act: String) -> void:
 			cap.screenshot()
 		"movie":
 			cap.toggle_movie()
+		"report":   # #176: the picture is taken before the box opens
+			_report_start()
 		"quit":
 			_remember_mission()
 			_close_menu(true)
@@ -9446,6 +9462,50 @@ func _fieldbars_test() -> void:
 	var grp := G.crystals.size() > 0 and CB.near_shown(f, {"frac": 1.0}, []) == false
 	var ok: bool = half_ok and cols_ok and txt_ok and fog_none and mem_ok and empty_ok and one_per_field and off_ok and mode_ok and grp
 	print("FIELDBARS %s half=%s cols=%s text=%s fog=%s memory=%s empty=%s fields=%d off=%s mode=%s near=%s" % ["PASS" if ok else "FAIL", half_ok, cols_ok, txt_ok, fog_none, mem_ok, empty_ok, fs.size(), off_ok, mode_ok, grp])
+	get_tree().quit()
+
+
+## Job change #176 SHARDFALL_TEST=report: finishing a report writes every file into a scratch folder; the key and the
+## menu entry exist; the note is stored; the replay file loads as JSON.
+func _report_test() -> void:
+	if report != null:
+		return   # the dispatcher runs again while this one waits for the picture
+	var Rep = preload("res://scripts/report.gd")
+	var scratch := OS.get_environment("TMPDIR") if OS.get_environment("TMPDIR") != "" else "/tmp"
+	Rep.dir_override = scratch.path_join("shardfall-report-test-%d" % OS.get_process_id())
+	var u = spawn_unit("trooper", G.PLAYER, Vector3(20.0, 0.0, 20.0))
+	selected = [u]
+	G.hud.message("Tip: report test line")
+	if report == null:
+		report = preload("res://scripts/report.gd").new()
+		add_child(report)
+	await report.start(self)   # windowed: waits one frame for the picture
+	var folder: String = report.finish("tanks went the wrong way")
+	var names := ["replay.json", "messages.txt", "summary.txt", "note.txt", "features.json"]
+	var have := {}
+	for n in names:
+		have[n] = folder != "" and FileAccess.file_exists(folder.path_join(n))
+	var note_ok: bool = folder != "" and FileAccess.get_file_as_string(folder.path_join("note.txt")) == "tanks went the wrong way"
+	var msg_ok: bool = folder != "" and FileAccess.get_file_as_string(folder.path_join("messages.txt")).contains("report test line")
+	var sum: String = FileAccess.get_file_as_string(folder.path_join("summary.txt")) if folder != "" else ""
+	var sum_ok: bool = sum.contains("version:") and sum.contains("camera:") and sum.contains("trooper")
+	var rp = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join("replay.json"))) if folder != "" else null
+	var rep_ok: bool = typeof(rp) == TYPE_DICTIONARY and rp.has("cmds")
+	var km := preload("res://scripts/keymap.gd")
+	var key_ok: bool = km._row("report")[1] == KEY_END
+	var menu_ok := false
+	for it in preload("res://scripts/pause_menu.gd").ITEMS:
+		if it[0] == "report":
+			menu_ok = true
+	if DisplayServer.get_name() != "headless":
+		have["screenshot.png"] = folder != "" and FileAccess.file_exists(folder.path_join("screenshot.png"))
+	var all_files: bool = have.values().all(func(x): return x)
+	var ok: bool = all_files and note_ok and msg_ok and sum_ok and rep_ok and key_ok and menu_ok
+	print("REPORT %s files=%s note=%s messages=%s summary=%s replay=%s key=%s menu=%s folder=%s" % ["PASS" if ok else "FAIL", str(have), note_ok, msg_ok, sum_ok, rep_ok, key_ok, menu_ok, folder])
+	if folder != "":
+		for n in DirAccess.get_files_at(folder):
+			DirAccess.remove_absolute(folder.path_join(n))
+		DirAccess.remove_absolute(folder)
 	get_tree().quit()
 
 

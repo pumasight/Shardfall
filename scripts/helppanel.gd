@@ -24,6 +24,7 @@ const TEXT_KEYS := {
 
 # Shorter wording for the panel where the keymap text is longer than DESC_MAX.
 const SHORT := {
+	"report": "save a folder for a bug report",
 	"select": "select units (double-click: all of that type)",
 	"group_set": "set a group (then 1-9 selects it)",
 	"group_add": "add the selection to a group",
@@ -73,7 +74,7 @@ static func sections() -> Array:
 			["High ground", "^ = on a hill: sees and shoots farther"],
 			["Crystal bar", "over a field: how much crystal is left"]]},
 		{"title": "INFORMATION AND PANELS", "column": 1, "rows": ["i", "overview", "m", "f2", "f4", "f10",
-			"f11", "f12", "screenshot", "movie"]},
+			"f11", "report", "f12", "screenshot", "movie"]},
 		{"title": "TIME AND MENU", "column": 1, "rows": ["space", "t", "slower", "faster", "skip", "esc", "quit", "f1", "f5", "f8", "f9"]},
 		{"title": "LEGEND", "column": 1, "rows": [["Green +", "on a trooper: sick (slower, weaker)"],
 			["Top banner", "a click mode is on (Esc cancels)"],

@@ -37,6 +37,7 @@ Press **F1** in the game to show or hide the full controls list. The short versi
 | WASD, arrows, screen edges | Scroll the camera |
 | Print Screen | Screenshot (PNG in ~/Pictures/Shardfall) |
 | Esc menu > Export last replay as movie | Plays the newest replay offscreen and saves an MP4 in ~/Videos/Shardfall (needs ffmpeg and xvfb-run; a few minutes) |
+| End (or Esc menu > Report a problem) | Report a problem: type one line (optional), Enter saves a folder in ~/Documents/Shardfall Reports/<date-time>/ with the replay, messages, logs, settings, a picture and your note. The game never pauses for it. Nothing is sent anywhere; send the folder to whoever helps. Read it with `tools/read-report.sh <folder>`. |
 | Scroll Lock or Ctrl+Print Screen | Start / stop a movie (MP4 in ~/Videos/Shardfall; needs ffmpeg, else a PNG folder). Settings in F4 > Display. Testing mode saves into a `testing` subfolder. |
 | MESSAGES card header: ? / All / any | Colour key, and filters (important only, or one category). Urgent messages have a red or orange bar, bold text and !! / !. F4 > Display > Message colours switches it off. |
 | Q / E, wheel | Rotate, zoom |

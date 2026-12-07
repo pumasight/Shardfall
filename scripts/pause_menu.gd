@@ -13,6 +13,7 @@ const HINTS := {
 	"options": "Display, sound and gameplay options (F4).",
 	"controls": "List of keys and mouse controls (F1).",
 	"screenshot": "Save a picture of the game window.",
+	"report": "Save a folder with the replay, messages, logs and a picture, so a problem can be looked at. Key: End. Nothing is sent anywhere.",
 	"movie": "Start or stop recording a movie of the game.",
 	"export_replay": "Turn the last saved game (replay) into a movie file, made in the background.",
 	"restart": "Start this mission again from the beginning.",
@@ -27,6 +28,7 @@ const ITEMS := [
 	["options", "Options"],
 	["controls", "Controls"],
 	["screenshot", "Screenshot"],   # Job change #152
+	["report", "Report a problem"],   # Job change #176
 	["movie", "Record movie (start / stop)"],
 	["export_replay", "Export last replay as movie"],
 	["restart", "Restart this skirmish"],   # Job change #135
