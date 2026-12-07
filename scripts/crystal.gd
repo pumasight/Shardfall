@@ -17,11 +17,11 @@ func setup(rng: RandomNumberGenerator) -> void:
 	add_to_group("crystals")
 	if _mat == null:
 		_mat = StandardMaterial3D.new()
-		_mat.albedo_color = Color(0.15, 0.8, 0.75)
+		_mat.albedo_color = Color(0.1, 0.5, 1.0)
 		_mat.metallic = 0.2
 		_mat.roughness = 0.15
 		_mat.emission_enabled = true
-		_mat.emission = Color(0.2, 0.9, 0.8)
+		_mat.emission = Color(0.15, 0.55, 1.0)
 		_mat.emission_energy_multiplier = 1.1
 		_mesh = BoxMesh.new()
 		_mesh.size = Vector3(0.35, 1.0, 0.35)

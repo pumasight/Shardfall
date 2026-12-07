@@ -94,13 +94,16 @@ static func shard_mesh(variant: int = 0) -> ArrayMesh:
 
 
 ## Glow material for crystals: palette cyan with vertex-colour facets, emission at the palette strength.
+const CRYSTAL_BLUE := Color("2d8cff")
+
+
 static func crystal_material() -> StandardMaterial3D:
 	if _cache.has("crystal_mat"):
 		return _cache["crystal_mat"]
-	var m := AP.mat(AP.GLOW_CYAN, true)
+	var m := AP.mat(CRYSTAL_BLUE, true)   # Tim 2026-12-06: the cyan read bland; a brighter, bluer crystal
 	m.vertex_color_use_as_albedo = true
-	m.roughness = 0.35
-	m.emission_energy_multiplier = 0.7
+	m.roughness = 0.3
+	m.emission_energy_multiplier = 0.9
 	_cache["crystal_mat"] = m
 	return m
 
