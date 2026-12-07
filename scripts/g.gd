@@ -964,6 +964,12 @@ func issue(team: int, cmd: Dictionary) -> void:
 			list.append(u)
 	if list.is_empty():
 		return
+	# Job change #160: a guard order the player gave lasts until the player cancels it: orders from the staff or
+	# a squad (from_squad / auto) skip units that are guarding something.
+	if cmd.get("from_squad", false) or cmd.get("auto", false):
+		list = list.filter(func(u): return u.guard_of == null)
+		if list.is_empty():
+			return
 	# Job change #65: during a truce, attacks are refused and a combat move into the no-go zone breaks it.
 	if Truce.rules_on():
 		if cmd.get("type", "") == "attack":

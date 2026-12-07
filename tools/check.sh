@@ -30,7 +30,7 @@ export SHARDFALL_CHECK_XDG XDG_DATA_HOME="$SHARDFALL_CHECK_XDG"
 
 # Modes in the table, in table order. saveloadcont is a two-run comparison, handled in run_one.
 MODES="jam resultpage terrain3d autorepair difficulty survival quartermaster steward bomber groups command levelwin river
-daynight illness rank morale idleassign objective spy bunker highground roads truceborder surprise guard defend
+daynight illness rank morale idleassign objective spy bunker highground roads truceborder surprise guard guardlong defend
 general patrol squadretreat breakthrough hills level art featuresio leaders saveload truce autopilot forest forestsight
 popup unknowns airscout autoscout lure newsdelay reactive uiscale bridge levelselect pause roles save ferry mud
 recap fatigue medic fallcover info ranged phantom keymap sensor colourblind playtest orderfeedback supplydrop

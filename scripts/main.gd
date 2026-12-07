@@ -2633,6 +2633,9 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "guard":
 		_guard_test()
 		return
+	if test_mode == "guardlong":
+		_guardlong_test()
+		return
 	if test_mode == "daynight":
 		_daynight_test()
 		return
@@ -8461,6 +8464,52 @@ func _guard_test() -> void:
 	print("GUARD %s follow_max=%.1f follow_min=%.1f moved=%s states=%s dropped=%s hq_guard_kill=%s back_at_post=%s" % [
 		"PASS" if ok else "FAIL", max_d, min_d, moved, str(states.keys()), dropped, killed, post_ok])
 	get_tree().quit()
+
+
+## SHARDFALL_TEST=guardlong (Job change #160): the whole game runs (staff, squads, enemy) for 10 simulated minutes
+## while two troopers guard a harvester on its refinery trips. The player's guard must not be ended by the staff.
+## Run with --fixed-fps 60 --headless (faster than real time).
+var _gl := {}
+func _guardlong_test() -> void:
+	if _gl.is_empty():
+		var h = null
+		for u in G.units:
+			if u.team == G.PLAYER and u.kind == "harvester":
+				h = u
+				break
+		if h == null:
+			print("GUARDLONG FAIL no player harvester")
+			get_tree().quit()
+			return
+		var gs: Array = []
+		for i in 2:
+			gs.append(spawn_unit("trooper", G.PLAYER, h.position + Vector3(4.0 + i * 2.0, 0.0, 3.0)))
+		G.rebuild_hash()
+		G.issue(G.PLAYER, {"type": "guard", "units": gs, "target": h})
+		_gl = {"h": h, "gs": gs, "t0": G.time, "broken": "", "states": {}, "end": "survived"}
+		return
+	var h = _gl["h"]
+	var gs: Array = _gl["gs"]
+	if G.game_over:   # the base fell before 10 minutes: judged on what happened until then
+		print("GUARDLONG %s game over at %.0fs broken=%s" % ["PASS" if _gl["broken"] == "" else "FAIL", G.time - _gl["t0"], _gl["broken"]])
+		get_tree().quit()
+		return
+	var h_alive: bool = is_instance_valid(h) and h.alive
+	if h_alive:
+		h.hp = h.max_hp   # the enemy may not decide the test: the harvester is kept alive for the full 10 minutes
+	_gl["states"][h.hstate if h_alive else "dead"] = true
+	for g in gs:
+		var g_alive: bool = is_instance_valid(g) and g.alive
+		if h_alive and g_alive and g.guard_of != h and _gl["broken"] == "":
+			_gl["broken"] = "guard ended at %.0fs (order=%s)" % [G.time - _gl["t0"], g.order]
+	if not h_alive and _gl["end"] == "survived":
+		_gl["end"] = "harvester died at %.0fs (guard ending then is fine)" % (G.time - _gl["t0"])
+	var done: bool = G.time - _gl["t0"] >= 600.0 or (not h_alive and _gl["broken"] == "")
+	if _gl["broken"] != "" or done:
+		var trips: bool = _gl["states"].has("unload") or _gl["states"].has("to_ref") or not h_alive
+		var ok: bool = _gl["broken"] == "" and trips
+		print("GUARDLONG %s %s broken=%s states=%s" % ["PASS" if ok else "FAIL", _gl["end"], _gl["broken"], str(_gl["states"].keys())])
+		get_tree().quit()
 
 
 func _steer_test() -> void:

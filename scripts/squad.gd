@@ -750,7 +750,7 @@ func _reserves_near(c: Vector3) -> Array:
 	for u in G.units_near(c, SUPPORT_RANGE):
 		if out.size() >= SUPPORT_MAX:
 			break
-		if u.team == team and u.alive and u.squad == null and u.order == "idle":
+		if u.team == team and u.alive and u.squad == null and u.order == "idle" and u.guard_of == null:   # #160: guards stay
 			out.append(u)
 	return out
 
