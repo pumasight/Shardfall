@@ -31,7 +31,7 @@ func run(_m) -> void:
 			letters.compile("[A-Za-z]{3}")
 			if letters.search(t.replace("%s", "").replace("%d", "")) == null:
 				continue   # only placeholders: the text is made at run time
-			if t in ["one", "two", "three", "test alert", "Old style notice."] or t.begins_with("LOG-TEST") or t.begins_with("FILL") or t.begins_with("HINT-TEST"):
+			if t in ["one", "two", "three", "test alert", "test alert 2", "Old style notice."] or t.begins_with("LOG-TEST") or t.begins_with("FILL") or t.begins_with("HINT-TEST"):
 				continue
 			n += 1
 			if MK.kind_of(t) == "":
