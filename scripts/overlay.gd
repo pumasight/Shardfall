@@ -180,6 +180,8 @@ func _draw_guard_shields(cam: Camera3D) -> void:
 		if cam.is_position_behind(wp):
 			continue
 		var c := cam.unproject_position(G.lifted(wp)) + Vector2(0.0, -14.0)
+		if not (is_finite(c.x) and is_finite(c.y)) or absf(c.x) > 20000.0 or absf(c.y) > 20000.0:
+			continue   # a NaN or huge screen point makes the polygon fail to triangulate
 		var shield := PackedVector2Array([
 			c + Vector2(-6, -7), c + Vector2(6, -7), c + Vector2(6, 0), c + Vector2(0, 8), c + Vector2(-6, 0)])
 		draw_colored_polygon(shield, Color(0.6, 0.9, 1.0, 0.9))
