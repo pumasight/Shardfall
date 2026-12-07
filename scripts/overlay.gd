@@ -28,6 +28,7 @@ func _draw() -> void:
 	_draw_spot_hints(cam)
 	_draw_unit_spots(cam)
 	_draw_sensor_cones(cam)
+	_draw_height_hint(cam)
 	if _tip != "":
 		Labels.pill(self, ThemeDB.fallback_font, _tip_at + Vector2(0.0, -34.0), _tip, 15, Color(1, 1, 0.85), Rect2(Vector2.ZERO, size))
 	for e in G.units + G.buildings:
@@ -435,3 +436,23 @@ func _draw_sensor_cones(cam: Camera3D) -> void:
 			pts.append(cam.unproject_position(G.lifted(gp)))
 		if pts.size() > 3:
 			draw_colored_polygon(pts, Color(0.7, 0.9, 1.0, 0.16 * bright))
+
+
+## Job change #172: while units are selected or a building is being placed, a small "^ High ground" tag beside the
+## cursor when it points at raised ground, so the player knows the spot gives the bonus. Steady, display only.
+func _draw_height_hint(cam: Camera3D) -> void:
+	if G.hills.is_empty() or not G.HighView.on() or main.test_mode != "":
+		return
+	var any_sel := false
+	for e in main.selected:
+		if is_instance_valid(e) and not e.is_building and e.team == G.PLAYER:
+			any_sel = true
+			break
+	if not any_sel and main.ghost == null:
+		return
+	var mp := get_viewport().get_mouse_position()
+	var gp: Vector3 = G.HighView.ground_point(cam, mp)
+	if gp == Vector3.INF or G.level_at(gp) <= 0:
+		return
+	var txt := "^ High ground" if G.level_at(gp) > 1 else "^ Ramp up"
+	Labels.pill(self, ThemeDB.fallback_font, mp + Vector2(18.0, 26.0), txt, 14, Color(0.95, 0.85, 0.35), Rect2(Vector2.ZERO, size))

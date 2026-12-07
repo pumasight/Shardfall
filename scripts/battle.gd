@@ -101,6 +101,8 @@ static func advice(f: Dictionary, unk: Array, s: float, game_time: float) -> Str
 	if f.get("army", 0.0) <= -0.35:
 		return "Outnumbered: fall back to your defences and train units."
 	if f.get("fights", 0.0) <= -0.4:
+		if not G.hills.is_empty():
+			return "Losing fights: group up and climb a hill (^ units take less fire)."   # #172: points at the marker
 		return "Losing fights: group up, use cover and high ground."
 	if f.get("base", 0.0) <= -0.4:
 		return "Base is thin: add production or defences."

@@ -326,6 +326,8 @@ func end_menu_backdrop() -> void:
 ## Job visual #156 (1b): short briefing (goal, lose, lesson) after a mission is chosen; F4 switch "briefing_screen".
 func _maybe_show_brief() -> void:
 	if not G.Features.on("briefing_screen"):
+		if G.HighView.on() and G.HighView.map_note() != "" and G.hud != null:
+			G.hud.message(G.HighView.map_note(), Color(0.95, 0.85, 0.35), "tip")
 		_maybe_start_guide()
 		return
 	var B = preload("res://scripts/brief_screen.gd")
@@ -1633,7 +1635,9 @@ func _info_text_at(sp: Vector2, tag: bool) -> String:
 		return G.Info.tag_text(full) if tag else full
 	var hit := scenery_hit(sp)
 	if hit.is_empty():
-		return ""
+		if G.hills.is_empty() or not G.HighView.on():
+			return ""
+		return G.HighView.ground_line(G.HighView.ground_point(cam.cam, sp))   # #172: height under the cursor
 	var full2 := G.Info.scenery_text(hit["kind"], float(hit.get("amount", -1.0)))
 	return G.Info.tag_text(full2) if tag else full2
 
@@ -2285,6 +2289,9 @@ func _selection_base_text() -> String:
 		var rl: String = G.Rank.line(e)
 		if rl != "":
 			s += "\n" + rl
+		var hgl: String = G.HighView.unit_line(e)
+		if hgl != "":
+			s += "\n" + hgl
 		if not e.is_building:
 			s += "\nOrder: " + order_words(e)
 			if e.squad != null:
@@ -3169,6 +3176,9 @@ func _test_tick(delta: float) -> void:
 		return
 	if test_mode == "squadcover":
 		_squadcover_test()
+		return
+	if test_mode == "highview":
+		_highview_test()
 		return
 	if test_mode == "highground":
 		_highground_test()
@@ -9051,6 +9061,9 @@ func _take_shot() -> void:
 	if G.hud != null and G.hud.level_panel != null and G.hud.level_panel.visible:   # screenshot aid: the picture is of the world, not the menu
 		G.hud.close_mission_page()
 	var cpos := OS.get_environment("SHARDFALL_SHOT_CAM")
+	if OS.get_environment("SHARDFALL_SHOT_HILL") != "" and not G.hills.is_empty():   # screenshot aid: look at hill N
+		var hc: Vector3 = G.cell_center(G.hills[int(OS.get_environment("SHARDFALL_SHOT_HILL")) % G.hills.size()]["hill"])
+		cpos = "%f,%f,40" % [hc.x, hc.z]
 	if cpos != "":
 		var v := cpos.split(",")
 		cam.position = Vector3(float(v[0]), 0.0, float(v[1]))
@@ -9313,6 +9326,44 @@ func _highground_test() -> void:
 	var ok: bool = G.level_at(hill.position) == 2 and G.level_at(atk.position) == 0 and absf(ratio - G.HIGH_GROUND_DAMAGE) < 0.01 \
 		and hill_reach and not flat_reach
 	print("HIGHGROUND %s hill_loss=%.2f flat_loss=%.2f ratio=%.3f expected=%.2f hill_reach_13m=%s flat_reach_13m=%s" % ["PASS" if ok else "FAIL", hill_loss, flat_loss, ratio, G.HIGH_GROUND_DAMAGE, str(hill_reach), str(flat_reach)])
+	get_tree().quit()
+
+
+## Job change #172 SHARDFALL_TEST=highview: a unit on a hill gets the card line, a flat one does not; the hover line
+## names the height; a shot cut by height records the tag; the switch turns it all off; the map note needs a hill.
+func _highview_test() -> void:
+	G.set_level(Vector2i(40, 40), Vector2i(6, 6), 2)
+	var hill = spawn_unit("trooper", G.PLAYER, Vector3(85.0, 0.0, 85.0))
+	var flat = spawn_unit("trooper", G.PLAYER, Vector3(20.0, 0.0, 20.0))
+	hill.position = Vector3(85.0, 0.0, 85.0)
+	flat.position = Vector3(20.0, 0.0, 20.0)
+	selected = [hill]
+	var on_card: bool = selection_text().find("On high ground: +25% range, +30% sight, -25% damage") >= 0
+	selected = [flat]
+	var flat_card: bool = selection_text().find("high ground") < 0
+	var hover_hill: bool = G.HighView.ground_line(hill.position).find("High ground (height 2)") >= 0
+	var hover_flat: bool = G.HighView.ground_line(flat.position) == ""
+	var atk = spawn_unit("trooper", G.ENEMY, Vector3(78.0, 0.0, 85.0))
+	atk.position = Vector3(78.0, 0.0, 85.0)
+	G.HighView.last_tag = ""
+	hill.take_damage(5.0, "bullet", atk)
+	var tag: bool = G.HighView.last_tag.find("high ground") >= 0
+	G.HighView.last_tag = ""
+	flat.take_damage(5.0, "bullet", atk)   # same attacker is not below the flat unit: no tag
+	var no_tag: bool = G.HighView.last_tag == ""
+	G.Features.on("high_ground_view")   # loads the snapshot
+	G.Features._snap["states"]["high_ground_view"] = "off"
+	selected = [hill]
+	var off_ok: bool = selection_text().find("high ground") < 0 and G.HighView.ground_line(hill.position) != "" and not G.HighView.on()
+	G.Features._snap["states"].erase("high_ground_view")
+	var saved_hills: Array = G.hills
+	G.hills = []
+	var note_none: bool = G.HighView.map_note() == ""
+	G.hills = [{"hill": Vector2i(40, 40)}]
+	var note_one: bool = G.HighView.map_note().find("1 hill.") >= 0
+	G.hills = saved_hills
+	var ok: bool = on_card and flat_card and hover_hill and hover_flat and tag and no_tag and off_ok and note_none and note_one
+	print("HIGHVIEW %s card=%s flat_card=%s hover=%s/%s tag=%s no_tag=%s off=%s note=%s/%s" % ["PASS" if ok else "FAIL", on_card, flat_card, hover_hill, hover_flat, tag, no_tag, off_ok, note_none, note_one])
 	get_tree().quit()
 
 

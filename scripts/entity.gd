@@ -82,6 +82,7 @@ func take_damage(amount: float, weapon: String, attacker) -> void:
 	# High ground: shots coming up from a lower level hurt less.
 	if is_instance_valid(attacker) and attacker is Node3D and G.level_at(position) > G.level_at(attacker.position):
 		mult *= G.HIGH_GROUND_DAMAGE
+		G.HighView.shot_reduced(self, attacker)   # #172: floating tag, display only
 	mult *= G.Rank.taken_mult(self)
 	G.Rank.engaged(self)
 	if is_instance_valid(attacker):

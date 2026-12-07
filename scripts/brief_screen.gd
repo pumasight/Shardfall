@@ -56,6 +56,9 @@ func build(level: Dictionary) -> void:
 	var lesson := str(level.get("lesson", ""))
 	if lesson != "":
 		col.add_child(_label("Lesson: " + lesson, 20, Pal.GLOW_CYAN, false))
+	var hill_note: String = G.HighView.map_note() if G.HighView.on() else ""
+	if hill_note != "":
+		col.add_child(_label(hill_note, 16, Pal.GLOW_YELLOW, false))
 	var start := Button.new()
 	start.text = "Start  (Enter)"
 	start.custom_minimum_size = Vector2(220, 44)

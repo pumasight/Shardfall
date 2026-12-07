@@ -63,6 +63,7 @@ const REGISTRY := {
 	"roads": {"name": "Buildable roads (#49)", "kinds": []},
 	"levelling": {"name": "Levelling ridges (#23)", "kinds": []},
 	"highground": {"name": "High-ground plateaus (#57)", "kinds": []},
+	"high_ground_view": {"name": "High-ground markers, hover line, damage tag (#172)", "kinds": []},
 	"shroud": {"name": "Rolling fog: dark unseen ground (#110)", "kinds": []},
 	"mission_memory": {"name": "Remember settings per mission (#135)", "kinds": []},
 	"slow_for_fights": {"name": "Slow down for fights (#168)", "kinds": []},

@@ -24,6 +24,9 @@ const RAMP_LEVEL := 1
 const HEIGHT := 2.8        # visual height of a plateau top in metres (the sim stays flat 2D cells)
 const SLOPE_IN := 3.5      # ramp slope: full height up to this many cells from the centre...
 const SLOPE_OUT := 6.0     # ...and down to ground level here
+const TOP_TINT := Color(0.46, 0.34, 0.15)    # #172 plateau top: a deep warm gold (the sun washes light colours out)
+const RIM_TINT := Color(0.78, 0.66, 0.36)    # lighter edge just inside the cliff
+const RAMP_TINT := Color(0.80, 0.58, 0.24)   # amber ramp, matches the old amber ramp strips
 const SUB := 6             # mesh vertices per cell
 const DIRS4 := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 
@@ -307,7 +310,14 @@ static func _surface_colour(p: Dictionary, v: Vector3) -> Color:
 	if new_look:
 		grass = AP.SAND_DARK.lerp(AP.SAND, v.y / HEIGHT)
 	# Blend by steepness (no hard thresholds: those drew zigzag bands across the triangles).
-	var col := grass.lerp(Color(0.56, 0.44, 0.27), smoothstep(0.1, 0.45, steep))  # trodden dirt ramp
+	# #172: the plateau top is a lighter, warmer tone than the ground, with a pale rim just inside the cliff edge.
+	var centre := G.cell_center(p["hill"])
+	var dcell := Vector2(v.x - centre.x, v.z - centre.z).length() / G.CELL
+	var top := smoothstep(0.5 * HEIGHT, HEIGHT, v.y)
+	grass = grass.lerp(TOP_TINT, 0.9 * top)
+	var rim := smoothstep(RADIUS - 1.0, RADIUS - 0.2, dcell) * (1.0 - smoothstep(RADIUS + 0.1, RADIUS + 0.6, dcell)) * top
+	grass = grass.lerp(RIM_TINT, 0.7 * rim)
+	var col := grass.lerp(RAMP_TINT, smoothstep(0.1, 0.45, steep))  # amber ramp: where units can climb
 	col = col.lerp(AP.ROCK_DARK if new_look else Color(0.33, 0.28, 0.24), smoothstep(0.65, 1.1, steep))  # rock face
 	# Cheap, repeatable speckle from the position (no RNG: the game RNG must not move).
 	var speck := fposmod(sin(v.x * 12.9898 + v.z * 78.233) * 43758.5453, 1.0)
