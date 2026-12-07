@@ -76,6 +76,8 @@ const REGISTRY := {
 	"reactive_move": {"name": "Reactive move (#71)", "kinds": []},
 	"groups_ui": {"name": "Group flags and bar (#72)", "kinds": []},
 	"protect_harvesters": {"name": "Squads protect harvesters (#171)", "kinds": []},
+	"squad_reinforce": {"name": "Reinforce squads under attack that get no answer (#180)", "kinds": []},
+	"click_squad": {"name": "Click selects the whole squad (#180)", "kinds": []},
 	"squad_view": {"name": "Squad rings, leader lines, roll call (#170)", "kinds": []},
 	"truce_border": {"name": "Truce / war frame (#73)", "kinds": []},
 	"truce_rules": {"name": "Truce no-go zone rules (#65)", "kinds": []},

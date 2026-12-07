@@ -2082,6 +2082,16 @@ func _click_select(sp: Vector2, add: bool, dbl: bool) -> void:
 		selected.erase(e)
 		return
 	_add_sel(e)
+	# Job change #180: a click on a soldier selects its whole squad (Alt+click or the F4 switch: one unit).
+	if click_selects_squad() and not e.is_building and e.squad != null:
+		for m in e.squad.living():
+			if m != e and not selected.has(m):
+				_add_sel(m)
+
+
+## Job change #180: true when a plain click selects the whole squad (F4 "click_squad", default on; Alt = single unit).
+func click_selects_squad() -> bool:
+	return G.Features.on("click_squad") and not Input.is_key_pressed(KEY_ALT)
 
 
 func _box_select(r: Rect2, add: bool) -> void:
@@ -3067,6 +3077,8 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "command":
 		_command_test()
 		return
+	if test_mode == "squadunderfire":
+		_squadunderfire_test()
 	if test_mode == "squadview":
 		_squadview_test()
 		return
@@ -5435,6 +5447,68 @@ func _command_test() -> void:
 	var e = _cmd["e"]
 	var ok: bool = is_instance_valid(e) and e.order == "idle" and e.goal.distance_to(_cmd["before"]) < 0.01
 	print("COMMAND %s enemy_order=%s goal=(%.1f,%.1f)" % ["PASS" if ok else "FAIL", e.order, e.goal.x, e.goal.z])
+	get_tree().quit()
+
+
+## Job change #180 SHARDFALL_TEST=squadunderfire: a hit on a squad gives one pulse then a steady marker (no repeat
+## within CALM), with no answer free squads are sent after the wait, an order/selection cancels it, and a click
+## selects the whole squad while an Alt-style single click selects one.
+func _squadunderfire_test() -> void:
+	for u in G.units.duplicate():
+		if u.squad != null:
+			u.squad.remove(u)
+	G.squads[G.PLAYER] = []
+	G.SquadAttack.reset()
+	G.SquadAttack.wait_override = 5.0
+	var A = G.SquadAttack
+	var a1 = spawn_unit("trooper", G.PLAYER, Vector3(40.0, 0.0, 40.0))
+	var a2 = spawn_unit("trooper", G.PLAYER, Vector3(42.0, 0.0, 40.0))
+	var sqa = a1.squad
+	var foe = spawn_unit("tank", G.ENEMY, Vector3(48.0, 0.0, 40.0))
+	var b1 = spawn_unit("trooper", G.PLAYER, Vector3(60.0, 0.0, 60.0))
+	var b2 = spawn_unit("trooper", G.PLAYER, Vector3(62.0, 0.0, 60.0))
+	var sqb = b1.squad
+	if sqb == sqa:
+		sqb = null
+	for u in [b1, b2]:
+		u.last_order_t = -1000.0
+	var n0: int = G.hud.alert_count
+	a1.take_damage(1.0, "cannon", foe)
+	var one_alert: bool = G.hud.alert_count == n0 + 1
+	var p0: float = A.pulse_progress(sqa)
+	G.time += 2.0
+	a1.take_damage(1.0, "cannon", foe)   # still in contact: no second pulse, no second alert
+	var no_repeat: bool = G.hud.alert_count == n0 + 1 and A.pulse_progress(sqa) >= 1.0 and A.in_contact(sqa)
+	# no answer: after the wait the helper squad is sent
+	G.time += 4.0
+	a1.take_damage(1.0, "cannon", foe)
+	A.tick(G.PLAYER)
+	var sent: bool = A.state[sqa]["sent"] and (sqb == null or b1.order == "amove")
+	# an answer cancels it: a new attack, then a player order to the squad
+	G.time += 40.0
+	a1.take_damage(1.0, "cannon", foe)
+	G.issue(G.PLAYER, {"type": "move", "units": [a1, a2], "pos": Vector3(30.0, 0.0, 30.0)})
+	G.time += 6.0
+	a1.take_damage(1.0, "cannon", foe)
+	A.tick(G.PLAYER)
+	var cancelled: bool = A.state.has(sqa) and A.state[sqa]["answered"] and not A.state[sqa]["sent"]
+	# click selects the squad
+	G.Features._snap["states"]["click_squad"] = "on"
+	var c1 = spawn_unit("trooper", G.PLAYER, Vector3(80.0, 0.0, 80.0))
+	var c2 = spawn_unit("trooper", G.PLAYER, Vector3(82.0, 0.0, 80.0))
+	var same: bool = c1.squad == c2.squad and c1.squad != null
+	_clear_sel()
+	_add_sel(c1)
+	if click_selects_squad() and c1.squad != null:
+		for m in c1.squad.living():
+			_add_sel(m)
+	var whole: bool = selected.has(c2)
+	G.Features._snap["states"]["click_squad"] = "off"
+	var off: bool = not click_selects_squad()
+	G.Features._snap["states"]["click_squad"] = "auto"
+	A.wait_override = -1.0
+	var ok: bool = one_alert and p0 < 1.0 and no_repeat and sent and cancelled and same and whole and off
+	print("SQUADUNDERFIRE %s alert=%s pulse=%s norepeat=%s sent=%s cancelled=%s squad=%s whole=%s off=%s" % ["PASS" if ok else "FAIL", one_alert, p0 < 1.0, no_repeat, sent, cancelled, same, whole, off])
 	get_tree().quit()
 
 

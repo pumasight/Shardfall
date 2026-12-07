@@ -23,6 +23,7 @@ func _draw() -> void:
 	_draw_guard_shields(cam)
 	_draw_leader_bubble(cam)
 	_draw_squad_view(cam)
+	_draw_squad_attacks(cam)
 	_draw_hit_arcs(cam)
 	_draw_spot_hints(cam)
 	_draw_unit_spots(cam)
@@ -196,6 +197,39 @@ func _draw_squad_view(cam: Camera3D) -> void:
 				draw_line(a, cam.unproject_position(G.lifted(m.position)), Color(1.0, 0.9, 0.5, 0.35), 1.0)
 		var top := cam.unproject_position(G.lifted(ld.position + Vector3(0.0, ld.height + 1.6, 0.0)))
 		Labels.backed(self, font, top + Vector2(-18.0, -4.0), "* %s" % sq.name, 14, Color(1.0, 0.9, 0.5))
+
+
+## Job change #180: a squad in contact. ONE expanding ring that fades over ~1.2 s when the attack starts,
+## then a steady ring + name tag (no blinking) while it stays in contact; an edge arrow when it is off screen.
+func _draw_squad_attacks(cam: Camera3D) -> void:
+	if G.SquadAttack.state.is_empty():
+		return
+	var vp := get_viewport_rect().size
+	var font := ThemeDB.fallback_font
+	var warn := Color(1.0, 0.55, 0.3)
+	for sq in G.squads[G.PLAYER]:
+		if not G.SquadAttack.state.has(sq) or sq.living().is_empty():
+			continue
+		var p := G.SquadAttack.pulse_progress(sq)
+		var centre: Vector3 = sq._centre()
+		if p < 1.0:
+			_ring(cam, centre, lerpf(2.0, 12.0, p), Color(warn.r, warn.g, warn.b, 0.9 * (1.0 - p)))
+		if not G.SquadAttack.in_contact(sq):
+			continue
+		var behind := cam.is_position_behind(centre)
+		var sp := cam.unproject_position(G.lifted(centre))
+		if not behind and not G.HitArc.off_screen(sp, vp):
+			_ring(cam, centre, 6.0, Color(warn.r, warn.g, warn.b, 0.55))
+			Labels.backed(self, font, sp + Vector2(-40.0, -26.0), "%s: under attack" % sq.name, 14, warn)
+		else:
+			if behind:
+				sp = vp * 0.5 - (sp - vp * 0.5)
+			var ep: Vector2 = G.HitArc.edge_point(sp, vp)
+			var dir: Vector2 = (sp - vp * 0.5).normalized()
+			var perp := Vector2(-dir.y, dir.x)
+			var tri := PackedVector2Array([ep + dir * 14.0, ep - dir * 8.0 + perp * 12.0, ep - dir * 8.0 - perp * 12.0])
+			draw_colored_polygon(tri, Color(warn.r, warn.g, warn.b, 0.85))
+			draw_polyline(PackedVector2Array([tri[0], tri[1], tri[2], tri[0]]), Color(0, 0, 0, 0.7), 2.0)
 
 
 func _ring(cam: Camera3D, centre: Vector3, r: float, col: Color) -> void:

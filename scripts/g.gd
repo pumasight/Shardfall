@@ -200,6 +200,7 @@ const RoadBuild = preload("res://scripts/road_build.gd")
 const SquadScript = preload("res://scripts/squad.gd")
 const SquadView = preload("res://scripts/squad_view.gd")
 const HarvGuard = preload("res://scripts/harvester_guard.gd")   # Job change #171
+const SquadAttack = preload("res://scripts/squad_attack.gd")   # Job change #180
 const OfficerScript = preload("res://scripts/officer.gd")
 const Features = preload("res://scripts/features.gd")
 const Counters = preload("res://scripts/counters.gd")
@@ -294,6 +295,7 @@ func reset() -> void:
 	unknowns.clear()
 	Truce.reset()
 	HarvGuard.reset()
+	SquadAttack.reset()
 	Fatigue.reset()
 	Breakthrough.reset()
 	Events.reset()
@@ -908,6 +910,7 @@ func tick(delta: float) -> void:
 		if staff[team] != null:
 			staff[team].think(delta)
 		HarvGuard.tick(team, delta)   # Job change #171
+		SquadAttack.tick(team)   # Job change #180
 	for d in ieds.duplicate():
 		d.think(delta)
 		if d.triggered:
@@ -943,6 +946,7 @@ func tick(delta: float) -> void:
 
 
 func notify_attacked(victim, attacker) -> void:
+	SquadAttack.on_hit(victim, attacker)   # Job change #180
 	if victim.team == PLAYER:
 		if (victim.is_building or victim.kind == "harvester") and time - _alert_t > 15.0 and hud != null:
 			_alert_t = time
@@ -991,6 +995,7 @@ func issue(team: int, cmd: Dictionary) -> void:
 			st.pending = {}
 	if team == PLAYER and not cmd.get("from_squad", false):
 		player_orders += 1
+		SquadAttack.answered(list)   # Job change #180: an order to a squad answers its "under attack" wait
 	var append: bool = cmd.get("append", false)
 	# Job change #82: any order other than patrol or clear_waypoints ends the patrol of those units.
 	if cmd.get("type", "") != "patrol" and cmd.get("type", "") != "clear_waypoints":

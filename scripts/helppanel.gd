@@ -59,6 +59,7 @@ static func sections() -> Array:
 	return [
 		{"title": "QUICK START", "column": 0, "rows": _quick()},
 		{"title": "SELECTING", "column": 0, "rows": ["select", "tab", "idle", "undo",
+			["Click", "a soldier: its squad (Alt+click: one unit)"],
 			["Double-click", "a unit: all of that type; a building: all of that kind"]]},
 		{"title": "ORDERS", "column": 0, "rows": [["Right-click", "move, attack, or send harvesters to crystals"],
 			"f", "x", "comma", "a", "shift_rmb", "g", "j", "e"]},
