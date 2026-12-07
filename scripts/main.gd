@@ -1280,6 +1280,8 @@ func _physics_process(delta: float) -> void:
 		idle_watch.tick(delta * G.sim_speed, groups)
 		if skip.on:
 			_skip_check(delta)
+		elif ReplayRec.mode != "play":
+			_fight_check(delta)
 		_level_hints()
 		_tips_tick(delta)
 		_playtest_nag()
@@ -3733,18 +3735,48 @@ func _skip_end(why: String) -> void:
 	G.hud.message(why, Color(1.0, 0.85, 0.5))
 
 
-func _skip_check(delta: float) -> void:
+func _enemy_in_sight(delta: float) -> bool:
 	_skip_look -= delta
-	var seen := false
 	if _skip_look <= 0.0:   # the enemy-in-sight scan is cheap but needs no more than 2 looks a second
 		_skip_look = 0.5
+		_skip_seen = false
 		for u in G.units:
 			if is_instance_valid(u) and u.alive and u.team != G.PLAYER and G.team_sees(G.PLAYER, u.position):
-				seen = true
+				_skip_seen = true
 				break
-	var why: String = skip.stop_reason(G.hud.alert_count, G.HitArc.player_hits, G.player_orders, seen)
+	return _skip_seen
+var _skip_seen := false
+
+
+func _skip_check(delta: float) -> void:
+	var why: String = skip.stop_reason(G.hud.alert_count, G.HitArc.player_hits, G.player_orders, _enemy_in_sight(delta))
 	if why != "":
 		_skip_end("Back to normal speed: " + why)
+
+
+## Job change #168: option "Slow down for fights" (default off). Above 1x, the first hit / alert / newly seen enemy drops
+## to 1x. Same decision maths as skip-to-the-action. Re-arms only after the player picks a speed above 1x again.
+## Slow motion (below 1x) is never touched. Goes through _set_speed, so replays record it like any speed change.
+var fight = preload("res://scripts/skip_ahead.gd").new()
+var _fight_seen0 := false
+
+func _fight_check(delta: float) -> void:
+	if G.sim_speed <= 1.001 or not G.Features.on("slow_for_fights"):
+		fight.on = false   # disarmed until a speed above 1x is chosen
+		return
+	var seen := _enemy_in_sight(delta)
+	if not fight.on:
+		fight.start(G.sim_speed, G.hud.alert_count, G.HitArc.player_hits, G.player_orders)
+		_fight_seen0 = seen   # an enemy already in view when armed is not news
+		return
+	var why: String = fight.stop_reason(G.hud.alert_count, G.HitArc.player_hits, G.player_orders, seen and not _fight_seen0)
+	if why == "you gave an order":   # orders do not slow the game here; just take the new baseline
+		fight.orders0 = G.player_orders
+		why = ""
+	if why != "":
+		fight.on = false
+		_set_speed(1.0)
+		G.hud.message("Back to normal speed: " + why, Color(1.0, 0.85, 0.5))
 
 
 ## Job change #135 (a): restart this skirmish (same map, same seed). Asks first when progress is unsaved.
@@ -7728,6 +7760,40 @@ func _skipahead_test() -> void:
 	ok["memory"] = m3.get("speed") == 2.0 and m3.get("layout") == "Classic" and MM.get_for(5).get("speed") == 0.5 and MM.get_for(9).is_empty()
 	ok["memory_default_off"] = not G.Features.on("mission_memory")
 	DirAccess.remove_absolute(MM.path)
+	# #168 slow down for fights: option on, 4x, a hit -> 1x; off -> unchanged; slow motion untouched; no re-trigger
+	ok["fight_default_off"] = not G.Features.on("slow_for_fights")
+	G.Features.snapshot()
+	var was_st = G.Features._snap.get("states", {}).get("slow_for_fights", "auto")
+	G.Features._snap["states"]["slow_for_fights"] = "off"
+	_set_speed(4.0)
+	_fight_check(0.1)
+	G.HitArc.player_hits += 1
+	_fight_check(0.1)
+	ok["fight_off_keeps"] = G.sim_speed == 4.0
+	G.Features._snap["states"]["slow_for_fights"] = "on"
+	fight.on = false
+	_fight_check(0.1)   # arms
+	ok["fight_armed"] = fight.on and G.sim_speed == 4.0
+	G.HitArc.player_hits += 1
+	_fight_check(0.1)
+	ok["fight_hit_slows"] = G.sim_speed == 1.0 and not fight.on
+	_fight_check(0.1)
+	G.HitArc.player_hits += 1
+	_fight_check(0.1)
+	ok["fight_no_retrigger"] = G.sim_speed == 1.0
+	_set_speed(2.0)
+	_fight_check(0.1)   # re-arm at the new speed
+	G.hud.alert("test alert 2")
+	_fight_check(0.1)
+	ok["fight_alert_slows"] = G.sim_speed == 1.0
+	_set_speed(0.25)
+	G.HitArc.player_hits += 1
+	_fight_check(0.1)
+	G.HitArc.player_hits += 1
+	_fight_check(0.1)
+	ok["fight_slowmo_kept"] = G.sim_speed == 0.25
+	G.Features._snap["states"]["slow_for_fights"] = was_st
+	_set_speed(1.0)
 	var all_ok := true
 	for k in ok:
 		all_ok = all_ok and ok[k]

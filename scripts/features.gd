@@ -65,6 +65,7 @@ const REGISTRY := {
 	"highground": {"name": "High-ground plateaus (#57)", "kinds": []},
 	"shroud": {"name": "Rolling fog: dark unseen ground (#110)", "kinds": []},
 	"mission_memory": {"name": "Remember settings per mission (#135)", "kinds": []},
+	"slow_for_fights": {"name": "Slow down for fights (#168)", "kinds": []},
 	"title_screen": {"name": "Title screen at launch (#156)", "kinds": []},
 	"briefing_screen": {"name": "Mission briefing screen (#156)", "kinds": []},
 	"tutorial_guide": {"name": "Guided first level overlay (#156)", "kinds": []},
@@ -117,7 +118,7 @@ static func invalidate() -> void:
 ## Lab only: SHARDFALL_FEATURES_OFF=spies,bunkers forces those ids off for one run without
 ## touching the player's features.json. Empty in normal play.
 ## Switches that stay off until the player turns them on (F4 shows them as off).
-const DEFAULT_OFF := ["flash_cues", "power_bar_status", "battle_exact", "mission_memory", "director_strong", "reputation"]
+const DEFAULT_OFF := ["flash_cues", "power_bar_status", "battle_exact", "mission_memory", "slow_for_fights", "director_strong", "reputation"]
 static var FORCED_OFF: PackedStringArray = OS.get_environment("SHARDFALL_FEATURES_OFF").split(",", false)
 ## States and disables as they were when the current game started (never changes mid-game).
 static var _snap := {}

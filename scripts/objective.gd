@@ -19,7 +19,7 @@ static func win_text(c: Dictionary, g) -> String:
 	match c.get("type", ""):
 		"credits_earned":
 			var amt := int(c.get("amount", 0))
-			return "Earn %s credits: %s / %s" % [_n(amt), _n(mini(int(g.earned[0]), amt)), _n(amt)]
+			return "Harvest %s credits of crystals (money in the bank does not count): %s / %s" % [_n(amt), _n(mini(int(g.earned[0]), amt)), _n(amt)]
 		"destroy_enemy_buildings":
 			return "Destroy every enemy structure: %d left" % g.count_buildings(1, "", false)
 	return "Complete the mission"
