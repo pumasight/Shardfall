@@ -1558,7 +1558,7 @@ func _announce_end(win: bool, d: Dictionary) -> void:
 	# Job change #105 step 5: the fanfare option. The log line and result page always happen.
 	var fan: String = G.Features.fanfare()
 	if fan != "off":
-		hud.show_feedback("VICTORY" if win else "DEFEAT", win)
+		hud.show_result_banner(win, str(level.get("name", "")))
 	if G.music != null:
 		G.music.sting(win)
 	if G.sfx != null and fan == "on":
@@ -9576,10 +9576,12 @@ func _resultpage_test() -> void:
 	var fan_problems: Array = []
 	for mode in ["on", "quiet", "off"]:
 		G.Features.set_fanfare(mode)
-		hud.mode_feedback.text = ""
+		if is_instance_valid(hud._result_banner):
+			hud._result_banner.free()
+		hud._result_banner = null
 		G.sfx.last_played = ""
 		_announce_end(false, d)
-		var banner_shown: bool = hud.mode_feedback.text == "DEFEAT"
+		var banner_shown: bool = is_instance_valid(hud._result_banner)
 		var cue_played: bool = G.sfx.last_played == "defeat"
 		var want_banner: bool = mode != "off"
 		var want_cue: bool = mode == "on"

@@ -703,6 +703,49 @@ func show_feedback(text: String, ok: bool) -> void:
 			mode_feedback.visible = false)
 
 
+## Big outcome banner in the middle of the game view: VICTORY (green/gold) or DEFEAT (red), pops in, holds, fades.
+## `sub` is a smaller line under it (the mission name). Display only; the result page follows in the side panel.
+var _result_banner: Control = null
+
+func show_result_banner(win: bool, sub: String) -> void:
+	if is_instance_valid(_result_banner):
+		_result_banner.queue_free()
+	var vp: Vector2 = get_viewport().get_visible_rect().size
+	var box := VBoxContainer.new()
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_theme_constant_override("separation", 6)
+	var col := Color(0.55, 1.0, 0.5) if win else Color(1.0, 0.4, 0.35)
+	var big := _label("VICTORY" if win else "DEFEAT", 140, col)
+	big.add_theme_color_override("font_outline_color", Color(0.04, 0.06, 0.05))
+	big.add_theme_constant_override("outline_size", 22)
+	big.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
+	big.add_theme_constant_override("shadow_offset_y", 6)
+	big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(big)
+	if sub != "":
+		var s := _label(sub, 34, Color(1.0, 0.95, 0.75))
+		s.add_theme_color_override("font_outline_color", Color(0.04, 0.06, 0.05))
+		s.add_theme_constant_override("outline_size", 8)
+		s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		box.add_child(s)
+	var w: float = maxf(vp.x - 440.0, 600.0)   # the game view: the side panel takes the right edge
+	box.size = Vector2(w, 260.0)
+	box.position = Vector2(0.0, vp.y * 0.5 - 150.0)
+	box.pivot_offset = Vector2(w * 0.5, 130.0)
+	box.scale = Vector2(0.6, 0.6)
+	box.modulate.a = 0.0
+	add_child(box)
+	_result_banner = box
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(box, "modulate:a", 1.0, 0.25)
+	tw.tween_property(box, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.chain().tween_interval(3.2)
+	tw.chain().tween_property(box, "modulate:a", 0.0, 0.8)
+	tw.chain().tween_callback(box.queue_free)
+
+
 ## Job change #100 step 1: every message goes through here. It always lands in the side-panel log;
 ## the old on-map pop-up stack is only shown when old_places is on (default off).
 const MESSAGE_LOG_MAX := 60
