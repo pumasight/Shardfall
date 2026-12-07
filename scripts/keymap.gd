@@ -39,7 +39,7 @@ const ROWS := [
 	["faster", KEY_EQUAL, "game speed up: 0.5x, 1x, 2x, 4x", "Time"],
 	["f", KEY_F, "attack-move: click a point, fight anything on the way", "Orders"],
 	["x", KEY_X, "stop; clears the queued waypoints", "Orders"],
-	["comma", KEY_COMMA, "patrol: click points, right-click starts it", "Orders"],
+	["comma", KEY_COMMA, "patrol: click points, right-click starts; fights", "Orders"],
 	["a", KEY_A, "guard: click a friendly unit or building", "Orders"],
 	["g", KEY_G, "hold ground", "Orders"],
 	["e", KEY_E, "hunter target: auto, sensor, artillery, harvester, medic", "Orders"],

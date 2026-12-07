@@ -280,8 +280,8 @@ func can_patrol() -> bool:
 
 
 ## Job change #82: starts a patrol over the points (at least 2). The unit walks them in order, then
-## either loops back to the first or turns around (back-and-forth). Legs are plain moves, so the
-## reactive-move rules (#71) handle contact and resume the leg afterwards.
+## either loops back to the first or turns around (back-and-forth). Legs are
+## attack-moves (#167): the unit engages anything it sees, then carries on with the route.
 func cmd_patrol(pts: Array, loop: bool) -> void:
 	if deployed or pts.size() < 2:
 		return
@@ -294,7 +294,7 @@ func cmd_patrol(pts: Array, loop: bool) -> void:
 	cover_resume = null
 	react_resume = null
 	waypoints.clear()
-	_begin(patrol[0], false)
+	_begin(patrol[0], true)
 
 
 ## Job change #82: moves to the next patrol point. Returns false when no patrol is active.
@@ -308,7 +308,7 @@ func _patrol_next() -> bool:
 		if patrol_i + patrol_dir >= n or patrol_i + patrol_dir < 0:
 			patrol_dir = -patrol_dir
 		patrol_i += patrol_dir
-	_begin(patrol[patrol_i], false)
+	_begin(patrol[patrol_i], true)
 	return true
 
 

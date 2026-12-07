@@ -45,7 +45,7 @@ static func _quick() -> Array:
 		["Move / attack", "right-click the ground or an enemy"],
 		["Attack-move", "%s, then left-click: fight on the way" % _k("f")],
 		["Guard", "1 select, 2 press %s, 3 click a friendly unit" % _k("a")],
-		["Patrol", "%s: click points, right-click starts the route" % _k("comma")],
+		["Patrol", "%s: click points, right-click starts; fights on the way" % _k("comma")],
 		["Groups", "Ctrl+1-9 sets a group, 1-9 selects it"],
 		["Build", "click a building: its panel has queue and rally"],
 		["Pause", "%s pauses; Esc cancels a mode or opens the menu" % _k("space")],

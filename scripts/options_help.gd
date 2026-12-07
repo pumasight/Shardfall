@@ -137,7 +137,7 @@ const HELP := {
 	"truce_border": ["Draws a thin frame round the screen: dashed green in a truce, solid red at war.", "on", "everyone", "", ""],
 	"truce_rules": ["During a truce, units may not enter the other side's no-go zone.", "on", "everyone", "", ""],
 	"away": ["F6 hands your base to the staff while you step away, and pauses if trouble hits.", "on", "everyone", "", ""],
-	"patrol": ["Lets you order a unit to walk a route back and forth.", "on", "everyone", "", ""],
+	"patrol": ["Lets you order a unit to walk a route back and forth, fighting enemies it meets.", "on", "everyone", "", ""],
 	"guard": ["Lets you order a unit to guard a friendly unit or building.", "on", "everyone", "", ""],
 	"autorepair": ["Damaged buildings and units mend slowly on their own when no enemy is near.", "on", "everyone", "", ""],
 	"repeat": ["Lets a build button repeat, so the same unit is made again and again.", "on", "everyone", "", ""],
