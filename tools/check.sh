@@ -116,7 +116,7 @@ run_one() {
 	case "$mode" in
 		airscout) mt=$((TIMEOUT * 2)) ;;
 		autorepair) mt=$((TIMEOUT * 2)) ;;
-		guardlong) mt=$((TIMEOUT * 2)) ;;   # about 70 s alone; 120 s times out when busy
+		guardlong) mt=$((TIMEOUT * 4)) ;;   # about 85 s alone; 240 s timed out under load
 		saveloop|scout) mt=$((TIMEOUT * 3)) ;;
 	esac
 	timeout "$mt" env $(env_for "$mode") SHARDFALL_TEST="$mode" "$GODOT" --headless --path . > "$log" 2>&1
