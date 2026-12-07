@@ -965,6 +965,8 @@ func obj_text_refresh() -> void:
 	var d: Dictionary = ObjectiveScript.describe(main.level, G)
 	var lesson: String = str(main.level.get("lesson", ""))
 	obj_lbl.text = "%s\n%s" % [d["title"], d["goal"]]
+	if str(d.get("next", "")) != "":
+		obj_lbl.text += "\n" + str(d["next"])
 	if obj_intro_t > 0.0 and lesson != "" and obj_intro_lbl != null:
 		obj_intro_lbl.text = "%s\n%s\n%s" % [d["title"], d["goal"], lesson]
 	elif obj_intro_lbl != null:

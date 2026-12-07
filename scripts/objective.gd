@@ -12,14 +12,40 @@ static func describe(level: Dictionary, g) -> Dictionary:
 		"title": str(level.get("name", "Skirmish")),
 		"goal": win_text(win, g),
 		"lose": lose_text(lose),
+		"next": next_step(win, g),
 	}
+
+
+## One plain "Next:" line telling the player what to do now (mission 1: power plant, refinery, harvester, deliver).
+## "" when there is nothing to say. Reads the live game state, never changes it.
+static func next_step(c: Dictionary, g) -> String:
+	if c.get("type", "") != "credits_earned" or g == null:
+		return ""
+	var P: int = 0
+	for kind in ["power", "refinery"]:
+		var done: int = g.count_buildings(P, kind, true)
+		var any: int = g.count_buildings(P, kind, false)
+		var nm: String = g.BUILDINGS[kind]["name"]
+		var cost: int = g.BUILDINGS[kind]["cost"]
+		if done == 0:
+			if any > 0:
+				return "Next: wait for the %s to finish building." % nm
+			var extra := " (it needs the Power Plant first)" if kind == "refinery" else ""
+			return "Next: build a %s ($%d) from STRUCTURES%s." % [nm, cost, extra]
+	var harv := 0
+	for u in g.units:
+		if u.team == P and u.kind == "harvester" and u.alive:
+			harv += 1
+	if harv == 0:
+		return "Next: build a Harvester ($%d) from UNITS." % int(g.UNITS["harvester"]["cost"])
+	return "Harvesters carry crystals to the Refinery: that is what counts."
 
 
 static func win_text(c: Dictionary, g) -> String:
 	match c.get("type", ""):
 		"credits_earned":
 			var amt := int(c.get("amount", 0))
-			return "Harvest %s credits of crystals (money in the bank does not count): %s / %s" % [_n(amt), _n(mini(int(g.earned[0]), amt)), _n(amt)]
+			return "Harvest %s credits of crystals (bank money does not count): %s / %s" % [_n(amt), _n(mini(int(g.earned[0]), amt)), _n(amt)]
 		"destroy_enemy_buildings":
 			return "Destroy every enemy structure: %d left" % g.count_buildings(1, "", false)
 	return "Complete the mission"
