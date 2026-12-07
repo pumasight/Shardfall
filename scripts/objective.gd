@@ -2,6 +2,8 @@
 # Plain-English objective text for the HUD box (#69). One entry per win/lose type in levels.gd.
 extends RefCounted
 
+const NextSteps = preload("res://scripts/next_steps.gd")
+
 
 ## Returns {"title", "goal", "lose"} for the current level (empty level = Skirmish/Sandbox).
 ## Every win/lose type used in levels.gd must have text here; SHARDFALL_TEST=objective checks it.
@@ -12,38 +14,22 @@ static func describe(level: Dictionary, g) -> Dictionary:
 		"title": str(level.get("name", "Skirmish")),
 		"goal": win_text(win, g),
 		"lose": lose_text(lose),
-		"next": next_step(win, g),
+		"next": next_step(win, g, int(level.get("id", 0))),
 	}
 
 
-## One plain "Next:" line telling the player what to do now (mission 1: power plant, refinery, harvester, deliver).
-## "" when there is nothing to say. Reads the live game state, never changes it.
-static func next_step(c: Dictionary, g) -> String:
+## One plain "Next:" line telling the player what to do now. Per-mission steps live in next_steps.gd (#177).
+## A level without steps (Skirmish) only gets the harvester advice (#171). "" when there is nothing to say.
+## Reads the live game state, never changes it.
+static func next_step(c: Dictionary, g, level_id: int = 0) -> String:
 	if g == null:
 		return ""
-	var P: int = 0
-	if c.get("type", "") != "credits_earned":
-		# Other missions: only the harvester advice (#171). Nothing to say until a Refinery stands.
-		if g.count_buildings(P, "refinery", true) > 0 and not g.units.any(func(u): return u.team == P and u.kind == "harvester" and u.alive):
-			return "Next: build a Harvester ($%d) from UNITS." % int(g.UNITS["harvester"]["cost"])
-		return ""
-	for kind in ["power", "refinery"]:
-		var done: int = g.count_buildings(P, kind, true)
-		var any: int = g.count_buildings(P, kind, false)
-		var nm: String = g.BUILDINGS[kind]["name"]
-		var cost: int = g.BUILDINGS[kind]["cost"]
-		if done == 0:
-			if any > 0:
-				return "Next: wait for the %s to finish building." % nm
-			var extra := " (it needs the Power Plant first)" if kind == "refinery" else ""
-			return "Next: build a %s ($%d) from STRUCTURES%s." % [nm, cost, extra]
-	var harv := 0
-	for u in g.units:
-		if u.team == P and u.kind == "harvester" and u.alive:
-			harv += 1
-	if harv == 0:
+	var line: String = NextSteps.line(level_id, g)
+	if line != "":
+		return line
+	if g.count_buildings(0, "refinery", true) > 0 and not g.units.any(func(u): return u.team == 0 and u.kind == "harvester" and u.alive):
 		return "Next: build a Harvester ($%d) from UNITS." % int(g.UNITS["harvester"]["cost"])
-	return "Harvesters carry crystals to the Refinery: that is what counts."
+	return ""
 
 
 static func win_text(c: Dictionary, g) -> String:
