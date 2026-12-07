@@ -368,9 +368,10 @@ func _title_action(what: String) -> void:
 			if not _quickload(preload("res://scripts/savegame.gd").slot("quick")):
 				return
 		"new":
+			var pick: int = title.mission_id if title.mission_id > 0 else -1
 			title.close()
 			end_menu_backdrop()
-			start_new_game()
+			start_new_game(pick)
 			return
 		"skirmish":
 			G.hud.open_mission_page()
@@ -3531,15 +3532,12 @@ var started_id := -1          # test hook: the mission the last start path chose
 var no_reload_for_test := false
 
 
-## The mission New game would start: while training is unfinished, the first mission not yet won (L1 for a new
-## player); afterwards the last played one, else L1.
+## The mission New game would start by default: while training is unfinished, the first mission not yet won (L1
+## for a new player); afterwards the last played one, else L1. The title screen's dropdown can pick another one.
 func new_game_target() -> int:
-	if not preload("res://scripts/training.gd").open_all():
-		var ids: Array = LevelsScript.ids()
-		ids.sort()
-		for lid in ids:
-			if not preload("res://scripts/training.gd").won(int(lid)):
-				return int(lid)
+	var nu: int = preload("res://scripts/training.gd").next_unwon()
+	if nu > 0:
+		return nu
 	var id: int = preload("res://scripts/mission_memory.gd").get_last(1)
 	return id if id == 0 or not LevelsScript.get_level(id).is_empty() else 1
 
@@ -3562,10 +3560,10 @@ func start_mission(id: int) -> void:
 		get_tree().reload_current_scene()
 
 
-func start_new_game() -> void:
+func start_new_game(mission: int = -1) -> void:
 	if G.hud != null and G.hud.mission_page != null:
 		G.hud.close_mission_page()
-	start_mission(new_game_target())
+	start_mission(mission if mission > 0 else new_game_target())
 
 
 ## Space: freeze the simulation (units, AI, production, timers, projectiles). Camera, HUD and orders keep working.

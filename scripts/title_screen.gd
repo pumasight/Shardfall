@@ -12,7 +12,7 @@ const ENTRIES := [
 	["options", "Options"], ["credits", "Credits"], ["quit", "Quit"],
 ]
 const ENTRY_HINTS := {
-	"new": "Start the campaign from the first mission.",
+	"new": "Start the mission chosen in the list below (the next unfinished training mission by default).",
 	"continue": "Load your quick save.",
 	"skirmish": "Play a free game on a map of your choice.",
 	"options": "Display, sound and gameplay options.",
@@ -25,6 +25,8 @@ const DRIFT_SPEED := 0.12    # radians per second
 
 var root: Control
 var buttons := {}
+var mission_id := -1          # the mission the dropdown under New game has selected
+var mission_pick: OptionButton
 var credits_box: PanelContainer
 var _cam_home := Vector3.ZERO
 var _t := 0.0
@@ -62,8 +64,8 @@ func build(can_continue: bool) -> void:
 	col.anchor_bottom = 0.5
 	col.offset_left = -240.0
 	col.offset_right = 240.0
-	col.offset_top = -250.0
-	col.offset_bottom = 290.0
+	col.offset_top = -270.0
+	col.offset_bottom = 310.0
 	col.add_theme_constant_override("separation", 10)
 	root.add_child(col)
 	col.add_child(_logo())
@@ -99,6 +101,8 @@ func build(can_continue: bool) -> void:
 		b.pressed.connect(func(): _pick(key))
 		col.add_child(b)
 		buttons[key] = b
+		if key == "new":
+			col.add_child(_mission_dropdown())
 	var foot := Label.new()
 	foot.text = "GPL-3.0-or-later  |  F1 in game: controls"
 	foot.add_theme_font_size_override("font_size", 13)
@@ -111,6 +115,35 @@ func build(can_continue: bool) -> void:
 		_cam_home = G.cam.position
 	create_tween().tween_property(root, "modulate:a", 1.0, FADE_S)
 	buttons["new" if can_continue == false else "continue"].grab_focus()
+
+
+## Mission selector under New game: every mission, locked ones greyed out; any unlocked one can be replayed.
+func _mission_dropdown() -> OptionButton:
+	var T = preload("res://scripts/training.gd")
+	var Lv = preload("res://scripts/levels.gd")
+	mission_pick = OptionButton.new()
+	mission_pick.custom_minimum_size = Vector2(240, 34)
+	mission_pick.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	mission_pick.add_theme_font_size_override("font_size", 16)
+	mission_pick.tooltip_text = "Pick any mission you have unlocked, including ones you have already won."
+	var ids: Array = Lv.ids()
+	ids.sort()
+	var want: int = T.next_unwon()
+	if want <= 0:
+		want = preload("res://scripts/mission_memory.gd").get_last(1)
+	if not ids.has(want):
+		want = int(ids[0])
+	for lid in ids:
+		var lv: Dictionary = Lv.get_level(int(lid))
+		var idx := mission_pick.item_count
+		mission_pick.add_item("L%d  %s%s" % [int(lid), str(lv.get("name", "")), "  (won)" if T.won(int(lid)) else ""], int(lid))
+		if not T.available(int(lid)):
+			mission_pick.set_item_disabled(idx, true)
+		if int(lid) == want:
+			mission_pick.select(idx)
+			mission_id = int(lid)
+	mission_pick.item_selected.connect(func(i: int): mission_id = mission_pick.get_item_id(i))
+	return mission_pick
 
 
 ## The wordmark is code, not an image: big orange letters with a dark outline and a soft cyan glow shard each side.

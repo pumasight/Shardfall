@@ -41,3 +41,15 @@ static func why_locked(level_id: int) -> String:
 	ids.sort()
 	var i := ids.find(level_id)
 	return "Win mission L%d first (the training missions come in order). Testing mode opens everything." % int(ids[maxi(i - 1, 0)])
+
+
+## The first mission not yet won while training is unfinished, else -1.
+static func next_unwon() -> int:
+	if open_all():
+		return -1
+	var ids: Array = LevelsScript.ids()
+	ids.sort()
+	for lid in ids:
+		if not won(int(lid)):
+			return int(lid)
+	return -1
