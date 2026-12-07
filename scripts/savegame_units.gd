@@ -9,7 +9,7 @@ extends RefCounted
 
 const FIELDS := [
 	"order", "goal", "guard", "chasing", "path", "path_i", "target", "riding", "ferry_goal",
-	"repath_t", "think_t", "stuck_t", "blocked_t", "lure_unseen", "back_t", "last_pos", "moving",
+	"repath_t", "think_t", "stuck_t", "stuck_n", "near_t", "last_rot", "blocked_t", "lure_unseen", "back_t", "last_pos", "moving",
 	"cooldown", "aim_t", "sick_until", "hstate", "htimer", "crystal", "refinery",
 	"hwatch_state", "hwatch_d", "hwatch_t", "hwatch_pi", "hold_ground", "phantom_stop", "garrison",
 	"retreating", "last_order_t", "react_resume", "react_anchor", "react_t", "hurt_t", "threat", "cover_t",

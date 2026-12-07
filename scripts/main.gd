@@ -33,6 +33,7 @@ var hud
 var ai
 var aivai = null  # AI-vs-AI lab runner (SHARDFALL_TEST=aivai)
 var flash_test = null  # paused-view flash detector (SHARDFALL_TEST=flash)
+var stuckwp = null  # SHARDFALL_TEST=stuckwp (job #166)
 var perf_test = null  # frame-time budget runner (SHARDFALL_TEST=perf)
 var playtest_store = null  # Job change #79: playtest checklist results (created on first use)
 var playtest_nag_done := false  # Job change #79 part 3: the "N new things to test" toast shows once per game
@@ -2637,6 +2638,11 @@ func _test_tick(delta: float) -> void:
 		return
 	if test_mode == "guardlong":
 		_guardlong_test()
+		return
+	if test_mode == "stuckwp":   # job #166
+		if stuckwp == null:
+			stuckwp = preload("res://scripts/stuck_wp_test.gd").new()
+		stuckwp.tick(self)
 		return
 	if test_mode == "daynight":
 		_daynight_test()
@@ -8508,6 +8514,10 @@ func _guardlong_test() -> void:
 		print("GUARDLONG %s game over at %.0fs broken=%s" % ["PASS" if _gl["broken"] == "" else "FAIL", G.time - _gl["t0"], _gl["broken"]])
 		get_tree().quit()
 		return
+	for u in G.units:   # job #166: no unit position may ever be NaN or infinite
+		var up: Vector3 = u.position
+		if not (is_finite(up.x) and is_finite(up.y) and is_finite(up.z)) and _gl["broken"] == "":
+			_gl["broken"] = "non-finite position: %s team %d at %.0fs" % [u.kind, u.team, G.time - _gl["t0"]]
 	var h_alive: bool = is_instance_valid(h) and h.alive
 	if h_alive:
 		h.hp = h.max_hp   # the enemy may not decide the test: the harvester is kept alive for the full 10 minutes

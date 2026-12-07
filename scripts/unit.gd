@@ -48,6 +48,9 @@ var repath_t := 0.0
 var level_job = null
 var think_t := 0.0
 var stuck_t := 0.0
+var stuck_n := 0          # job #166: consecutive blocked seconds
+var last_rot := 0.0
+var near_t := 0.0         # job #166: seconds spent close to the final point of a leg
 var blocked_t := 0.0
 var hk_mission := "auto"   # change #19 hunter-killer: target type it prefers (see hunters.gd)
 var hk_pick = null          # the target the hunter chose itself (a different target = a player order)
@@ -245,6 +248,8 @@ func _begin(p: Vector3, amove: bool) -> void:
 	chasing = false
 	hstate = ""
 	goal = p
+	stuck_n = 0
+	near_t = 0.0
 	_set_path(p)
 
 
@@ -1099,6 +1104,7 @@ func _set_path(p: Vector3) -> void:
 	path_i = 0
 	stuck_t = 0.0
 	last_pos = position
+	last_rot = rotation.y
 
 
 func _follow(delta: float) -> bool:
@@ -1160,16 +1166,45 @@ func _follow(delta: float) -> bool:
 					if not _walkable(position + side_dir * 2.0):
 						side_dir = -side_dir
 					side_t = 1.0
+	# Job #166: a crowd of vehicles can shuffle near their slots for ages without ever being "stuck";
+	# once close to the final point, a few seconds are enough to call it arrived.
+	var fin_d := position.distance_to(path[path.size() - 1]) if not is_last else d
+	if fin_d < 3.0 + radius * 4.0:
+		near_t += delta
+		if near_t > NEAR_GIVE_UP:
+			path_i = path.size()
+			return true
 	stuck_t += delta
 	if stuck_t > 1.0:
-		if position.distance_to(last_pos) < 0.5:
+		# Turning in place (vehicles) is not stuck: only a unit that neither moved nor turned counts.
+		var turned := absf(angle_difference(rotation.y, last_rot)) > 0.25
+		if position.distance_to(last_pos) < 0.5 and not turned:
+			stuck_n += 1
 			var fin := path[path.size() - 1]
-			if position.distance_to(fin) < 3.0 + radius * 4.0:
+			var dfin := position.distance_to(fin)
+			# Job #166: "close enough" only when the spot is really taken (a crowd at the waypoint) or after
+			# several failed re-paths; before, a tank that waited 1 s within ~8 m of its slot gave up.
+			if dfin < 1.5 + radius * 2.0 or (dfin < 3.0 + radius * 4.0 and (_spot_taken(fin) or stuck_n >= STUCK_GIVE_UP)):
 				path_i = path.size()
 				return true
 			_set_path(fin)
+		else:
+			stuck_n = 0
 		stuck_t = 0.0
 		last_pos = position
+		last_rot = rotation.y
+	return false
+
+
+const NEAR_GIVE_UP := 6.0  # seconds near the final point before a crowded unit stops
+const STUCK_GIVE_UP := 6   # blocked seconds in a row before a unit near its goal calls it arrived
+
+
+## True when another ground unit already stands on (or right next to) the point.
+func _spot_taken(p: Vector3) -> bool:
+	for o in G.units_near(p, radius + 3.0):
+		if o != self and not o.flying and o.position.distance_to(p) < radius + o.radius + 0.6:
+			return true
 	return false
 
 
