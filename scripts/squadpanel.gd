@@ -94,7 +94,10 @@ func _refresh() -> void:
 	var o: Dictionary = squad.rec
 	var coh: float = G.Bonds.cohesion(squad) if OfficerScript.conscience_on() else 0.0
 	var v := clampf(OfficerScript.leadership(o, 0) + coh, 0.0, 100.0)
-	_title.text = "%s squad - officer %s" % [squad.name, squad.officer]
+	if G.Company.kind_of(squad.living()) == "mixed":
+		_title.text = G.SquadView.company_line(squad)
+	else:
+		_title.text = "%s squad - officer %s" % [squad.name, squad.officer]
 	_card.text = OfficerScript.card_line(o)
 	if G.OfficerScript.conscience_on() and o.has("leaning"):
 		_card.text += "\n" + OfficerScript.leaning_line(o)

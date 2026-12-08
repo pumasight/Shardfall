@@ -47,6 +47,11 @@ static func free_unit(u, team: int) -> bool:
 	if G.time - u.last_order_t < PLAYER_ORDER_QUIET or G.squad_class(u) == "support":
 		return false
 	var sq = u.squad
+	if sq != null and G.Company.on():
+		var al: Array = sq.living()   # #181: a company stays together; its officer sends it as a whole (leader_goals)
+		var c: Dictionary = G.Company.counts(al)
+		if c["veh"] > 0 and (G.squad_class(u) == "vehicle" or c["inf"] - 1 < G.Company.want_infantry(c["veh"])) and c["inf"] > 0:
+			return false
 	if sq != null and (sq.locked or sq.holding or sq.role != "none" or not sq.objective.is_empty() or sq.defend_b != null):
 		return false
 	return true

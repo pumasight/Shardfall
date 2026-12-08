@@ -131,8 +131,8 @@ func _quartermaster(delta: float) -> void:
 		want.append("harvester")
 	if G.queues[team]["barracks"].size() < barracks_goal:
 		want.append("trooper")
-	if G.queues[team]["factory"].size() < factory_goal:
-		want.append("tank")
+	if G.queues[team]["factory"].size() < factory_goal and not G.Company.infantry_short(team):
+		want.append("tank")   # #181: no more tanks while the companies lack infantry
 	for kind in want:
 		if G.money[team] < int(G.UNITS[kind]["cost"]) + reserve:
 			continue
@@ -232,7 +232,7 @@ func think(delta: float) -> void:
 		if not idle:
 			_idle_since.erase(sq)
 			continue
-		if G.squad_class(list[0]) == "support":
+		if G.Company.kind_of(list) == "support":
 			continue   # mortar/sniper squads are guarded by others; their idle proposals would block the queue
 		if not _idle_since.has(sq):
 			_idle_since[sq] = G.time

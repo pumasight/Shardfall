@@ -2329,8 +2329,10 @@ func _selection_base_text() -> String:
 		if not e.is_building:
 			s += "\nOrder: " + order_words(e)
 			if e.squad != null:
-				s += "\nSquad %s (%d men: %s), officer %s%s" % [e.squad.name, e.squad.living().size(), G.SquadView.make_up(e.squad),
+				s += "\n%s (%d men: %s), officer %s%s" % [G.SquadView.squad_word(e.squad), e.squad.living().size(), G.SquadView.make_up(e.squad),
 						e.squad.officer, " (this unit)" if e.squad.leader == e else ""]
+				if G.Company.kind_of(e.squad.living()) == "mixed":
+					s += "\n" + G.SquadView.company_line(e.squad)
 			elif e.team == G.PLAYER and e.kind != "harvester":
 				s += "\nNot in a squad"
 		return s
@@ -3146,6 +3148,9 @@ func _test_tick(delta: float) -> void:
 		return
 	if test_mode == "squadjoin":
 		_squadjoin_test()
+		return
+	if test_mode == "company":
+		_company_test()
 		return
 	if test_mode == "leaderobjective":
 		_leaderobjective_test()
@@ -5758,6 +5763,100 @@ func _garrison_test() -> void:
 	get_tree().quit(0 if ok else 1)
 
 
+## Test helper: every unit leaves its squad and the player's squad list is empty.
+func _clear_squads() -> void:
+	for u in G.units:
+		if u.squad != null:
+			u.squad.remove(u)
+	G.squads[G.PLAYER] = []
+
+
+## Job change #181 SHARDFALL_TEST=company: a tank squad takes infantry (about 1 per tank, at least 2) as new men
+## join; the top-up pulls free infantry from a pure infantry squad; idle infantry walk back to their tanks and step
+## in front on contact; the card line shows the mix; the officer is an infantryman; the switch turns it all off.
+func _company_test() -> void:
+	for u in G.units.duplicate():
+		if u.squad != null:
+			u.squad.remove(u)
+		if u.team == G.PLAYER and (u.kind == "harvester" or u.weapon != ""):
+			u.alive = false
+			G.units.erase(u)
+	G.squads[G.PLAYER] = []
+	G.Company.reset()
+	G.HarvGuard.reset()
+	var was_truce: bool = G.Truce.active
+	G.Truce.active = false   # find_enemy sees nobody during a truce
+	var was_st = G.Features._snap.get("states", {}).get("hill_garrison", "auto")
+	G.Features._snap["states"]["hill_garrison"] = "off"
+	var base: Vector3 = G.nearest_building(G.PLAYER, "hq", Vector3.ZERO).position
+	var o: Vector3 = base + Vector3(16.0, 0.0, 0.0)
+	# 1. three tanks, then troopers arriving one by one
+	var tanks: Array = []
+	for i in 3:
+		tanks.append(spawn_unit("tank", G.PLAYER, o + Vector3(0.0, 0.0, i * 3.0)))
+	var sq = tanks[0].squad
+	var short1: bool = G.Company.infantry_short(G.PLAYER)
+	var men: Array = []
+	for i in 3:
+		men.append(spawn_unit("trooper", G.PLAYER, o + Vector3(-8.0, 0.0, i * 2.0)))
+	var join_ok: bool = men.all(func(m): return m.squad == sq)
+	var kinds: String = G.Company.kind_of(sq.living())
+	var leader_ok: bool = G.squad_class(sq.leader) == "infantry"
+	var card: String = G.SquadView.company_line(sq)
+	var card_ok: bool = card.contains("3 vehicles") and card.contains("3 infantry") and G.SquadView.squad_word(sq).begins_with("Company")
+	var short2: bool = G.Company.infantry_short(G.PLAYER)
+	# 2. a pure infantry squad far away; a new 2-tank company in need pulls a spare man
+	var pure: Array = []
+	for i in 6:
+		pure.append(spawn_unit("trooper", G.PLAYER, base + Vector3(-20.0, 0.0, 14.0 + i * 1.5)))
+	var pure_sq = pure[0].squad
+	var pure_ok: bool = pure_sq != sq and G.Company.kind_of(pure_sq.living()) == "infantry" and pure_sq.living().size() >= 5
+	var inf_before: int = G.Company.counts(sq.living())["inf"]
+	for i in 3:
+		spawn_unit("tank", G.PLAYER, o + Vector3(6.0, 0.0, i * 3.0))   # a 4th joins, then a second company forms
+	var tank_sq2 = null
+	for q in G.squads[G.PLAYER]:
+		if q != sq and G.Company.counts(q.living())["veh"] > 0:
+			tank_sq2 = q
+	var topup_ok: bool = false
+	if tank_sq2 != null:
+		for i in 80:
+			G.tick(0.1)
+		topup_ok = G.Company.counts(tank_sq2.living())["inf"] >= 2 and G.Company.topped > 0
+	# 3. station: a straggler far from the tanks gets a move order back to them
+	var far = men[0]
+	far.position = o + Vector3(-30.0, 0.0, 0.0)
+	far.order = "idle"
+	for i in 30:
+		G.tick(0.1)
+	var vc: Vector3 = G.Company._vehicle_centre(sq.living())
+	var station_ok: bool = far.order == "move" and far.goal.distance_to(vc) < 12.0
+	# 4. contact: a foe near the tanks: an idle man steps toward it
+	var foe = spawn_unit("trooper", G.ENEMY, vc + Vector3(14.0, 0.0, 0.0))
+	foe.max_hp = 99999.0   # the tanks must not kill it before the infantry react
+	foe.hp = 99999.0
+	var scr = men[1]
+	scr.position = vc + Vector3(-3.0, 0.0, 0.0)
+	scr.order = "idle"
+	for i in 30:
+		G.rebuild_hash()
+		G.tick(0.1)
+	var screen_ok: bool = scr.order != "idle" and scr.goal.x > vc.x
+	foe.alive = false
+	G.units.erase(foe)
+	# 5. switch off: old rule, tanks and troopers apart
+	G.Features._snap["states"]["mixed_companies"] = "off"
+	var t_off = spawn_unit("tank", G.PLAYER, o + Vector3(20.0, 0.0, 20.0))
+	var m_off = spawn_unit("trooper", G.PLAYER, o + Vector3(21.0, 0.0, 20.0))
+	var off_ok: bool = t_off.squad != m_off.squad and not G.Company.infantry_short(G.PLAYER)
+	G.Features._snap["states"].erase("mixed_companies")
+	G.Truce.active = was_truce
+	G.Features._snap["states"]["hill_garrison"] = was_st
+	var ok: bool = short1 and join_ok and kinds == "mixed" and leader_ok and card_ok and short2 == false and pure_ok and topup_ok and station_ok and screen_ok and off_ok
+	print("COMPANY %s short1=%s join=%s kind=%s leader_inf=%s card=%s('%s') short2=%s pure=%s topup=%s station=%s screen=%s off=%s inf_before=%d" % ["PASS" if ok else "FAIL", short1, join_ok, kinds, leader_ok, card_ok, card, short2, pure_ok, topup_ok, station_ok, screen_ok, off_ok, inf_before])
+	get_tree().quit(0 if ok else 1)
+
+
 ## Job change #108 step 1 SHARDFALL_TEST=squadjoin: a new unit joins the nearby squad of its class, not just the
 ## last squad with room; tanks, troopers and long-range guns get separate squads. Instant.
 func _squadjoin_test() -> void:
@@ -5869,6 +5968,8 @@ func _leaderobjective_test() -> void:
 	for i in 3:
 		spawn_unit("trooper", G.PLAYER, G.cell_center(G.nearest_open(G.cell_of(base + toward * 12.0 + side * (i * 1.5)))))
 		spawn_unit("tank", G.PLAYER, G.cell_center(G.nearest_open(G.cell_of(base + toward * 12.0 - side * (4.0 + i * 3.0)))))
+	for i in 3:   # #181: tanks take infantry along, so a second, pure infantry squad needs its own men
+		spawn_unit("trooper", G.PLAYER, G.cell_center(G.nearest_open(G.cell_of(base + toward * 12.0 + side * (8.0 + i * 1.5)))))
 	var squads: Array = G.squads[G.PLAYER].filter(func(q): return q.living().size() >= 2)
 	var start := {}
 	for q in squads:
@@ -5890,7 +5991,8 @@ func _leaderobjective_test() -> void:
 		print("  %s: objective=%s moved=%s" % [q.name, o.get("label", "none"), moved.has(q)])
 		if not o.is_empty():
 			keys["%s/%s" % [o["kind"], o["target"].get_instance_id() if o["target"] != null else 0]] = true
-	var chose: bool = squads.size() >= 2 and keys.size() == squads.size()
+	var with_obj: int = squads.filter(func(q): return not q.objective.is_empty()).size()   # #181: a company or two may be sent as escorts instead
+	var chose: bool = squads.size() >= 2 and keys.size() >= 1 and keys.size() == with_obj
 	var went: bool = not moved.is_empty()
 	# A player order ends the objective; N leaves the squad where it is.
 	var q0 = squads[0]
@@ -5911,7 +6013,7 @@ func _leadergather_test() -> void:
 	if not _scn.is_empty():
 		return
 	_scn = {"running": true}
-	G.squads[G.PLAYER] = []
+	_clear_squads()   # #181: also detaches the start units, whose company would otherwise own them
 	var hq = G.nearest_building(G.PLAYER, "hq", Vector3.ZERO)
 	var base: Vector3 = hq.position
 	var toward := (Vector3(G.MAP * 0.5, 0.0, G.MAP * 0.5) - base).normalized()
@@ -6102,7 +6204,7 @@ func _leadermortar_test() -> void:
 	if not _scn.is_empty():
 		return
 	_scn = {"running": true}
-	G.squads[G.PLAYER] = []
+	_clear_squads()   # #181: also detaches the start units, whose company would otherwise own them
 	var hq = G.nearest_building(G.PLAYER, "hq", Vector3.ZERO)
 	var base: Vector3 = hq.position
 	var toward := (Vector3(G.MAP * 0.5, 0.0, G.MAP * 0.5) - base).normalized()
@@ -8471,6 +8573,9 @@ func _idleassign_test() -> void:
 	for u in G.units:
 		if u.team == G.PLAYER:
 			u.cmd_stop()
+		if u.squad != null:
+			u.squad.remove(u)   # #181: the new trooper would join the start tanks' company, whose officer then sends it off
+	G.squads[G.PLAYER] = []
 	groups.clear()
 	idle_watch.start_after = 0.0
 	var hq = G.nearest_building(G.PLAYER, "hq", Vector3.ZERO)

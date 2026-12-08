@@ -60,6 +60,17 @@ static func joined(sq, u, formed: bool) -> void:
 	G.hud.alert(txt, Color(0.75, 0.85, 1.0), u.position, "report")
 
 
+## "Squad Bravo" or, for a mixed company, "Company Bravo".
+static func squad_word(sq) -> String:
+	return ("Company " if G.Company.kind_of(sq.living()) == "mixed" else "Squad ") + sq.name
+
+
+## "Bravo company: 4 tanks, 5 infantry, officer Wren Varga" (mixed companies, #181).
+static func company_line(sq) -> String:
+	var c: Dictionary = G.Company.counts(sq.living())
+	return "%s company: %d vehicle%s, %d infantry, officer %s" % [sq.name, c["veh"], "" if c["veh"] == 1 else "s", c["inf"], sq.officer]
+
+
 ## "3 of 5 here" for a gathering squad.
 static func here_text(sq) -> String:
 	var list: Array = sq.living()

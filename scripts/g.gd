@@ -203,6 +203,7 @@ const HighView = preload("res://scripts/high_ground_view.gd")
 const CrystalBars = preload("res://scripts/crystal_bars.gd")   # Job change #173
 const HarvGuard = preload("res://scripts/harvester_guard.gd")   # Job change #171
 const SquadAttack = preload("res://scripts/squad_attack.gd")   # Job change #180
+const Company = preload("res://scripts/company.gd")   # Job change #181
 const HillGarrison = preload("res://scripts/hill_garrison.gd")   # Job change #174
 const OfficerScript = preload("res://scripts/officer.gd")
 const Features = preload("res://scripts/features.gd")
@@ -300,6 +301,7 @@ func reset() -> void:
 	HarvGuard.reset()
 	SquadAttack.reset()
 	HillGarrison.reset()
+	Company.reset()
 	Fatigue.reset()
 	Breakthrough.reset()
 	Events.reset()
@@ -913,6 +915,7 @@ func tick(delta: float) -> void:
 			sq.think(delta)
 		if staff[team] != null:
 			staff[team].think(delta)
+		Company.tick(team, delta)   # Job change #181 (tanks get their infantry before garrisons / escorts take them)
 		HillGarrison.tick(team, delta)   # Job change #174 (before the harvester escorts, which take what is left)
 		HarvGuard.tick(team, delta)   # Job change #171
 		SquadAttack.tick(team)   # Job change #180
@@ -1066,8 +1069,9 @@ func join_squad(u) -> void:
 	if u.weapon == "" or u.kind == "harvester" or u.kind == "hunter":   # hunters work alone (#19)
 		return
 	var list: Array = squads[u.team]
-	var cls := squad_class(u)
 	var sq = null
+	var needy = null   # #181: a company that misses infantry beats a pure infantry squad
+	var needy_d := INF
 	var empty = null
 	var formed := false
 	var best := INF    # distance to the nearest member; anything within JOIN_RADIUS beats anything outside
@@ -1077,7 +1081,7 @@ func join_squad(u) -> void:
 			if empty == null:
 				empty = s
 			continue
-		if alive.size() >= SquadScript.MAX_MEMBERS or alive.any(func(m): return squad_class(m) != cls):
+		if alive.size() >= SquadScript.MAX_MEMBERS or not Company.can_take(alive, u):
 			continue
 		var d := INF
 		for m in alive:
@@ -1085,6 +1089,11 @@ func join_squad(u) -> void:
 		if d < best:
 			best = d
 			sq = s
+		if squad_class(u) == "infantry" and Company.need(alive) > 0 and d < needy_d:
+			needy_d = d
+			needy = s
+	if needy != null:
+		sq = needy
 	if sq == null:
 		sq = empty
 	if sq == null:

@@ -137,6 +137,7 @@ const HELP := {
 	"leader_auto": ["If you ignore a leader's request for long enough, the leader acts on their own.", "on", "everyone", "", ""],
 	"reactive_move": ["A unit on a move order that gets shot stops, fights back, then carries on moving.", "on", "everyone", "", ""],
 	"protect_harvesters": ["Idle soldiers you have not ordered go and guard your harvesters first, while the base keeps a few men. Your own orders always win.", "on", "everyone", "", "Same rule for the enemy."],
+	"mixed_companies": ["Tank squads walk with about one infantryman per tank, who screens them in a fight. Off = squads form by class.", "on", "everyone", "", "Same rule for the enemy. Your own orders win."],
 	"hill_garrison": ["A few free soldiers guard hills that overlook your base and crystals, help if attacked and retake it. Your orders win.", "on", "everyone", "", "Same rule for the enemy. Needs a map with hills."],
 	"squad_reinforce": ["A squad under attack that you do not answer for 10 seconds gets help from free squads nearby. The base guard stays.", "on", "everyone", "", "Same rule for the enemy. Your own orders always win."],
 	"click_squad": ["Clicking a soldier selects its whole squad. Off: a click selects one unit. Alt+click always selects one unit.", "on", "everyone", "", "Harvesters and units without a squad always select alone."],

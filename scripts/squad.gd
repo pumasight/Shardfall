@@ -484,6 +484,8 @@ func think(delta: float) -> void:
 		_drop_objective()   # a wiped-out squad frees its objective
 	if locked:
 		return
+	if fposmod(G.time, THINK_EVERY) < delta:   # stateless timer (not saved with the squad)
+		G.Company.station(self)   # #181
 	Goals.check(self, delta)
 	_role_think(delta)
 	_defend_think(delta)
@@ -895,13 +897,19 @@ func request_medic() -> bool:
 
 
 func _pick_leader() -> void:
-	if leader != null and is_instance_valid(leader) and leader.alive and members.has(leader):
+	var mixed: bool = G.Company.on()
+	var cur_ok: bool = leader != null and is_instance_valid(leader) and leader.alive and members.has(leader)
+	if cur_ok and (not mixed or G.squad_class(leader) == "infantry"):
 		return
-	leader = null
+	var best = leader if cur_ok else null
 	for m in members:
 		if is_instance_valid(m) and m.alive:
-			leader = m
-			return
+			if best == null:
+				best = m
+			if mixed and G.squad_class(m) == "infantry" and G.squad_class(best) != "infantry":
+				best = m   # #181: the officer walks with the infantry (the slow part leads)
+				break
+	leader = best
 
 
 ## Player takes direct control (Enter). Cancels the squad's own order logic until give_back().

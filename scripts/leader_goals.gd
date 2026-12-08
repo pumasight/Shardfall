@@ -49,7 +49,7 @@ static func choose(sq) -> Dictionary:
 	if not G.Features.on("squad_roles"):
 		return {}
 	var c: Vector3 = sq._centre()
-	if G.squad_class(sq.living()[0]) == "support":
+	if G.Company.kind_of(sq.living()) == "support":
 		return {}   # mortars and snipers are guarded, they do not guard
 	var o := _nearest(sq, c, _buildings(sq.team, true), "building", "going to help the %s")
 	if o.is_empty():
@@ -95,7 +95,7 @@ static func take(sq, o: Dictionary) -> void:
 	for u in G.units:
 		if u.team == sq.team and u.alive and u.squad == null and u.weapon != "" and u.kind != "harvester" \
 				and u.order == "idle" and u.position.distance_to(c) <= RALLY_RANGE \
-				and sq.members.size() < sq.MAX_MEMBERS and (list.is_empty() or G.squad_class(u) == G.squad_class(list[0])):
+				and sq.members.size() < sq.MAX_MEMBERS and (list.is_empty() or G.Company.can_take(list, u)):
 			sq.add(u)
 	list = sq.living()
 	sq.gather_pos = G.cell_center(G.nearest_open(G.cell_of(c)))
@@ -239,9 +239,9 @@ static func _speaker(sq) -> String:
 
 static func _home_guard(sq) -> Dictionary:
 	# #175: tanks are the mobile force. Only infantry stand the base guard, unless the team has no infantry squad.
-	if G.squad_class(sq.living()[0]) == "vehicle":
+	if G.Company.kind_of(sq.living()) in ["vehicle", "mixed"]:
 		for q in G.squads[sq.team]:
-			if q != sq and not q.living().is_empty() and G.squad_class(q.living()[0]) == "infantry":
+			if q != sq and not q.living().is_empty() and G.Company.kind_of(q.living()) == "infantry":
 				return {}
 	# The post is open ground in front of the Command Center, toward the enemy: its middle cannot be stood on.
 	var home: Vector3 = sq._home()
