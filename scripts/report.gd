@@ -118,7 +118,8 @@ static func write(main, note: String, img: Image) -> String:
 	_write(folder.path_join("note.txt"), note if note != "" else "(no note)")
 	_copy("user://voice.log", folder.path_join("voice.log"))
 	_copy(OS.get_user_data_dir().path_join("logs/godot.log"), folder.path_join("godot.log"))
-	_copy(G.Features.dir + "features.json", folder.path_join("features.json"))
+	# No saved file yet (never changed an F4 switch) is a valid state: write the current one.
+	_write(folder.path_join("features.json"), JSON.stringify(G.Features.load_state(), "\t"))
 	if img != null and not img.is_empty():
 		img.save_png(folder.path_join("screenshot.png"))
 	return folder
