@@ -9897,6 +9897,8 @@ var _ar := {}   # Job change #77 autorepair test state
 ## fire stays put; a quiet HQ mends itself for credits; a hit HQ does not.
 func _autorepair_test() -> void:
 	if _ar.is_empty():
+		G.Features._snap["states"]["hill_garrison"] = "off"   # a garrisoning trooper would walk away from its spot
+		G.Features._snap["states"]["mixed_companies"] = "off"   # so would a trooper escorting the tank (#181)
 		var hq = G.nearest_building(G.PLAYER, "hq", Vector3.ZERO)
 		if hq == null:
 			print("AUTOREPAIR FAIL no HQ")
