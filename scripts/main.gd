@@ -8466,6 +8466,8 @@ func _playtest_test() -> void:
 ## base at 105 s; a held trooper, a trooper with a queued waypoint and a bomber are never assigned; a player order
 ## takes a unit back from auto-assign; Backspace gives the batch back and it is not re-assigned for 2 minutes.
 func _idleassign_test() -> void:
+	# Hill garrison (#174) would take free men up a hill; this test is about the idle reminder.
+	G.Features._snap["states"]["hill_garrison"] = "off"
 	for u in G.units:
 		if u.team == G.PLAYER:
 			u.cmd_stop()
