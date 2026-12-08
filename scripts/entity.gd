@@ -66,6 +66,16 @@ func center() -> Vector3:
 	return position + Vector3(0.0, height * 0.5, 0.0)
 
 
+## Where this entity's shots start. Computed from its own size and the direction to the target, NOT from the
+## model's muzzle node: the art look (classic/new) puts that node at different heights, which changed shell
+## flight times and so who got hit (hunterkiller test failed in "classic" only; job #94).
+func shot_origin(at: Vector3) -> Vector3:
+	var to: Vector3 = at - position
+	to.y = 0.0
+	var fwd: Vector3 = to.normalized() if to.length() > 0.01 else Vector3.FORWARD
+	return position + fwd * radius * 0.8 + Vector3(0.0, height * 0.6, 0.0)
+
+
 func edge_dist(p: Vector3) -> float:
 	return maxf(0.0, Vector2(p.x - position.x, p.z - position.z).length() - radius)
 

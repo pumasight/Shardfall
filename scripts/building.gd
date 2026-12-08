@@ -261,7 +261,7 @@ func _turret(delta: float) -> void:
 	head.rotation.y = lerp_angle(head.rotation.y, want, minf(1.0, 5.0 * delta))
 	if absf(wrapf(want - head.rotation.y, -PI, PI)) < 0.15 and cooldown <= 0.0:
 		cooldown = float(stats["rof"]) * (1.0 if G.has_power(team) else 2.0)
-		G.fx.fire(stats["weapon"], G.Lift.flat_global(muzzle), target, stats["dmg"], self)
+		G.fx.fire(stats["weapon"], shot_origin(target.position), target, stats["dmg"], self)
 
 
 func _on_die() -> void:

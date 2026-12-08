@@ -5192,6 +5192,11 @@ func _hunterkiller_test() -> void:
 		var base = G.nearest_building(G.PLAYER, "", Vector3(18.0, 0.0, 153.0))
 		var bp: Vector3 = base.position if base != null else Vector3(18.0, 0.0, 153.0)
 		var c: Vector3 = bp + Vector3(24.0, 0.0, -10.0)
+		# The hunter's route to the harvester passes the enemy bunkers; a single shell that lands or misses decides
+		# whether it flees (a coin-flip test). This test is about the hunter's choices, so remove the enemy guns.
+		for b in G.buildings.duplicate():
+			if is_instance_valid(b) and b.team == G.ENEMY and b.stats.get("range", 0.0) > 0.0 and b.stats.get("weapon", "") != "":
+				b.take_damage(99999.0, "shell", null)
 		var h = spawn_unit("hunter", G.PLAYER, c)
 		spawn_unit("sensor", G.PLAYER, c + Vector3(45.0, 0.0, 0.0))   # eyes: sees 34 m around itself
 		var es = spawn_unit("sensor", G.ENEMY, c + Vector3(62.0, 0.0, 6.0))

@@ -121,10 +121,10 @@ run_one() {
 		saveloop|scout) mt=$((TIMEOUT * 3)) ;;
 		forest|stuckwp) mt=$((TIMEOUT * 3)) ;;   # real-time runs of 100-200 s; 120 s timed out under load
 	esac
-	# hunterkiller and waypoints only pass with the "new" art look (the classic look changes where the sim
-	# puts things); pinned here so the check is stable. Open item: find out why the look matters (QUEUE.md).
+	# waypoints only passes with the "new" art look; pinned here so the check is stable. Open item: check
+	# whether it is the same kind of cause as hunterkiller was (a model-dependent muzzle point; fixed in job #94).
 	case "$mode" in
-		hunterkiller|waypoints)
+		waypoints)
 			mkdir -p "$XDG_DATA_HOME/godot/app_userdata/Shardfall (prototype)"
 			echo '{"art_look":"new","states":{},"disabled":{}}' > "$XDG_DATA_HOME/godot/app_userdata/Shardfall (prototype)/features.json" ;;
 	esac
