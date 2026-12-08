@@ -34,11 +34,11 @@ static func is_fight_kind(kind_id: String) -> bool:
 ## id -> [importance, category, [patterns]]. Order matters: specific rows first.
 const KINDS := {
 	"enemy_building_down": [2, "combat", ["enemy&destroyed", "unknown was destroyed"]],
-	"base_attacked": [1, "combat", ["under attack", "away alert"]],
+	"base_attacked": [1, "combat", ["under attack", "away alert", "base attacked:"]],
 	"building_lost": [1, "combat", ["destroyed", "breaking"]],
 	"objective": [1, "system", ["objective complete", "objective failed", "victory", "defeat", "level complete"]],
 	"save_failed": [1, "system", ["save failed", "report failed"]],
-	"wave_warning": [2, "combat", ["attack wave", "leveling the", "has been leveled", "wearing down", "incoming fire", "killed our", "trees rustle", "shelling the ridge"]],
+	"wave_warning": [2, "combat", ["attack wave", "is coming", "leveling the", "has been leveled", "wearing down", "incoming fire", "killed our", "trees rustle", "shelling the ridge"]],
 	"enemy_sighted": [2, "intel", ["spotted", "enemy units in the", "intel report", "unknowns located", "heard something", "unusual activity"]],
 	"promotion": [2, "staff", ["promoted", "fell after", "has fallen"]],
 	"support_request": [2, "staff", ["requests", "outnumbered", "counter-attacking", "pulling back", "is in contact", "surrendered", "hesitates", "refuse"]],

@@ -5031,6 +5031,8 @@ func _airscout_test() -> void:
 		var bp: Vector3 = base.position if base != null else Vector3(18.0, 0.0, 153.0)
 		var a = spawn_unit("airscout", G.PLAYER, bp + Vector3(12.0, 0.0, -6.0))
 		var s = spawn_unit("scout", G.PLAYER, bp + Vector3(12.0, 0.0, -9.0))
+		a.hp = 9999.0   # exploring may cross enemy guns (more infantry since #181): this test measures coverage and the flee rule, not survival
+		a.max_hp = 9999.0
 		_scn = {"a": a, "s": s, "t0": G.time, "va": {}, "vs": {}}
 		return
 	var a = _scn["a"]
@@ -5046,6 +5048,7 @@ func _airscout_test() -> void:
 	if G.time - _scn["t0"] < 120.0:
 		return
 	a.scout_wait = 0.0
+	a.hp = a.max_hp   # a hurt scout goes home instead of fleeing; this test is about the flee rule (it may meet guns while exploring)
 	var f0: int = a.scout_fled
 	var e = spawn_unit("trooper", G.ENEMY, a.position + Vector3(12.0, 0.0, 0.0))
 	G.rebuild_hash()

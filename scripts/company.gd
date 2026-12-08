@@ -211,6 +211,11 @@ static func station(sq) -> void:
 		dir.y = 0.0
 		dir = dir.normalized()
 	var go: Array = []
+	# Vehicles still driving to an order: infantry that got there first wait for them (no walking back).
+	var moving := false
+	for m in alive:
+		if G.squad_class(m) == "vehicle" and m.order != "idle":
+			moving = true
 	for m in alive:
 		if G.squad_class(m) != "infantry" or m.order != "idle" or m.hold_ground or m.garrison or m.hill_post >= 0:
 			continue
@@ -219,7 +224,7 @@ static func station(sq) -> void:
 			var spot := vc + dir * SCREEN
 			if m.position.distance_to(spot) > STATION * 0.6:
 				go.append([m, spot + Vector3(-dir.z, 0.0, dir.x) * (float(go.size() % 4) - 1.5) * 1.6])
-		elif d > STATION:
+		elif d > STATION and not moving:
 			go.append([m, vc])
 	for e in go:
 		var p: Vector3 = G.cell_center(G.nearest_open(G.cell_of(e[1])))
