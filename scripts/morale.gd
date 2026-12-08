@@ -90,7 +90,8 @@ static func word_of(v: float) -> String:
 static func unit_value(u) -> float:
 	if not on():
 		return 60.0
-	var off := float((u.get_instance_id() * 7919) % 17) - 8.0
+	# Personal noise from the unit's place in G.units, NOT its instance id: ids differ between runs and broke replays.
+	var off := float((maxi(G.units.find(u), 0) * 7919) % 17) - 8.0
 	var v: float = float(value[u.team]) + off + G.Rank.morale_bonus(u)
 	if u.squad != null and not u.squad.rec.is_empty():
 		v += G.OfficerScript.morale_offset(u.squad.rec)   # #93b: an officer in conflict drags his squad down
