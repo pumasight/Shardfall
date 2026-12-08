@@ -4,6 +4,7 @@ extends RefCounted
 ## main.gd reads it when SHARDFALL_LEVEL=<id> is set; with no level set, the skirmish map (level 0) runs as before.
 ## Coordinates: buildings use grid cells (Vector2i, 2 m per cell); units use world metres (x, z) on the same map.
 ## "unlocks" lists what the HUD should offer on that level (hud.gd hides every build/train button not in this list when a level is loaded).
+## "stage" is the warfare-ladder step the mission teaches (#182; stage 6, tech and numbers, has no mission yet).
 ## "win" and "lose" are descriptions for now; the checks are not written yet (see reports/campaign-order.md).
 
 const LEVELS := {
@@ -11,6 +12,7 @@ const LEVELS := {
 		"id": 1,
 		"name": "First Steps",
 		"lesson": "Crystals are money. Send the harvester to work and build a refinery.",
+		"stage": "Stage 1, economy first. Power plant, refinery, two or three harvesters, and a small screen of men at the base and at the field.",
 		"unlocks": ["power", "refinery", "harvester"],
 		"money": [1000, 0],
 		"start": {
@@ -30,6 +32,7 @@ const LEVELS := {
 		"id": 2,
 		"name": "Keep the Lights On",
 		"lesson": "No power, no production. Keep the plant ahead of what you build.",
+		"stage": "Stage 2, early security. Five to seven rifle men from the barracks (a squad holds at most 7), a few on high ground over the base and the field.",
 		"unlocks": ["power", "refinery", "barracks", "harvester", "trooper"],
 		"money": [1000, 400],
 		"start": {
@@ -49,6 +52,7 @@ const LEVELS := {
 		"id": 3,
 		"name": "Iron",
 		"lesson": "Vehicles beat infantry in the open. Infantry need cover.",
+		"stage": "Stage 4, combined arms. One tank per harvester, the rest infantry. Tanks hit from behind the infantry screen.",
 		"unlocks": ["power", "refinery", "barracks", "factory", "harvester", "trooper", "tank"],
 		"money": [1500, 600],
 		"start": {
@@ -68,6 +72,7 @@ const LEVELS := {
 		"id": 4,
 		"name": "Right Tool",
 		"lesson": "Rockets reach further and hit harder per shot. Troopers are cheap bodies. Pick the unit for the job.",
+		"stage": "Stage 4, support. Rockets and mortars stand behind the line, best on high ground, and the infantry spot for them.",
 		"unlocks": ["power", "refinery", "barracks", "factory", "harvester", "trooper", "rocket", "tank"],
 		"money": [1500, 600],
 		"start": {
@@ -87,6 +92,7 @@ const LEVELS := {
 		"id": 5,
 		"name": "Hold the Line",
 		"lesson": "Enemy raiders hunt your harvesters. Pause (Space) to think, then give orders together.",
+		"stage": "Stage 5, under pressure. When the base is hit, build two tanks per harvester and pull the nearest squads in. Drop back after it is calm.",
 		"unlocks": ["power", "refinery", "barracks", "factory", "harvester", "trooper", "rocket", "tank"],
 		"money": [1500, 600],
 		"start": {
@@ -106,6 +112,7 @@ const LEVELS := {
 		"id": 6,
 		"name": "Eyes Out",
 		"lesson": "A Scout explores on its own, runs from danger and reports what it finds. Orders still win.",
+		"stage": "Stage 3, light force and eyes. Scouts find the approach and the weak spot before the army moves. Raiding harvesters comes later (see the Tactics drills).",
 		"unlocks": ["power", "refinery", "barracks", "factory", "harvester", "trooper", "rocket", "tank", "scout"],
 		"money": [1500, 600],
 		"start": {
@@ -125,6 +132,7 @@ const LEVELS := {
 		"id": 7,
 		"name": "Forest Road",
 		"lesson": "In the forest you only see what is close. Trees block tanks; the road is the way through.",
+		"stage": "Stage 7, take ground. Move a full company forward by the road, keep a home guard and the harvester escorts behind.",
 		"map": "forest",
 		"unlocks": ["power", "refinery", "barracks", "factory", "harvester", "trooper", "tank"],
 		"money": [1500, 600],
@@ -145,6 +153,7 @@ const LEVELS := {
 		"id": 8,
 		"name": "Into the Trees",
 		"lesson": "Bunkers hold a corner of the forest. Spies slip into the canopy and show what hides there. Skippable: the same forest map as level 7.",
+		"stage": "Stage 8, finish. Hit the economy, then production, then the Command Center, from two directions, and never leave harvesters undefended.",
 		"map": "forest",
 		"unlocks": ["power", "refinery", "barracks", "factory", "harvester", "trooper", "tank", "bunker", "spy"],
 		"money": [1500, 600],
@@ -172,6 +181,8 @@ static var pending_load := ""   # save slot to apply on the first tick after a s
 
 
 static func get_level(id: int) -> Dictionary:
+	if id >= 101:   # tactics drills (#182) live in drills.gd and are not part of the campaign order
+		return preload("res://scripts/drills.gd").get_level(id)
 	return LEVELS.get(id, {})
 
 

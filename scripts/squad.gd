@@ -4,7 +4,7 @@ extends RefCounted
 ## command path as the player and the AI, and a direct player order removes the unit from its squad.
 ## Team-neutral: no team checks here. The AI is just another caller of hold().
 
-const MAX_MEMBERS := 8
+const MAX_MEMBERS := 11   # 7 infantry (Company.INFANTRY_CAP) + 4 vehicles
 const HOLD_RADIUS := 4.0      # a member further than this from the hold point (and idle) is pulled back
 const OBJECTIVE_RADIUS := 9.0 # the same for a self-chosen objective: a whole squad needs the room (#111)
 const THINK_EVERY := 1.0      # seconds of game time between squad decisions

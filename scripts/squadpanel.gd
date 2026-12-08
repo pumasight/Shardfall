@@ -120,7 +120,7 @@ func _refresh() -> void:
 		_why.text += " Agrees with your decisions (+%d)." % int(OfficerScript.AGREE_LEADERSHIP)
 	if coh < 0.0:
 		_why.text += " Rival officers close by: cohesion %d." % int(coh)
-	_work.text = "Work record: held %d, lost %d, kills %d, %d in squad" % [int(o["held"]), int(o["lost"]), int(o["kills"]), squad.members.size()]
+	_work.text = "Work record: held %d, lost %d, kills %d, %s infantry" % [int(o["held"]), int(o["lost"]), int(o["kills"]), G.Company.cap_text(squad.living())]
 	# Job change #86 slice 2: the squad flag for illness (green "+" on each sick trooper).
 	var sick := 0
 	for m in squad.members:

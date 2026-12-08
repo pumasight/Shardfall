@@ -14,8 +14,8 @@ const ALL_SET := "Next: all set. Keep going until the goal is done."
 
 const STEPS := {
 	1: [{"build": "power"}, {"build": "refinery"}, {"train": "harvester"}, {"earn": 1500}],
-	2: [{"build": "barracks"}, {"train": "trooper", "n": 4}, {"destroy": true}],
-	3: [{"build": "factory"}, {"train": "tank", "n": 2}, {"destroy": true}],
+	2: [{"build": "barracks"}, {"train": "trooper", "n": 5}, {"destroy": true}],
+	3: [{"build": "factory"}, {"train": "tank", "n": 2}, {"train": "trooper", "n": 6}, {"destroy": true}],
 	4: [{"build": "factory"}, {"train": "rocket", "n": 3}, {"train": "tank", "n": 2}, {"destroy": true}],
 	5: [{"train": "trooper", "n": 4}, {"train": "rocket", "n": 2}, {"build": "factory"}, {"destroy": true}],
 	6: [{"train": "scout"}, {"train": "trooper", "n": 4}, {"build": "factory"}, {"destroy": true}],
@@ -25,6 +25,8 @@ const STEPS := {
 
 
 static func steps_for(level_id: int) -> Array:
+	if level_id >= 101:   # tactics drills (#182): the steps live with the drill
+		return preload("res://scripts/drills.gd").get_level(level_id).get("steps", [])
 	return STEPS.get(level_id, [])
 
 
@@ -53,10 +55,14 @@ static func is_done(step: Dictionary, s: Dictionary) -> bool:
 		return int(s["u"].get(step["train"], 0)) >= int(step.get("n", 1))
 	if step.has("earn"):
 		return int(s["earned"]) >= int(step["earn"])
-	return false   # "destroy" ends with the mission
+	if step.has("say"):
+		return float(G.time) >= float(step["until"])   # drills (#182): a hint line for a while
+	return false   # "destroy" and "wave" end with the mission
 
 
 static func step_text(step: Dictionary, s: Dictionary, g) -> String:
+	if step.has("say") or step.has("wave"):
+		return preload("res://scripts/drills.gd").step_text(step, g)
 	if step.has("build"):
 		var k: String = step["build"]
 		var d: Dictionary = g.BUILDINGS[k]

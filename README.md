@@ -19,6 +19,8 @@ godot --path .
 Open the project in the Godot editor and press F5, or run the command above from this folder.
 
 A title screen opens first (New game, Continue, Skirmish, Options, Credits, Quit). It can be turned off in F4 ("Title screen at launch") or with `SHARDFALL_NO_TITLE=1`.
+**Tactics drills:** under New game, below the campaign missions, the list has ten short single missions (4-8 minutes each) that teach one warfare idea each: Hold the Gate (defend), Field Guard (defend the harvesters), Break the Outpost (attack), Strike Back (counterattack), Take the Hill (high ground), Tanks Alone (combined arms), Two to One (base under attack: two tanks per harvester), Push to the HQ, Safe Passage (escort duty) and Bring Them Home (cut-off company). They are never locked, do not change the campaign order, show a one-time "idea" card on the briefing, and end with advice from your real losses. The code is `scripts/drills.gd`; `tools/check.sh` runs `drill101` to `drill110`.
+
 Campaign levels and the sandbox are chosen on the mission page (Skirmish on the title screen, or M in game).
 
 ## Controls

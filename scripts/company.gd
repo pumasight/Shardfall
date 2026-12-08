@@ -14,7 +14,13 @@ const STATION := 9.0            # m: idle infantry further than this from their 
 const SCREEN := 4.0             # m: on contact idle infantry step this far in front of the vehicles
 const FOE_RANGE := 22.0         # foes this close to the company centre = contact
 const POOL_RANGE := 70.0        # m: top-up takes free infantry from this far
+const INFANTRY_CAP := 7        # most infantry in a squad or company; tanks do not count
+const CALM := 90.0              # s without a building hit before the build target goes back to normal
+const TANKS_NORMAL := 1         # tanks wanted per harvester
+const TANKS_ATTACKED := 2       # ...after the base was attacked
 const SPARE_MIN := 3            # a pure infantry squad is never stripped below this many men
+static var attacked_t := [-INF, -INF]   # team -> game time of the last hit on one of its buildings
+static var _mode := [1, 1]
 static var topped := 0          # men added by the top-up (tests)
 
 
@@ -24,6 +30,8 @@ static func on() -> bool:
 
 static func reset() -> void:
 	topped = 0
+	attacked_t = [-INF, -INF]
+	_mode = [1, 1]
 
 
 ## Counts of a squad's living members: {"veh", "inf", "sup"}.
@@ -63,8 +71,10 @@ static func need(alive: Array) -> int:
 ## May unit `u` join a squad whose living members are `alive` (non-empty, below the size cap)?
 static func can_take(alive: Array, u) -> bool:
 	var cls: String = G.squad_class(u)
+	if cls != "vehicle" and foot(alive) >= INFANTRY_CAP:
+		return false   # at most INFANTRY_CAP men; the extra ones form another squad with its own officer
 	if not on():
-		return alive.all(func(m): return G.squad_class(m) == cls)
+		return alive.size() < 8 and alive.all(func(m): return G.squad_class(m) == cls)
 	var k := kind_of(alive)
 	if k == "support" or cls == "support":
 		return k == "support" and cls == "support"
@@ -76,25 +86,55 @@ static func can_take(alive: Array, u) -> bool:
 	return c["inf"] < want_infantry(c["veh"])   # infantry: only while the company still misses some
 
 
-## Production hint for both generals: true when new vehicles would leave too few infantry to man companies.
-static func infantry_short(team: int) -> bool:
-	if not on():
-		return false
-	var veh := 0
-	var inf := 0
+## Army mix to BUILD (both generals, team-neutral): one tank per harvester, everything else infantry; after a
+## building of the team was hit the target is two per harvester until CALM seconds pass without a hit.
+static func tanks_per_harvester(team: int) -> int:
+	return TANKS_ATTACKED if G.time - attacked_t[team] < CALM else TANKS_NORMAL
+
+
+static func harvesters(team: int) -> int:
+	var n := 0
 	for u in G.units:
-		if u.team != team or not u.alive or u.weapon == "" or u.kind == "harvester" or u.kind == "hunter":
-			continue
-		match G.squad_class(u):
-			"vehicle": veh += 1
-			"infantry": inf += 1
+		if u.team == team and u.alive and u.kind == "harvester":
+			n += 1
+	return n
+
+
+static func tank_target(team: int) -> int:
+	return maxi(1, harvesters(team)) * tanks_per_harvester(team)
+
+
+## Armed vehicles of the team, built and queued.
+static func vehicles(team: int) -> int:
+	var veh := 0
+	for u in G.units:
+		if u.team == team and u.alive and u.weapon != "" and u.kind != "hunter" and G.squad_class(u) == "vehicle":
+			veh += 1
 	for k in G.queues[team]["factory"]:
 		if G.UNITS[k]["armor"] == "vehicle" and G.UNITS[k]["weapon"] != "":
 			veh += 1
-	for k in G.queues[team]["barracks"]:
-		if G.UNITS[k]["weapon"] != "":
-			inf += 1
-	return inf < want_infantry(veh)
+	return veh
+
+
+## True when the factory should build another armed vehicle (the rest of the army is infantry).
+static func want_vehicle(team: int) -> bool:
+	return not on() or vehicles(team) < tank_target(team)
+
+
+## A building of `team` was hit: the two-tanks-per-harvester window opens (G.notify_attacked).
+static func note_attacked(team: int) -> void:
+	attacked_t[team] = G.time
+
+
+## Infantry-like members (infantry and support men) of a squad: the number the cap counts.
+static func foot(alive: Array) -> int:
+	var c := counts(alive)
+	return c["inf"] + c["sup"]
+
+
+## "5 of 7" for the squad panel.
+static func cap_text(alive: Array) -> String:
+	return "%d of %d" % [foot(alive), INFANTRY_CAP]
 
 
 ## The squad centre of its vehicles (where the company's punch is).
@@ -112,6 +152,11 @@ static func _vehicle_centre(alive: Array) -> Vector3:
 static func tick(team: int, delta: float) -> void:
 	if not on():
 		return
+	var per := tanks_per_harvester(team)
+	if per != _mode[team]:
+		_mode[team] = per
+		if false and team == G.PLAYER and G.hud != null:
+			G.hud.message("Base attacked: building 2 tanks per harvester" if per == TANKS_ATTACKED else "Calm again: building 1 tank per harvester", Color(0.8, 0.9, 1.0))
 	if fposmod(G.time, EVERY) >= delta:   # stateless timer: saves and replays stay identical
 		return
 	for sq in G.squads[team]:

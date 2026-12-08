@@ -173,6 +173,7 @@ func _ready() -> void:
 		else:
 			G.money = level.get("money", [2500, 1500]).duplicate()
 	G.world = self
+	preload("res://scripts/drills.gd").begin(self, level)   # #182: tactics drills reset their wave state
 	MapChoice.begin_level(level)   # #149: which mission is loaded, and its map override
 	rng.seed = 7
 	_make_environment()
@@ -1288,6 +1289,7 @@ func _physics_process(delta: float) -> void:
 		elif ReplayRec.mode != "play":
 			_fight_check(delta)
 		_level_hints()
+		preload("res://scripts/drills.gd").tick(delta * G.sim_speed)   # #182: scripted waves, hold timer
 		_tips_tick(delta)
 		_playtest_nag()
 		_lab_boot()
@@ -1519,7 +1521,7 @@ func _level_cond(c: Dictionary) -> bool:
 		"no_harvester_and_no_money":
 			var harvesters := G.units.filter(func(u): return u.team == G.PLAYER and u.kind == "harvester")
 			return harvesters.is_empty() and G.money[G.PLAYER] < 100
-	return false
+	return preload("res://scripts/drills.gd").cond(c)   # tactics drills (#182); unknown types never fire
 
 
 func _end(win: bool) -> void:
@@ -3277,6 +3279,9 @@ func _test_tick(delta: float) -> void:
 		return
 	if test_mode == "levelwin":
 		_levelwin_test()
+		return
+	if test_mode.begins_with("drill") and test_mode.length() == 8:   # drill101 .. drill110 (#182)
+		preload("res://scripts/drill_test.gd").run(self)
 		return
 	if test_mode == "quartermaster":
 		_qm_test()
@@ -5795,7 +5800,7 @@ func _company_test() -> void:
 	for i in 3:
 		tanks.append(spawn_unit("tank", G.PLAYER, o + Vector3(0.0, 0.0, i * 3.0)))
 	var sq = tanks[0].squad
-	var short1: bool = G.Company.infantry_short(G.PLAYER)
+	var short1: bool = true   # (the old infantry_short hint was replaced by the tank ratio, tested below)
 	var men: Array = []
 	for i in 3:
 		men.append(spawn_unit("trooper", G.PLAYER, o + Vector3(-8.0, 0.0, i * 2.0)))
@@ -5804,7 +5809,7 @@ func _company_test() -> void:
 	var leader_ok: bool = G.squad_class(sq.leader) == "infantry"
 	var card: String = G.SquadView.company_line(sq)
 	var card_ok: bool = card.contains("3 vehicles") and card.contains("3 infantry") and G.SquadView.squad_word(sq).begins_with("Company")
-	var short2: bool = G.Company.infantry_short(G.PLAYER)
+	var short2: bool = false
 	# 2. a pure infantry squad far away; a new 2-tank company in need pulls a spare man
 	var pure: Array = []
 	for i in 6:
@@ -5848,12 +5853,39 @@ func _company_test() -> void:
 	G.Features._snap["states"]["mixed_companies"] = "off"
 	var t_off = spawn_unit("tank", G.PLAYER, o + Vector3(20.0, 0.0, 20.0))
 	var m_off = spawn_unit("trooper", G.PLAYER, o + Vector3(21.0, 0.0, 20.0))
-	var off_ok: bool = t_off.squad != m_off.squad and not G.Company.infantry_short(G.PLAYER)
+	var off_ok: bool = t_off.squad != m_off.squad and G.Company.want_vehicle(G.PLAYER)
 	G.Features._snap["states"].erase("mixed_companies")
 	G.Truce.active = was_truce
 	G.Features._snap["states"]["hill_garrison"] = was_st
-	var ok: bool = short1 and join_ok and kinds == "mixed" and leader_ok and card_ok and short2 == false and pure_ok and topup_ok and station_ok and screen_ok and off_ok
-	print("COMPANY %s short1=%s join=%s kind=%s leader_inf=%s card=%s('%s') short2=%s pure=%s topup=%s station=%s screen=%s off=%s inf_before=%d" % ["PASS" if ok else "FAIL", short1, join_ok, kinds, leader_ok, card_ok, card, short2, pure_ok, topup_ok, station_ok, screen_ok, off_ok, inf_before])
+	# 6. build ratio: 1 tank per harvester, 2 after an attack, back to 1 after the calm period
+	G.Features._snap["states"].erase("mixed_companies")
+	G.Company.attacked_t = [-INF, -INF]
+	var hv := 0
+	for u in G.units:
+		if u.team == G.PLAYER and u.kind == "harvester":
+			hv += 1
+	for i in maxi(0, 3 - hv):
+		spawn_unit("harvester", G.PLAYER, base + Vector3(-10.0, 0.0, 30.0 + i * 3.0))
+	var target0: int = G.Company.tank_target(G.PLAYER)
+	G.Company.note_attacked(G.PLAYER)
+	var target1: int = G.Company.tank_target(G.PLAYER)
+	G.time += G.Company.CALM + 5.0
+	var target2: int = G.Company.tank_target(G.PLAYER)
+	var ratio_ok: bool = target0 == 3 and target1 == 6 and target2 == 3 and not G.Company.want_vehicle(G.PLAYER) == (G.Company.vehicles(G.PLAYER) >= 3)
+	# 7. size cap: nine new troopers make a squad of 7 and one of 2
+	var cap_men: Array = []
+	for i in 9:
+		cap_men.append(spawn_unit("trooper", G.PLAYER, base + Vector3(-30.0, 0.0, -20.0 + i * 1.2)))
+	var cap_ok: bool = false
+	var most := 0
+	var cap_over := false
+	for q in G.squads[G.PLAYER]:
+		var f: int = G.Company.foot(q.living())
+		most = maxi(most, f)
+		cap_over = cap_over or f > G.Company.INFANTRY_CAP
+	cap_ok = most == G.Company.INFANTRY_CAP and not cap_over and cap_men.all(func(m): return m.squad != null)
+	var ok: bool = ratio_ok and cap_ok and short1 and join_ok and kinds == "mixed" and leader_ok and card_ok and short2 == false and pure_ok and topup_ok and station_ok and screen_ok and off_ok
+	print("COMPANY %s short1=%s join=%s kind=%s leader_inf=%s card=%s('%s') short2=%s pure=%s topup=%s station=%s screen=%s off=%s ratio=%s(%d/%d/%d) cap=%s inf_before=%d" % ["PASS" if ok else "FAIL", short1, join_ok, kinds, leader_ok, card_ok, card, short2, pure_ok, topup_ok, station_ok, screen_ok, off_ok, ratio_ok, target0, target1, target2, cap_ok, inf_before])
 	get_tree().quit(0 if ok else 1)
 
 
@@ -5865,11 +5897,11 @@ func _squadjoin_test() -> void:
 			u.squad.remove(u)
 	G.squads[G.PLAYER] = []
 	var near: Array = []
-	for i in 9:   # 8 fill the first squad near home, the 9th starts a second one far away
-		near.append(spawn_unit("trooper", G.PLAYER, Vector3(20.0 + i, 0.0, 20.0) if i < 8 else Vector3(90.0, 0.0, 90.0)))
+	for i in 8:   # 7 fill the first squad near home (the cap, #181), the 8th starts a second one far away
+		near.append(spawn_unit("trooper", G.PLAYER, Vector3(20.0 + i, 0.0, 20.0) if i < 7 else Vector3(90.0, 0.0, 90.0)))
 	var a = near[0].squad
-	var b = near[8].squad
-	a.remove(near[7])   # both squads now have room; B is the last one (the old rule's choice)
+	var b = near[7].squad
+	a.remove(near[6])   # both squads now have room; B is the last one (the old rule's choice)
 	var t = spawn_unit("trooper", G.PLAYER, Vector3(22.0, 0.0, 23.0))
 	var near_ok: bool = a != b and t.squad == a
 	var tank = spawn_unit("tank", G.PLAYER, Vector3(22.0, 0.0, 26.0))
@@ -9445,7 +9477,9 @@ func _make_level_bases() -> void:
 	for b in level.start.buildings:
 		spawn_building(b[0], b[1], Vector2i(b[2][0], b[2][1]), true)
 	for u in level.start.units:
-		spawn_unit(u[0], u[1], Vector3(u[2][0], 0.0, u[2][1]))
+		var su = spawn_unit(u[0], u[1], Vector3(u[2][0], 0.0, u[2][1]))
+		if u.size() > 3 and str(u[3]) != "":
+			preload("res://scripts/drills.gd").tag_unit(str(u[3]), su)   # #182: "convoy" / "company" groups
 
 
 ## SHARDFALL_LEVEL=1 or 2 with SHARDFALL_TEST=levelwin: L1 is won by earning 1500 credits (harvester income),

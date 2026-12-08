@@ -24,7 +24,7 @@ static func open_all() -> bool:
 
 ## Level 0 is Skirmish (Sandbox): offered after training. Level N opens when N-1 was won.
 static func available(level_id: int) -> bool:
-	if open_all():
+	if open_all() or level_id >= 101:   # tactics drills (#182) are never locked
 		return true
 	if level_id <= 0:
 		return false

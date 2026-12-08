@@ -36,13 +36,13 @@ func build(level: Dictionary) -> void:
 	col.anchor_bottom = 0.5
 	col.offset_left = -300.0
 	col.offset_right = 300.0
-	col.offset_top = -170.0
-	col.offset_bottom = 170.0
+	col.offset_top = -240.0
+	col.offset_bottom = 240.0
 	col.add_theme_constant_override("separation", 12)
 	root.add_child(col)
 	var head := Label.new()
 	var id := int(level.get("id", 0))
-	head.text = ("MISSION %d" % id) if id > 0 else "SKIRMISH"
+	head.text = "TACTICS DRILL" if id >= 101 else (("MISSION %d" % id) if id > 0 else "SKIRMISH")
 	head.add_theme_font_size_override("font_size", 16)
 	head.add_theme_color_override("font_color", Pal.STEEL_WORN)
 	col.add_child(head)
@@ -56,6 +56,13 @@ func build(level: Dictionary) -> void:
 	var lesson := str(level.get("lesson", ""))
 	if lesson != "":
 		col.add_child(_label("Lesson: " + lesson, 20, Pal.GLOW_CYAN, false))
+	if str(level.get("stage", "")) != "":
+		col.add_child(_label("Warfare lesson: " + str(level["stage"]), 16, Pal.STEEL_LIGHT, false))
+	# Tactics drills (#182): the principle card shows once, then is remembered (tips.cfg).
+	var card := str(level.get("card", ""))
+	if card != "" and not preload("res://scripts/tips.gd").seen(preload("res://scripts/drills.gd").card_key(id)):
+		col.add_child(_label("The idea: " + card, 17, Color.WHITE, false))
+		preload("res://scripts/tips.gd").mark(preload("res://scripts/drills.gd").card_key(id))
 	if str(d.get("next", "")) != "":
 		col.add_child(_label(str(d["next"]), 18, Pal.GLOW_YELLOW, false))
 	var hill_note: String = G.HighView.map_note() if G.HighView.on() else ""

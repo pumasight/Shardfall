@@ -142,6 +142,12 @@ func _mission_dropdown() -> OptionButton:
 		if int(lid) == want:
 			mission_pick.select(idx)
 			mission_id = int(lid)
+	# Tactics drills (#182): single missions, never locked, after the campaign list.
+	var Dr = preload("res://scripts/drills.gd")
+	mission_pick.add_item("--- Tactics drills ---", -1)
+	mission_pick.set_item_disabled(mission_pick.item_count - 1, true)
+	for did in Dr.ids():
+		mission_pick.add_item("D%d  %s%s" % [int(did) - 100, str(Dr.get_level(int(did)).get("name", "")), "  (won)" if T.won(int(did)) else ""], int(did))
 	mission_pick.item_selected.connect(func(i: int): mission_id = mission_pick.get_item_id(i))
 	return mission_pick
 

@@ -3,6 +3,7 @@
 extends RefCounted
 
 const NextSteps = preload("res://scripts/next_steps.gd")
+const Drills = preload("res://scripts/drills.gd")
 
 
 ## Returns {"title", "goal", "lose"} for the current level (empty level = Skirmish/Sandbox).
@@ -39,7 +40,8 @@ static func win_text(c: Dictionary, g) -> String:
 			return "Harvest %s credits of crystals (bank money does not count): %s / %s" % [_n(amt), _n(mini(int(g.earned[0]), amt)), _n(amt)]
 		"destroy_enemy_buildings":
 			return "Destroy every enemy structure: %d left" % g.count_buildings(1, "", false)
-	return "Complete the mission"
+	var drill: String = Drills.win_text(c)   # tactics drills (#182)
+	return drill if drill != "" else "Complete the mission"
 
 
 static func lose_text(c: Dictionary) -> String:
@@ -48,7 +50,8 @@ static func lose_text(c: Dictionary) -> String:
 			return "You lose if all your buildings are destroyed"
 		"no_harvester_and_no_money":
 			return "You lose if you have no harvesters and almost no money"
-	return "Do not lose everything"
+	var drill: String = Drills.lose_text(c)
+	return drill if drill != "" else "Do not lose everything"
 
 
 ## 1500 -> "1,500"

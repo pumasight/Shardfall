@@ -87,7 +87,8 @@ static func sections() -> Array:
 			["", "Harvesters also salvage wrecks and building rubble"],
 			["", "Damaged vehicles: park near the War Factory"],
 			["", "Officers have a conscience: harsh orders trouble some"],
-			["", "Right-click during a mode cancels it and orders"]] + _tip_rows()},
+			["", "Right-click during a mode cancels it and orders"],
+			["", "Tactics drills: 10 short missions in New game"]] + _tip_rows()},
 	]
 
 

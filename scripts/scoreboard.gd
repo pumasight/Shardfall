@@ -66,7 +66,8 @@ static func collect(g, win: bool, level: Dictionary) -> Dictionary:
 		record = G.Conscience.live_line(0)
 		if int(level.get("id", 0)) > 0:
 			record += "\n" + G.Conscience.campaign_line()
-	return {"win": win, "record": record, "level_id": int(level.get("id", 0)), "level_name": str(level.get("name", "Skirmish")) + (" (custom map)" if MapChoice.is_custom() else ""),
+	var advice: Array = preload("res://scripts/drills.gd").advice(win, level, g.time)   # #182: drills only
+	return {"advice": advice, "win": win, "record": record, "level_id": int(level.get("id", 0)), "level_name": str(level.get("name", "Skirmish")) + (" (custom map)" if MapChoice.is_custom() else ""),
 		"custom_map": MapChoice.is_custom(), "map_kind": MapChoice.kind(false) if MapChoice.is_custom() else "",
 		"time": g.time, "par": par, "score": int(score), "stars": stars, "side": side, "features": feats,
 		"new_best_score": false, "new_best_time": false}
@@ -130,6 +131,8 @@ static func text(d: Dictionary, prog: float = 1.0) -> String:
 		["Buildings lost", "bldgs_lost"], ["Destroyed", "kills"], ["Credits earned", "earned"], ["Credits left", "credits_left"]]
 	for r in rows:
 		L.append("%-18s %8d %8d" % [r[0], d["side"][0][r[1]], d["side"][1][r[1]]])
+	for a in d.get("advice", []):
+		L.append(str(a))
 	if str(d.get("record", "")) != "":
 		L.append(str(d["record"]))
 	if d.has("roll"):

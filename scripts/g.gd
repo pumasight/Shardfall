@@ -954,6 +954,8 @@ func tick(delta: float) -> void:
 
 
 func notify_attacked(victim, attacker) -> void:
+	if victim.is_building:
+		Company.note_attacked(victim.team)   # Job change #181
 	SquadAttack.on_hit(victim, attacker)   # Job change #180
 	if victim.team == PLAYER:
 		if (victim.is_building or victim.kind == "harvester") and time - _alert_t > 15.0 and hud != null:

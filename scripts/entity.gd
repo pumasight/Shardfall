@@ -168,6 +168,7 @@ func die() -> void:
 	alive = false
 	G.lost[team] += 1
 	G.stats["bldgs_lost" if G.BUILDINGS.has(kind) else "units_lost"][team] += 1
+	preload("res://scripts/drills.gd").note_loss(team, kind)   # #182: score-screen advice
 	# Recap (#88 slice 2): a building falling or a costly unit loss goes on the timeline (records only).
 	var data: Dictionary = G.BUILDINGS[kind] if G.BUILDINGS.has(kind) else G.UNITS.get(kind, {})
 	if G.BUILDINGS.has(kind) or int(data.get("cost", 0)) >= 500:

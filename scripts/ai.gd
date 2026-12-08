@@ -311,7 +311,7 @@ func _produce() -> void:
 		return
 	if G.queues[T]["barracks"].size() < 2 and G.can_train(T, "trooper"):
 		G.queue_unit(T, "rocket" if G.grng.randf() < 0.35 else "trooper")
-	if G.queues[T]["factory"].size() < 2 and G.can_train(T, "tank") and not G.Company.infantry_short(T):
+	if G.queues[T]["factory"].size() < 2 and G.can_train(T, "tank") and G.Company.want_vehicle(T):
 		G.queue_unit(T, "tank" if G.grng.randf() < 0.55 else "buggy")
 	# Scouting: keep one Sensor Drone alive after the opening (#13). Rare and
 	# capped at one, so it does not crowd out the army. Same rules as the player.

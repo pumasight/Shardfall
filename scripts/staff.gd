@@ -131,8 +131,8 @@ func _quartermaster(delta: float) -> void:
 		want.append("harvester")
 	if G.queues[team]["barracks"].size() < barracks_goal:
 		want.append("trooper")
-	if G.queues[team]["factory"].size() < factory_goal and not G.Company.infantry_short(team):
-		want.append("tank")   # #181: no more tanks while the companies lack infantry
+	if G.queues[team]["factory"].size() < factory_goal and G.Company.want_vehicle(team):
+		want.append("tank")   # #181: one tank per harvester (two after an attack), the rest is infantry
 	for kind in want:
 		if G.money[team] < int(G.UNITS[kind]["cost"]) + reserve:
 			continue
