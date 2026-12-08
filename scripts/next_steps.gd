@@ -21,6 +21,7 @@ const STEPS := {
 	6: [{"train": "scout"}, {"train": "trooper", "n": 4}, {"build": "factory"}, {"destroy": true}],
 	7: [{"build": "factory"}, {"train": "trooper", "n": 4}, {"train": "tank", "n": 2}, {"destroy": true}],
 	8: [{"build": "bunker"}, {"train": "spy"}, {"train": "trooper", "n": 4}, {"train": "tank", "n": 2}, {"destroy": true}],
+	9: [{"train": "scout"}, {"train": "trooper", "n": 4}, {"build": "factory"}, {"train": "tank", "n": 2}, {"destroy": true}],
 }
 
 

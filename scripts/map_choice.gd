@@ -29,8 +29,8 @@ const MISSIONS_OWN_MAP := "Missions use their own map unless you pick one on the
 
 ## Text for the map controls while a campaign mission is pointed at.
 static func mission_map_text(lv: Dictionary) -> String:
-	var forest_m := str(lv.get("map", "")) == "forest"
-	return "%s has its own map (%s). Pick another below, or keep it." % [str(lv.get("name", "This mission")), "a forest" if forest_m else "desert"]
+	var own := own_kind_of(lv)
+	return "%s has its own map (%s). Pick another below, or keep it." % [str(lv.get("name", "This mission")), {"forest": "a forest", "river": "a forest with a river"}.get(own, "desert")]
 
 
 ## #149: a campaign mission can be played on another map. "" = the mission's own map (the default).
@@ -42,15 +42,18 @@ static var cur_own := "desert"  # that mission's own kind
 ## Choices a mission cannot use, with the reason (kept by the mission-map test: it greys them, never silently).
 ## A lesson about trees makes no sense on bare sand.
 static func blocked(lv: Dictionary, k: String) -> String:
-	if str(lv.get("map", "")) == "forest" and k == "desert":
+	var own := own_kind_of(lv)
+	if own == "forest" and k == "desert":
 		return "this lesson is about the forest"
+	if int(lv.get("id", 0)) == 9 and k != "river":
+		return "this lesson is about crossing the river"
 	return str(BLOCKED.get("%d:%s" % [int(lv.get("id", 0)), k], ""))
 
 const BLOCKED := {}   # "<mission id>:<kind>" -> reason, filled from the mission-map test findings
 
 
 static func own_kind_of(lv: Dictionary) -> String:
-	return "forest" if str(lv.get("map", "")) == "forest" else "desert"
+	return preload("res://scripts/levels.gd").map_of(lv)
 
 
 ## The choices to show for a mission: [{kind, label, ok, why}] with "own" first.

@@ -10,6 +10,7 @@ extends RefCounted
 const LEVELS := {
 	1: {
 		"id": 1,
+		"map": "desert",
 		"name": "First Steps",
 		"lesson": "Crystals are money. Send the harvester to work and build a refinery.",
 		"stage": "Stage 1, economy first. Power plant, refinery, two or three harvesters, and a small screen of men at the base and at the field.",
@@ -30,6 +31,7 @@ const LEVELS := {
 	},
 	2: {
 		"id": 2,
+		"map": "desert",
 		"name": "Keep the Lights On",
 		"lesson": "No power, no production. Keep the plant ahead of what you build.",
 		"stage": "Stage 2, early security. Five to seven rifle men from the barracks (a squad holds at most 7), a few on high ground over the base and the field.",
@@ -50,6 +52,7 @@ const LEVELS := {
 	},
 	3: {
 		"id": 3,
+		"map": "desert",
 		"name": "Iron",
 		"lesson": "Vehicles beat infantry in the open. Infantry need cover.",
 		"stage": "Stage 4, combined arms. One tank per harvester, the rest infantry. Tanks hit from behind the infantry screen.",
@@ -70,6 +73,7 @@ const LEVELS := {
 	},
 	4: {
 		"id": 4,
+		"map": "desert",
 		"name": "Right Tool",
 		"lesson": "Rockets reach further and hit harder per shot. Troopers are cheap bodies. Pick the unit for the job.",
 		"stage": "Stage 4, support. Rockets and mortars stand behind the line, best on high ground, and the infantry spot for them.",
@@ -90,6 +94,7 @@ const LEVELS := {
 	},
 	5: {
 		"id": 5,
+		"map": "desert",
 		"name": "Hold the Line",
 		"lesson": "Enemy raiders hunt your harvesters. Pause (Space) to think, then give orders together.",
 		"stage": "Stage 5, under pressure. When the base is hit, build two tanks per harvester and pull the nearest squads in. Drop back after it is calm.",
@@ -110,6 +115,7 @@ const LEVELS := {
 	},
 	6: {
 		"id": 6,
+		"map": "desert",
 		"name": "Eyes Out",
 		"lesson": "A Scout explores on its own, runs from danger and reports what it finds. Orders still win.",
 		"stage": "Stage 3, light force and eyes. Scouts find the approach and the weak spot before the army moves. Raiding harvesters comes later (see the Tactics drills).",
@@ -170,6 +176,27 @@ const LEVELS := {
 		],
 		"par_minutes": 14,
 	},
+	9: {
+		"id": 9,
+		"name": "Crossing the River",
+		"lesson": "A river is a wall with gates. Tanks need the bridge, men can take the ferry, and a split company is weak while it crosses.",
+		"stage": "Stage 7, take ground, across water. Scout the far bank, cross with a mixed company, keep the harvesters home and the bridge head covered.",
+		"map": "river",
+		"unlocks": ["power", "refinery", "barracks", "factory", "harvester", "trooper", "tank", "scout"],
+		"money": [1500, 600],
+		"start": {
+			"buildings": [["hq", 0, [14, 74]], ["power", 0, [20, 75]], ["refinery", 0, [13, 68]], ["barracks", 0, [24, 66]], ["hq", 1, [78, 18]], ["power", 1, [72, 17]], ["barracks", 1, [70, 26]]],
+			"units": [["harvester", 0, [46, 146]], ["tank", 0, [44, 139]], ["tank", 0, [48, 139]], ["trooper", 0, [42, 141]], ["trooper", 0, [44, 142]], ["trooper", 0, [46, 142]], ["trooper", 0, [48, 142]], ["scout", 0, [50, 141]], ["trooper", 1, [150, 64]]],
+		},
+		"win": {"type": "destroy_enemy_buildings"},
+		"lose": {"type": "no_buildings_left"},
+		"hints": [
+			"The river cannot be waded. Every crossing is a choke point: send the Scout over first and see what waits on the far bank.",
+			"Tanks and trucks need the bridge. Infantry can also use the ferry, but it carries few and is slow, so a company is split and exposed while it crosses.",
+			"Never send a harvester over the river without an escort. Cross in order: infantry to the bridge head, tanks behind, then push on.",
+		],
+		"par_minutes": 14,
+	},
 }
 
 
@@ -184,6 +211,18 @@ static func get_level(id: int) -> Dictionary:
 	if id >= 101:   # tactics drills (#182) live in drills.gd and are not part of the campaign order
 		return preload("res://scripts/drills.gd").get_level(id)
 	return LEVELS.get(id, {})
+
+
+## The map kind a campaign mission is played on ("desert" / "forest" / "river"): its "map" value.
+## Missions 1-6 are desert, 7-8 forest. From mission 9 on the river map is the default (Tim, #183): a mission
+## numbered 9 or more with no "map" of its own gets it, so later missions need no extra line. The player can still
+## override it per mission (map_choice.gd); MapChoice.BLOCKED greys a combination that cannot work, with the reason.
+static func map_of(lv: Dictionary) -> String:
+	var m := str(lv.get("map", ""))
+	if m in ["desert", "forest", "river"]:
+		return m
+	var id := int(lv.get("id", 0))
+	return "river" if id >= 9 and id < 101 else "desert"
 
 
 static func ids() -> Array:
