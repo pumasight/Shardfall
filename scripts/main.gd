@@ -3280,7 +3280,7 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "levelwin":
 		_levelwin_test()
 		return
-	if test_mode.begins_with("drill") and test_mode.length() == 8:   # drill101 .. drill110 (#182)
+	if test_mode.begins_with("drill") and test_mode.length() == 8:   # drill101 .. drill111 (#182)
 		preload("res://scripts/drill_test.gd").run(self)
 		return
 	if test_mode == "quartermaster":

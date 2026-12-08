@@ -45,7 +45,7 @@ static func blocked(lv: Dictionary, k: String) -> String:
 	var own := own_kind_of(lv)
 	if own == "forest" and k == "desert":
 		return "this lesson is about the forest"
-	if int(lv.get("id", 0)) == 9 and k != "river":
+	if int(lv.get("id", 0)) in [9, 111] and k != "river":
 		return "this lesson is about crossing the river"
 	return str(BLOCKED.get("%d:%s" % [int(lv.get("id", 0)), k], ""))
 

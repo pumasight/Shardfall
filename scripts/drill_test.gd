@@ -28,8 +28,11 @@ static func run(main) -> void:
 	if mine != want:
 		p.append("units %d of %d spawned" % [mine, want])
 	var bwant: int = lv.start.buildings.size()
-	if G.buildings.filter(func(b): return b.alive).size() != bwant:
-		p.append("buildings %d of %d spawned" % [G.buildings.filter(func(b): return b.alive).size(), bwant])
+	var bnow := G.buildings.filter(func(b): return b.alive and b.kind != "bridge").size()   # the river bridge is a building too
+	if bnow != bwant:
+		p.append("buildings %d of %d spawned" % [bnow, bwant])
+	if lv.get("map", "") == "river" and G.water.is_empty():
+		p.append("river drill but no river")
 	var hills := 0
 	for c in G.terrain_level:
 		if int(G.terrain_level[c]) >= 1:

@@ -1,5 +1,5 @@
 # Shardfall - GPL-3.0-or-later
-## Tactics drills (#182): ten short single missions (4-8 min), each teaching one warfare idea.
+## Tactics drills (#182): eleven short single missions (4-8 min), each teaching one warfare idea.
 ## They are level dictionaries like levels.gd (ids 101+), picked from the New game list under "Tactics drills".
 ## They are never locked and not part of the campaign order. Extra keys:
 ##   "card"   the principle, shown once on the briefing (remembered in tips.cfg)
@@ -186,6 +186,21 @@ static func _all() -> Dictionary:
 			"Attack the ring from outside with the relief force. When the ring is open, order the company home (move, or D + base).",
 			"Move half the company, then the other half. Wounded first, and never leave a unit behind."],
 		"tip_win": "Next: bring every unit home.", "tip_lose": "Next: break the ring from outside before the company moves."}
+	d[111] = {"id": 111, "name": "Hold the Bridge", "drill": true, "par_minutes": 7, "map": "river",
+		"lesson": "River choke point: tanks cover the bridge head, infantry hold the bank, a scout watches the ferry landing.",
+		"card": "A river forces the enemy through the bridge and the ferry, so they arrive in a thin line you can shoot as it comes. Put the tanks where they cover the bridge head, the infantry on the bank beside them, and the Scout at the ferry landing so no one lands unseen. Do not cross to fight: let them come across.",
+		"unlocks": ["power", "refinery", "barracks", "factory", "harvester", "trooper", "rocket", "tank", "scout"], "money": [700, 0],
+		"start": {"buildings": _base() + [ehq],
+			"units": _g("harvester", 0, 46, 146, 1) + _g("tank", 0, 102, 90, 2) + _g("trooper", 0, 104, 84, 5) + _g("rocket", 0, 98, 92, 1) + _g("scout", 0, 96, 94, 1)},
+		"waves": [{"t": 45, "units": [["trooper", 150, 64, 5]], "to": [106, 88]},
+			{"t": 130, "units": [["trooper", 150, 64, 4], ["tank", 156, 66, 1], ["buggy", 152, 70, 2]], "to": [106, 88]},
+			{"t": 230, "units": [["trooper", 150, 64, 6], ["rocket", 156, 66, 2], ["tank", 158, 70, 2]], "to": [106, 88]}],
+		"win": {"type": "waves_cleared"}, "lose": {"type": "no_army"},
+		"steps": [{"say": "Next: put the tanks where they cover the bridge head, infantry on the bank, the Scout at the ferry landing.", "until": 40}, {"wave": true}],
+		"hints": ["Every attacker must use the bridge or the ferry. Keep your guns pointed at the bridge head and let them come to you.",
+			"Tanks a little back from the bank, infantry in front of them. Rockets behind both hit the tanks that cross.",
+			"Stay on your side of the river. A company that crosses to chase them is split, and the next wave finds it in the water."],
+		"tip_win": "Next: try holding with no loss, then build a turret at the bridge head.", "tip_lose": "Next: keep the tanks together beside the bridge head, and rebuild troopers between waves."}
 	_data = d
 	return _data
 
