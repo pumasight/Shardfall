@@ -151,14 +151,18 @@ static func on(id: String) -> bool:
 		return false
 	if not _snap_loaded:
 		snapshot()
-	var st: String = _snap.get("states", {}).get(id, "auto")
-	if st == "auto" and id in DEFAULT_OFF:
-		return false
+	# Hot path (called many times per unit per tick): no temporary {} allocations, and no memo,
+	# because tests and savegame edit _snap in place.
+	var states = _snap.get("states")
+	var st: String = states.get(id, "auto") if states != null else "auto"
 	if st == "off":
 		return false
 	if st == "on":
 		return true
-	return not _snap.get("disabled", {}).has(id)
+	if id in DEFAULT_OFF:
+		return false
+	var dis = _snap.get("disabled")
+	return dis == null or not dis.has(id)
 
 
 static func kind_on(kind: String) -> bool:
