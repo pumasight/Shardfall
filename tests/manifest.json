@@ -112,6 +112,7 @@
   {"mode":"rockcolour","area":"ui","speed":"fast","covers":["scripts/models.gd"]},
   {"mode":"hoverinfo","area":"ui","speed":"fast","covers":["scripts/info.gd"]},
   {"mode":"panelcards","area":"ui","speed":"fast","covers":[]},
+  {"mode":"unitcard","area":"ui","speed":"fast","covers":["scripts/unitcard.gd"]},
   {"mode":"messagelog","area":"ui","speed":"fast","covers":[]},
   {"mode":"badges","area":"ui","speed":"fast","covers":["scripts/truce.gd"]},
   {"mode":"missionpage","area":"ui","speed":"fast","covers":[]},
