@@ -93,6 +93,7 @@ var _badge_last := ""
 var end_panel: PanelContainer
 var end_lbl: Label
 var truce_border   # #73 truce / war frame (truce_border.gd)
+var _btn_t := 0.0   # seconds until the next build/unit button refresh
 var build_btns := {}
 var unit_btns := {}
 var shown_money := 0.0
@@ -513,48 +514,10 @@ func _process(delta: float) -> void:
 	status_extra.text = xtra
 	forces_lbl.text = main.forces_text()
 	status_extra.visible = xtra != "" and not bar_on
-	for k in build_btns:
-		var b: Button = build_btns[k]
-		var s: Dictionary = G.BUILDINGS[k]
-		var ok := G.can_build(0, k)
-		b.disabled = not ok or G.game_over
-		_set_icon(b, k)
-		b.text = "%s\n$%d" % [s["name"], s["cost"]]
-		b.modulate = READY_GREEN if _ready_now(k) else (Color.WHITE if ok and m >= int(s["cost"]) else Color(0.6, 0.6, 0.6))
-		if k == "bunker":
-			# Change #55 step 2: say why a bunker is unavailable (its slot is per phase, not a tech rule).
-			var phase_name: String = G.Bunkers.phase_name(G.bunker_phase())
-			if not G.bunker_free(0):
-				b.tooltip_text = "Bunker: already built this phase (%s). One per phase." % phase_name
-			elif ok:
-				b.tooltip_text = "Bunker: available this phase (%s)" % phase_name
-			else:
-				b.tooltip_text = "Requires %s" % G.BUILDINGS[s["req"]]["name"]
-		elif ok:
-			b.tooltip_text = "%s: %s" % [s["name"], s.get("hint", "")]
-		else:
-			var req: String = s["req"]
-			b.tooltip_text = "Requires %s\n%s" % [(G.BUILDINGS[req]["name"] if req != "" else "Command Center"), s.get("hint", "")]
-	for k in unit_btns:
-		var b: Button = unit_btns[k]
-		var s: Dictionary = G.UNITS[k]
-		var ok := G.can_train(0, k)
-		b.disabled = not ok or G.game_over
-		_set_icon(b, k)
-		var q: Array = G.queues[0][s["from"]]
-		var n := q.count(k)
-		var extra := ""
-		if n > 0:
-			extra = "  x%d" % n
-			if q[0] == k:
-				var pr: float = clampf(G.progress[0][s["from"]], 0.0, 1.0)
-				var filled := int(round(pr * 6.0))
-				extra += "\n[%s%s] %d%%" % ["#".repeat(filled), "-".repeat(6 - filled), int(pr * 100.0)]
-		if G.repeat_kind[0][s["from"]] == k:
-			extra += "  (repeat)"   # Job change #84
-		b.text = "%s\n$%d%s" % [s["name"], G.unit_cost(0, k), extra]
-		b.modulate = READY_GREEN if _ready_now(k) else (Color.WHITE if ok and m >= int(s["cost"]) else Color(0.6, 0.6, 0.6))
-		b.tooltip_text = _counter_hint(k) + ("" if ok else ("\nNot yet available (tech)" if G.Breakthrough.locked(0, k) else "\nRequires %s" % G.BUILDINGS[s["from"]]["name"])) + "\nBreakthrough: the other side may field new units early; scout and expect surprises."
+	_btn_t -= delta
+	if _btn_t <= 0.0:
+		_btn_t = 0.2   # buttons refresh at ~5 Hz (perf #194); text/colour barely change faster
+		_refresh_buttons(m)
 	sel_lbl.text = main.selection_text() if not main.selected.is_empty() else "Nothing selected"
 	for l in msgs.get_children():
 		var t: float = l.get_meta("t") - delta
@@ -605,6 +568,51 @@ func set_idle_count(n: int) -> void:
 		add_child(idle_lbl)
 	idle_lbl.text = "%d idle  [.]" % n
 	idle_lbl.visible = n > 0 and old_places
+
+
+func _refresh_buttons(m: int) -> void:
+	for k in build_btns:
+		var b: Button = build_btns[k]
+		var s: Dictionary = G.BUILDINGS[k]
+		var ok := G.can_build(0, k)
+		b.disabled = not ok or G.game_over
+		_set_icon(b, k)
+		b.text = "%s\n$%d" % [s["name"], s["cost"]]
+		b.modulate = READY_GREEN if _ready_now(k) else (Color.WHITE if ok and m >= int(s["cost"]) else Color(0.6, 0.6, 0.6))
+		if k == "bunker":
+			# Change #55 step 2: say why a bunker is unavailable (its slot is per phase, not a tech rule).
+			var phase_name: String = G.Bunkers.phase_name(G.bunker_phase())
+			if not G.bunker_free(0):
+				b.tooltip_text = "Bunker: already built this phase (%s). One per phase." % phase_name
+			elif ok:
+				b.tooltip_text = "Bunker: available this phase (%s)" % phase_name
+			else:
+				b.tooltip_text = "Requires %s" % G.BUILDINGS[s["req"]]["name"]
+		elif ok:
+			b.tooltip_text = "%s: %s" % [s["name"], s.get("hint", "")]
+		else:
+			var req: String = s["req"]
+			b.tooltip_text = "Requires %s\n%s" % [(G.BUILDINGS[req]["name"] if req != "" else "Command Center"), s.get("hint", "")]
+	for k in unit_btns:
+		var b: Button = unit_btns[k]
+		var s: Dictionary = G.UNITS[k]
+		var ok := G.can_train(0, k)
+		b.disabled = not ok or G.game_over
+		_set_icon(b, k)
+		var q: Array = G.queues[0][s["from"]]
+		var n := q.count(k)
+		var extra := ""
+		if n > 0:
+			extra = "  x%d" % n
+			if q[0] == k:
+				var pr: float = clampf(G.progress[0][s["from"]], 0.0, 1.0)
+				var filled := int(round(pr * 6.0))
+				extra += "\n[%s%s] %d%%" % ["#".repeat(filled), "-".repeat(6 - filled), int(pr * 100.0)]
+		if G.repeat_kind[0][s["from"]] == k:
+			extra += "  (repeat)"   # Job change #84
+		b.text = "%s\n$%d%s" % [s["name"], G.unit_cost(0, k), extra]
+		b.modulate = READY_GREEN if _ready_now(k) else (Color.WHITE if ok and m >= int(s["cost"]) else Color(0.6, 0.6, 0.6))
+		b.tooltip_text = _counter_hint(k) + ("" if ok else ("\nNot yet available (tech)" if G.Breakthrough.locked(0, k) else "\nRequires %s" % G.BUILDINGS[s["from"]]["name"])) + "\nBreakthrough: the other side may field new units early; scout and expect surprises."
 
 
 var env_lbl: Label = null   # Job change #81 step 2b: "Night - Rain" line under the idle count
