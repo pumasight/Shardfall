@@ -182,12 +182,12 @@ static func _reinforce(team: int, hq, n: int) -> int:
 ## The shard field closest to the leader's HQ that still has crystals.
 static func _leader_field(leader: int):
 	var hq = _hq(leader)
-	if hq == null:
+	if hq == null or not is_instance_valid(hq):
 		return null
 	var best = null
 	var bd := INF
 	for c in G.get_tree().get_nodes_in_group("crystals"):
-		if c.is_wreck or c.amount < 50.0:
+		if not is_instance_valid(c) or c.is_wreck or c.amount < 50.0:
 			continue
 		var d: float = c.position.distance_to(hq.position)
 		if d < bd:
