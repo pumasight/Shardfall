@@ -24,9 +24,13 @@ func _physics_process(delta: float) -> void:
 		_lab_boot()
 		_autosave_check()
 		fog_t -= delta
-		if fog_t <= 0.0:
+		if _fog_half:
+			_fog_half = false
+			_update_fog_b()   # #196: second half of the fog update, one tick after the first
+		elif fog_t <= 0.0:
 			fog_t = 0.2
-			_update_fog()
+			_update_fog_a()
+			_fog_half = true
 		end_t -= delta
 		if end_t <= 0.0:
 			end_t = 1.0
@@ -104,7 +108,19 @@ func _process(_delta: float) -> void:
 		unit_spots = []
 
 
+var _fog_half := false
+var _fog_eyes: Array = []
+var _fog_ground: Array = []
+
+
+## Tests and loaders call this: both halves at once.
 func _update_fog() -> void:
+	_update_fog_a()
+	_update_fog_b()
+
+
+## Half A (#196): collect the player's eyes, stamp explored area and the shroud.
+func _update_fog_a() -> void:
 	var eyes: Array = []
 	var ground_eyes: Array = []  # Change #47b: everything except aerial scouts (they cannot see under canopy)
 	for u in G.units:
@@ -119,6 +135,14 @@ func _update_fog() -> void:
 	G.stamp_explored(eyes)
 	shroud.stamp(eyes)
 	shroud.refresh()
+	_fog_eyes = eyes
+	_fog_ground = ground_eyes
+
+
+## Half B (#196): who is spotted, ghosts, spies (uses the eyes from half A).
+func _update_fog_b() -> void:
+	var eyes: Array = _fog_eyes
+	var ground_eyes: Array = _fog_ground
 	# Change #47 step 2: inside forest, enemies are seen only within FOREST_SIGHT (same rule for every forest map).
 	var short_eyes := _short_eyes(eyes)
 	var short_ground := _short_eyes(ground_eyes)

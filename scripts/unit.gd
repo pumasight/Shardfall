@@ -1256,6 +1256,7 @@ func _follow(delta: float) -> bool:
 static var _nb_spot: Array = []
 static var _nb_room: Array = []
 static var _nb_sep: Array = []
+var _sep_calm := false   # #196: last _separate found nothing to push away from
 const NEAR_GIVE_UP := 6.0  # seconds near the final point before a crowded unit stops
 const STUCK_GIVE_UP := 6   # blocked seconds in a row before a unit near its goal calls it arrived
 
@@ -1369,6 +1370,9 @@ func _try_move(v: Vector3, slide: bool = true) -> bool:
 func _separate(delta: float) -> void:
 	if flying:
 		return
+	# #196: an idle unit that was not being pushed last time only re-checks every 3rd tick (staggered by its list index).
+	if _sep_calm and order == "idle" and (int(G.time * 60.0) + _uidx) % 3 != 0:
+		return
 	var push := Vector3.ZERO
 	var pos := position   # locals: member reads are slower in this per-unit hot loop
 	var rad := radius
@@ -1387,6 +1391,7 @@ func _separate(delta: float) -> void:
 			off = Vector3(G.grng.randf() - 0.5, 0.0, G.grng.randf() - 0.5)
 			dist = maxf(off.length(), 0.01)
 		push += off / dist * (min_d - dist)
+	_sep_calm = push == Vector3.ZERO
 	if push != Vector3.ZERO:
 		var lim := maxf(2.0, speed) if armor == "infantry" else 1.2
 		_try_move(push.limit_length(lim * delta))
