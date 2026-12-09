@@ -150,6 +150,11 @@ func _ready() -> void:
 	for b in G.buildings:
 		if b.team == T and b.kind != "hq" and b.kind != "bridge":
 			layout.append([b.kind, b.cell0])
+	# #186: a campaign mission may script more buildings for the AI to put up over time: [kind, cell, at_seconds].
+	var lv: Dictionary = G.world.level if G.world != null and "level" in G.world else {}
+	if T == G.ENEMY:
+		for p in lv.get("enemy_plan", []):
+			layout.append([p[0], Vector2i(p[1][0], p[1][1]), float(p[2])])
 
 
 func _physics_process(delta: float) -> void:
@@ -241,6 +246,10 @@ func _bunker() -> void:
 func _try_bunker(c0: Vector2i, size: Vector2i, cost: int) -> bool:
 	if not G.area_free(c0, size):
 		return false
+	# #186: never beside a bridge: a bunker in range shoots the crossing down in seconds and cuts the map in two.
+	for br in G.bridges:
+		if br.alive and br.position.distance_to(G.cell_center(c0)) < 30.0:
+			return false
 	G.money[T] -= cost
 	G.world.spawn_building("bunker", T, c0, false)
 	return true
@@ -374,6 +383,8 @@ func _rebuild() -> void:
 				break
 		if exists:
 			continue
+		if entry.size() > 2 and t < float(entry[2]):
+			continue   # scripted build-up: not yet
 		var cost: int = G.BUILDINGS[kind]["cost"]
 		if G.money[T] < cost or not G.can_build(T, kind):
 			continue

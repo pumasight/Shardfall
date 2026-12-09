@@ -85,6 +85,7 @@ env_for() {
 		ferry) echo "SHARDFALL_MAP_CHOICE=river SHARDFALL_CROSSING=ferry" ;;
 		stuckwp) echo "SHARDFALL_LEVEL=2 SHARDFALL_MISSION_MAP=river" ;;   # #166: units reach their waypoint slots
 		levelwin|levels) echo "SHARDFALL_LEVEL=1" ;;
+		enemyforce) echo "SHARDFALL_LEVEL=9" ;;   # #186: every mission 1-9: tools/enemy_table.sh
 		drill1??) echo "SHARDFALL_LEVEL=${1#drill}" ;;   # #182 tactics drills
 		missionmap) echo "SHARDFALL_LEVEL=5 SHARDFALL_MISSION_MAP=river" ;;   # #149; all combinations: tools/missionmaps.sh
 		# Repair alone: a leader's new home-guard post (#111) can make the parked tank pull over.
