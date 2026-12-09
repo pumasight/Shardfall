@@ -558,6 +558,12 @@ func find_path(from: Vector3, to: Vector3, r: float = 0.0) -> PackedVector3Array
 
 # ---------------------------------------------------------------- spatial lookup
 
+## Drop every cell's units (the scene is going away; the hash must not point at freed units).
+func clear_hash() -> void:
+	for k in _hash:
+		_hash[k].clear()
+
+
 func rebuild_hash() -> void:
 	# Cells keep their Array objects (emptied, not freed) so a rebuild allocates nothing.
 	for k in _hash:

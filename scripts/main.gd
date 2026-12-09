@@ -3,6 +3,10 @@ class_name ShardfallMain
 ## Builds the level, handles the player's mouse and keyboard, fog of war, and win/lose.
 
 
+func _exit_tree() -> void:
+	G.clear_hash()   # units die with this scene; other units must not query freed ones before the next rebuild
+
+
 func _ready() -> void:
 	if DisplayGuard.refuse_on_main_display(get_tree()):
 		set_process(false)

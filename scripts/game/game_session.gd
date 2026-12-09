@@ -35,6 +35,7 @@ func end_test(code: int = 0) -> void:
 	else:
 		set_process(false)   # a finished test must not keep ticking (and printing) until the runner frees us
 		set_physics_process(false)
+		G.clear_hash()   # main stops rebuilding it, but units keep ticking until freed: no stale (freed) units in it
 		test_finished.emit(code)
 
 
