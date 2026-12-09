@@ -242,6 +242,9 @@ const Bunkers = preload("res://scripts/bunkers.gd")
 const LevelsData = preload("res://scripts/levels.gd")
 const Scoreboard = preload("res://scripts/scoreboard.gd")
 var squads: Array = [[], []]
+## Accessor for new code: the squad list of one team (use this, not G.squads[team], so storage can change later).
+func squads_for(team: int) -> Array:
+	return squads[team]
 ## Staff per team (Job change #35 session B): Operations proposals. Created in main.gd _ready.
 var staff: Array = [null, null]
 var crystals: Array = []

@@ -36,6 +36,9 @@ export SHARDFALL_CHECK_XDG XDG_DATA_HOME="$SHARDFALL_CHECK_XDG"
 # Modes come from tests/manifest.json (one mode per line: mode, area, speed, covers). Add a test = add a file
 # scripts/tests/<mode>_test.gd and one manifest line; nothing else to edit. The long modes below only run with --long.
 MANIFEST=tests/manifest.json
+# Coupling ratchet (job #189e): raw G.units/G.buildings reaches may not rise. Fails the run before any mode starts.
+[ "$1" = "--one" ] || sh "$(dirname "$0")/lint_g.sh" || exit 1
+
 MODES=$(grep -v '"speed":"manual"' "$MANIFEST" | grep -o '"mode":"[a-z0-9_]*"' | cut -d'"' -f4 | grep -v -x -E 'saveloop|scout' | tr '\n' ' ')
 [ -n "$MODES_ONLY" ] && MODES="$MODES_ONLY"   # debugging aid: run just these modes
 # Lint: every scripts/tests/<mode>_test.gd must have a manifest line (else it would never run).

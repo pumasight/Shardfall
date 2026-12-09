@@ -1,4 +1,4 @@
-# Shardfall architecture (draft, grows with #189c steps 6-8)
+# Shardfall architecture (job #189, finished in #189e)
 
 ## The main scene script is a chain of layers (job #189c step 5)
 `scripts/main.gd` used to be one 4,359-line file. It is now a short script at the top of a chain of
@@ -33,3 +33,24 @@ before a hand-over. See README.
 ## Feature modules (job #189d step 6)
 New features are small modules in `scripts/features/`, listed in `registry.gd`; see `docs/MODULES.md`.
 Ported as proof: truce, weather (+mud), supply drop. Save format and tick order are unchanged.
+
+## Coupling ratchet (job #189e step 7)
+`tools/lint_g.sh` counts raw `G.units` / `G.buildings` reaches per script and compares with
+`tools/lint_g.baseline`. A file whose count rises (or a new file with any) fails the check, and
+`tools/check.sh` runs it first. Counts only go down: when you remove reaches, run
+`tools/lint_g.sh --update` to lock in the lower number. New code uses accessors:
+`G.units_near_into(...)`, `G.squads_for(team)`; add a new accessor rather than a new raw reach.
+
+## Before / after (job #189)
+| Measure | Before (2026-12-08 start) | After |
+|---|---|---|
+| main.gd lines | 13,467 (4,359 after the test move) | 247 (layers in scripts/game/, largest 1,120) |
+| Tests | inside main.gd, 171 functions | one file per mode in scripts/tests/ + manifest |
+| Full check wall (JOBS=8) | about 630 s (JOBS=4) | 362 s, 189 modes |
+| Smoke check | none | about 11 s |
+| Add a feature | edit main.gd/g.gd in several places | one file in scripts/features/ + registry line + one test file |
+| Raw G.units/G.buildings reaches | 329 (baseline) | ratchet: can only fall |
+
+## Session rule: smoke -> targeted -> --changed -> full
+1. `tools/check.sh --smoke` after the first edit. 2. The targeted `MODES_ONLY="a b"` runs for your area.
+3. `tools/check.sh --changed` before commit. 4. The full check only at hand-over.
