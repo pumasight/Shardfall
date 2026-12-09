@@ -840,7 +840,7 @@ func _do_idle(delta: float) -> void:
 		return
 	if in_reach(target):
 		_fire_at(delta)
-	elif position.distance_to(guard) < POST_LEASH:
+	elif position.distance_to(guard) < G.Discipline.leash_of(self):
 		_chase(delta)
 	else:
 		target = null
@@ -1040,7 +1040,8 @@ func _auto_repair() -> bool:
 		if auto_fix_home.distance_to(position) > 2.0:
 			cmd_move(auto_fix_home)
 		return true
-	if hold_ground or order != "idle" or retreating or hurt_t > 0.0 or hp >= max_hp * AUTO_FIX_HP:
+	if hold_ground or order != "idle" or retreating or hurt_t > 0.0 or hp >= max_hp * AUTO_FIX_HP \
+			or G.Discipline.is_posted(self):   # #188: a posted unit keeps its post; only the retreat rule moves it
 		return false
 	var hb = _home_base()
 	if hb == null or position.distance_to(hb.position) <= 9.0:

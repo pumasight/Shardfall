@@ -207,6 +207,7 @@ const CrystalBars = preload("res://scripts/crystal_bars.gd")   # Job change #173
 const HarvGuard = preload("res://scripts/harvester_guard.gd")   # Job change #171
 const SquadAttack = preload("res://scripts/squad_attack.gd")   # Job change #180
 const Company = preload("res://scripts/company.gd")   # Job change #181
+const Discipline = preload("res://scripts/discipline.gd")   # Job change #188
 const OrdersList = preload("res://scripts/orders_list.gd")   # Job change #187
 const HillGarrison = preload("res://scripts/hill_garrison.gd")   # Job change #174
 const OfficerScript = preload("res://scripts/officer.gd")
