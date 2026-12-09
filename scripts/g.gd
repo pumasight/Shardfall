@@ -260,6 +260,7 @@ var repeat_kind: Array = []
 var repeat_waiting: Array = []   # true while repeat waits for credits (one HUD note)
 var progress: Array = []
 var astar: AStarGrid2D
+var solid_map := PackedByteArray()   # mirror of astar's solid cells (1 = solid); keep in sync via set_cell_solid
 var world
 var fx
 var sfx
@@ -354,6 +355,8 @@ func reset() -> void:
 	astar.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 	astar.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 	astar.update()
+	solid_map = PackedByteArray()
+	solid_map.resize(N * N)
 
 
 ## Job #189 step 2: everything a fresh process starts with, for tools/batch.tscn (many test modes in ONE process).
@@ -413,7 +416,13 @@ func in_canopy(p: Vector3) -> bool:
 
 
 func is_open(c: Vector2i) -> bool:
-	return astar.is_in_boundsv(c) and not astar.is_point_solid(c)
+	return c.x >= 0 and c.y >= 0 and c.x < N and c.y < N and solid_map[c.y * N + c.x] == 0
+
+
+## The one way to open/close a cell for walking (keeps astar and solid_map the same).
+func set_cell_solid(c: Vector2i, solid: bool) -> void:
+	astar.set_point_solid(c, solid)
+	solid_map[c.y * N + c.x] = 1 if solid else 0
 
 
 # Raise (or lower) a rectangle of cells to a terrain level. Flat map = nothing set = level 0.
@@ -448,7 +457,7 @@ func set_solid(c0: Vector2i, size: Vector2i, solid: bool) -> void:
 		for y in range(c0.y, c0.y + size.y):
 			var c := Vector2i(x, y)
 			if astar.is_in_boundsv(c):
-				astar.set_point_solid(c, solid)
+				set_cell_solid(c, solid)
 	# Cells hugging an obstacle cost more, so routes keep a gap from walls when they can.
 	for x in range(c0.x - 1, c0.x + size.x + 1):
 		for y in range(c0.y - 1, c0.y + size.y + 1):
@@ -547,26 +556,44 @@ func find_path(from: Vector3, to: Vector3, r: float = 0.0) -> PackedVector3Array
 # ---------------------------------------------------------------- spatial lookup
 
 func rebuild_hash() -> void:
-	_hash.clear()
+	# Cells keep their Array objects (emptied, not freed) so a rebuild allocates nothing.
+	for k in _hash:
+		_hash[k].clear()
 	for u in units:
-		var k := Vector2i(floori(u.position.x / HASH), floori(u.position.z / HASH))
-		if _hash.has(k):
-			_hash[k].append(u)
-		else:
+		var k: int = _hkey(floori(u.position.x / HASH), floori(u.position.z / HASH))
+		var cell = _hash.get(k)
+		if cell == null:
 			_hash[k] = [u]
+		else:
+			cell.append(u)
+
+
+## Int key of a hash cell (cheaper than a Vector2i key). Cells are far inside +-4096.
+static func _hkey(x: int, y: int) -> int:
+	return (x + 4096) * 8192 + (y + 4096)
 
 
 func units_near(p: Vector3, r: float) -> Array:
 	var res: Array = []
-	var r2 := r * r
-	for x in range(floori((p.x - r) / HASH), floori((p.x + r) / HASH) + 1):
-		for y in range(floori((p.z - r) / HASH), floori((p.z + r) / HASH) + 1):
-			var k := Vector2i(x, y)
-			if _hash.has(k):
-				for u in _hash[k]:
-					if is_instance_valid(u) and p.distance_squared_to(u.position) <= r2:
-						res.append(u)
+	units_near_into(p, r, res)
 	return res
+
+
+## Same result and order as units_near, but fills a caller-owned Array (no allocation per call).
+## Hot loops keep one scratch Array per call site; never share it between nested callers.
+func units_near_into(p: Vector3, r: float, out: Array) -> void:
+	out.clear()
+	var r2 := r * r
+	var y0 := floori((p.z - r) / HASH)
+	var y1 := floori((p.z + r) / HASH) + 1
+	for x in range(floori((p.x - r) / HASH), floori((p.x + r) / HASH) + 1):
+		var kx := (x + 4096) * 8192 + 4096
+		for y in range(y0, y1):
+			var cell = _hash.get(kx + y)
+			if cell != null:
+				for u in cell:
+					if p.distance_squared_to(u.position) <= r2:
+						out.append(u)
 
 
 ## True if any live unit or finished building of `team` has p within its sight (+ extra).

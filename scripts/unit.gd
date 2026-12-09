@@ -36,6 +36,7 @@ var min_reach := 0.0         # change #15: artillery cannot fire at targets clos
 var deployed := false        # change #13: sensor deployed (sees farther, cannot move)
 var target = null
 var goal := Vector3.ZERO
+var _uidx := -1   # last index in G.units (see Morale._value_without_bunker)
 var guard := Vector3.ZERO
 var plan: Array = []              # Job change #187: the orders list (OrdersList entries), top = first
 var plan_i := 0                   # index of the entry being worked
@@ -1251,13 +1252,18 @@ func _follow(delta: float) -> bool:
 	return false
 
 
+# Scratch lists for G.units_near_into, one per call site so they can never overlap (shared by all units: the sim is single-threaded).
+static var _nb_spot: Array = []
+static var _nb_room: Array = []
+static var _nb_sep: Array = []
 const NEAR_GIVE_UP := 6.0  # seconds near the final point before a crowded unit stops
 const STUCK_GIVE_UP := 6   # blocked seconds in a row before a unit near its goal calls it arrived
 
 
 ## True when another ground unit already stands on (or right next to) the point.
 func _spot_taken(p: Vector3) -> bool:
-	for o in G.units_near(p, radius + 3.0):
+	G.units_near_into(p, radius + 3.0, _nb_spot)
+	for o in _nb_spot:
 		if o != self and not o.flying and o.position.distance_to(p) < radius + o.radius + 0.6:
 			return true
 	return false
@@ -1268,15 +1274,19 @@ func _spot_taken(p: Vector3) -> bool:
 func _room_ahead() -> float:
 	var fw := _forward()
 	var room := 1.0
-	for o in G.units_near(position, radius + 4.0):
+	var pos := position
+	var rad := radius
+	G.units_near_into(pos, rad + 4.0, _nb_room)
+	for o in _nb_room:
 		if o == self or o.armor == "infantry":
 			continue
-		var off: Vector3 = o.position - position
+		var off: Vector3 = o.position - pos
 		off.y = 0.0
 		var ahead := off.dot(fw)
-		if ahead <= 0.0 or absf(off.cross(fw).y) > radius + o.radius:
+		var sum_r: float = rad + o.radius
+		if ahead <= 0.0 or absf(off.cross(fw).y) > sum_r:
 			continue
-		var gap: float = ahead - radius - o.radius
+		var gap: float = ahead - rad - o.radius
 		room = minf(room, clampf(gap / 2.0, 0.0, 1.0))
 		if gap < 1.0 and o.team == team and o.order == "idle":
 			# A parked friend is in the way: ask it to pull over to one side.
@@ -1298,18 +1308,29 @@ func _forward() -> Vector3:
 
 ## The center and (for bigger units) points around the hull must be on open ground.
 func _walkable(p: Vector3) -> bool:
+	var lim: float = G.MAP - 0.5
 	if flying:
-		return p.x > 0.5 and p.z > 0.5 and p.x < G.MAP - 0.5 and p.z < G.MAP - 0.5
-	if p.x < 0.5 or p.z < 0.5 or p.x > G.MAP - 0.5 or p.z > G.MAP - 0.5:
+		return p.x > 0.5 and p.z > 0.5 and p.x < lim and p.z < lim
+	if p.x < 0.5 or p.z < 0.5 or p.x > lim or p.z > lim:
 		return false
-	if not G.is_open(G.cell_of(p)):
+	var n: int = G.N
+	var sm: PackedByteArray = G.solid_map
+	var cx := clampi(floori(p.x / G.CELL), 0, n - 1)
+	var cz := clampi(floori(p.z / G.CELL), 0, n - 1)
+	if sm[cz * n + cx] != 0:
 		return false
 	var r := radius * 0.5
 	if r < 0.4:
 		return true
-	for o in [Vector3(r, 0, 0), Vector3(-r, 0, 0), Vector3(0, 0, r), Vector3(0, 0, -r)]:
-		if not G.is_open(G.cell_of(p + o)):
-			return false
+	# Four probe points around the hull (same order as before: +x, -x, +z, -z).
+	if sm[cz * n + clampi(floori((p.x + r) / G.CELL), 0, n - 1)] != 0:
+		return false
+	if sm[cz * n + clampi(floori((p.x - r) / G.CELL), 0, n - 1)] != 0:
+		return false
+	if sm[clampi(floori((p.z + r) / G.CELL), 0, n - 1) * n + cx] != 0:
+		return false
+	if sm[clampi(floori((p.z - r) / G.CELL), 0, n - 1) * n + cx] != 0:
+		return false
 	return true
 
 
@@ -1349,12 +1370,15 @@ func _separate(delta: float) -> void:
 	if flying:
 		return
 	var push := Vector3.ZERO
-	for o in G.units_near(position, radius + 2.0):
+	var pos := position   # locals: member reads are slower in this per-unit hot loop
+	var rad := radius
+	G.units_near_into(pos, rad + 2.0, _nb_sep)
+	for o in _nb_sep:
 		if o == self or o.flying:
 			continue
-		var off: Vector3 = position - o.position
+		var off: Vector3 = pos - o.position
 		off.y = 0.0
-		var min_d: float = radius + o.radius
+		var min_d: float = rad + o.radius
 		var dd := off.length_squared()
 		if dd >= min_d * min_d:
 			continue

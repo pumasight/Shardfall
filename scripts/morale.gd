@@ -90,20 +90,43 @@ static func word_of(v: float) -> String:
 static func unit_value(u) -> float:
 	if not on():
 		return 60.0
+	var v := _value_without_bunker(u)
+	var b = G.nearest_building(u.team, "bunker", u.position)
+	if b != null and b.position.distance_to(u.position) < 15.0:
+		v += BUNKER_BONUS
+	return clampf(v, 0.0, 100.0)
+
+
+const BUNKER_BONUS := 5.0
+
+
+## Everything in unit_value except the nearby-bunker bonus and the final clamp. Morale must be on.
+static func _value_without_bunker(u) -> float:
 	# Personal noise from the unit's place in G.units, NOT its instance id: ids differ between runs and broke replays.
-	var off := float((maxi(G.units.find(u), 0) * 7919) % 17) - 8.0
+	# u._uidx remembers the last place found, so the common case is one comparison instead of a list search.
+	var i: int = u._uidx
+	if i < 0 or i >= G.units.size() or G.units[i] != u:
+		i = G.units.find(u)
+		u._uidx = i
+	var off := float((maxi(i, 0) * 7919) % 17) - 8.0
 	var v: float = float(value[u.team]) + off + G.Rank.morale_bonus(u)
 	if u.squad != null and not u.squad.rec.is_empty():
 		v += G.OfficerScript.morale_offset(u.squad.rec)   # #93b: an officer in conflict drags his squad down
 		v += G.Bonds.morale_for(u.squad)   # #93d: Close neighbours steady it, Rival ones unsettle it
-	var b = G.nearest_building(u.team, "bunker", u.position)
-	if b != null and b.position.distance_to(u.position) < 15.0:
-		v += 5.0
-	return clampf(v, 0.0, 100.0)
+	return v
 
 
 static func speed_mult(u) -> float:
-	return FIRED_SPEED if on() and unit_value(u) >= FIRED_UP else 1.0
+	if not on():
+		return 1.0
+	# Same answer as unit_value(u) >= FIRED_UP, but the bunker search (a loop over all buildings) only runs
+	# when the bunker's +5 could decide it (this runs for every moving unit every tick).
+	var v := _value_without_bunker(u)
+	if v >= FIRED_UP:
+		return FIRED_SPEED
+	if v + BUNKER_BONUS < FIRED_UP:
+		return 1.0
+	return FIRED_SPEED if unit_value(u) >= FIRED_UP else 1.0
 
 
 static func reload_mult(u) -> float:

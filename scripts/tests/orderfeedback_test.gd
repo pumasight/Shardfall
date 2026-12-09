@@ -38,7 +38,7 @@ func tick(_delta: float) -> void:
 			for dy in [-1, 0, 1]:
 				var n := pc + Vector2i(dx, dy)
 				if n != pc and not G.astar.is_point_solid(n):
-					G.astar.set_point_solid(n, true)
+					G.set_cell_solid(n, true)
 					walled.append(n)
 		sealed = G.cell_center(pc)
 	# 1) right-click while a road mode is active: mode ends and the move is still given.
@@ -58,7 +58,7 @@ func tick(_delta: float) -> void:
 		main._click_right_at(sealed)
 		unreach_ok = main.last_order_note == "unreachable" and u.order == "move"
 	for n in walled:
-		G.astar.set_point_solid(n, false)
+		G.set_cell_solid(n, false)
 	var ok: bool = banner_ok and cancel_ok and marker_ok and ok_note and unreach_ok
 	print("ORDERFEEDBACK %s banner=%s cancel_then_move=%s marker=%s reachable_note=%s unreachable_note=%s (walled test pocket: %d cells)" % ["PASS" if ok else "FAIL", banner_ok, cancel_ok, marker_ok, ok_note, unreach_ok, walled.size()])
 	main.end_test(0 if ok else 1)

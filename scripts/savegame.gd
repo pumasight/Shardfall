@@ -117,6 +117,7 @@ static func _clear_world() -> void:
 			u.alive = false
 			u.queue_free()
 	G.units.clear()
+	G.rebuild_hash()   # the hash must not keep the units freed above (units_near no longer checks is_instance_valid)
 	for b in G.buildings.duplicate():
 		if is_instance_valid(b):
 			G.set_solid(b.cell0, b.size, false)
