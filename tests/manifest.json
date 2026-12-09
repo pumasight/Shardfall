@@ -171,6 +171,7 @@
   {"mode":"report","area":"ui","speed":"fast","covers":[]},
   {"mode":"camnav","area":"ui","speed":"fast","covers":[]},
   {"mode":"company","area":"squads","speed":"fast","covers":[]},
+  {"mode":"reinforce","area":"squads","speed":"long","covers":[]},
   {"mode":"discipline","area":"squads","speed":"long","covers":[]},
   {"mode":"post","area":"squads","speed":"long","covers":[]},
   {"mode":"postmixed","area":"squads","speed":"long","covers":[]},

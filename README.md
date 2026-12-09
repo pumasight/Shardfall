@@ -61,6 +61,7 @@ Press **F1** in the game to show or hide the full controls list. The short versi
 | P / B / U | Doctrine priority / risk / quartermaster auto |
 | Y / N | Approve / reject a staff proposal |
 | ; then right-click | Orders list: `;` picks a post kind (Hold, High ground, Defend, Move, Attack-move, Wait), each right-click adds post A, B, C... (Alt = top of the list); Shift+`;` clears. Any normal order drops the list. |
+| (automatic) | Self-control: posted units chase only a short leash (tanks 4 cells, infantry 6) and walk back. Spare men above the base minimum (default 3) gather behind the thinnest, most isolated forward squad and go in together; while the base is under attack the base comes first (30 s hold). F4 switch `reinforce`. |
 
 Barracks and factories: select, then right-click the ground to set a rally point.
 

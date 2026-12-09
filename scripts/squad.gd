@@ -41,6 +41,7 @@ var _fighting := false
 # Direct control (Job change #37): the player took this squad. Staff/autopilot leave it alone and its
 # members stay in the squad even when given direct orders. Handing back resumes with a fresh Hold.
 var locked := false
+var alone_on_purpose := false   # Job change #188: never reinforced, never counted as under-manned
 # Roles (Job change #41): a standing job the staff/autopilot or the player (R key) gives the squad.
 # Every behaviour reuses hold / attack-move (_go_hold, _go_attack); nothing here moves units directly.
 const ROLES := ["none", "defense", "strike", "highground", "escort", "recon"]

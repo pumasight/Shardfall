@@ -78,6 +78,7 @@ const REGISTRY := {
 	"reactive_move": {"name": "Reactive move (#71)", "kinds": []},
 	"groups_ui": {"name": "Group flags and bar (#72)", "kinds": []},
 	"protect_harvesters": {"name": "Squads protect harvesters (#171)", "kinds": []},
+	"reinforce": {"name": "Reinforce thin forward squads first, base last (#188)", "kinds": []},
 	"mixed_companies": {"name": "Mixed companies: tanks with infantry (#181)", "kinds": []},
 	"hill_garrison": {"name": "Squads garrison high ground (#174)", "kinds": []},
 	"squad_reinforce": {"name": "Reinforce squads under attack that get no answer (#180)", "kinds": []},

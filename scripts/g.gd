@@ -207,6 +207,7 @@ const CrystalBars = preload("res://scripts/crystal_bars.gd")   # Job change #173
 const HarvGuard = preload("res://scripts/harvester_guard.gd")   # Job change #171
 const SquadAttack = preload("res://scripts/squad_attack.gd")   # Job change #180
 const Company = preload("res://scripts/company.gd")   # Job change #181
+const Reinforce = preload("res://scripts/reinforce.gd")   # Job change #188 part B
 const Discipline = preload("res://scripts/discipline.gd")   # Job change #188
 const OrdersList = preload("res://scripts/orders_list.gd")   # Job change #187
 const HillGarrison = preload("res://scripts/hill_garrison.gd")   # Job change #174
@@ -307,6 +308,7 @@ func reset() -> void:
 	SquadAttack.reset()
 	HillGarrison.reset()
 	Company.reset()
+	Reinforce.reset()
 	Fatigue.reset()
 	Breakthrough.reset()
 	Events.reset()
@@ -920,6 +922,7 @@ func tick(delta: float) -> void:
 			sq.think(delta)
 		if staff[team] != null:
 			staff[team].think(delta)
+		Reinforce.tick(team, delta)   # Job change #188 part B (forward squads first)
 		Company.tick(team, delta)   # Job change #181 (tanks get their infantry before garrisons / escorts take them)
 		HillGarrison.tick(team, delta)   # Job change #174 (before the harvester escorts, which take what is left)
 		HarvGuard.tick(team, delta)   # Job change #171
@@ -981,6 +984,9 @@ func notify_attacked(victim, attacker) -> void:
 ## Units that are dead or belong to another team are skipped, so an order can only use its own team.
 func issue(team: int, cmd: Dictionary) -> void:
 	Replay.record_issue(team, cmd)   # Job change #95: player orders are saved for replays
+	if cmd.get("type", "") == "base_min":   # Job change #188: how many men the base keeps (delta +1 / -1), no units needed
+		Reinforce.base_min[team] = clampi(Reinforce.base_min[team] + int(cmd.get("delta", 0)), 0, Reinforce.BASE_MIN_MAX)
+		return
 	var list: Array = []
 	for u in cmd.get("units", []):
 		if is_instance_valid(u) and u.alive and u.team == team:
@@ -1103,8 +1109,8 @@ func join_squad(u) -> void:
 			if empty == null:
 				empty = s
 			continue
-		if alive.size() >= SquadScript.MAX_MEMBERS or not Company.can_take(alive, u):
-			continue
+		if alive.size() >= SquadScript.MAX_MEMBERS or not Company.can_take(alive, u) or Reinforce.skip_join(s, u):
+			continue   # (#188: a unit made at the base does not trickle into a far forward squad)
 		var d := INF
 		for m in alive:
 			d = minf(d, m.position.distance_to(u.position))
