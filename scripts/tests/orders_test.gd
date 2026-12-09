@@ -84,6 +84,74 @@ func tick(_delta: float) -> void:
 				step = 8
 		8:   # a direct order drops the list
 			results["direct_clears"] = u.plan.is_empty()
+			step = 9
+		9:   # high ground: the post resolves to a cell at least as high as the clicked point, near it
+			var best := Vector3.ZERO
+			var best_lv := 0
+			for cx in range(G.N):
+				for cy in range(G.N):
+					var c := Vector2i(cx, cy)
+					if G.is_open(c) and G.level_at(G.cell_center(c)) > best_lv:
+						best_lv = G.level_at(G.cell_center(c))
+						best = G.cell_center(c)
+			if best_lv == 0:
+				results["high"] = true   # this map has no plateau: nothing to prove here
+			else:
+				var near := G.cell_center(G.nearest_open(G.cell_of(best + Vector3(-4.0, 0.0, 0.0))))
+				var d: Vector3 = G.OrdersList.dest(u, _ent("high", near))
+				results["high"] = G.level_at(d) >= G.level_at(near) and d.distance_to(near) <= G.OrdersList.HIGH_SEARCH * 1.5
+			step = 10
+		10:   # guard: the unit follows a friendly harvester, then the post is dropped when the harvester dies
+			var hv = main.spawn_unit("harvester", G.PLAYER, Vector3(20.0, 0.0, 150.0))
+			u.global_position = Vector3(24.0, 0.0, 150.0)
+			G.issue(G.PLAYER, {"type": "orders", "units": [u], "mode": "set", "entries": [_ent("guard", hv.position, {"t": hv}), _ent("move", A)]})
+			t0 = now
+			step = 11
+			foe = hv
+		11:
+			if now - t0 > 2.0:
+				results["guard"] = u.plan_i == 0 and u.guard_of == foe
+				foe.die()
+				t0 = now
+				step = 12
+		12:
+			if u.plan_i >= 1 or now - t0 > 4.0:
+				results["guard_ends"] = u.plan_i >= 1 and u.guard_of == null
+				G.issue(G.PLAYER, {"type": "orders", "units": [u], "mode": "set",
+					"entries": [_ent("patrol", A, {"p2": B}), _ent("move", C)]})
+				t0 = now
+				step = 13
+		13:   # patrol: it walks between A and B and stays on post A (never advances without an end)
+			if now - t0 > 12.0:
+				results["patrol"] = u.plan_i == 0 and u.patrol.size() == 2
+				step = 14
+		14:   # reorder / remove through the command path (what the ORDERS card calls)
+			G.issue(G.PLAYER, {"type": "orders", "units": [u], "mode": "set",
+				"entries": [_ent("move", A), _ent("hold", B), _ent("move", C)]})
+			G.issue(G.PLAYER, {"type": "orders", "units": [u], "mode": "reorder", "i": 2, "to": 0})
+			var r1: bool = u.plan[0]["k"] == "move" and u.plan[0]["p"].distance_to(C) < 0.01 and u.plan[2]["p"].distance_to(B) < 0.01
+			G.issue(G.PLAYER, {"type": "orders", "units": [u], "mode": "remove", "i": 1})
+			results["reorder_remove"] = r1 and u.plan.size() == 2 and u.plan[1]["k"] == "hold"
+			# the card shows them and a drop on another row reorders
+			var panel = main.hud.orders_panel
+			main.selected = [u]
+			panel.refresh()
+			results["card"] = panel.shown and panel._rows.get_child_count() == 2
+			panel.reorder(1, 0)
+			results["card_drag"] = u.plan[0]["k"] == "hold"
+			panel.remove_post(0)
+			results["card_delete"] = u.plan.size() == 1
+			# armed kinds from the keys: guard needs a friendly target, patrol needs two clicks
+			main.orders_arm = "patrol"
+			main._orders_click([u], A, Vector2.ZERO)
+			var first_ok: bool = main.orders_first != null and u.plan.size() == 1
+			main._orders_click([u], B, Vector2.ZERO)
+			results["patrol_two_clicks"] = first_ok and u.plan.size() == 2 and u.plan[1]["k"] == "patrol" and u.plan[1]["p2"].distance_to(B) < 0.01
+			main.orders_arm = "retreat"
+			main._orders_click([u], A, Vector2.ZERO)
+			results["retreat_entry"] = u.plan.size() == 3 and u.plan[2]["k"] == "retreat"
+			main.orders_arm = ""
+			main.orders_first = null
 			var ok := true
 			for k in results:
 				ok = ok and results[k]

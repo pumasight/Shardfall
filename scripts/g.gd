@@ -1110,7 +1110,10 @@ func issue(team: int, cmd: Dictionary) -> void:
 				u.cmd_patrol(cmd.points, cmd.get("loop", true))
 		"orders":   # Job change #187: mode set | append | insert | clear, entries = OrdersList.entry(...)
 			for u in list:
-				OrdersList.apply(u, cmd.get("mode", "set"), cmd.get("entries", []))
+				if cmd.get("mode", "set") in ["remove", "reorder"]:
+					OrdersList.edit(u, cmd["mode"], int(cmd.get("i", 0)), int(cmd.get("to", 0)))
+				else:
+					OrdersList.apply(u, cmd.get("mode", "set"), cmd.get("entries", []))
 		"guard":   # Job change #83
 			for u in list:
 				u.cmd_guard(cmd.target)

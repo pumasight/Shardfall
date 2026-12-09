@@ -80,6 +80,7 @@ const REGISTRY := {
 	"protect_harvesters": {"name": "Squads protect harvesters (#171)", "kinds": []},
 	"reinforce": {"name": "Reinforce thin forward squads first, base last (#188)", "kinds": []},
 	"mixed_companies": {"name": "Mixed companies: tanks with infantry (#181)", "kinds": []},
+	"ai_orders": {"name": "AI defenders work an orders list: go, then defend until clear (#187b)", "kinds": []},
 	"hill_garrison": {"name": "Squads garrison high ground (#174)", "kinds": []},
 	"squad_reinforce": {"name": "Reinforce squads under attack that get no answer (#180)", "kinds": []},
 	"click_squad": {"name": "Click selects the whole squad (#180)", "kinds": []},

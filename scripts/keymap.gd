@@ -46,6 +46,7 @@ const ROWS := [
 	["g", KEY_G, "hold ground", "Orders"],
 	["e", KEY_E, "hunter target: auto, sensor, artillery, harvester, medic", "Orders"],
 	["orders", KEY_BRACELEFT, "orders list: { picks a post kind, right-click adds it (Alt = top), Shift+{ clears", "Orders"],
+	["orders_end", KEY_BRACERIGHT, "orders list: } picks how the next post ends (never, timer, until clear, until hurt)", "Orders"],
 	["j", KEY_J, "hold squad position", "Orders"],
 	["k", KEY_K, "squad attack (click)", "Orders"],
 	["r", KEY_R, "cycle squad role", "Orders"],

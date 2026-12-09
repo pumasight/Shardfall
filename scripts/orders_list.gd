@@ -61,6 +61,44 @@ static func apply(u, mode: String, entries: Array) -> void:
 		u.plan_phase = ""
 
 
+## Editing from the ORDERS card (through G.issue, modes "remove" and "reorder"). Keeps plan_i on the same post.
+static func edit(u, mode: String, i: int, to := 0) -> void:
+	var n: int = u.plan.size()
+	if i < 0 or i >= n:
+		return
+	if mode == "remove":
+		if i == u.plan_i:
+			_release(u, u.plan[i])
+			u.plan_phase = ""
+			u.plan_tries = 0
+		u.plan.remove_at(i)
+		if i < u.plan_i:
+			u.plan_i -= 1
+	elif mode == "reorder":
+		to = clampi(to, 0, n - 1)
+		if to == i:
+			return
+		var e: Dictionary = u.plan[i]
+		u.plan.remove_at(i)
+		u.plan.insert(to, e)
+		if i == u.plan_i:
+			u.plan_i = to
+		elif i < u.plan_i and to >= u.plan_i:
+			u.plan_i -= 1
+		elif i > u.plan_i and to <= u.plan_i:
+			u.plan_i += 1
+
+
+## Drops the standing effect of a post (hold flag, patrol, guard) when it is left or deleted.
+static func _release(u, e: Dictionary) -> void:
+	if e["k"] == "hold":
+		u.hold_ground = false
+	if e["k"] == "patrol":
+		u.patrol.clear()
+	if e["k"] == "guard":
+		u.guard_of = null
+
+
 static func label(i: int) -> String:
 	return char(65 + i)   # A, B, C ...
 
@@ -188,12 +226,7 @@ static func _there(u, e: Dictionary) -> void:
 
 
 static func _leave(u, e: Dictionary) -> void:
-	if e["k"] == "hold":
-		u.hold_ground = false
-	if e["k"] == "patrol":
-		u.patrol.clear()
-	if e["k"] == "guard":
-		u.guard_of = null
+	_release(u, e)
 	_advance(u)
 
 
@@ -201,7 +234,23 @@ static func _leave(u, e: Dictionary) -> void:
 static func describe(u) -> Array:
 	var out: Array = []
 	for i in range(u.plan.size()):
-		var e: Dictionary = u.plan[i]
-		var mark := ">" if i == u.plan_i else (" " if i > u.plan_i else "x")
-		out.append("%s %s  %s" % [mark, label(i), LABELS.get(e["k"], e["k"])])
+		out.append(line(u, i))
 	return out
+
+
+## One entry as text: "> A  Defend (timer 20 s)".
+static func line(u, i: int) -> String:
+	var e: Dictionary = u.plan[i]
+	var mark := ">" if i == u.plan_i else (" " if i > u.plan_i else "x")
+	return "%s %s  %s%s" % [mark, label(i), LABELS.get(e["k"], e["k"]), end_text(e)]
+
+
+static func end_text(e: Dictionary) -> String:
+	match e["end"]:
+		"timer":
+			return " (%d s)" % int(e["s"])
+		"clear":
+			return " (until clear)"
+		"hp":
+			return " (until hp %d%%)" % int(e["hp"] * 100.0)
+	return ""

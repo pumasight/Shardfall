@@ -190,6 +190,7 @@ run_one() {
 	case "$mode" in
 		airscout) mt=$((TIMEOUT * 2)) ;;
 		autorepair) mt=$((TIMEOUT * 2)) ;;
+		orders) mt=$((TIMEOUT * 2)) ;;   # #187b: A-B-C walk, guard, patrol (about 2 min)
 		guardlong) mt=$((TIMEOUT * 4)); xa="--fixed-fps 60" ;;   # 10 game minutes: needs fixed-fps to run faster than real time (about 70 s)
 		saveloop|scout) mt=$((TIMEOUT * 3)) ;;
 		forest|stuckwp) mt=$((TIMEOUT * 3)) ;;   # real-time runs of 100-200 s; 120 s timed out under load

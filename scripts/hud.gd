@@ -22,6 +22,7 @@ const PanelLayoutScript = preload("res://scripts/panel_layout.gd")
 var panel_layout   # #120: drag cards by their header (panel_layout.gd)
 const BldPanelScript = preload("res://scripts/bldpanel.gd")
 const SquadPanelScript = preload("res://scripts/squadpanel.gd")
+const OrdersPanelScript = preload("res://scripts/orders_panel.gd")   # #187b
 const PauseMenuScript = preload("res://scripts/pause_menu.gd")
 const HelpPanelScript = preload("res://scripts/helppanel.gd")
 const SIDEBAR_W := 250
@@ -39,6 +40,8 @@ var sel_lbl: Label
 var sel_card: PanelContainer   # #129 step 3: the SELECTED card
 var bld_panel   # Job change #68: command panel for one selected player building
 var officer_card: PanelContainer   # #138: the OFFICER card (body = squad_panel)
+var orders_panel   # #187b: body of the ORDERS card
+var orders_card: PanelContainer
 var squad_panel   # Job change #36 part 3: officer panel for one selected squad
 var msgs: VBoxContainer
 # Job change #76: non-urgent alerts. Mode 0 = calm list, 1 = quiet (urgent only), 2 = old pop-up messages.
@@ -388,6 +391,13 @@ func _ready() -> void:
 	officer_card.visible = false
 	vb.add_child(officer_card)
 	vb.move_child(officer_card, sel_card.get_index() + 1)
+	# #187b: the ORDERS card (orders list of the selection), shown while a selected unit has a list.
+	orders_panel = OrdersPanelScript.new()
+	orders_panel.main = main
+	orders_card = _card("ORDERS", Color(0.6, 0.85, 1.0), orders_panel, Vector2(200, 0), false)
+	orders_card.visible = false
+	vb.add_child(orders_card)
+	vb.move_child(orders_card, officer_card.get_index() + 1)
 
 	msgs = VBoxContainer.new()
 	msgs.position = Vector2(14, 10)
@@ -465,6 +475,8 @@ func _process(delta: float) -> void:
 	_tick_msg_state(delta)
 	squad_panel.show_for(main.selected)
 	officer_card.visible = squad_panel.shown and not panel_layout.is_hidden("OFFICER")
+	orders_panel.refresh()
+	orders_card.visible = orders_panel.shown and not panel_layout.is_hidden("ORDERS")
 	digest_tick(delta)
 	var m: int = G.money[0]
 	shown_money = move_toward(shown_money, m, maxf(300.0, absf(m - shown_money) * 4.0) * delta)

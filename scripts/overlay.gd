@@ -104,10 +104,6 @@ func _draw() -> void:
 			draw_circle(sp2, 6.0, col)
 			Labels.backed(self, pfont, sp2 + Vector2(8.0, -8.0), G.OrdersList.label(i), 16, col)
 			prev2 = pp
-		var lines: Array = G.OrdersList.describe(plan_unit)
-		Labels.backed(self, pfont, Vector2(14.0, 150.0), "ORDERS", 14, Color(1.0, 0.85, 0.35))
-		for i in range(lines.size()):
-			Labels.backed(self, pfont, Vector2(14.0, 168.0 + 16.0 * i), lines[i], 13, Color(0.85, 0.95, 1.0))
 	# Job change #82: the patrol route of each selected unit (points P1, P2, ...; a loop closes back to P1).
 	for e in main.selected:
 		var pts = e.get("patrol") if is_instance_valid(e) else null

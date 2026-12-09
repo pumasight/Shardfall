@@ -628,6 +628,15 @@ func on_attacked(victim, attacker) -> void:
 	var dest: Vector3 = Hills.top_for_field(G.hills, victim.position)
 	if dest == Vector3.INF:
 		dest = p
+	var defenders: Array = []
 	for u in _army():
 		if u.order == "idle" and u.position.distance_to(p) < 45.0:
-			_issue(T, {"type": "amove", "units": [u], "pos": dest})
+			defenders.append(u)
+	if G.Features.on("ai_orders") and not G.Truce.rules_on():
+		# #187b: the same orders list the player uses: go there fighting, then hold the spot until it is clear.
+		if not defenders.is_empty():
+			_issue(T, {"type": "orders", "units": defenders, "mode": "set",
+				"entries": [G.OrdersList.entry("amove", dest), G.OrdersList.entry("defend", dest, {"end": "clear", "r": 10.0})]})
+		return
+	for u in defenders:
+		_issue(T, {"type": "amove", "units": [u], "pos": dest})

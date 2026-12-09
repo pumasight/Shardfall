@@ -187,6 +187,7 @@
   {"mode":"drill109","area":"levels","speed":"fast","covers":[]},
   {"mode":"drill110","area":"levels","speed":"fast","covers":[]},
   {"mode":"drill111","area":"levels","speed":"fast","covers":[]},
+  {"mode":"drill112","area":"levels","speed":"fast","covers":[]},
   {"mode":"enemyforce","area":"levels","speed":"slow","covers":["scripts/enemy_plans.gd","scripts/levels.gd"]},
   {"mode":"saveloop","area":"save","speed":"long","covers":["scripts/savegame.gd"]},
   {"mode":"scout","area":"units","speed":"long","covers":[]},

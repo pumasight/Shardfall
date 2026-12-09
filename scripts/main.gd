@@ -1680,6 +1680,8 @@ func _key(ev) -> void:
 			G.hud.message("Defend: click one of your buildings.", Color(0.6, 0.9, 1.0))
 	elif k == KEY_J:
 		_hold_selected_squads()
+	elif k == KEY_BRACERIGHT:   # Job change #187b: how the next orders-list post ends
+		orders_next_end()
 	elif k == KEY_BRACELEFT:   # Job change #187: orders list ({ arms the next kind, Shift+{ clears the list)
 		_orders_key()
 	elif k == KEY_R:
@@ -1912,8 +1914,13 @@ func set_rally_at(gp: Vector3) -> void:
 
 ## Job change #187: { cycles the armed post kind (none -> Hold -> High ground -> Defend -> Move -> Attack-move -> Wait -> none).
 ## While a kind is armed, a right-click on the ground adds that post to the end of the list (Alt+right-click: top).
-const ORDERS_ARM := ["", "hold", "high", "defend", "move", "amove", "wait"]
+const ORDERS_ARM := ["", "hold", "high", "defend", "move", "amove", "wait", "guard", "patrol", "retreat"]
+const ORDERS_END := ["", "timer", "clear", "hp"]
+const ORDERS_END_HINT := {"": "never", "timer": "after 20 s", "clear": "when the area is clear", "hp": "when hurt below 50%"}
 var orders_arm := ""
+var orders_end := ""         # end condition for the next post (see ORDERS_END)
+var orders_top := false      # the card's "Insert at top" toggle (same as holding Alt)
+var orders_first = null      # first point of a Patrol post (Vector3) while the second click is pending
 
 
 func _orders_key() -> void:
@@ -1921,27 +1928,71 @@ func _orders_key() -> void:
 	if Input.is_key_pressed(KEY_SHIFT):
 		G.issue(G.PLAYER, {"type": "orders", "units": units, "mode": "clear"})
 		orders_arm = ""
+		orders_first = null
 		hud.message("Orders list cleared.", Color(0.75, 0.9, 1.0))
 		return
+	orders_next_kind()
+
+
+func orders_next_kind() -> void:
+	orders_first = null
 	orders_arm = ORDERS_ARM[(ORDERS_ARM.find(orders_arm) + 1) % ORDERS_ARM.size()]
 	if orders_arm == "":
 		hud.message("Orders list: off. Right-click moves again.", Color(0.75, 0.9, 1.0))
 	else:
-		hud.message("Orders list: right-click adds post %s (Alt = top of the list). ; for the next kind." % G.OrdersList.LABELS[orders_arm], Color(0.75, 0.9, 1.0))
+		var how := {"guard": "click a friendly unit or building", "patrol": "click two points", "retreat": "click anywhere (the unit goes to the HQ)"}
+		hud.message("Orders list: %s - %s (Alt = top of the list). { for the next kind." % [G.OrdersList.LABELS[orders_arm], how.get(orders_arm, "right-click adds the post")], Color(0.75, 0.9, 1.0))
 
 
-func _orders_click(units: Array, gp: Vector3) -> void:
-	var opts := {"s": 20.0} if orders_arm == "wait" else {}
-	var mode := "insert" if Input.is_key_pressed(KEY_ALT) else "append"
-	G.issue(G.PLAYER, {"type": "orders", "units": units, "mode": mode, "entries": [G.OrdersList.entry(orders_arm, gp, opts)]})
+## } cycles how the NEXT post ends (never, timer, until clear, until hurt).
+func orders_next_end() -> void:
+	orders_end = ORDERS_END[(ORDERS_END.find(orders_end) + 1) % ORDERS_END.size()]
+	hud.message("Orders list: the next post ends %s." % ORDERS_END_HINT[orders_end], Color(0.75, 0.9, 1.0))
+
+
+func _orders_click(units: Array, gp: Vector3, sp := Vector2.ZERO) -> void:
+	var opts := {}
+	var at := gp
+	if orders_arm in ["hold", "defend", "wait", "guard", "patrol"]:
+		match orders_end:
+			"timer":
+				opts = {"s": 20.0}
+			"clear":
+				opts = {"end": "clear"}
+			"hp":
+				opts = {"end": "hp", "hp": 0.5}
+		if orders_arm == "wait" and orders_end == "":
+			opts = {"s": 20.0}
+	if orders_arm == "guard":
+		var f = pick(sp)
+		if f == null or f.team != G.PLAYER or units.has(f):
+			hud.message("Guard: click a friendly unit, harvester or building.", Color(1.0, 0.7, 0.4))
+			return
+		opts["t"] = f
+		at = f.position
+	elif orders_arm == "patrol":
+		if orders_first == null:
+			orders_first = gp
+			G.fx.marker(gp, Color(0.75, 0.9, 1.0))
+			hud.message("Patrol: now click the second point.", Color(0.75, 0.9, 1.0))
+			return
+		at = orders_first
+		opts["p2"] = gp
+		orders_first = null
+	add_order_post(units, G.OrdersList.entry(orders_arm, at, opts), Input.is_key_pressed(KEY_ALT) or orders_top)
 	G.fx.marker(gp, Color(0.75, 0.9, 1.0))
+
+
+## One entry onto the selection's list through the command path (the card, the keys and tests use this).
+func add_order_post(units: Array, e: Dictionary, top := false) -> void:
+	G.issue(G.PLAYER, {"type": "orders", "units": units, "mode": "insert" if top else "append", "entries": [e]})
 
 
 func _right_click(sp: Vector2) -> void:
 	var units := _sel_units()
 	var gp := ground_at(sp)
 	if orders_arm != "" and not units.is_empty():
-		_orders_click(units, gp)
+		_orders_click(units, gp, sp)
 		return
 	if units.is_empty():
 		set_rally_at(gp)
@@ -2589,7 +2640,7 @@ func _test_tick(delta: float) -> void:
 	if test_mode == "lab":   # Job change #124 step 1: Playtest Lab logic (see lab_session.gd)
 		(load("res://scripts/lab_session.gd") as GDScript).run_test(self)
 		return
-	if test_mode.begins_with("drill") and test_mode.length() == 8:   # drill101 .. drill111 (#182)
+	if test_mode.begins_with("drill") and test_mode.length() == 8:   # drill101 .. drill112 (#182)
 		preload("res://scripts/drill_test.gd").run(self)
 		return
 	if test_mode == "play" or test_mode == "saveloop":
@@ -4164,6 +4215,10 @@ func _replay_orders(f: int) -> void:
 		var tgt = G.nearest_building(G.ENEMY, "", Vector3(0, 0, G.MAP))
 		if tgt != null:
 			G.issue(G.PLAYER, {"type": "amove", "units": group, "pos": tgt.position})
+	elif f == 1200:   # #187b: an orders list (A move, B defend 10 s) goes through the recorder too
+		var o: Vector3 = group[0].position
+		G.issue(G.PLAYER, {"type": "orders", "units": [group[1]], "mode": "set",
+			"entries": [G.OrdersList.entry("move", o + Vector3(6.0, 0.0, 0.0)), G.OrdersList.entry("defend", o + Vector3(6.0, 0.0, 6.0), {"s": 10.0})]})
 	elif f == 2400:
 		G.issue(G.PLAYER, {"type": "stop", "units": group})
 	elif f == 4200:

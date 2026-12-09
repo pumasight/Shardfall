@@ -163,6 +163,15 @@ static func record_issue(team: int, cmd: Dictionary) -> void:
 		rec["append"] = cmd.append
 	if cmd.has("target"):
 		rec["target"] = _target_out(cmd.target)
+	if cmd.get("type", "") == "orders":   # #187b: mode, edit indices and the posts
+		rec["mode"] = cmd.get("mode", "set")
+		rec["i"] = int(cmd.get("i", 0))
+		rec["to"] = int(cmd.get("to", 0))
+		var ents: Array = []
+		for e in cmd.get("entries", []):
+			ents.append({"k": e["k"], "p": _v_out(e["p"]), "p2": _v_out(e["p2"]), "s": e["s"], "end": e["end"], "hp": e["hp"], "r": e["r"],
+				"t": _target_out(e["t"]) if e["t"] != null else {}})
+		rec["entries"] = ents
 	cmds.append(rec)
 
 
@@ -315,6 +324,15 @@ static func _apply(rec: Dictionary, main) -> void:
 		cmd["loop"] = rec.loop
 	if rec.has("append"):
 		cmd["append"] = rec.append
+	if rec.get("type", "") == "orders":
+		cmd["mode"] = rec.get("mode", "set")
+		cmd["i"] = int(rec.get("i", 0))
+		cmd["to"] = int(rec.get("to", 0))
+		var ents: Array = []
+		for e in rec.get("entries", []):
+			var t2 = _target_in(e["t"]) if not e["t"].is_empty() else null
+			ents.append(G.OrdersList.entry(str(e["k"]), _v_in(e["p"]), {"p2": _v_in(e["p2"]), "s": e["s"], "end": e["end"], "hp": e["hp"], "r": e["r"], "t": t2}))
+		cmd["entries"] = ents
 	if rec.has("target"):
 		var t = _target_in(rec.target)
 		if t == null:

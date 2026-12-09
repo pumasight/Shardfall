@@ -1,5 +1,5 @@
 # Shardfall - GPL-3.0-or-later
-## Tactics drills (#182): eleven short single missions (4-8 min), each teaching one warfare idea.
+## Tactics drills (#182): twelve short single missions (4-8 min), each teaching one warfare idea.
 ## They are level dictionaries like levels.gd (ids 101+), picked from the New game list under "Tactics drills".
 ## They are never locked and not part of the campaign order. Extra keys:
 ##   "card"   the principle, shown once on the briefing (remembered in tips.cfg)
@@ -201,6 +201,21 @@ static func _all() -> Dictionary:
 			"Tanks a little back from the bank, infantry in front of them. Rockets behind both hit the tanks that cross.",
 			"Stay on your side of the river. A company that crosses to chase them is split, and the next wave finds it in the water."],
 		"tip_win": "Next: try holding with no loss, then build a turret at the bridge head.", "tip_lose": "Next: keep the tanks together beside the bridge head, and rebuild troopers between waves."}
+	d[112] = {"id": 112, "name": "Orders List", "drill": true, "par_minutes": 6,
+		"lesson": "Give a squad a list of posts: A take the high ground, B defend the crossing, C guard the harvester.",
+		"card": "A list of posts lets one tank or squad work a plan without you. Press { to pick the kind of post, right-click to add it: A is worked first, then B, then C. Hold, Defend and Guard stay until the post ends (key } sets how); a plain right-click order drops the list. The ORDERS card lets you drag posts to reorder and delete them.",
+		"unlocks": ["power", "refinery", "barracks", "harvester", "trooper", "rocket", "tank"], "money": [500, 0],
+		"start": {"buildings": _base() + [ehq],
+			"units": _g("harvester", 0, 46, 146, 1) + _g("trooper", 0, 44, 132, 5) + _g("rocket", 0, 50, 132, 2) + _g("tank", 0, 54, 134, 2)},
+		"waves": [{"t": 70, "units": [["trooper", 150, 64, 4]], "to": [46, 140]},
+			{"t": 150, "units": [["trooper", 150, 64, 5], ["tank", 156, 66, 1]], "to": [46, 140]},
+			{"t": 230, "units": [["trooper", 150, 64, 6], ["rocket", 156, 66, 2]], "to": [46, 140]}],
+		"win": {"type": "waves_cleared"}, "lose": {"type": "no_army"},
+		"steps": [{"say": "Next: select the tanks, press { and right-click three posts (High ground, Defend, Guard). Watch them work A, B, C.", "until": 60}, {"wave": true}],
+		"hints": ["{ cycles the kind of post (see the ORDERS card). Right-click adds it; Alt or Insert at top puts it first.",
+			"Guard: pick Guard with {, then click the harvester. The unit follows and defends it until the harvester is gone.",
+			"Open the ORDERS card to drag posts into a new order or delete one. Any plain right-click order drops the list."],
+		"tip_win": "Next: try the same with the rocket troopers behind the tanks.", "tip_lose": "Next: set posts before the first wave and keep a unit on Guard."}
 	_data = d
 	return _data
 

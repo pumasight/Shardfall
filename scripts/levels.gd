@@ -109,7 +109,7 @@ const LEVELS := {
 		"hints": [
 			"Space pauses the game. You can give several orders while paused; they run when you resume.",
 			"Enemy raiders go after harvesters. Keep troopers near the crystal field and the refinery.",
-			"Shift + right-click queues waypoints, so a group can sweep a route without you clicking again.",
+			"Shift + right-click queues waypoints. For posts, press { and right-click: A, B, C are worked in order (see the Orders List drill).",
 		],
 		"par_minutes": 12,
 	},
@@ -117,7 +117,7 @@ const LEVELS := {
 		"id": 6,
 		"map": "desert",
 		"name": "Eyes Out",
-		"lesson": "A Scout explores on its own, runs from danger and reports what it finds. Orders still win.",
+		"lesson": "A Scout explores on its own, runs from danger and reports what it finds. Orders still win. A list of posts (key {) sends a squad A, B, C.",
 		"stage": "Stage 3, light force and eyes. Scouts find the approach and the weak spot before the army moves. Raiding harvesters comes later (see the Tactics drills).",
 		"unlocks": ["power", "refinery", "barracks", "factory", "harvester", "trooper", "rocket", "tank", "scout"],
 		"money": [1500, 600],

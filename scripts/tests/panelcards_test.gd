@@ -18,7 +18,7 @@ func tick(_delta: float) -> void:
 		if not card.find_children("*", "Button", true, false).is_empty():
 			wraps += 1
 	# Job change #100 step 1: the MESSAGES log card joins the four cards. Every card has a fold head button, so 5.
-	var ok: bool = titles == ["STATUS", "OBJECTIVE", "BATTLE", "STRUCTURES", "UNITS", "GAME", "MESSAGES", "SELECTED", "TO TEST", "OFFICER"] and styled == 10 and wraps == 10
+	var ok: bool = titles == ["STATUS", "OBJECTIVE", "BATTLE", "STRUCTURES", "UNITS", "GAME", "MESSAGES", "SELECTED", "TO TEST", "OFFICER", "ORDERS"] and styled == 11 and wraps == 11
 	# Job change #129 step 3: SELECTED card hides when nothing is selected, shows (with the HQ panel) when something is.
 	main.selected = []
 	main.hud._process(0.0)
