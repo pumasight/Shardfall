@@ -60,6 +60,7 @@ Press **F1** in the game to show or hide the full controls list. The short versi
 | L, then two clicks | Lay a road (units move faster on it) |
 | P / B / U | Doctrine priority / risk / quartermaster auto |
 | Y / N | Approve / reject a staff proposal |
+| ; then right-click | Orders list: `;` picks a post kind (Hold, High ground, Defend, Move, Attack-move, Wait), each right-click adds post A, B, C... (Alt = top of the list); Shift+`;` clears. Any normal order drops the list. |
 
 Barracks and factories: select, then right-click the ground to set a rally point.
 
@@ -106,7 +107,7 @@ SHARDFALL_TEST=surprise godot --headless --path . --fixed-fps 60   # surprise pi
 
 `play` is the regular self-test: it runs a full game with no input and reports script errors
 and frame time. Other modes include `roads`, `roadbuild`, `hills`, `highground`, `bridge`,
-`river`, `water`, `ferry`, `forest`, `levels`, `pause`, `waypoints`, `survival`, `cover`, `sensor`,
+`river`, `water`, `ferry`, `forest`, `levels`, `pause`, `waypoints`, `orders`, `survival`, `cover`, `sensor`,
 `ranged`, `sniper`, `hunterkiller`, `bunker`, `spy`, `command`, `hierarchy`, `staff`, `officer`, `morale`
 and `autopilot`. Some need a map or level set in another variable, for example
 `SHARDFALL_MAP=forest` or `SHARDFALL_LEVEL=7`. Look in `scripts/main.gd` for the full list.

@@ -82,6 +82,32 @@ func _draw() -> void:
 				draw_circle(sb, 4.0, Color(0.6, 0.85, 1.0, 0.9))
 				Labels.backed(self, font, sb + Vector2(6.0, -6.0), str(i + 1), 14, Color(0.85, 0.95, 1.0))
 			prev = p
+	# Job change #187: the orders list of the selection: lettered posts, steady colour, a card in the corner.
+	var plan_unit = null
+	for e in main.selected:
+		if is_instance_valid(e) and e.get("plan") is Array and not e.plan.is_empty():
+			plan_unit = e
+			break
+	if plan_unit != null:
+		var pfont := get_theme_default_font()
+		var prev2: Vector3 = plan_unit.position
+		for i in range(plan_unit.plan.size()):
+			var pe: Dictionary = plan_unit.plan[i]
+			var pp: Vector3 = G.OrdersList.dest(plan_unit, pe)
+			if cam.is_position_behind(pp) or cam.is_position_behind(prev2):
+				prev2 = pp
+				continue
+			var done: bool = i < plan_unit.plan_i
+			var col := Color(0.55, 0.6, 0.65, 0.6) if done else (Color(1.0, 0.85, 0.35, 0.95) if i == plan_unit.plan_i else Color(0.75, 0.9, 1.0, 0.85))
+			var sp2 := cam.unproject_position(G.lifted(pp))
+			draw_line(cam.unproject_position(G.lifted(prev2)), sp2, Color(col.r, col.g, col.b, 0.4), 1.5)
+			draw_circle(sp2, 6.0, col)
+			Labels.backed(self, pfont, sp2 + Vector2(8.0, -8.0), G.OrdersList.label(i), 16, col)
+			prev2 = pp
+		var lines: Array = G.OrdersList.describe(plan_unit)
+		Labels.backed(self, pfont, Vector2(14.0, 150.0), "ORDERS", 14, Color(1.0, 0.85, 0.35))
+		for i in range(lines.size()):
+			Labels.backed(self, pfont, Vector2(14.0, 168.0 + 16.0 * i), lines[i], 13, Color(0.85, 0.95, 1.0))
 	# Job change #82: the patrol route of each selected unit (points P1, P2, ...; a loop closes back to P1).
 	for e in main.selected:
 		var pts = e.get("patrol") if is_instance_valid(e) else null

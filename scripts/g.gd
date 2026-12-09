@@ -207,6 +207,7 @@ const CrystalBars = preload("res://scripts/crystal_bars.gd")   # Job change #173
 const HarvGuard = preload("res://scripts/harvester_guard.gd")   # Job change #171
 const SquadAttack = preload("res://scripts/squad_attack.gd")   # Job change #180
 const Company = preload("res://scripts/company.gd")   # Job change #181
+const OrdersList = preload("res://scripts/orders_list.gd")   # Job change #187
 const HillGarrison = preload("res://scripts/hill_garrison.gd")   # Job change #174
 const OfficerScript = preload("res://scripts/officer.gd")
 const Features = preload("res://scripts/features.gd")
@@ -991,6 +992,11 @@ func issue(team: int, cmd: Dictionary) -> void:
 		list = list.filter(func(u): return u.guard_of == null or u.auto_guard)   # #171: game-given posts may be re-tasked
 		if list.is_empty():
 			return
+	# Job change #187: units working an orders list are not re-tasked by the staff or a squad.
+	if (cmd.get("from_squad", false) or cmd.get("auto", false)) and cmd.get("type", "") != "orders":
+		list = list.filter(func(u): return u.plan.is_empty())
+		if list.is_empty():
+			return
 	# Job change #65: during a truce, attacks are refused and a combat move into the no-go zone breaks it.
 	if Truce.rules_on():
 		if cmd.get("type", "") == "attack":
@@ -1010,8 +1016,15 @@ func issue(team: int, cmd: Dictionary) -> void:
 		player_orders += 1
 		SquadAttack.answered(list)   # Job change #180: an order to a squad answers its "under attack" wait
 	var append: bool = cmd.get("append", false)
+	# Job change #187: a direct player order drops the orders list (the "orders" command itself edits it).
+	if cmd.get("type", "") not in ["orders", "clear_waypoints"] and not cmd.get("from_squad", false) and not cmd.get("auto", false):
+		for u in list:
+			if not u.plan.is_empty():
+				u.plan = []
+				u.plan_phase = ""
+				u.hold_ground = false
 	# Job change #82: any order other than patrol or clear_waypoints ends the patrol of those units.
-	if cmd.get("type", "") != "patrol" and cmd.get("type", "") != "clear_waypoints":
+	if cmd.get("type", "") not in ["patrol", "clear_waypoints", "orders"]:
 		for u in list:
 			u.patrol.clear()
 	# Job change #23: any order except "level" ends a ridge-levelling job.
@@ -1019,7 +1032,7 @@ func issue(team: int, cmd: Dictionary) -> void:
 		for u in list:
 			u.level_job = null
 	# Job change #83: any order except guard or clear_waypoints ends the guard of those units.
-	if cmd.get("type", "") != "guard" and cmd.get("type", "") != "clear_waypoints":
+	if cmd.get("type", "") not in ["guard", "clear_waypoints", "orders"]:
 		for u in list:
 			u.guard_of = null
 	# Job change #74: the player's own orders are stamped; auto-assign orders ("auto") are not.
@@ -1059,6 +1072,9 @@ func issue(team: int, cmd: Dictionary) -> void:
 		"patrol":   # Job change #82
 			for u in list:
 				u.cmd_patrol(cmd.points, cmd.get("loop", true))
+		"orders":   # Job change #187: mode set | append | insert | clear, entries = OrdersList.entry(...)
+			for u in list:
+				OrdersList.apply(u, cmd.get("mode", "set"), cmd.get("entries", []))
 		"guard":   # Job change #83
 			for u in list:
 				u.cmd_guard(cmd.target)

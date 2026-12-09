@@ -97,6 +97,7 @@
   {"mode":"helpsync","area":"ui","speed":"fast","covers":[]},
   {"mode":"trucerules","area":"ai","speed":"fast","covers":[]},
   {"mode":"waypoints","area":"squads","speed":"slow","covers":[]},
+  {"mode":"orders","area":"squads","speed":"slow","covers":[]},
   {"mode":"events","area":"misc","speed":"fast","covers":[]},
   {"mode":"officer","area":"squads","speed":"fast","covers":[]},
   {"mode":"ied","area":"units","speed":"slow","covers":[]},

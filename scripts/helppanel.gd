@@ -35,6 +35,7 @@ const SHORT := {
 	"rmb_drag": "pan the camera",
 	"rally": "ground, with a barracks or factory selected",
 	"shift_rmb": "queue a waypoint (hold Shift only while clicking)",
+	"orders": "posts A, B, C: right-click adds; Shift+; clears",
 	"rollcall": "list members and jobs of the selected squad",
 	"quit": "quit (asks first if progress is unsaved)",
 }
@@ -66,7 +67,7 @@ static func sections() -> Array:
 			["Click", "a soldier: its squad (Alt+click: one unit)"],
 			["Double-click", "a unit: all of that type; a building: all of that kind"]]},
 		{"title": "ORDERS", "column": 0, "rows": [["Right-click", "move, attack, or send harvesters to crystals"],
-			"f", "x", "comma", "a", "shift_rmb", "g", "j", "e"]},
+			"f", "x", "comma", "a", "shift_rmb", "orders", "g", "j", "e"]},
 		{"title": "GROUPS AND SQUADS", "column": 0, "rows": ["group_set", "group_add", "group_flags", "squadnext", "squadprev",
 			"k", "r", "enter", "rollcall"]},
 		{"title": "STAFF AND DOCTRINE", "column": 1, "rows": ["o", "u", "p", "b", "y", "n", "away", "truce"]},

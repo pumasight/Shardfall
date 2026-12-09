@@ -1672,6 +1672,8 @@ func _key(ev) -> void:
 			G.hud.message("Defend: click one of your buildings.", Color(0.6, 0.9, 1.0))
 	elif k == KEY_J:
 		_hold_selected_squads()
+	elif k == KEY_SEMICOLON:   # Job change #187: orders list (; arms the next kind, Shift+; clears the list)
+		_orders_key()
 	elif k == KEY_R:
 		_cycle_roles()
 	elif k == KEY_L:
@@ -1900,9 +1902,39 @@ func set_rally_at(gp: Vector3) -> void:
 		G.fx.marker(gp, Color(0.4, 1.0, 0.5))
 
 
+## Job change #187: ; cycles the armed post kind (none -> Hold -> High ground -> Defend -> Move -> Attack-move -> Wait -> none).
+## While a kind is armed, a right-click on the ground adds that post to the end of the list (Alt+right-click: top).
+const ORDERS_ARM := ["", "hold", "high", "defend", "move", "amove", "wait"]
+var orders_arm := ""
+
+
+func _orders_key() -> void:
+	var units := _sel_units()
+	if Input.is_key_pressed(KEY_SHIFT):
+		G.issue(G.PLAYER, {"type": "orders", "units": units, "mode": "clear"})
+		orders_arm = ""
+		hud.message("Orders list cleared.", Color(0.75, 0.9, 1.0))
+		return
+	orders_arm = ORDERS_ARM[(ORDERS_ARM.find(orders_arm) + 1) % ORDERS_ARM.size()]
+	if orders_arm == "":
+		hud.message("Orders list: off. Right-click moves again.", Color(0.75, 0.9, 1.0))
+	else:
+		hud.message("Orders list: right-click adds post %s (Alt = top of the list). ; for the next kind." % G.OrdersList.LABELS[orders_arm], Color(0.75, 0.9, 1.0))
+
+
+func _orders_click(units: Array, gp: Vector3) -> void:
+	var opts := {"s": 20.0} if orders_arm == "wait" else {}
+	var mode := "insert" if Input.is_key_pressed(KEY_ALT) else "append"
+	G.issue(G.PLAYER, {"type": "orders", "units": units, "mode": mode, "entries": [G.OrdersList.entry(orders_arm, gp, opts)]})
+	G.fx.marker(gp, Color(0.75, 0.9, 1.0))
+
+
 func _right_click(sp: Vector2) -> void:
 	var units := _sel_units()
 	var gp := ground_at(sp)
+	if orders_arm != "" and not units.is_empty():
+		_orders_click(units, gp)
+		return
 	if units.is_empty():
 		set_rally_at(gp)
 		return

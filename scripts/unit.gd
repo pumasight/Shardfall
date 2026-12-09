@@ -37,6 +37,11 @@ var deployed := false        # change #13: sensor deployed (sees farther, cannot
 var target = null
 var goal := Vector3.ZERO
 var guard := Vector3.ZERO
+var plan: Array = []              # Job change #187: the orders list (OrdersList entries), top = first
+var plan_i := 0                   # index of the entry being worked
+var plan_phase := ""              # "" (start it) | "go" | "there"
+var plan_t := 0.0                 # game time the current phase began
+var plan_tries := 0
 var posting := false           # Job change #185: the current move is an order, its end becomes the new post
 var post_away_t := 0.0              # Job change #185: seconds spent idle away from the post
 var returning := false         # Job change #185: walking back to the post (the post does not move on arrival)
@@ -637,7 +642,9 @@ func _think() -> void:
 		else:
 			target = G.find_enemy(team, position, reach, team == G.PLAYER or G.FAIR_UNITS)
 	_return_to_post()
-	_guard_think()   # Job change #83: last, so a fight picked above wins over the follow
+	_guard_think()
+	if not plan.is_empty():
+		G.OrdersList.tick(self)   # Job change #187   # Job change #83: last, so a fight picked above wins over the follow
 
 
 ## Job change #185: an idle fighter that drifted from its post (it chased something that has since died or
