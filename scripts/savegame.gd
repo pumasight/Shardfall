@@ -38,11 +38,7 @@ static func capture(main) -> Dictionary:
 		"bunker_used": G.bunker_used.duplicate(true),
 		"spy_used": G.spy_used.duplicate(),
 		"features": G.Features._snap.duplicate(true),
-		"truce": {
-			"active": G.Truce.active, "next_start": _num(G.Truce.next_start), "end_at": _num(G.Truce.end_at),
-			"warn_at": _num(G.Truce.warn_at), "start_t": G.Truce.start_t, "count": G.Truce.count,
-			"breaker": G.Truce.breaker, "rng_state": str(G.Truce.rng.state),
-		},
+		"truce": G.Registry.get_module("truce").save_state(),   # feature module (#189d)
 		"breakthrough": {
 			"next_start": _num(G.Breakthrough.next_start), "count": G.Breakthrough.count,
 			"history": G.Breakthrough.history.duplicate(), "slot": _slots_out(),
@@ -209,15 +205,7 @@ static func apply(d: Dictionary, main) -> void:
 	G.spy_used = _bools(d["spy_used"])
 	G.Features._snap = d["features"].duplicate(true)
 	G.Features._snap_loaded = true
-	var t: Dictionary = d["truce"]
-	G.Truce.active = bool(t["active"])
-	G.Truce.next_start = _unnum(float(t["next_start"]))
-	G.Truce.end_at = _unnum(float(t["end_at"]))
-	G.Truce.warn_at = _unnum(float(t["warn_at"]))
-	G.Truce.start_t = float(t["start_t"])
-	G.Truce.count = int(t["count"])
-	G.Truce.breaker = int(t["breaker"])
-	G.Truce.rng.state = int(t["rng_state"])
+	G.Registry.get_module("truce").load_state(d["truce"])
 	var b: Dictionary = d["breakthrough"]
 	G.Breakthrough.next_start = _unnum(float(b["next_start"]))
 	G.Breakthrough.count = int(b["count"])
@@ -245,8 +233,6 @@ const RecapScript = preload("res://scripts/recap.gd")
 const FatigueScript = preload("res://scripts/fatigue.gd")
 const IllnessScript = preload("res://scripts/illness.gd")
 const PrisonersScript = preload("res://scripts/prisoners.gd")  # #90 slice 2
-const WeatherScript = preload("res://scripts/weather.gd")
-const SupplyScript = preload("res://scripts/supply_drop.gd")
 
 
 static func _t_out(v: float) -> float:
@@ -301,14 +287,8 @@ static func _systems_out(main) -> Dictionary:
 			"d_last": [_t_out(G.Defection.last_t[0]), _t_out(G.Defection.last_t[1])], "d_count": G.Defection.count.duplicate(),
 			"d_over": G.Defection.over_count.duplicate(), "d_spare": G.Defection._spare.duplicate()},
 		"prisoners": {"held": PrisonersScript.held.duplicate(), "owed": PrisonersScript.upkeep_owed.duplicate(), "policy": PrisonersScript.policy.duplicate()},
-		"weather": {"state": WeatherScript.state, "next_state": WeatherScript.next_state,
-			"change_at": _t_out(WeatherScript.change_at), "lead": WeatherScript.lead,
-			"forecast_done": WeatherScript.forecast_done, "forecasts": WeatherScript.forecasts,
-			"last_lead": WeatherScript.last_lead, "mud": WeatherScript.mud, "rng": str(WeatherScript.rng.state)},
-		"supply_drop": {"drops": SupplyScript.drops, "collected": SupplyScript.collected.duplicate(),
-			"history": SupplyScript.history.duplicate(), "next_t": _t_out(SupplyScript._next_t), "k": SupplyScript._k,
-			"spawned_at": SupplyScript._spawned_at, "rng": str(SupplyScript.rng.state),
-			"crate": SupplyScript.crate_pos_out()},
+		"weather": G.Registry.get_module("weather").save_state(),   # feature modules (#189d)
+		"supply_drop": G.Registry.get_module("supply_drop").save_state(),
 		"squads": _squads_out(),
 		"base_min": G.Reinforce.base_min.duplicate(),   # #188b (the gather mission itself is transient and dropped)
 		"staff": _staff_out(),
@@ -659,25 +639,8 @@ static func _systems_in(s: Dictionary, main) -> void:
 	IllnessScript._spread_left = _ints(il["spread_left"])
 	IllnessScript.spread_count = _ints(il["spread_count"])
 	IllnessScript.rng.state = int(il["rng"])
-	var w: Dictionary = s["weather"]
-	WeatherScript.state = int(w["state"])
-	WeatherScript.next_state = int(w["next_state"])
-	WeatherScript.change_at = _t_in(float(w["change_at"]))
-	WeatherScript.lead = float(w["lead"])
-	WeatherScript.forecast_done = bool(w["forecast_done"])
-	WeatherScript.forecasts = int(w["forecasts"])
-	WeatherScript.last_lead = float(w["last_lead"])
-	WeatherScript.mud = float(w["mud"])
-	WeatherScript.rng.state = int(w["rng"])
-	var sd: Dictionary = s["supply_drop"]
-	SupplyScript.drops = int(sd["drops"])
-	SupplyScript.collected = _ints(sd["collected"])
-	SupplyScript.history = sd["history"].duplicate()
-	SupplyScript._next_t = _t_in(float(sd["next_t"]))
-	SupplyScript._k = float(sd["k"])
-	SupplyScript._spawned_at = float(sd["spawned_at"])
-	SupplyScript.rng.state = int(sd["rng"])
-	SupplyScript.crate_restore(sd.get("crate", null))
+	G.Registry.get_module("weather").load_state(s["weather"])
+	G.Registry.get_module("supply_drop").load_state(s["supply_drop"])
 	# Squads first: staff and away refer to squads by index, idle watch to units.
 	_squads_in(s.get("squads", [[], []]))
 	var bm: Array = s.get("base_min", [])

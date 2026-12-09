@@ -29,3 +29,7 @@ Order of the engine callbacks is unchanged (the functions were moved, not edited
 ## How to test fast
 `tools/check.sh --smoke` (about 12 s), then the targeted modes, then `--changed`, the full check only
 before a hand-over. See README.
+
+## Feature modules (job #189d step 6)
+New features are small modules in `scripts/features/`, listed in `registry.gd`; see `docs/MODULES.md`.
+Ported as proof: truce, weather (+mud), supply drop. Save format and tick order are unchanged.

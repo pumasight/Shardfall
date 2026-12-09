@@ -38,7 +38,7 @@ static func reset(seed: int = -1) -> void:
 		rng.seed = seed
 	else:
 		rng.randomize()
-	SupplyDrop.reset(seed + 12 if seed >= 0 else -1)   # supply drop slice (#85 slice 2)
+	G.Registry.reset_one("supply_drop", seed)   # supply drop slice (#85 slice 2); the +12 offset is in the module
 	Surprise.reset(seed + 13 if seed >= 0 else -1)     # surprise attacks (#85 amendment)
 	count = 0
 	history = []
@@ -77,7 +77,7 @@ static func current_rate(stale: bool) -> float:
 
 static func tick(delta: float) -> void:
 	_restore_expired()
-	SupplyDrop.tick(delta, intensity())
+	G.Registry.tick("events", delta)   # supply drop module
 	if intensity() <= 0.0 or not G.Features.on("events"):
 		return
 	var total: int = G.lost[0] + G.lost[1]

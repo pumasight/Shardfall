@@ -104,7 +104,6 @@ const HELP := {
 	"spies": ["Adds the Spy: slips into an enemy base to reveal what is there.", "on", "everyone", "", ""],
 	"auto_spies": ["New Spies walk off to scout by themselves instead of waiting at the factory.", "on", "everyone", "", ""],
 	"auto_scouts": ["New scouts walk off to explore by themselves instead of waiting at the factory.", "on", "everyone", "", ""],
-	"truce": ["Either side can offer a truce that pauses the fighting for a while.", "on", "everyone", "", ""],
 	"prisoners": ["A badly beaten, outnumbered squad may surrender and be held as prisoners.", "on", "everyone", "", ""],
 	"idle_assign": ["Units left idle get a reminder, and later a simple defensive job.", "on", "everyone", "", ""],
 	"playtest": ["Adds the testers' checklist card (F10) for marking what works or is broken.", "on", "testers", "", ""],
@@ -146,16 +145,12 @@ const HELP := {
 	"crystal_bars": ["A coloured bar above each crystal field: how much is left (blue, yellow, orange, red). Hover a field for numbers.", "on", "everyone", "", "Display only."],
 	"squad_view": ["Rings where an officer gathers a squad, leader star and lines for a selected squad, and log lines when squads form.", "on", "everyone", "", "Display only."],
 	"groups_ui": ["Shows a small flag over each numbered group and a bar listing the groups.", "on", "everyone", "", ""],
-	"truce_border": ["Draws a thin frame round the screen: dashed green in a truce, solid red at war.", "on", "everyone", "", ""],
-	"truce_rules": ["During a truce, units may not enter the other side's no-go zone.", "on", "everyone", "", ""],
 	"away": ["F6 hands your base to the staff while you step away, and pauses if trouble hits.", "on", "everyone", "", ""],
 	"patrol": ["Lets you order a unit to walk a route back and forth, fighting enemies it meets.", "on", "everyone", "", ""],
 	"guard": ["Lets you order a unit to guard a friendly unit or building.", "on", "everyone", "", ""],
 	"autorepair": ["Damaged buildings and units mend slowly on their own when no enemy is near.", "on", "everyone", "", ""],
 	"repeat": ["Lets a build button repeat, so the same unit is made again and again.", "on", "everyone", "", ""],
 	"daynight": ["Day turns to night and back; units see less in the dark.", "on", "everyone", "", ""],
-	"weather": ["Weather changes during a game, with a forecast. Rain and fog reduce what you see.", "on", "everyone", "", ""],
-	"mud": ["In rain, off-road ground turns to mud and slows vehicles.", "on", "everyone", "", ""],
 	"phantom": ["At night a unit may freeze for a few seconds, hearing something. Harmless.", "on", "everyone", "", ""],
 	"recap": ["Writes a short recap file and shows a recap panel after each game.", "on", "everyone", "", ""],
 	"rank": ["Units that survive battles are promoted and get tougher.", "on", "everyone", "", ""],
@@ -181,15 +176,24 @@ const CARD_MENU := [
 	["Auto-open when something is selected", "The selection card opens by itself when you select something."],
 ]
 
+## Entries that live in feature modules (scripts/features/) are merged in here.
+const Registry = preload("res://scripts/features/registry.gd")
 const PLACEHOLDERS := ["todo", "tbd", "lorem", "xxx", "???", "fixme", "placeholder"]
 const JARGON := ["tick", "hash", "seed", "rng", "sim "]
 
 
 ## One explanation line for the F4 page, e.g. "Art look: ... Choices: ... Default: classic."
+static func all_help() -> Dictionary:
+	var d: Dictionary = HELP.duplicate()
+	d.merge(Registry.help_lines())
+	return d
+
+
 static func line(id: String) -> String:
-	if not HELP.has(id):
+	var all := all_help()
+	if not all.has(id):
 		return ""
-	var h: Array = HELP[id]
+	var h: Array = all[id]
 	var s: String = h[0]
 	s += " " + (h[3] if h[3] != "" else SWITCH_CHOICES)
 	if h[1] != "-":
@@ -203,9 +207,10 @@ static func line(id: String) -> String:
 
 ## Short text for a tooltip (what it does + default).
 static func tip(id: String) -> String:
-	if not HELP.has(id):
+	var all := all_help()
+	if not all.has(id):
 		return ""
-	var h: Array = HELP[id]
+	var h: Array = all[id]
 	return h[0] + ("" if h[1] == "-" else " (default: %s)" % h[1])
 
 
@@ -224,11 +229,12 @@ static func card_labels() -> Array:
 ## Problems found in the table (empty = fine). `ids` are the option ids the F4 page really shows.
 static func problems(ids: Array) -> Array:
 	var out := []
+	var all := all_help()
 	for id in ids:
-		if not HELP.has(id):
+		if not all.has(id):
 			out.append("no help for option '%s'" % id)
-	for id in HELP:
-		var h: Array = HELP[id]
+	for id in all:
+		var h: Array = all[id]
 		if h.size() != 5:
 			out.append("'%s': entry must have 5 parts" % id)
 			continue
