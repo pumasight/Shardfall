@@ -201,6 +201,8 @@ PROSE = """
 @@UNIT_TABLE@@
 <div class="tip"><b>Rule of thumb:</b> infantry beats infantry, rockets beat armour, tanks beat buildings and vehicles, mortars beat everything that stands still. Bring a few of each, and protect the soft ones (medics, mortars, sensors) with the hard ones.</div>
 
+<div class="tip"><b>Difficulty in missions 2-8:</b> Normal is the standard game. <b>Hard</b> sends the first wave after about 80 s instead of 120, waves come every ~80 s instead of ~100, the enemy builds its extra defences sooner and starts with 2 more troopers (and 1 more tank from mission 3). <b>Easy</b> is the gentler mirror (first wave ~170 s, ~130 s gaps, one trooper fewer). Mission 1 is economy only, so it does not change.</div>
+
 <h2>3. Terrain is a weapon</h2>
 <div class="g g4">
  <div class="c t" style="--col:var(--d)"><h3>High ground</h3>Standing above the target: <b>+@@HG_RANGE@@% range</b>, <b>+@@HG_SIGHT@@% sight</b>. Shooting up the hill from below does only <b>@@HG_DMG@@ damage</b>. Take the hill first.</div>

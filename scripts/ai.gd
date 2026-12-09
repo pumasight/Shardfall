@@ -128,6 +128,7 @@ var _probes: Array = []   # probe-and-withdraw pairs (#85 B2): {units, back_t}
 var income := 0.0
 var wave_t := 120.0
 var wave_n := 0
+var wave_gap := 1.0   # mission difficulty scale on the gap between waves (#204b)
 var harass_done := false
 var holds := 0
 # Lab only (SHARDFALL_AIVAI_FAIR_AI): spots where the AI last SAW a player building.
@@ -155,6 +156,10 @@ func _ready() -> void:
 	if T == G.ENEMY:
 		for p in lv.get("enemy_plan", []):
 			layout.append([p[0], Vector2i(p[1][0], p[1][1]), float(p[2])])
+		# #204b: mission difficulty paces the waves (1.0 on Normal, so Normal is unchanged).
+		var pace: Dictionary = lv.get("enemy_pace", {})
+		wave_t *= float(pace.get("first", 1.0))
+		wave_gap = float(pace.get("wait", 1.0))
 
 
 func _physics_process(delta: float) -> void:
@@ -544,7 +549,7 @@ func _attack() -> void:
 	var decoy_from: int = group.size() - Surprise.DECOY_UNITS if real_dest != null else group.size()
 	wave_n += 1
 	print("[ai-wave] team=%d n=%d t=%.0f group=%d general=%s" % [T, wave_n, G.time, group.size(), general])
-	wave_t = maxf(55.0, 100.0 - wave_n * 6.0) * float(_gen()["wait_mult"])
+	wave_t = maxf(55.0, 100.0 - wave_n * 6.0) * float(_gen()["wait_mult"]) * wave_gap
 	# From wave 2 on, a few units hunt the player's nearest harvester first, then join the main push.
 	# Sensors are hunted before harvesters: they expose the whole army (#13 cat and mouse).
 	var hv = null

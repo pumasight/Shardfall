@@ -47,6 +47,23 @@ const PLANS := {
 }
 
 
+# Difficulty in missions 2-8 (#204b). Normal (1) is exactly today's game, every number 1.0 / 0. Hard = the first wave
+# and the gaps between waves come sooner, timed builds come sooner, and the enemy starts with more men; Easy is the mirror.
+# first = scales the first wave timer (120 s), wait = scales the gap between waves, build = scales the plan times,
+# troopers / tanks = extra men added to the start force (tanks only from mission 3).
+const DIFF := {
+	0: {"first": 1.4, "wait": 1.3, "build": 1.3, "troopers": -1, "tanks": 0},
+	1: {"first": 1.0, "wait": 1.0, "build": 1.0, "troopers": 0, "tanks": 0},
+	2: {"first": 0.65, "wait": 0.8, "build": 0.8, "troopers": 2, "tanks": 1},
+}
+
+
+static func diff_mods(id: int) -> Dictionary:
+	if id < 2 or id > 8:
+		return DIFF[1]
+	return DIFF[clampi(G.Features.difficulty(), 0, 2)]
+
+
 static func plan_for(id: int) -> Array:
 	return PLANS.get(id, {}).get("plan", [])
 
@@ -61,12 +78,22 @@ static func apply(lv: Dictionary) -> void:
 	for b in p["b"]:
 		blds.append([b[0], 1, b[1]])
 	var units: Array = (lv["start"]["units"] as Array).filter(func(u): return int(u[1]) != 1)
+	var dm := diff_mods(id)
 	for u in p["u"]:
-		for i in int(u[3]):
+		var n := int(u[3])
+		if u[0] == "trooper":
+			n = maxi(1, n + int(dm["troopers"]))
+		elif u[0] == "tank" and id >= 3:
+			n += int(dm["tanks"])
+		for i in n:
 			units.append([u[0], 1, [float(u[1]) + (i % 4) * 2.0, float(u[2]) + (i / 4) * 2.0]])
 	lv["start"]["buildings"] = blds
 	lv["start"]["units"] = units
-	lv["enemy_plan"] = p["plan"]
+	var plan: Array = []
+	for e in p["plan"]:
+		plan.append([e[0], e[1], float(e[2]) * float(dm["build"])])
+	lv["enemy_plan"] = plan
+	lv["enemy_pace"] = {"first": dm["first"], "wait": dm["wait"]}
 
 
 ## What the enemy has at the start of a (level) dictionary: {"buildings": n, "power": n, "factory": n, "defence": n, "units": n}.
