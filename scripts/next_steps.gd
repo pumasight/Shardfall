@@ -4,7 +4,7 @@
 # Step shapes (checked in order, the first one not done is shown):
 #   {"build": "barracks"}            a completed building of that kind
 #   {"train": "trooper", "n": 3}     n living units of that kind (n defaults to 1)
-#   {"earn": 1500}                   credits brought in by harvesters
+#   {"earn": 1000}                   credits brought in by harvesters
 #   {"destroy": true}                the enemy structures (shown until the mission ends)
 # Names and costs come from the G data tables, so a balance change shows up here by itself.
 extends RefCounted
@@ -13,7 +13,7 @@ const KEEP_GOING := "Harvesters carry crystals to the Refinery: that is what cou
 const ALL_SET := "Next: all set. Keep going until the goal is done."
 
 const STEPS := {
-	1: [{"build": "power"}, {"build": "refinery"}, {"train": "harvester"}, {"earn": 1500}],
+	1: [{"build": "power"}, {"build": "refinery"}, {"train": "harvester"}, {"earn": 1000}],
 	2: [{"build": "barracks"}, {"train": "trooper", "n": 5}, {"destroy": true}],
 	3: [{"build": "factory"}, {"train": "tank", "n": 2}, {"train": "trooper", "n": 6}, {"destroy": true}],
 	4: [{"build": "factory"}, {"train": "rocket", "n": 3}, {"train": "tank", "n": 2}, {"destroy": true}],

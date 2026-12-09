@@ -3,7 +3,7 @@
 # `main` is the main scene script; its members are reached as main.<name>.
 extends "res://scripts/tests/test_base.gd"
 
-## SHARDFALL_LEVEL=1 or 2 with SHARDFALL_TEST=levelwin: L1 is won by earning 1500 credits (harvester income),
+## SHARDFALL_LEVEL=1 or 2 with SHARDFALL_TEST=levelwin: L1 is won by earning 1000 credits (harvester income),
 ## L2 is won when the enemy has no buildings left. Each condition must stay false before it is met.
 func tick(_delta: float) -> void:
 	var problems: Array = []
@@ -13,14 +13,14 @@ func tick(_delta: float) -> void:
 	elif main.level.id == 1:
 		if won.call():
 			problems.append("won at start")
-		G.earned[G.PLAYER] = 1499
+		G.earned[G.PLAYER] = 999
 		main._check_end()
 		if won.call():
-			problems.append("won at 1499 credits")
-		G.earned[G.PLAYER] = 1500
+			problems.append("won at 999 credits")
+		G.earned[G.PLAYER] = 1000
 		main._check_end()
 		if not won.call():
-			problems.append("not won at 1500 credits")
+			problems.append("not won at 1000 credits")
 	elif main.level.id == 2:
 		main._check_end()
 		if won.call():

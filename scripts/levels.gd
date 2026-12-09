@@ -20,14 +20,14 @@ const LEVELS := {
 			"buildings": [["hq", 0, [14, 74]], ["hq", 1, [78, 18]]],
 			"units": [["harvester", 0, [46, 146]], ["trooper", 0, [46, 139]], ["trooper", 0, [48, 139]]],
 		},
-		"win": {"type": "credits_earned", "amount": 1500},
+		"win": {"type": "credits_earned", "amount": 1000},
 		"lose": {"type": "no_harvester_and_no_money"},
 		"hints": [
 			"Click a unit, then click the ground to move it. Right-click crystals to send a harvester.",
 			"Crystals are the only income. A refinery turns harvested crystals into credits.",
 			"A refinery needs power. Build a power plant first.",
 		],
-		"par_minutes": 6,
+		"par_minutes": 8,
 	},
 	2: {
 		"id": 2,
