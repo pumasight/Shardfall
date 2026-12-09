@@ -93,7 +93,7 @@ const UNITS := {
 		"hint": "kills infantry at long range, helpless up close, vehicles shrug it off"},
 	# Change #19 hunter-killer: fast and fragile, hunts sensors, medics, artillery and harvesters by itself
 	# (scripts/hunters.gd). Its rockets are weak against anything armoured, so it picks soft targets.
-	"hunter": {"name": "Hunter Skimmer", "cost": 350, "time": 6.0, "hp": 70, "speed": 14.0, "range": 10.0, "sight": 20.0,
+	"hunter": {"name": "Hunter Skimmer", "cost": 300, "time": 6.0, "hp": 70, "speed": 14.0, "range": 10.0, "sight": 20.0,
 		"dmg": 14.0, "rof": 0.7, "weapon": "rocket", "armor": "vehicle", "radius": 0.9, "from": "factory",
 		"hint": "hunts sensors, medics, artillery and harvesters by itself. Dies to anything that catches it; guard what it hunts, kill it with turrets or tanks"},
 	# Change #46 lure: a cheap, fast, unarmed decoy. Enemy fighters that can see it drop their target and chase it.
