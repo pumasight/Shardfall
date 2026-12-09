@@ -37,6 +37,7 @@ const SHORT := {
 	"shift_rmb": "queue a waypoint (hold Shift only while clicking)",
 	"orders": "posts A, B, C: right-click adds; Shift+{ clears",
 	"orders_end": "how the next post ends: never, timer, clear, hurt",
+	"testcard": "things to play and check: Pass or Broken",
 	"rollcall": "list members and jobs of the selected squad",
 	"quit": "quit (asks first if progress is unsaved)",
 }
@@ -78,7 +79,7 @@ static func sections() -> Array:
 		{"title": "CAMERA", "column": 1, "rows": ["scroll", "rmb_drag", "h", "f3", ["Wheel", "zoom in and out"],
 			["High ground", "^ = on a hill: sees and shoots farther"],
 			["Crystal bar", "over a field: how much crystal is left"]]},
-		{"title": "INFORMATION AND PANELS", "column": 1, "rows": ["i", "overview", "m", "f2", "f4", "f10",
+		{"title": "INFORMATION AND PANELS", "column": 1, "rows": ["i", "overview", "m", "f2", "f4", "f10", "testcard",
 			"f11", "report", "f12", "screenshot", "movie"]},
 		{"title": "TIME AND MENU", "column": 1, "rows": ["space", "t", "slower", "faster", "skip", "esc", "quit", "f1", "f5", "f8", "f9"]},
 		{"title": "LEGEND", "column": 1, "rows": [["Green +", "on a trooper: sick (slower, weaker)"],

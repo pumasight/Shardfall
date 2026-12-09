@@ -33,6 +33,7 @@ const ROWS := [
 	["movie", KEY_SCROLLLOCK, "record a movie on / off (also Ctrl+Print Screen)", "Panels and menu"],
 	["m", KEY_M, "level panel (switches, levels)", "Panels and menu"],
 	["rollcall", KEY_SEMICOLON, "roll call: lists the members and jobs of the selected squad (no selection: all squads)", "Orders"],
+	["testcard", 0, "Ctrl+T: TEST card, the things to play and check (Pass / Broken); also in the Esc menu and on the title screen", "Panels and menu"],
 	["i", KEY_I, "info box on hover (toggle)", "Panels and menu"],
 	["overview", KEY_SLASH, "hold to show this keys overview (release hides)", "Panels and menu"],
 	["space", KEY_SPACE, "pause / resume", "Time"],

@@ -9,13 +9,14 @@ signal chosen(what: String)
 const Pal = preload("res://scripts/art_palette.gd")
 const ENTRIES := [
 	["new", "New game"], ["continue", "Continue"], ["skirmish", "Skirmish"],
-	["options", "Options"], ["credits", "Credits"], ["quit", "Quit"],
+	["options", "Options"], ["tests", "Test objectives"], ["credits", "Credits"], ["quit", "Quit"],
 ]
 const ENTRY_HINTS := {
 	"new": "Start the mission chosen in the list below (the next unfinished training mission by default).",
 	"continue": "Load your quick save.",
 	"skirmish": "Play a free game on a map of your choice.",
 	"options": "Display, sound and gameplay options.",
+	"tests": "Things to play and check in this build. Pass or Broken for each; passed ones go away.",
 	"credits": "Who made the art, sound and code.",
 	"quit": "Close Shardfall.",
 }
@@ -64,8 +65,8 @@ func build(can_continue: bool) -> void:
 	col.anchor_bottom = 0.5
 	col.offset_left = -240.0
 	col.offset_right = 240.0
-	col.offset_top = -270.0
-	col.offset_bottom = 310.0
+	col.offset_top = -300.0
+	col.offset_bottom = 340.0
 	col.add_theme_constant_override("separation", 10)
 	root.add_child(col)
 	col.add_child(_logo())
@@ -95,6 +96,11 @@ func build(can_continue: bool) -> void:
 		if e[0] == "skirmish" and not preload("res://scripts/training.gd").available(0):
 			b.disabled = true
 			b.tooltip_text = preload("res://scripts/training.gd").why_locked(0)
+		if e[0] == "tests":   # #203: the count of open objectives, steady text
+			var n: int = preload("res://scripts/test_objectives.gd").open_count()
+			if n > 0:
+				b.text = "Test objectives  (%d to test)" % n
+				b.custom_minimum_size = Vector2(300, 44)
 		if b.tooltip_text == "":
 			b.tooltip_text = ENTRY_HINTS.get(e[0], "")
 		var key: String = e[0]

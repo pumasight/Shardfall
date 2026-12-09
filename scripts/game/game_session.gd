@@ -46,6 +46,15 @@ func _report_start() -> void:
 	report.start(self)
 
 
+## Job change #203: Ctrl+T, the Esc menu and the title screen toggle the TEST card (one object, built on first use).
+func toggle_test_card() -> void:
+	if test_card == null:
+		test_card = preload("res://scripts/test_card.gd").new()
+		test_card.main = self
+		add_child(test_card)
+	test_card.toggle()
+
+
 ## Esc with nothing to cancel opens the pause menu. The sim pauses while it is open.
 func _open_menu() -> void:
 	if pause_menu == null:
@@ -155,6 +164,9 @@ func _menu_action(act: String) -> void:
 			cap.screenshot()
 		"movie":
 			cap.toggle_movie()
+		"tests":   # #203: the pause menu closes, the card opens
+			_close_menu(true)
+			toggle_test_card()
 		"report":   # #176: the picture is taken before the box opens
 			_report_start()
 		"quit":

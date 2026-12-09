@@ -241,6 +241,9 @@ func _title_action(what: String) -> void:
 			G.hud.open_mission_page()
 		"options":
 			G.hud.toggle_features_panel()
+		"tests":   # #203: the card sits above the title, which stays
+			toggle_test_card()
+			return
 	if what == "options" or what == "skirmish":   # the page opens over bare ground; closing it returns to the title
 		title.suspend()
 		G.hud.title_hold = true

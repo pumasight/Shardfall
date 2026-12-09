@@ -113,6 +113,7 @@
   {"mode":"hoverinfo","area":"ui","speed":"fast","covers":["scripts/info.gd"]},
   {"mode":"panelcards","area":"ui","speed":"fast","covers":[]},
   {"mode":"unitcard","area":"ui","speed":"fast","covers":["scripts/unitcard.gd"]},
+  {"mode":"testobjectives","area":"ui","speed":"fast","covers":["scripts/test_objectives.gd","scripts/test_card.gd","data/test_objectives.json"]},
   {"mode":"officeridentity","area":"ui","speed":"fast","covers":["scripts/officer_identity.gd","scripts/squadpanel.gd"]},
   {"mode":"messagelog","area":"ui","speed":"fast","covers":[]},
   {"mode":"badges","area":"ui","speed":"fast","covers":["scripts/truce.gd"]},

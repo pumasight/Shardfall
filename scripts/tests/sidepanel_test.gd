@@ -3,7 +3,7 @@
 # `main` is the main scene script; its members are reached as main.<name>.
 extends "res://scripts/tests/test_base.gd"
 
-const MENU_KEYS := ["restart", "skip", "resume", "save", "load", "options", "controls", "quit", "quit_game", "new_game", "replay", "screenshot", "movie", "export_replay", "report"]
+const MENU_KEYS := ["restart", "skip", "resume", "save", "load", "options", "controls", "quit", "quit_game", "new_game", "replay", "screenshot", "movie", "export_replay", "report", "tests"]
 
 ## SHARDFALL_TEST=sidepanel: the side panel has every SIDE_ITEMS button (with a tooltip), every menu key is handled
 ## by _menu_action, and New game asks only when a game is running and unsaved.

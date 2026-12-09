@@ -129,6 +129,13 @@ func _key(ev) -> void:
 	if ev.keycode == KEY_Q and ev.ctrl_pressed:
 		_request_quit()
 		return
+	# Job change #203: Ctrl+T opens or closes the TEST card; Esc closes it first.
+	if ev.keycode == KEY_T and ev.ctrl_pressed:
+		toggle_test_card()
+		return
+	if ev.keycode == KEY_ESCAPE and test_card != null and test_card.is_open():
+		test_card.hide_card()
+		return
 	# Job change #97 part 2b: a rebound key acts as its action's default key (0 = no action).
 	var k: int = preload("res://scripts/keymap.gd").translate(ev.keycode)
 	# Runaway-panel fix: Space (pause) and M (mission page) never fire while a mouse button or a panel drag is held.

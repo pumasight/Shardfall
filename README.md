@@ -54,6 +54,7 @@ Press **F1** in the game to show or hide the full controls list. The short versi
 | J / K / R | Hold squad position / squad attack / cycle squad role |
 | O | Autopilot on or off |
 | Enter | Take command of, or hand back, the selected squad |
+| Ctrl+T | TEST card: the things to play and check in this build, each with steps and what to expect. Pass removes it; Broken asks for a one-line note and keeps it listed. Also in the Esc menu and on the title screen ("N to test"). Answers are appended to `reports/test-results.md` |
 | ; (semicolon) | Roll call: members and jobs of the selected squad (nothing selected: all squads). Also the OFFICER card's Roll call button. A ring marks where an officer is gathering a squad; selecting a squad shows a star and thin lines (F4 "Squad rings...") |
 | Esc | Cancel the current mode or autopilot; with nothing active, open the pause menu (Resume, Save, Load, Options, Controls, Quit to menu) |
 | F5 / F8 | Quicksave / quickload (same level only; autosave is off by default; switch it on in the options: it writes only the 'auto' slot. Testing mode keeps all saves in a separate folder) |
@@ -153,6 +154,9 @@ by default and drawn raised; Options has "Terrain: 3D relief / Flat". For a sing
 - Assets: see [assets/CREDITS.txt](assets/CREDITS.txt). The 3D models are by Kenney
   (CC0 1.0) and come from OpenGameArt.org packs.
 - The Godot engine is MIT licensed.
+
+### Test objectives (for people testing changes)
+`data/test_objectives.json` lists what to play and check (id, title, how, expect, from, rev). The TEST card (Ctrl+T) shows the open ones; answers are kept in `user://test_objectives.json` and appended to `reports/test-results.md`. After a fix, raise the entry's `rev` and it is open again. `python3 tools/broken_to_queue.py` prints a FIX line for every broken answer. Headless test: `SHARDFALL_TEST=testobjectives godot --headless --path .`
 
 ### Playtest Lab (for people testing changes)
 `SHARDFALL_LAB=1 godot --path .` opens a calm sandbox (enemy AI frozen, unlimited money). Enter sets up a scene, 1/2/3 rate it

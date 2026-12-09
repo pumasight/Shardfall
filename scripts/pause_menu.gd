@@ -13,6 +13,7 @@ const HINTS := {
 	"options": "Display, sound and gameplay options (F4).",
 	"controls": "List of keys and mouse controls (F1).",
 	"screenshot": "Save a picture of the game window.",
+	"tests": "Things to play and check: Pass or Broken for each (Ctrl+T). Answers go to reports/test-results.md.",
 	"report": "Save a folder with the replay, messages, logs and a picture, so a problem can be looked at. Key: End. Nothing is sent anywhere.",
 	"movie": "Start or stop recording a movie of the game.",
 	"export_replay": "Turn the last saved game (replay) into a movie file, made in the background.",
@@ -28,6 +29,7 @@ const ITEMS := [
 	["options", "Options"],
 	["controls", "Controls"],
 	["screenshot", "Screenshot"],   # Job change #152
+	["tests", "Test objectives (Ctrl+T)"],   # Job change #203
 	["report", "Report a problem"],   # Job change #176
 	["movie", "Record movie (start / stop)"],
 	["export_replay", "Export last replay as movie"],
@@ -63,8 +65,8 @@ func build(parent: Node) -> void:   # the HUD is a CanvasLayer, not a Control
 	panel.anchor_bottom = 0.5
 	panel.offset_left = -150.0
 	panel.offset_right = 150.0
-	panel.offset_top = -290.0   # taller since the Replay item (#95c)
-	panel.offset_bottom = 290.0
+	panel.offset_top = -310.0   # taller since the Replay item (#95c)
+	panel.offset_bottom = 310.0
 	panel.visible = false
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)

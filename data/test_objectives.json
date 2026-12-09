@@ -1,0 +1,269 @@
+[
+ {
+  "id": "m7",
+  "title": "Mission 7 Forest Road: take ground through the trees",
+  "from": "#173",
+  "how": "1) Start it (button) or New game > Forest Road. 2) You only see about 10 m in the trees: send a trooper ahead along the road to spot enemies. 3) Move a company (troopers + tanks) forward by the road and destroy the enemy buildings.",
+  "expect": "Trees block tanks and hide enemies from far away; the road is the way through; the 3 hint pop-ups appear; the mission can be won.",
+  "status": "open",
+  "rev": 1,
+  "start": 7
+ },
+ {
+  "id": "m8",
+  "title": "Mission 8 Into the Trees: bunkers and spies",
+  "from": "#175",
+  "how": "1) Start it. 2) Build a Bunker where the road bends and garrison troopers in it. 3) Send the Spy into the canopy. 4) Win by destroying the enemy buildings.",
+  "expect": "A bunker shoots from inside the forest; the Spy reveals what hides in the canopy (even Unknowns); hints appear.",
+  "status": "open",
+  "rev": 1,
+  "start": 8
+ },
+ {
+  "id": "m9",
+  "title": "Mission 9 Crossing the River on the river map",
+  "from": "#183",
+  "how": "1) Start it. 2) Send the Scout over the bridge first. 3) Cross with troopers and tanks together; try the ferry with infantry only. 4) Destroy the enemy buildings.",
+  "expect": "The river cannot be waded; tanks need the bridge; the ferry is slow and carries few; the enemy has an HQ, power and barracks at the start.",
+  "status": "open",
+  "rev": 1,
+  "start": 9
+ },
+ {
+  "id": "rivermap",
+  "title": "River map is the default from mission 9 on",
+  "from": "#183",
+  "how": "1) Pass or skip mission 9, then start a later mission or the next one in the list. 2) Look at the map in the first seconds.",
+  "expect": "Missions after 9 are played on the river map, not the desert.",
+  "status": "open",
+  "rev": 1
+ },
+ {
+  "id": "d101",
+  "title": "Drill D1 Hold the Gate",
+  "from": "drills",
+  "how": "1) Start it. 2) Build a Gun Turret where the enemy road meets your base, keep troopers beside it. Three waves come down the road.",
+  "expect": "The enemy waves walk into the turret and your men; win when the waves are cleared; 3 hints.",
+  "status": "open",
+  "rev": 1,
+  "start": 101
+ },
+ {
+  "id": "d102",
+  "title": "Drill D2 Field Guard",
+  "from": "drills",
+  "how": "1) Start it. 2) Keep the harvesters alive while raiders hunt the money line.",
+  "expect": "Raiders go for the harvesters, not the base; escorting or guarding them wins.",
+  "status": "open",
+  "rev": 1,
+  "start": 102
+ },
+ {
+  "id": "d103",
+  "title": "Drill D3 Break the Outpost",
+  "from": "drills",
+  "how": "1) Start it. 2) Scout first, infantry in front, tanks behind, mortar from the hill.",
+  "expect": "The outpost falls to a combined attack; scouting shows what is inside.",
+  "status": "open",
+  "rev": 1,
+  "start": 103
+ },
+ {
+  "id": "d104",
+  "title": "Drill D4 Strike Back",
+  "from": "drills",
+  "how": "1) Start it. 2) When their wave breaks, hit back at once.",
+  "expect": "A counter-attack right after the wave works better than waiting.",
+  "status": "open",
+  "rev": 1,
+  "start": 104
+ },
+ {
+  "id": "d105",
+  "title": "Drill D5 Take the Hill",
+  "from": "drills",
+  "how": "1) Start it. 2) Move units onto the hill and hold it.",
+  "expect": "Units on high ground show a bonus, shoot farther, take less damage and see more.",
+  "status": "open",
+  "rev": 1,
+  "start": 105
+ },
+ {
+  "id": "d106",
+  "title": "Drill D6 Tanks Alone",
+  "from": "drills",
+  "how": "1) Start it. 2) Try tanks alone, then tanks with infantry in front.",
+  "expect": "Tanks alone die to rockets in cover; the mix wins.",
+  "status": "open",
+  "rev": 1,
+  "start": 106
+ },
+ {
+  "id": "d107",
+  "title": "Drill D7 Two to One",
+  "from": "drills",
+  "how": "1) Start it. 2) Base under attack: build two tanks per harvester and pull the nearest squads in.",
+  "expect": "Nearby squads come to help and drop back after.",
+  "status": "open",
+  "rev": 1,
+  "start": 107
+ },
+ {
+  "id": "d108",
+  "title": "Drill D8 Push to the HQ",
+  "from": "drills",
+  "how": "1) Start it. 2) Economy first, then production, then the Command Center; leave a guard behind.",
+  "expect": "Hitting the economy first makes the push easier; the guard holds the base.",
+  "status": "open",
+  "rev": 1,
+  "start": 108
+ },
+ {
+  "id": "d109",
+  "title": "Drill D9 Safe Passage",
+  "from": "drills",
+  "how": "1) Start it. 2) Escort the convoy: scout ahead, infantry on the flanks, tanks front and rear.",
+  "expect": "The convoy arrives if you keep it moving and covered.",
+  "status": "open",
+  "rev": 1,
+  "start": 109
+ },
+ {
+  "id": "d110",
+  "title": "Drill D10 Bring Them Home",
+  "from": "drills",
+  "how": "1) Start it. 2) Break out and withdraw in stages, cover each other.",
+  "expect": "Staged withdrawal saves the wounded; abandoning them loses the drill.",
+  "status": "open",
+  "rev": 1,
+  "start": 110
+ },
+ {
+  "id": "d111",
+  "title": "Drill D11 Hold the Bridge",
+  "from": "#184",
+  "how": "1) Start it. 2) Tanks cover the bridge head, infantry hold the bank, a scout watches the ferry landing.",
+  "expect": "The river is a choke point; the enemy comes at the bridge and the ferry; holding both wins.",
+  "status": "open",
+  "rev": 1,
+  "start": 111
+ },
+ {
+  "id": "d112",
+  "title": "Drill D12 Orders List",
+  "from": "#187",
+  "how": "1) Start it. 2) Select the squad, press { to pick Hold / High ground / Defend, right-click post A, B, C; the ORDERS card lists them.",
+  "expect": "The squad walks post A, B, C in order, with the ORDERS card showing the list; any normal order drops it.",
+  "status": "open",
+  "rev": 1,
+  "start": 112
+ },
+ {
+  "id": "mixed",
+  "title": "Mixed companies: tanks travel with infantry",
+  "from": "#181",
+  "how": "1) Mission 7 or 9 (Start). 2) Build 2-3 tanks and troopers. 3) Select a tank squad and send it far away. 4) Watch the squad card (key Page Down selects the next squad).",
+  "expect": "A tank squad always has infantry with it; they keep station near the tanks, screen in front on contact, and the company moves together.",
+  "status": "open",
+  "rev": 1
+ },
+ {
+  "id": "posts",
+  "title": "Orders list: posts A, B, C and the ORDERS card",
+  "from": "#187",
+  "how": "1) Skirmish (New game > Sandbox) with a squad of 4+ units. 2) Select it, press { (shows the post kind), right-click ground 3 times. 3) Press } to change how a post ends. 4) Drag a row on the ORDERS card to reorder; X deletes.",
+  "expect": "The units walk post A then B then C, the card shows the list with markers on the ground, and a normal move order drops the list. (The key is { now, not ;).",
+  "status": "open",
+  "rev": 1
+ },
+ {
+  "id": "tankposts",
+  "title": "Tanks keep their post",
+  "from": "#185",
+  "how": "1) Mission 7 (Start). 2) Send 3 tanks and a few troopers to a spot with no enemy near. 3) Press = for faster speed and let 1 minute of game time pass.",
+  "expect": "The tanks stay within about 2 cells of the spot; if an enemy passes they fight a short way then walk back.",
+  "status": "open",
+  "rev": 1
+ },
+ {
+  "id": "reinforce",
+  "title": "Reinforcement: forward squads fill first, base last",
+  "from": "#188",
+  "how": "1) Skirmish. 2) Make two squads, send one far forward. 3) Let the forward squad lose 2-3 men. 4) Watch the spare men at the base.",
+  "expect": "Spare men above the base minimum (default 3) gather behind the thinnest forward squad and go in together; while the base is attacked the base comes first.",
+  "status": "open",
+  "rev": 1
+ },
+ {
+  "id": "basemin",
+  "title": "Squad card: base minimum and Alone on purpose",
+  "from": "#188b",
+  "how": "1) Select a whole squad. 2) On the OFFICER card press + and - next to the base minimum. 3) Tick 'Alone on purpose'.",
+  "expect": "The number changes; a squad that is alone on purpose is not reinforced; a steady ring marks a squad being reinforced (no flashing).",
+  "status": "open",
+  "rev": 1
+ },
+ {
+  "id": "enemybuild",
+  "title": "The enemy builds up in every mission",
+  "from": "#186",
+  "how": "1) Play missions 1, 5 and 9 for the first 5 minutes each (4x speed with the = key). 2) Look at the enemy base with a scout or Tab/H.",
+  "expect": "The enemy has more than one building and one unit: a real base for its mission and it keeps building.",
+  "status": "open",
+  "rev": 1
+ },
+ {
+  "id": "guide",
+  "title": "Strategy guide page matches the game",
+  "from": "H3",
+  "how": "1) Open docs/strategy-guide.html in a browser (in the game folder). 2) Compare a unit and a building cost with the game's build buttons. 3) Read the build-order advice.",
+  "expect": "The page opens, the numbers match the game and the advice makes sense.",
+  "status": "open",
+  "rev": 1
+ },
+ {
+  "id": "ranged119",
+  "title": "Ranged weapons and their counters",
+  "from": "#119",
+  "how": "1) Skirmish on desert. 2) Build 2 Mortar units (artillery) and a scout or sensor. 3) Shell a group of enemy troopers from far away. 4) Then send fast units at the mortars.",
+  "expect": "Mortars hit what you can see beyond tank range but have a minimum range; fast units or hunters kill them when they are alone.",
+  "status": "open",
+  "rev": 1
+ },
+ {
+  "id": "lab124",
+  "title": "Playtest Lab verdict",
+  "from": "#124",
+  "how": "1) Run `SHARDFALL_LAB=1 godot --path .` from the game folder. 2) Press Enter to set up a scene, then 1/2/3 to rate it good / needs work / broken. 3) Esc closes and writes reports/PROVING.md.",
+  "expect": "The lab opens as a calm sandbox, scenes set up, ratings save. Your ratings are the verdict.",
+  "status": "open",
+  "rev": 1
+ },
+ {
+  "id": "unitcard198",
+  "title": "UNIT card shows rank, officer and orders",
+  "from": "#198",
+  "how": "1) Skirmish or any mission. 2) Click one unit, then a whole squad. 3) Look under SELECTED.",
+  "expect": "A UNIT card appears with HP, rank, morale, role, officer, reserves and orders; for several units a count and a line per unit class.",
+  "status": "open",
+  "rev": 1
+ },
+ {
+  "id": "officertab199",
+  "title": "Officer identity tab: blurb, record, medals",
+  "from": "#199",
+  "how": "1) Select a whole squad. 2) On the OFFICER card press the Orders / Identity button.",
+  "expect": "The tab shows a line for each trait, a service record (held, lost, kills) and up to three medals.",
+  "status": "open",
+  "rev": 1
+ },
+ {
+  "id": "testcard203",
+  "title": "This TEST card works",
+  "from": "#203",
+  "how": "1) Press Ctrl+T (or Esc > Test objectives). 2) Press Pass on this row, then close and reopen it.",
+  "expect": "The passed row is gone and the title screen's count is one lower. Broken rows stay, in red-brown.",
+  "status": "open",
+  "rev": 1
+ }
+]

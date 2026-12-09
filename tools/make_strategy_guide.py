@@ -237,6 +237,7 @@ PROSE = """
 
 <h2>7. Learn it in short drills</h2>
 <p>Under <b>New game</b>, below the campaign, are short single missions that each teach one idea. They are never locked and end with advice from your real losses:</p><p>@@DRILLS@@</p>
+<p>Helping to test a new build? Press <kbd>Ctrl+T</kbd> for the <b>TEST card</b>: things to play and check, each with steps. <b>Pass</b> removes one; <b>Broken</b> keeps it and takes a one-line note.</p>
 <div class="tip">Campaign: missions 1-6 desert, 7-8 forest, 9 onward on the river map. <kbd>F1</kbd> in the game shows every control.</div>
 <h2>8. Reference (generated from the game)</h2>
 <h3>Buildings</h3>@@BUILD_TABLE@@
