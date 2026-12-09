@@ -991,7 +991,7 @@ func tick(delta: float) -> void:
 
 
 func notify_attacked(victim, attacker) -> void:
-	if victim.is_building:
+	if victim.is_building or victim.kind == "harvester":
 		Company.note_attacked(victim.team)   # Job change #181
 	SquadAttack.on_hit(victim, attacker)   # Job change #180
 	if victim.team == PLAYER:
@@ -1015,6 +1015,11 @@ func issue(team: int, cmd: Dictionary) -> void:
 	Replay.record_issue(team, cmd)   # Job change #95: player orders are saved for replays
 	if cmd.get("type", "") == "base_min":   # Job change #188: how many men the base keeps (delta +1 / -1), no units needed
 		Reinforce.base_min[team] = clampi(Reinforce.base_min[team] + int(cmd.get("delta", 0)), 0, Reinforce.BASE_MIN_MAX)
+		return
+	if cmd.get("type", "") == "alone":   # #188b: a squad the player wants left alone (no reinforcement)
+		var sq = cmd.get("squad")
+		if sq != null and sq.team == team:
+			sq.alone_on_purpose = bool(cmd.get("on", false))
 		return
 	var list: Array = []
 	for u in cmd.get("units", []):

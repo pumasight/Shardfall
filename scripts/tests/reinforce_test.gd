@@ -133,6 +133,20 @@ func tick(_delta: float) -> void:
 			G.issue(G.PLAYER, {"type": "base_min", "delta": 2})
 			r["base_min_cmd"] = G.Reinforce.base_min[G.PLAYER] == G.Reinforce.BASE_MIN_DEFAULT + 2
 			G.issue(G.PLAYER, {"type": "base_min", "delta": -2})
+			# #188b: a harvester hit starts the flip; alone via G.issue; panel keeps the shown numbers in step
+			G.Company.attacked_t[G.PLAYER] = -INF
+			var hv = null
+			for u in G.units:
+				if u.team == G.PLAYER and u.alive and u.kind == "harvester":
+					hv = u
+			if hv != null:
+				G.notify_attacked(hv, null)
+			r["harv_flip"] = hv == null or G.Reinforce.base_first(G.PLAYER)
+			G.Company.attacked_t[G.PLAYER] = G.time - 31.0
+			G.issue(G.PLAYER, {"type": "alone", "squad": fsq, "on": true})
+			var al: bool = fsq.alone_on_purpose and not G.Reinforce.is_forward(fsq, home)
+			G.issue(G.PLAYER, {"type": "alone", "squad": fsq, "on": false})
+			r["alone_cmd"] = al and not fsq.alone_on_purpose
 			# exclusions
 			var sc = main.spawn_unit("scout", G.PLAYER, _snap(fpos + Vector3(10.0, 0.0, 10.0)))
 			var ex: bool = sc.squad == null or not G.Reinforce.is_forward(sc.squad, home)

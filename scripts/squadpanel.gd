@@ -20,6 +20,8 @@ var _cool: Label
 var _reply: Label
 var _auth: Button
 var _decision: Label
+var _bm_label: Label
+var _alone: CheckBox
 # Job change #78 slice 5: what each authority level lets the leader do on his own (shown as the tooltip).
 const AUTH_TIPS := [
 	"Cautious: the leader holds his ground. He still withdraws when outnumbered, but waits 90 s between withdrawals.",
@@ -60,6 +62,22 @@ func _ready() -> void:
 	_auth.tooltip_text = "How freely the officer acts: Cautious, Balanced or Bold. Click to change."
 	_auth.pressed.connect(_cycle_authority)
 	box.add_child(_auth)
+	var row3 := HBoxContainer.new()   # #188b: how many men the base keeps, and the "leave this squad alone" switch
+	box.add_child(row3)
+	_bm_label = Label.new()
+	_bm_label.add_theme_font_size_override("font_size", 14)
+	_bm_label.tooltip_text = "Men the base keeps back. Extra base men reinforce thin squads far out."
+	row3.add_child(_bm_label)
+	_btn(row3, "-", func(): G.issue(G.PLAYER, {"type": "base_min", "delta": -1}))
+	_btn(row3, "+", func(): G.issue(G.PLAYER, {"type": "base_min", "delta": 1}))
+	_alone = CheckBox.new()
+	_alone.text = "Alone on purpose"
+	_alone.focus_mode = Control.FOCUS_NONE
+	_alone.tooltip_text = "This squad is never reinforced (a lone post or a decoy)."
+	_alone.toggled.connect(func(on: bool):
+		if squad != null:
+			G.issue(G.PLAYER, {"type": "alone", "squad": squad, "on": on}))
+	box.add_child(_alone)
 	_decision = _text(box)
 	_reply = _text(box)
 
@@ -129,6 +147,9 @@ func _refresh() -> void:
 	if sick > 0:
 		_work.text += " - SICK: %d" % sick
 	_cool.text = "Next feedback in %d s" % ceili(float(o["cool"])) if float(o["cool"]) > 0.0 else "Feedback ready"
+	_bm_label.text = "Base keeps %d men " % G.Reinforce.base_min[G.PLAYER]
+	if _alone.button_pressed != squad.alone_on_purpose:
+		_alone.set_pressed_no_signal(squad.alone_on_purpose)
 	_auth.text = "Authority: %s" % squad.authority_name()
 	_auth.tooltip_text = AUTH_TIPS[clampi(squad.authority, 0, AUTH_TIPS.size() - 1)] + "\nClick to change."
 	# Job change #78 slice 6: what the leader last did without being asked.

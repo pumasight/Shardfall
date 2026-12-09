@@ -224,6 +224,13 @@ func _draw_squad_view(cam: Camera3D) -> void:
 			if not cam.is_position_behind(sq.gather_pos):
 				var sp := cam.unproject_position(G.lifted(sq.gather_pos))
 				Labels.backed(self, font, sp + Vector2(-30.0, -8.0), "%s: %s" % [sq.name, G.SquadView.here_text(sq)], 14, Color(0.85, 0.92, 1.0))
+	var rm: Dictionary = G.Reinforce.mission[G.PLAYER]   # #188b: steady marker on the squad being reinforced + line to staging
+	if not rm.is_empty() and is_instance_valid(rm["sq"]) and not rm["sq"].living().is_empty():
+		var rc: Vector3 = rm["sq"]._centre()
+		_ring(cam, rc, 4.0, Color(0.6, 0.9, 1.0, 0.7))
+		if not cam.is_position_behind(rc) and not cam.is_position_behind(rm["staging"]):
+			_ring(cam, rm["staging"], 2.5, Color(0.6, 0.9, 1.0, 0.5))
+			draw_line(cam.unproject_position(G.lifted(rc)), cam.unproject_position(G.lifted(rm["staging"])), Color(0.6, 0.9, 1.0, 0.35), 1.0)
 	var shown := []
 	for e in main.selected:
 		if is_instance_valid(e) and not e.is_building and e.squad != null and not shown.has(e.squad):

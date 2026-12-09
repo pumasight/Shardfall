@@ -310,6 +310,7 @@ static func _systems_out(main) -> Dictionary:
 			"spawned_at": SupplyScript._spawned_at, "rng": str(SupplyScript.rng.state),
 			"crate": SupplyScript.crate_pos_out()},
 		"squads": _squads_out(),
+		"base_min": G.Reinforce.base_min.duplicate(),   # #188b (the gather mission itself is transient and dropped)
 		"staff": _staff_out(),
 		"away": _away_out(),
 		"idle_watch": _idle_out(main),
@@ -350,7 +351,7 @@ static func _squads_out() -> Array:
 			if sq.defend_b != null and is_instance_valid(sq.defend_b):
 				db = [sq.defend_b.cell0.x, sq.defend_b.cell0.y]
 			list.append({"name": sq.name, "officer": sq.officer, "rec": sq.rec.duplicate(true), "members": mem,
-				"holding": sq.holding, "hold_pos": _v_out(sq.hold_pos), "defend": db, "role": sq.role, "locked": sq.locked, "objective": _obj_out(sq.objective, live)})
+				"holding": sq.holding, "hold_pos": _v_out(sq.hold_pos), "defend": db, "role": sq.role, "locked": sq.locked, "alone": sq.alone_on_purpose, "objective": _obj_out(sq.objective, live)})
 		out.append(list)
 	return out
 
@@ -402,6 +403,7 @@ static func _squads_in(arr: Array) -> void:
 			sq.hold_pos = _v_in(e["hold_pos"])
 			sq.role = str(e["role"])
 			sq.locked = bool(e["locked"])
+			sq.alone_on_purpose = bool(e.get("alone", false))
 			sq.objective = _obj_in(e.get("objective", {}), team, live)
 			if sq.objective.get("kind", "") == "harvester":
 				sq.escort_pref = sq.objective["target"]
@@ -678,6 +680,10 @@ static func _systems_in(s: Dictionary, main) -> void:
 	SupplyScript.crate_restore(sd.get("crate", null))
 	# Squads first: staff and away refer to squads by index, idle watch to units.
 	_squads_in(s.get("squads", [[], []]))
+	var bm: Array = s.get("base_min", [])
+	for t in mini(2, bm.size()):
+		G.Reinforce.base_min[t] = clampi(int(bm[t]), 0, G.Reinforce.BASE_MIN_MAX)
+	G.Reinforce.mission = [{}, {}]
 	_staff_in(s.get("staff", []))
 	_away_in(s.get("away", []))
 	_idle_in(main, s["idle_watch"])
