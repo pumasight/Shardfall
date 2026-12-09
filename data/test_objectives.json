@@ -265,5 +265,44 @@
   "expect": "The passed row is gone and the title screen's count is one lower. Broken rows stay, in red-brown.",
   "status": "open",
   "rev": 1
+ },
+ {
+  "id": "m1_target",
+  "title": "Mission 1: earn 1000 (par 8 min)",
+  "from": "#204a",
+  "how": "1) Start mission 1 (button). 2) Build power plant + refinery, send the harvester, watch the objective line. 3) Note the time you win.",
+  "expect": "The goal reads 'Harvest 1,000 credits'; it feels reachable in about 6-9 minutes; the scoreboard par says 8 min.",
+  "status": "open",
+  "rev": 1,
+  "start": 1
+ },
+ {
+  "id": "mission_difficulty",
+  "title": "Difficulty changes missions 2-8",
+  "from": "#204b",
+  "how": "1) Title/menu: set Enemy difficulty to Hard, start mission 3. 2) Note when the first enemy attack arrives and how many men the enemy has. 3) Repeat on Easy and on Normal.",
+  "expect": "Hard: first wave about 80 s and more enemy men at the start. Normal: about 120 s (as before). Easy: about 170 s, gentler. Mission 1 does not change.",
+  "status": "open",
+  "rev": 1,
+  "start": 3
+ },
+ {
+  "id": "hunter300",
+  "title": "Hunter Skimmer now costs 300",
+  "from": "#204c",
+  "how": "1) Sandbox, build a War Factory, check the Hunter button price. 2) Send one against a harvester, then against a tank.",
+  "expect": "Price is 300; it still kills harvesters and dies to tanks/turrets that catch it.",
+  "status": "open",
+  "rev": 1
+ },
+ {
+  "id": "late_missions",
+  "title": "Missions 6-8 are demanding (no change made)",
+  "from": "#204d",
+  "how": "1) Play mission 6, 7 or 8 on Normal as you normally would. 2) Note how long you take and how many men you lose.",
+  "expect": "A real fight of roughly 6-12 minutes with losses. TELL ME if it is too hard: the scripted bot loses these, a human may not.",
+  "status": "open",
+  "rev": 1,
+  "start": 7
  }
 ]
