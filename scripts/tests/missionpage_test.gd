@@ -25,4 +25,4 @@ func tick(_delta: float) -> void:
 	ok = ok and not h.mission_page.visible and h.side_cards.visible and not lp.visible
 	print("missionpage: closed, cards back %s" % str(h.side_cards.visible))
 	print("missionpage: PASS" if ok else "missionpage: FAIL")
-	main.get_tree().quit()
+	main.end_test()

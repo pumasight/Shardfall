@@ -42,4 +42,4 @@ func tick(_delta: float) -> void:
 	var released: bool = sq.living().all(func(m): return absf(m.speed - float(m.stats["speed"])) < 0.01) or sq.paced
 	var ok: bool = saw_gather and joined and gather_end > 0.0 and gather_end <= 17.0 and saw_pace and moved and released and not sq.objective.is_empty()
 	print("LEADERGATHER %s gathered=%s loose_joined=%s members=%d->%d gather_end=%.1fs paced=%s moved=%s objective=\"%s\"" % ["PASS" if ok else "FAIL", saw_gather, joined, size0, sq.living().size(), gather_end, saw_pace, moved, sq.objective.get("label", "none")])
-	main.get_tree().quit()
+	main.end_test()

@@ -82,4 +82,4 @@ func tick(_delta: float) -> void:
 	print("FOG_READABLE density=%.4f ok=%s" % [fog_density, fog_readable])
 	print("WEATHER %s rain_ground=%.2f fog_ground=%.2f fog_air=%.2f fog_sensor=%.2f enemy_same=%s bombers_rain=%s bombers_clear=%s feature_off_exact=%s same_seed=%s changes=%d forecasts=%d lead_ok=%s" % [
 		"PASS" if ok else "FAIL", rain_t, fog_t, fog_a, fog_s, fog_same, rain_bomb, clear_bomb, off_ok, same_seed, changes, fired, lead_ok])
-	main.get_tree().quit()
+	main.end_test()

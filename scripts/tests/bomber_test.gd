@@ -41,4 +41,4 @@ func tick(_delta: float) -> void:
 	var ok: bool = main._scn["capped"] and blown and dead >= 2 and friend_hit
 	var fhp: float = f.hp if is_instance_valid(f) else 0.0
 	print("BOMBER %s capped=%s blown=%s troopers_dead=%d/3 friend_hp=%.0f friend_hit=%s" % ["PASS" if ok else "FAIL", main._scn["capped"], blown, dead, fhp, friend_hit])
-	main.get_tree().quit()
+	main.end_test()

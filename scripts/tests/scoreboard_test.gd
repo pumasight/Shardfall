@@ -82,4 +82,4 @@ func tick(_delta: float) -> void:
 	F.dir = real_dir
 	F.snapshot()
 	print("SCOREBOARD ", "PASS" if fails.is_empty() else "FAIL " + str(fails))
-	main.get_tree().quit()
+	main.end_test()

@@ -20,7 +20,7 @@ func tick(_delta: float) -> void:
 	var s = main._scn["s"]
 	if not is_instance_valid(a) or not a.alive:
 		print("AIRSCOUT FAIL flyer died")
-		main.get_tree().quit()
+		main.end_test()
 		return
 	var ca := Vector2i(int(a.position.x / G.XCELL), int(a.position.z / G.XCELL))
 	main._scn["va"][ca] = true
@@ -49,4 +49,4 @@ func tick(_delta: float) -> void:
 	var ns: int = main._scn["vs"].size()
 	var ok: bool = na > ns and fled_armed and ignored_unarmed and a.flying
 	print("AIRSCOUT %s cells_air=%d cells_ground=%d fled_armed=%s ignored_unarmed=%s hp=%.0f" % ["PASS" if ok else "FAIL", na, ns, fled_armed, ignored_unarmed, a.hp])
-	main.get_tree().quit()
+	main.end_test()

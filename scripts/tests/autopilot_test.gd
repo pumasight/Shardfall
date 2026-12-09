@@ -50,4 +50,4 @@ func tick(_delta: float) -> void:
 		var ok: bool = main._ap["ok"] and grown >= 3 and back_ok
 		staff.set_autopilot(false)
 		print("AUTOPILOT %s economy_growth=%d handback_holding=%s qm_restored=%s" % ["PASS" if ok and not staff.qm_auto else "FAIL", grown, back_ok, not staff.qm_auto])
-		main.get_tree().quit()
+		main.end_test()

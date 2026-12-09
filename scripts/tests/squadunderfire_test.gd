@@ -66,4 +66,4 @@ func tick(_delta: float) -> void:
 	A.wait_override = -1.0
 	var ok: bool = one_alert and p0 < 1.0 and no_repeat and sent and cancelled and same and whole and off
 	print("SQUADUNDERFIRE %s alert=%s pulse=%s norepeat=%s sent=%s cancelled=%s squad=%s whole=%s off=%s" % ["PASS" if ok else "FAIL", one_alert, p0 < 1.0, no_repeat, sent, cancelled, same, whole, off])
-	main.get_tree().quit()
+	main.end_test()

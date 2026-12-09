@@ -139,4 +139,4 @@ static func run(main: Node) -> void:
 	if worst_ms > DRAG_FRAME_BUDGET_MS:
 		bad.append("drag frame took %.1f ms" % worst_ms)
 	print("panelfuzz: PASS" if bad.is_empty() else "panelfuzz: FAIL (%d)" % bad.size())
-	main.get_tree().quit()
+	main.end_test()

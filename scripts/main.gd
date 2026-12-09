@@ -1491,7 +1491,7 @@ func _unhandled_input(ev) -> void:
 		return
 	if G.game_over:
 		if ev is InputEventKey and ev.pressed and ev.keycode == KEY_R:
-			get_tree().reload_current_scene()
+			_reload_scene()
 		return
 	if ev is InputEventMouseButton:   # the wheel zooms in _input (see there)
 		if ev.button_index == MOUSE_BUTTON_LEFT:
@@ -1672,7 +1672,7 @@ func _key(ev) -> void:
 			G.hud.message("Defend: click one of your buildings.", Color(0.6, 0.9, 1.0))
 	elif k == KEY_J:
 		_hold_selected_squads()
-	elif k == KEY_SEMICOLON:   # Job change #187: orders list (; arms the next kind, Shift+; clears the list)
+	elif k == KEY_BRACELEFT:   # Job change #187: orders list ({ arms the next kind, Shift+{ clears the list)
 		_orders_key()
 	elif k == KEY_R:
 		_cycle_roles()
@@ -1902,7 +1902,7 @@ func set_rally_at(gp: Vector3) -> void:
 		G.fx.marker(gp, Color(0.4, 1.0, 0.5))
 
 
-## Job change #187: ; cycles the armed post kind (none -> Hold -> High ground -> Defend -> Move -> Attack-move -> Wait -> none).
+## Job change #187: { cycles the armed post kind (none -> Hold -> High ground -> Defend -> Move -> Attack-move -> Wait -> none).
 ## While a kind is armed, a right-click on the ground adds that post to the end of the list (Alt+right-click: top).
 const ORDERS_ARM := ["", "hold", "high", "defend", "move", "amove", "wait"]
 var orders_arm := ""
@@ -2458,6 +2458,18 @@ var _test_obj_tried := false
 
 ## Runs scripts/tests/<mode>_test.gd if it exists. True = handled (the caller returns); false = no file, or the test
 ## asks for main's default tail (falls_through).
+## Ends a SHARDFALL_TEST run. Alone: quits the process with `code`. Inside tools/batch.tscn (job #189 step 2) the
+## batch runner connects `test_finished` and runs the next mode in the same process instead.
+signal test_finished(code: int)
+func end_test(code: int = 0) -> void:
+	if test_finished.get_connections().is_empty():
+		get_tree().quit(code)
+	else:
+		set_process(false)   # a finished test must not keep ticking (and printing) until the runner frees us
+		set_physics_process(false)
+		test_finished.emit(code)
+
+
 func _run_test_file(delta: float) -> bool:
 	if not _test_obj_tried:
 		_test_obj_tried = true
@@ -2594,7 +2606,7 @@ func _test_tick(delta: float) -> void:
 	if sec >= test_limit or G.game_over:
 		_report()
 		print("RESULT game_over=%s time=%d lost=%s" % [G.game_over, int(G.time), G.lost])
-		get_tree().quit()
+		end_test()
 
 
 var _steer := {}
@@ -2701,8 +2713,16 @@ func _on_quit_custom(act: StringName) -> void:
 		_quit_now()
 
 
+## Restart = reload the scene. Inside a test batch (tools/batch.tscn) that would reload the BATCH scene, so the mode just ends.
+func _reload_scene() -> void:
+	if not test_finished.get_connections().is_empty():
+		end_test(0)
+		return
+	get_tree().reload_current_scene()
+
+
 func _quit_now() -> void:
-	get_tree().quit(0)
+	end_test(0)   # in a test batch (tools/batch.tscn) this ends the mode, not the process
 
 
 ## Window X goes through the same confirm as the menu (auto-quit is switched off in _ready).
@@ -2783,7 +2803,7 @@ func replay_newest() -> void:
 ## Sets the level the file was recorded on, hands the file to ReplayRec and reloads the scene (main._ready plays it).
 func _start_replay(f: String) -> void:
 	_prepare_replay(f)
-	get_tree().reload_current_scene()
+	_reload_scene()
 
 
 ## Level, map and file for a replay (shared by the menu button and the movie export).
@@ -2919,7 +2939,7 @@ func start_mission(id: int) -> void:
 	G.paused = false
 	MapChoice.notice_pending = id != 0 and MapChoice.kind_now != "desert" and MapChoice.pick_of(id) == ""   # #148: say why the map choice is ignored
 	if not no_reload_for_test:
-		get_tree().reload_current_scene()
+		_reload_scene()
 
 
 func start_new_game(mission: int = -1) -> void:

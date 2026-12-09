@@ -68,4 +68,4 @@ func tick(_delta: float) -> void:
 	MC.kind_now = "desert"
 	MC.crossing_now = "both"
 	print("MAPCHOICE %s %s" % ["PASS" if problems.is_empty() else "FAIL", "; ".join(problems)])
-	main.get_tree().quit()
+	main.end_test()

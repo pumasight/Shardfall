@@ -32,7 +32,7 @@ func tick(_delta: float) -> void:
 	var e = main._cov["e"]
 	if not is_instance_valid(rk) or not rk.alive or not is_instance_valid(tk) or not tk.alive or not is_instance_valid(e) or not e.alive:
 		print("COVER FAIL unit died")
-		main.get_tree().quit()
+		main.end_test()
 		return
 	if main.test_t - main._cov["t0"] < 4.0:
 		return
@@ -42,4 +42,4 @@ func tick(_delta: float) -> void:
 	var moved: bool = rk.cover_moves > 0
 	var ok: bool = moved and shielded
 	print("COVER %s moved=%s shielded=%s | rocket=(%.1f,%.1f) order=%s moves=%d | tank=(%.1f,%.1f) line_dist=%.2f" % ["PASS" if ok else "FAIL", moved, shielded, rk.position.x, rk.position.z, rk.order, rk.cover_moves, tk.position.x, tk.position.z, seg.x])
-	main.get_tree().quit()
+	main.end_test()

@@ -59,4 +59,4 @@ func tick(_delta: float) -> void:
 	var ok: bool = made and ang_ok and merged and tip_ok and again and blur_ok and blurred and faded and edge_ok and off_none and cyc_ok
 	print("HITARC %s made=%s angle=%s merged=%s v_shape=%s new_after_gap=%s blur_within=%s blurred=%s faded=%s edge_wedge=%s off_switch=%s size_cycle=%s" % [
 		"PASS" if ok else "FAIL", made, ang_ok, merged, tip_ok, again, blur_ok, blurred, faded, edge_ok, off_none, cyc_ok])
-	main.get_tree().quit()
+	main.end_test()

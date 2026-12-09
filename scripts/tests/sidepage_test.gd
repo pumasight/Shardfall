@@ -42,4 +42,4 @@ func tick(_delta: float) -> void:
 	ok = ok and back
 	print("sidepage: F4 closes, cards back %s" % str(back))
 	print("sidepage: PASS" if ok else "sidepage: FAIL")
-	main.get_tree().quit()
+	main.end_test()

@@ -44,4 +44,4 @@ func tick(_delta: float) -> void:
 		if not ok[k]:
 			good = false
 	print("EVENTS %s %s (events in a 3000 s seeded run: %d)" % ["PASS" if good else "FAIL", ok, r1[0]])
-	main.get_tree().quit()
+	main.end_test()

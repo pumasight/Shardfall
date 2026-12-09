@@ -53,4 +53,4 @@ static func run(main: Node) -> void:
 			ok = false
 	print("panelscale: ", res)
 	print("panelscale: PASS" if ok else "panelscale: FAIL")
-	main.get_tree().quit()
+	main.end_test()

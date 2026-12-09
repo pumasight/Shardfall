@@ -44,4 +44,4 @@ func tick(_delta: float) -> void:
 		for n in DirAccess.get_files_at(folder):
 			DirAccess.remove_absolute(folder.path_join(n))
 		DirAccess.remove_absolute(folder)
-	main.get_tree().quit()
+	main.end_test()

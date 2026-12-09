@@ -11,7 +11,7 @@ const PLAYER_BASE := Vector2(34, 152)
 func tick(_delta: float) -> void:
 	if G.bridges.is_empty():
 		print("BRIDGE FAIL: run with SHARDFALL_MAP=forest SHARDFALL_RIVER=1 SHARDFALL_BRIDGE=1")
-		main.get_tree().quit()
+		main.end_test()
 		return
 	var pb := main._free_cell_near(G.cell_of(Vector3(PLAYER_BASE.x, 0, PLAYER_BASE.y)))
 	var eb := main._free_cell_near(G.cell_of(Vector3(ENEMY_BASE.x, 0, ENEMY_BASE.y)))
@@ -32,4 +32,4 @@ func tick(_delta: float) -> void:
 	if is_instance_valid(u) and u.alive:
 		problems.append("trooper on bridge survived")
 	print("BRIDGE %s %s" % ["PASS" if problems.is_empty() else "FAIL", "; ".join(problems)])
-	main.get_tree().quit()
+	main.end_test()

@@ -46,4 +46,4 @@ func tick(_delta: float) -> void:
 	var g_ok: bool = OS.get_environment("SHARDFALL_GARRISON") != "1" or (main._hl.get("garrison_n", 0) == 2 and main._hl.get("garrison", 0) == 2)
 	var ok: bool = st["ok"] and main._hl["reached"] and g_ok
 	print("HILLS %s hills=%d/6 single_ramp=%d levels_ok=%d bases_connected=%s ai_climb=%s in=%.1fs garrison=%d/%d" % ["PASS" if ok else "FAIL", st["n"], st["single"], st["levels"], str(st["conn"]), str(main._hl["reached"]), main._hl["path_t"], main._hl.get("garrison", 0), main._hl.get("garrison_n", 0)])
-	main.get_tree().quit()
+	main.end_test()

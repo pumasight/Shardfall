@@ -17,7 +17,7 @@ func tick(_delta: float) -> void:
 	var u = main._ps["u"]
 	if not is_instance_valid(u) or not u.alive:
 		print("PAUSE FAIL unit died")
-		main.get_tree().quit()
+		main.end_test()
 		return
 	if main._ps["phase"] == 0 and main.test_t - main._ps["t0"] >= 3.0:
 		var moved: float = u.position.distance_to(main._ps["start"])
@@ -32,4 +32,4 @@ func tick(_delta: float) -> void:
 		var moved2: float = u.position.distance_to(main._ps["start2"])
 		var ok: bool = main._ps["frozen"] and moved2 > 1.0
 		print("PAUSE %s frozen=%s moved_after_resume=%.2f" % ["PASS" if ok else "FAIL", main._ps["frozen"], moved2])
-		main.get_tree().quit()
+		main.end_test()

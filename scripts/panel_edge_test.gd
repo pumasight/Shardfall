@@ -49,4 +49,4 @@ static func run(main: Node) -> void:
 			print("paneledge FAIL ", k)
 	print("paneledge: ", r)
 	print("paneledge: PASS" if ok else "paneledge: FAIL")
-	main.get_tree().quit()
+	main.end_test()

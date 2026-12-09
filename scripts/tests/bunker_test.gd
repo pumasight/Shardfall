@@ -61,4 +61,4 @@ func tick(_delta: float) -> void:
 	for k in ok:
 		all_ok = all_ok and bool(ok[k])
 	print("BUNKER %s %s" % ["PASS" if all_ok else "FAIL", ok])
-	main.get_tree().quit()
+	main.end_test()

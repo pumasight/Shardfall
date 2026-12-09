@@ -32,4 +32,4 @@ func tick(_delta: float) -> void:
 	var kept: bool = not sq.objective.is_empty()
 	var ok: bool = list.size() >= 4 and after > before + 1.0 and kept
 	print("LEADERSPREAD %s members=%d min_gap %.1f -> %.1f objective_kept=%s" % ["PASS" if ok else "FAIL", list.size(), before, after, kept])
-	main.get_tree().quit()
+	main.end_test()

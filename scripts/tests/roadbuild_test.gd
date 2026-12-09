@@ -57,4 +57,4 @@ func tick(_delta: float) -> void:
 	if G.road_jobs.size() > 1:
 		problems.append("ai started a second job at once")
 	print("ROADBUILD %s cells=%d %s" % ["PASS" if problems.is_empty() else "FAIL", G.road_cells.size(), str(problems)])
-	main.get_tree().quit(0 if problems.is_empty() else 1)
+	main.end_test(0 if problems.is_empty() else 1)

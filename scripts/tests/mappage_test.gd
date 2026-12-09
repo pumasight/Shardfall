@@ -21,7 +21,7 @@ func tick(_delta: float) -> void:
 		if main.test_t < 2.5:
 			return
 		main.get_viewport().get_texture().get_image().save_png(shot)
-		main.get_tree().quit()
+		main.end_test()
 		return
 	if main.test_t < 0.5:
 		return
@@ -73,4 +73,4 @@ func tick(_delta: float) -> void:
 	if MapChoice.blocked(l7, "desert") == "" or MapChoice.blocked(l1, "desert") != "":
 		p.append("blocked() wrong")
 	print("MAPPAGE %s %s %s" % [want, "PASS" if p.is_empty() else "FAIL", "; ".join(p)])
-	main.get_tree().quit()
+	main.end_test()

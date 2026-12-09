@@ -303,6 +303,7 @@ func reset() -> void:
 	hills.clear()
 	relief = false
 	unknowns.clear()
+	ieds.clear()
 	Truce.reset()
 	HarvGuard.reset()
 	SquadAttack.reset()
@@ -352,6 +353,24 @@ func reset() -> void:
 	astar.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 	astar.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 	astar.update()
+
+
+## Job #189 step 2: everything a fresh process starts with, for tools/batch.tscn (many test modes in ONE process).
+## reset() clears the game; this also clears the settings-like state a previous mode may have changed.
+func reset_for_test() -> void:
+	reset()
+	paused = false
+	sim_speed = 1.0
+	player_orders = 0
+	squads = [[], []]
+	staff = [null, null]
+	Engine.time_scale = 1.0
+	get_tree().paused = false
+	preload("res://scripts/map_choice.gd").picks.clear()
+	preload("res://scripts/levels.gd").chosen = 0
+	preload("res://scripts/levels.gd").chosen_set = false
+	preload("res://scripts/replay.gd").launch_seed = OS.get_environment("SHARDFALL_SEED")
+	TEAM_COLORS = TEAM_COLORS_NORMAL
 
 
 # ---------------------------------------------------------------- grid

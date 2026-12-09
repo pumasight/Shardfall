@@ -59,4 +59,4 @@ func tick(_delta: float) -> void:
 				p.append("unit %s in water" % u.kind)
 				break
 	print("MISSIONMAP L%d %s %s %s" % [int(main.level.get("id", 0)), want if want != "" else "own", "PASS" if p.is_empty() else "FAIL", "; ".join(p)])
-	main.get_tree().quit()
+	main.end_test()

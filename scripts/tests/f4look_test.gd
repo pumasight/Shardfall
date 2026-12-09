@@ -12,4 +12,4 @@ func tick(_delta: float) -> void:
 		main._scn = {"n": 0}
 		return
 	if main.shot_taken and main.test_t > main.shot_at + 1.0:
-		main.get_tree().quit()
+		main.end_test()

@@ -19,7 +19,7 @@ func tick(_delta: float) -> void:
 			break
 	if u == null:
 		print("ORDERFEEDBACK FAIL no player unit")
-		main.get_tree().quit(1)
+		main.end_test(1)
 		return
 	main.selected = [u]
 	# A cell with no ground route from the unit (pocket, plateau or island), if this map has one.
@@ -61,4 +61,4 @@ func tick(_delta: float) -> void:
 		G.astar.set_point_solid(n, false)
 	var ok: bool = banner_ok and cancel_ok and marker_ok and ok_note and unreach_ok
 	print("ORDERFEEDBACK %s banner=%s cancel_then_move=%s marker=%s reachable_note=%s unreachable_note=%s (walled test pocket: %d cells)" % ["PASS" if ok else "FAIL", banner_ok, cancel_ok, marker_ok, ok_note, unreach_ok, walled.size()])
-	main.get_tree().quit(0 if ok else 1)
+	main.end_test(0 if ok else 1)

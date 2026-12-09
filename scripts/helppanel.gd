@@ -35,7 +35,7 @@ const SHORT := {
 	"rmb_drag": "pan the camera",
 	"rally": "ground, with a barracks or factory selected",
 	"shift_rmb": "queue a waypoint (hold Shift only while clicking)",
-	"orders": "posts A, B, C: right-click adds; Shift+; clears",
+	"orders": "posts A, B, C: right-click adds; Shift+{ clears",
 	"rollcall": "list members and jobs of the selected squad",
 	"quit": "quit (asks first if progress is unsaved)",
 }

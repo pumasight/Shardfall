@@ -106,4 +106,4 @@ func _finish(m) -> void:
 		if end > DRIFT or e["worst"] > LEASH_MAX:
 			bad.append("%s ended %.1f m from its post, worst %.1f (order=%s)" % [e["kind"], end, e["worst"], u.order])
 	print("POST %s mode=%s arrived_at=%.0fs worst_drift:%s %s" % ["PASS" if bad.is_empty() else "FAIL", mode, t_arrive - t0, line, str(bad)])
-	m.get_tree().quit(0 if bad.is_empty() else 1)
+	m.end_test(0 if bad.is_empty() else 1)

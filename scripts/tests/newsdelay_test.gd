@@ -47,4 +47,4 @@ func tick(_delta: float) -> void:
 	print("NEWSDELAY %s %s (report at %.1f s, sensor case %.1f s)" % ["PASS" if good else "FAIL", ok, rep, rep2])
 	B.force = false
 	B.reset()
-	main.get_tree().quit()
+	main.end_test()

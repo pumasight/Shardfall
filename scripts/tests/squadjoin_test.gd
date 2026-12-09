@@ -26,4 +26,4 @@ func tick(_delta: float) -> void:
 	var far_ok: bool = tank2.squad == tank.squad and sniper.squad == mortar.squad
 	var ok: bool = near_ok and class_ok and far_ok
 	print("SQUADJOIN %s near=%s classes_apart=%s same_class_reused=%s squads=%d" % ["PASS" if ok else "FAIL", near_ok, class_ok, far_ok, G.squads[G.PLAYER].size()])
-	main.get_tree().quit()
+	main.end_test()

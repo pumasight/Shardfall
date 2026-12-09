@@ -40,4 +40,4 @@ func tick(_delta: float) -> void:
 		and heavy < inf and same_team and absf(off_mult - RB.SPEED_BONUS) < 0.001 and off_mud == 0.0
 	print("MUD %s rain_mud=%.2f dried=%.2f dry_road=%.2f muddy_infantry=%.2f muddy_heavy=%.2f open=%.2f same_team=%s feature_off_exact=%s" % [
 		"PASS" if ok else "FAIL", rain_mud, dried, dry_bonus, inf, heavy, open_ground, same_team, absf(off_mult - RB.SPEED_BONUS) < 0.001])
-	main.get_tree().quit()
+	main.end_test()

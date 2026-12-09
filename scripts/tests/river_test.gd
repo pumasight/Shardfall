@@ -11,7 +11,7 @@ const PLAYER_BASE := Vector2(34, 152)
 func tick(_delta: float) -> void:
 	if G.water.is_empty():
 		print("RIVER FAIL: run with SHARDFALL_MAP=forest SHARDFALL_RIVER=1")
-		main.get_tree().quit()
+		main.end_test()
 		return
 	var pb := main._free_cell_near(G.cell_of(Vector3(PLAYER_BASE.x, 0, PLAYER_BASE.y)))
 	var eb := main._free_cell_near(G.cell_of(Vector3(ENEMY_BASE.x, 0, ENEMY_BASE.y)))
@@ -29,4 +29,4 @@ func tick(_delta: float) -> void:
 	if fields_ok < 3:
 		problems.append("only %d fields dry/reachable" % fields_ok)
 	print("RIVER %s %s (water cells=%d)" % ["PASS" if problems.is_empty() else "FAIL", "; ".join(problems), G.water.size()])
-	main.get_tree().quit()
+	main.end_test()

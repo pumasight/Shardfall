@@ -48,4 +48,4 @@ func tick(_delta: float) -> void:
 	var ok: bool = signs and unk_ok and words and advice_ok and differs and smooth and default_off and untouched and card_ok
 	print("BATTLE %s signs=%s (lead %.2f behind %.2f even %.2f) unknown=%s words=%s advice=%s exact_vs_fog=%s smooth=%s (%.2f %.2f %.2f) default_off=%s sim_untouched=%s card=%s" % [
 		"PASS" if ok else "FAIL", signs, lead["raw"], behind["raw"], even["raw"], unk_ok, words, advice_ok, differs, smooth, s1, s2, s3, default_off, untouched, card_ok])
-	main.get_tree().quit()
+	main.end_test()

@@ -26,4 +26,4 @@ func tick(_delta: float) -> void:
 	if not hit and G.time - main._scn["t0"] < 60.0:
 		return
 	print("SENSOR %s gap=%.1f hit=%s deployed_still=%s deploy_ok=%s" % ["PASS" if ok else "FAIL", main._scn["gap"], hit, still, main._scn["deploy_ok"]])
-	main.get_tree().quit()
+	main.end_test()

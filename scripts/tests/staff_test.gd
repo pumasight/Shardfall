@@ -24,7 +24,7 @@ func tick(_delta: float) -> void:
 	var staff = G.staff[G.PLAYER]
 	if sq == null or staff == null:
 		print("STAFF FAIL no squad or staff")
-		main.get_tree().quit()
+		main.end_test()
 		return
 	if main._st["phase"] == 0:
 		if G.time - main._st["t0"] < 5.0:
@@ -41,4 +41,4 @@ func tick(_delta: float) -> void:
 	var held: bool = sq.holding and staff.pending.is_empty()
 	var ok: bool = main._st["ok"] and held
 	print("STAFF %s approve_hold=%s" % ["PASS" if ok else "FAIL", held])
-	main.get_tree().quit()
+	main.end_test()

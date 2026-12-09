@@ -45,4 +45,4 @@ func tick(_delta: float) -> void:
 		var down: bool = b.up_t == 0.0 and b.concealed()
 		var ok: bool = main._scn["hidden0"] and main._scn["far_stays_down"] and main._scn["rose"] and main._scn["hit"] and down
 		print("POPUP %s hidden0=%s far_stays_down=%s rose=%s targetable_up=%s shot=%s retracted=%s" % ["PASS" if ok else "FAIL", main._scn["hidden0"], main._scn["far_stays_down"], main._scn["rose"], main._scn["targetable"], main._scn["hit"], down])
-		main.get_tree().quit()
+		main.end_test()

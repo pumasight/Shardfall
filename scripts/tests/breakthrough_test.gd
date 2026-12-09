@@ -97,4 +97,4 @@ func tick(_delta: float) -> void:
 		print("BREAKTHROUGH %s %s ai_uses_it=%s (informational)" % ["PASS" if good else "FAIL", ok2, ai_note])
 		B.force = false
 		B.reset()
-		main.get_tree().quit()
+		main.end_test()

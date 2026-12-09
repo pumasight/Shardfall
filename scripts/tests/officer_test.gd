@@ -18,4 +18,4 @@ func tick(_delta: float) -> void:
 	print("OFFICER %s unique=%d sample=%s squad_officer=%s" % ["PASS" if unique and named else "FAIL", seen.size(), G.SquadScript.officer_name(0), sq.officer])
 	main._officer_record_test()
 	main._officer_panel_test()
-	main.get_tree().quit()
+	main.end_test()

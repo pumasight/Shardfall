@@ -71,4 +71,4 @@ func tick(_delta: float) -> void:
 	for k in ok:
 		all = all and ok[k]
 	print("SAVE %s %s" % ["PASS" if all else "FAIL", ok])
-	main.get_tree().quit()
+	main.end_test()

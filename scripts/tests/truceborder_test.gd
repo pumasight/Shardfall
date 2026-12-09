@@ -51,4 +51,4 @@ func tick(_delta: float) -> void:
 	b.flash = 0.0
 	b.step(0.0)
 	print("TRUCEBORDER %s %s" % ["PASS" if problems.is_empty() else "FAIL", "; ".join(problems)])
-	main.get_tree().quit()
+	main.end_test()

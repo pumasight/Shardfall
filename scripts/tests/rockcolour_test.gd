@@ -23,5 +23,5 @@ func tick(delta: float) -> void:
 	var ok_rock: bool = rn != null and meshes > 0 and worst < 0.2
 	print("rockcolour: meshes %d, most saturated %.2f" % [meshes, worst])
 	print("rockcolour: PASS" if ok_rock else "rockcolour: FAIL")
-	main.get_tree().quit()
+	main.end_test()
 	return

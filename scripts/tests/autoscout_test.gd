@@ -29,4 +29,4 @@ func tick(_delta: float) -> void:
 	var far_from_rally: bool = is_instance_valid(sc) and sc.position.distance_to(main._scn["rally"]) > 25.0
 	var ok: bool = arrived and (main._scn["cells"].size() >= 3 or far_from_rally)
 	print("AUTOSCOUT %s spy_arrived=%s scout_cells=%d scout_far=%s t=%.0f" % ["PASS" if ok else "FAIL", arrived, main._scn["cells"].size(), far_from_rally, el])
-	main.get_tree().quit()
+	main.end_test()

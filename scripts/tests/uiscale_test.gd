@@ -9,5 +9,5 @@ func tick(delta: float) -> void:
 	var cyc: bool = G.Features.next_ui_scale(1.0) == 1.25 and G.Features.next_ui_scale(2.0) == 1.0
 	print("uiscale: setting %.2f window %.2f cycle ok %s" % [want, got, cyc])
 	print("uiscale: PASS" if absf(want - got) < 0.01 and cyc else "uiscale: FAIL")
-	main.get_tree().quit()
+	main.end_test()
 	return

@@ -68,4 +68,4 @@ func tick(_delta: float) -> void:
 	for p in problems:
 		print("helptext problem: " + str(p))
 	print("helptext: PASS" if ok else "helptext: FAIL")
-	main.get_tree().quit()
+	main.end_test()

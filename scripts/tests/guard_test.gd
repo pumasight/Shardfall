@@ -56,4 +56,4 @@ func tick(_delta: float) -> void:
 	var ok: bool = stays and dropped and killed and post_ok
 	print("GUARD %s follow_max=%.1f follow_min=%.1f moved=%s states=%s dropped=%s hq_guard_kill=%s back_at_post=%s" % [
 		"PASS" if ok else "FAIL", max_d, min_d, moved, str(states.keys()), dropped, killed, post_ok])
-	main.get_tree().quit()
+	main.end_test()

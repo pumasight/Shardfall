@@ -39,4 +39,4 @@ func tick(_delta: float) -> void:
 	var grp := G.crystals.size() > 0 and CB.near_shown(f, {"frac": 1.0}, []) == false
 	var ok: bool = half_ok and cols_ok and txt_ok and fog_none and mem_ok and empty_ok and one_per_field and off_ok and mode_ok and grp
 	print("FIELDBARS %s half=%s cols=%s text=%s fog=%s memory=%s empty=%s fields=%d off=%s mode=%s near=%s" % ["PASS" if ok else "FAIL", half_ok, cols_ok, txt_ok, fog_none, mem_ok, empty_ok, fs.size(), off_ok, mode_ok, grp])
-	main.get_tree().quit()
+	main.end_test()

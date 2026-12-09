@@ -27,4 +27,4 @@ func tick(_delta: float) -> void:
 	var march_left_alone: bool = not sq.holding and a.order == "move"
 	var ok: bool = waiting and acted and march_left_alone
 	print("LEADERBUBBLE %s waiting_at_5s=%s leader_acts_after_10s=%s marching_left_alone=%s" % ["PASS" if ok else "FAIL", waiting, acted, march_left_alone])
-	main.get_tree().quit()
+	main.end_test()

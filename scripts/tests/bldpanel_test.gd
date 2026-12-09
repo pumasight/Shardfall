@@ -52,4 +52,4 @@ func tick(_delta: float) -> void:
 		if not ok[k]:
 			good = false
 	print("BLDPANEL %s %s" % ["PASS" if good else "FAIL", ok])
-	main.get_tree().quit()
+	main.end_test()

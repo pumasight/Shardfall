@@ -88,4 +88,4 @@ func tick(_delta: float) -> void:
 	var ok: bool = no_peek and all_valid and sorted_ok and side_ok and reason_ok and gap_ok and fast and ui_ok and heavy_ok
 	print("SPOTS_UI ui_on=%s clear=%s other=%s" % [ui_on, ui_clear, ui_other])
 	print("SPOTS %s n=%d facing=%.2f no_peek=%s valid=%s sorted=%s reason=\"%s\" second=\"%s\" gap=%s ms=%.1f" % ["PASS" if ok else "FAIL", a.size(), facing, no_peek, all_valid, sorted_ok, a[0]["reason"] if a.size() > 0 else "", second, gap_ok, ms])
-	main.get_tree().quit()
+	main.end_test()

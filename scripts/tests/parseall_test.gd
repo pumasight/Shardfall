@@ -20,4 +20,4 @@ func tick(_delta: float) -> void:
 					print("PARSE FAIL ", d, "/", f)
 					bad += 1
 	print("parseall: %d scripts, %d failed -> %s" % [total, bad, "PASS" if bad == 0 else "FAIL"])
-	main.get_tree().quit()
+	main.end_test()

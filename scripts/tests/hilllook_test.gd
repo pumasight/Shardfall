@@ -31,4 +31,4 @@ func tick(_delta: float) -> void:
 	for e in G.units:   # keep the fog from hiding the shot
 		e.visible = true
 	if main.shot_taken and main.test_t > main.shot_at + 1.0:
-		main.get_tree().quit()
+		main.end_test()

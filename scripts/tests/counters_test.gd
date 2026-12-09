@@ -12,5 +12,5 @@ func tick(delta: float) -> void:
 		var f := FileAccess.open(out_path, FileAccess.WRITE)
 		f.store_string(G.Counters.markdown())
 	print("counters: PASS" if probs.is_empty() else "counters: FAIL")
-	main.get_tree().quit()
+	main.end_test()
 	return

@@ -23,4 +23,4 @@ func tick(_delta: float) -> void:
 	var not_plain: bool = absf(sq.hold_pos.x - plain_step_x) > 3.0
 	var ok: bool = on_cover and not_plain
 	print("COVER %s hold=%s building=%s plain_step_x=%.1f" % ["PASS" if ok else "FAIL", sq.hold_pos, b.position, plain_step_x])
-	main.get_tree().quit()
+	main.end_test()

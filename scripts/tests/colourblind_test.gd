@@ -8,5 +8,5 @@ func tick(delta: float) -> void:
 	var ok: bool = (G.TEAM_COLORS[1] == G.TEAM_COLORS_CB[1]) == cb and G.TEAM_COLORS_CB[1] != G.TEAM_COLORS_NORMAL[1]
 	print("colourblind: setting %s enemy colour %s" % [cb, G.TEAM_COLORS[1]])
 	print("colourblind: PASS" if ok else "colourblind: FAIL")
-	main.get_tree().quit()
+	main.end_test()
 	return

@@ -40,4 +40,4 @@ func tick(_delta: float) -> void:
 	var ok: bool = reacted and held and restored and harvester_ok
 	print("REACTIVE %s reacted=%s held=%s resumed=%s restored=%s harvester_keeps_moving=%s order=%s" % [
 		"PASS" if ok else "FAIL", reacted, held, resumed, restored, harvester_ok, t.order])
-	main.get_tree().quit()
+	main.end_test()

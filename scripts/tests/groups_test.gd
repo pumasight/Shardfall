@@ -30,4 +30,4 @@ func tick(_delta: float) -> void:
 	var dead_ok: bool = not main.groups.get(1, []).has(ts[2]) and not main.groups.has(1)
 	var ok: bool = set_ok and moved_ok and add_ok and label_ok and mixed_ok and feature_ok and dead_ok
 	print("GROUPS72 %s set=%s moved=%s add=%s label=%s mixed=%s feature=%s dead=%s" % ["PASS" if ok else "FAIL", set_ok, moved_ok, add_ok, label_ok, mixed_ok, feature_ok, dead_ok])
-	main.get_tree().quit()
+	main.end_test()

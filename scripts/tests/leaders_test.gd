@@ -142,4 +142,4 @@ func tick(_delta: float) -> void:
 	print("YN_PROMPT %s asked=%s rejected=%s doctrine_timeout=%s away_at_once=%s decision=%s" % ["PASS" if yn_ok else "FAIL", yn_asked, yn_rejected, yn_timeout, away_answered, sq.last_decision])
 	var ok: bool = sent_ok and cooled and sq._support_quiet.has("reinforcements") and cautious_ok and fell_back and wrap_ok and decided and goto_ok and countered and traits_ok and medic_ok and repair_ok and artillery_ok and yn_ok
 	print("LEADERS %s sent_ok=%s cooldown_refused=%s reserve_orders=%s,%s cautious_withdraws=%s cautious_cooldown=%.0f balanced_cooldown=%.0f authority_wrap=%s decision=%s goto=%s countered=%s" % ["PASS" if ok else "FAIL", sent_ok, cooled, reserve[0].order, reserve[1].order, cautious_ok, caut_quiet, bal_quiet, wrap_ok, sq.last_decision, goto_ok, countered])
-	main.get_tree().quit()
+	main.end_test()

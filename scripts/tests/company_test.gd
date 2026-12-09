@@ -113,4 +113,4 @@ func tick(_delta: float) -> void:
 	cap_ok = most == G.Company.INFANTRY_CAP and not cap_over and cap_men.all(func(m): return m.squad != null)
 	var ok: bool = ratio_ok and cap_ok and short1 and join_ok and kinds == "mixed" and leader_ok and card_ok and short2 == false and pure_ok and topup_ok and station_ok and screen_ok and off_ok
 	print("COMPANY %s short1=%s join=%s kind=%s leader_inf=%s card=%s('%s') short2=%s pure=%s topup=%s station=%s screen=%s off=%s ratio=%s(%d/%d/%d) cap=%s inf_before=%d" % ["PASS" if ok else "FAIL", short1, join_ok, kinds, leader_ok, card_ok, card, short2, pure_ok, topup_ok, station_ok, screen_ok, off_ok, ratio_ok, target0, target1, target2, cap_ok, inf_before])
-	main.get_tree().quit(0 if ok else 1)
+	main.end_test(0 if ok else 1)

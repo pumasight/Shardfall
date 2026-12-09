@@ -53,4 +53,4 @@ func tick(_delta: float) -> void:
 	F.invalidate()
 	print("featuresio: %.2f us per art_look call" % per_call)
 	print("FEATURESIO PASS" if fails.is_empty() else "FEATURESIO FAIL: %s" % str(fails))
-	main.get_tree().quit()
+	main.end_test()

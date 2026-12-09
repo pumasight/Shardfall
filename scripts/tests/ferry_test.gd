@@ -9,7 +9,7 @@ func tick(_delta: float) -> void:
 	if main._scn.is_empty():
 		if G.ferries.is_empty():
 			print("FERRY FAIL: run with SHARDFALL_MAP=forest SHARDFALL_RIVER=1 SHARDFALL_FERRY=1")
-			main.get_tree().quit()
+			main.end_test()
 			return
 		var f = G.ferries[0]
 		var problems: Array = []
@@ -35,4 +35,4 @@ func tick(_delta: float) -> void:
 	if not done:
 		problems.append("trooper did not land at the goal (alive=%s)" % alive)
 	print("FERRY %s %s (%.0f s)" % ["PASS" if problems.is_empty() else "FAIL", "; ".join(problems), G.time - main._scn["t0"]])
-	main.get_tree().quit()
+	main.end_test()

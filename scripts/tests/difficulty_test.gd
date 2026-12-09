@@ -35,4 +35,4 @@ func tick(_delta: float) -> void:
 	hard.free()
 	ok = ok and means[0] < means[1] and means[1] < means[2] and faster
 	print("DIFFICULTY %s" % ["PASS" if ok else "FAIL"])
-	main.get_tree().quit()
+	main.end_test()

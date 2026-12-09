@@ -87,4 +87,4 @@ func tick(_delta: float) -> void:
 	ok = a and b and c and d and e
 	print("panelstate: expand/collapse %s pin %s unread %s selected %s tick %.1f us %s" % [str(a), str(b), str(c), str(d), per_us, str(e)])
 	print("panelstate: PASS" if ok else "panelstate: FAIL")
-	main.get_tree().quit()
+	main.end_test()

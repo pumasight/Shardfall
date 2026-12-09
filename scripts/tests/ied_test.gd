@@ -40,4 +40,4 @@ func tick(_delta: float) -> void:
 	var t3: bool = i3 != null and i3.triggered
 	var ok: bool = main._scn["hidden0"] and t1 and e_hit and t3 and f_hit and main._scn["revealed"]
 	print("IED %s hidden0=%s enemy_triggered=%s enemy_hit=%s friend_triggered=%s friend_hit=%s sensor_revealed=%s" % ["PASS" if ok else "FAIL", main._scn["hidden0"], t1, e_hit, t3, f_hit, main._scn["revealed"]])
-	main.get_tree().quit()
+	main.end_test()

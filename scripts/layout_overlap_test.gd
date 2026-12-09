@@ -37,7 +37,7 @@ static func run(main: Node) -> void:
 			print("nooverlap ", size_text, ": ", "ok" if good else "FAILED")
 			all_ok = all_ok and good
 		print("nooverlap: PASS" if all_ok else "nooverlap: FAIL")
-		main.get_tree().quit()
+		main.end_test()
 		return
 	await _measure(main)
 
@@ -83,4 +83,4 @@ static func _measure(main: Node) -> void:
 			ok = false
 	pl.window_size = Callable()
 	print("nooverlap: PASS" if ok else "nooverlap: FAIL")
-	main.get_tree().quit()
+	main.end_test()

@@ -19,7 +19,7 @@ var t1 := 0.0
 
 func _fail(msg: String) -> void:
 	print("REINFORCE FAIL %s" % msg)
-	main.get_tree().quit()
+	main.end_test()
 
 
 func _snap(p: Vector3) -> Vector3:
@@ -183,4 +183,4 @@ func tick(_delta: float) -> void:
 			for k in r:
 				ok = ok and r[k]
 			print("REINFORCE %s %s" % ["PASS" if ok else "FAIL", JSON.stringify(r)])
-			main.get_tree().quit()
+			main.end_test()

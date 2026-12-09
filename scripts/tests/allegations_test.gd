@@ -90,4 +90,4 @@ func tick(_delta: float) -> void:
 		if not ok[k]:
 			good = false
 	print("ALLEGATIONS %s %s history=%s" % ["PASS" if good else "FAIL", ok, d1])
-	main.get_tree().quit()
+	main.end_test()

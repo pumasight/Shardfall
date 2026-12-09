@@ -25,4 +25,4 @@ func tick(_delta: float) -> void:
 		main._sl["done"] = true
 		var ok: bool = main._sl["ok_t"] and main._sl["ok_money"] and main._sl["ok_u"] and main._sl["ok_b"]
 		print("SAVELOOP %s t=%s money=%s units=%s buildings=%s ran_on=%.0fs" % ["PASS" if ok else "FAIL", main._sl["ok_t"], main._sl["ok_money"], main._sl["ok_u"], main._sl["ok_b"], G.time - main._sl["t_after"]])
-		main.get_tree().quit()
+		main.end_test()

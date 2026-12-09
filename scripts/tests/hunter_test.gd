@@ -63,4 +63,4 @@ func tick(_delta: float) -> void:
 		killed = not is_instance_valid(foe) or not foe.alive
 	var ok: bool = took != "" and no_peek and floor_ok and delay_ok and launched and (killed or closest < 12.0)
 	print("HUNTER %s objective=\"%s\" no_peek=%s floor_ok=%s delay_ok=%s launched=%s killed=%s closest=%.1f m" % ["PASS" if ok else "FAIL", took, no_peek, floor_ok, delay_ok, launched, killed, closest])
-	main.get_tree().quit()
+	main.end_test()

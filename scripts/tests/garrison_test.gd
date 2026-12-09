@@ -71,4 +71,4 @@ func tick(_delta: float) -> void:
 	G.Features._snap["states"]["hill_garrison"] = was_st
 	var ok: bool = off_ok and post_ok and home_ok and order_ok and said_ok and alert_ok and took_ok and clear_ok
 	print("GARRISON %s off=%s posted=%d there=%d home=%d said=%s order=%s alert=%s took=%s clear=%s last='%s'" % ["PASS" if ok else "FAIL", off_ok, post.size(), there, home_n, said_ok, order_ok, alert_ok, took_ok, clear_ok, G.HillGarrison.last_text])
-	main.get_tree().quit(0 if ok else 1)
+	main.end_test(0 if ok else 1)

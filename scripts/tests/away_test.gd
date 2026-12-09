@@ -9,7 +9,7 @@ func tick(_delta: float) -> void:
 		var hq = st.away.hq()
 		if hq == null:
 			print("AWAY FAIL no HQ")
-			main.get_tree().quit()
+			main.end_test()
 			return
 		var c: Vector3 = hq.position
 		var us: Array = []
@@ -18,7 +18,7 @@ func tick(_delta: float) -> void:
 		var sq = us[0].squad
 		if sq == null:
 			print("AWAY FAIL no squad")
-			main.get_tree().quit()
+			main.end_test()
 			return
 		for u in us:
 			sq.add(u)
@@ -63,4 +63,4 @@ func tick(_delta: float) -> void:
 		print("AWAY %s on=%s range=%s(far %.1f) cancel=%s trouble_pause=%s restore=%s" % [
 			"PASS" if ok else "FAIL", main._aw["on"], main._aw["range_ok"], main._aw["far"], main._aw["cancel_ok"],
 			main._aw["trouble_ok"], restored])
-		main.get_tree().quit()
+		main.end_test()

@@ -57,4 +57,4 @@ func tick(_delta: float) -> void:
 	ok = ok and esc_closed
 	print("helppage: Esc closes page %s (page was open %s, menu stayed shut %s)" % [str(esc_closed), str(esc_open), str(menu_shut)])
 	print("helppage: PASS" if ok else "helppage: FAIL")
-	main.get_tree().quit()
+	main.end_test()

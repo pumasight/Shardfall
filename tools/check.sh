@@ -33,11 +33,27 @@ export SHARDFALL_CHECK_XDG XDG_DATA_HOME="$SHARDFALL_CHECK_XDG"
 # scripts/tests/<mode>_test.gd and one manifest line; nothing else to edit. The long modes below only run with --long.
 MANIFEST=tests/manifest.json
 MODES=$(grep -v '"speed":"manual"' "$MANIFEST" | grep -o '"mode":"[a-z0-9_]*"' | cut -d'"' -f4 | grep -v -x -E 'saveloop|scout' | tr '\n' ' ')
+[ -n "$MODES_ONLY" ] && MODES="$MODES_ONLY"   # debugging aid: run just these modes
 # Lint: every scripts/tests/<mode>_test.gd must have a manifest line (else it would never run).
 for f in scripts/tests/*_test.gd; do
 	tm=$(basename "$f" _test.gd)
 	grep -q "\"mode\":\"$tm\"" "$MANIFEST" || { echo "ERROR: $f has no line in $MANIFEST"; exit 1; }
 done
+
+# Job #189 step 2: fast modes that have their own scripts/tests file, need no special environment and do not set
+# falls_through run together in ONE Godot process (tools/batch.tscn) instead of one process each (about 3 s boot each).
+# "batch":false in the manifest line opts a mode out (it keeps its own process). BATCH=0 turns batching off.
+batchable() {
+	mm="$1"
+	[ "${BATCH:-1}" = 1 ] || return 1
+	[ -f "scripts/tests/${mm}_test.gd" ] || return 1
+	grep -q 'falls_through = true' "scripts/tests/${mm}_test.gd" && return 1
+	grep "\"mode\":\"$mm\"" "$MANIFEST" | grep -q '"speed":"fast"' || return 1
+	grep "\"mode\":\"$mm\"" "$MANIFEST" | grep -q '"batch":false' && return 1
+	[ -z "$(env_for "$mm")" ] || return 1
+	case "$mm" in waypoints|replay|saveloadcont|saveloop|scout) return 1 ;; esac
+	return 0
+}
 
 # Slow modes, run only with --long (each takes over the default timeout).
 LONG_MODES="saveloop scout"
@@ -75,6 +91,22 @@ env_for() {
 		autorepair) echo "SHARDFALL_FEATURES_OFF=leader_auto" ;;
 		*) echo "" ;;
 	esac
+}
+
+# Verdict for one mode from its log: writes "PASS|FAIL <mode> <detail>" to $RES/<mode>.txt (shared by single and batch runs).
+judge() {
+	mode="$1"; log="$2"; rc="$3"; mt="$4"
+	if [ $rc -eq 124 ]; then
+		echo "FAIL $mode timeout after ${mt} s" > "$RES/$mode.txt"
+	elif grep -q "SCRIPT ERROR" "$log"; then
+		echo "FAIL $mode $(grep -m1 'SCRIPT ERROR' "$log" | cut -c1-160)" > "$RES/$mode.txt"
+	elif grep -qE '\bFAIL\b' "$log"; then
+		echo "FAIL $mode $(grep -m1 -E '\bFAIL\b' "$log" | cut -c1-160)" > "$RES/$mode.txt"
+	elif grep -qE '\bPASS\b' "$log"; then
+		echo "PASS $mode" > "$RES/$mode.txt"
+	else
+		echo "FAIL $mode no PASS or FAIL line (exit $rc)" > "$RES/$mode.txt"
+	fi
 }
 
 # Runs one mode and writes one line "PASS|FAIL <mode> <detail>" to $RES/<mode>.txt; its log goes to $RES/<mode>.log.
@@ -133,18 +165,35 @@ run_one() {
 	esac
 	timeout "$mt" env $(env_for "$mode") SHARDFALL_TEST="$mode" "$GODOT" --headless $xa --path . > "$log" 2>&1
 	rc=$?
-	if [ $rc -eq 124 ]; then
-		echo "FAIL $mode timeout after ${mt} s" > "$RES/$mode.txt"
-	elif grep -q "SCRIPT ERROR" "$log"; then
-		echo "FAIL $mode $(grep -m1 'SCRIPT ERROR' "$log" | cut -c1-160)" > "$RES/$mode.txt"
-	elif grep -qE '\bFAIL\b' "$log"; then
-		echo "FAIL $mode $(grep -m1 -E '\bFAIL\b' "$log" | cut -c1-160)" > "$RES/$mode.txt"
-	elif grep -qE '\bPASS\b' "$log"; then
-		echo "PASS $mode" > "$RES/$mode.txt"
-	else
-		echo "FAIL $mode no PASS or FAIL line (exit $rc)" > "$RES/$mode.txt"
-	fi
+	judge "$mode" "$log" "$rc" "$mt"
 }
+
+if [ "$1" = "--batch" ]; then
+	# One Godot process runs the listed modes ($2.. are mode names); its log is cut per mode at the ##BATCH markers.
+	shift
+	XDG_DATA_HOME="$SHARDFALL_CHECK_XDG/batch$$"
+	mkdir -p "$XDG_DATA_HOME"
+	export XDG_DATA_HOME SHARDFALL_BATCH_ISOLATED=1
+	t0=$(date +%s)
+	timeout $((TIMEOUT * 3)) "$GODOT" --headless --path . res://tools/batch.tscn -- "$@" > "$RES/batch$$.log" 2>&1
+	n=$#
+	per=$(( ($(date +%s) - t0) / n ))
+	for mode in "$@"; do
+		log="$RES/$mode.log"
+		# No END marker = the process died or quit during an earlier mode (or this one): run this mode alone, and say so.
+		if ! grep -q "^##BATCH-END $mode " "$RES/batch$$.log"; then
+			echo "$mode" >> "$RES/batch-fallback.txt"
+			run_one "$mode"
+			continue
+		fi
+		awk -v m="$mode" '$0=="##BATCH-BEGIN " m {on=1; next} /^##BATCH-END / && $2==m {on=0; print > "'"$RES"'/" m ".rc"; next} on {print}' "$RES/batch$$.log" > "$log"
+		rc=$(awk '{print $3}' "$RES/$mode.rc" 2>/dev/null)
+		if [ -z "$rc" ]; then rc=124; elif [ "$rc" = timeout ]; then rc=124; else rc=0; fi
+		judge "$mode" "$log" "$rc" 60
+		echo "$per" > "$RES/$mode.time"
+	done
+	exit 0
+fi
 
 if [ "$1" = "--one" ]; then
 	# Wall seconds for this mode, shown in the table's time column.
@@ -156,8 +205,24 @@ fi
 
 start=$(date +%s)
 # Low CPU priority so the desktop stays usable while the modes run.
-for m in $MODES; do echo "$m"; done |
-	nice -n 19 xargs -P "$JOBS" -I{} sh "$SELF" --one {}
+BATCHED=""; SINGLE=""
+for m in $MODES; do
+	if batchable "$m"; then BATCHED="$BATCHED $m"; else SINGLE="$SINGLE $m"; fi
+done
+# Batched modes: JOBS processes, modes dealt out round-robin so the groups are about equal.
+i=0
+while [ $i -lt "$JOBS" ]; do
+	grp=""; j=0
+	for m in $BATCHED; do
+		[ $((j % JOBS)) -eq $i ] && grp="$grp $m"
+		j=$((j + 1))
+	done
+	[ -n "$grp" ] && echo "--batch$grp"
+	i=$((i + 1))
+done > "$RES/batch-groups.txt"
+# Long modes first (they set the wall time), then the batch groups, then the rest.
+{ for m in $SINGLE; do echo "--one $m"; done; cat "$RES/batch-groups.txt"; } |
+	nice -n 19 xargs -P "$JOBS" -L1 sh "$SELF"
 wall=$(( $(date +%s) - start ))
 
 pass=0; fail=0
@@ -176,6 +241,10 @@ echo ""
 echo "Skipped (not run here):"
 echo "$SKIPPED" | while IFS=: read -r name why; do printf '  %-12s %s\n' "$name" "$why"; done
 echo ""
+if [ -s "$RES/batch-fallback.txt" ]; then
+	echo "Batch fallback (a batch process ended early; these ran alone, add \"batch\":false to their manifest line):"
+	sort -u "$RES/batch-fallback.txt" | tr '\n' ' '; echo ""
+fi
 echo "PASS $pass, FAIL $fail, total $wall s wall (JOBS=$JOBS)"
 if [ "${KEEP:-0}" = 1 ]; then
 	echo "logs kept in $RES"

@@ -29,4 +29,4 @@ func tick(_delta: float) -> void:
 	var done: bool = da < 5.0 and db < 5.0
 	if done or main.test_t - main._jam["t0"] > 40.0:
 		print("JAM %s a=%.1f b=%.1f m from goal after %.0f s" % ["PASS" if done else "FAIL", da, db, main.test_t - main._jam["t0"]])
-		main.get_tree().quit()
+		main.end_test()

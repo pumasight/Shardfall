@@ -42,4 +42,4 @@ func tick(_delta: float) -> void:
 					and G.Discipline.leash_of(main.spawn_unit("mortar", G.PLAYER, post_tank)) < lt
 				print("DISCIPLINE %s tank_worst=%.1f/%.1f trooper_worst=%.1f/%.1f" % [
 					"PASS" if ok else "FAIL", worst_tank, lt, worst_tr, lr])
-				main.get_tree().quit()
+				main.end_test()

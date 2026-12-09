@@ -81,4 +81,4 @@ func tick(_delta: float) -> void:
 		print("HUNTERKILLER %s priority=%s/%s/%s live=%s move_obeyed=%s flees=%s mission_cycle=%s" % [
 			"PASS" if (main._scn["first"] and main._scn["second"] and main._scn["third"] and main._scn["live"] and main._scn["obeyed"] and main._scn["flee"] and main._scn["cycle"]) else "FAIL",
 			main._scn["first"], main._scn["second"], main._scn["third"], main._scn["live"], main._scn["obeyed"], main._scn["flee"], main._scn["cycle"]])
-		main.get_tree().quit()
+		main.end_test()

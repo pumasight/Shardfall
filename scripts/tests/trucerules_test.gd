@@ -35,4 +35,4 @@ func tick(_delta: float) -> void:
 	print("TRUCERULES %s geo=%s attack_refused=%s own_side_move=%s harvester_cross_ok=%s ai_refuses_cross=%s cross_breaks=%s" % [
 		"PASS" if ok else "FAIL", geo_ok, attack_refused, own_side_ok, harvester_ok, ai_refuses, crossing_breaks])
 	G.Truce.force = false
-	main.get_tree().quit()
+	main.end_test()

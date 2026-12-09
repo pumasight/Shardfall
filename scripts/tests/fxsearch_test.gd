@@ -86,4 +86,4 @@ func tick(_delta: float) -> void:
 	print(line)
 	ok = ok and typed_ok and kw_ok and none_ok and clear_ok and esc_ok and fold_ok and tab_ok
 	print("fxsearch: PASS" if ok else "fxsearch: FAIL")
-	main.get_tree().quit()
+	main.end_test()

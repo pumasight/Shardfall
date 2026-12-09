@@ -27,7 +27,7 @@ func tick(_delta: float) -> void:
 	var t2 = main._sur["t2"]
 	if not is_instance_valid(t) or not t.alive or not is_instance_valid(t2) or not t2.alive:
 		print("SURVIVAL FAIL unit died")
-		main.get_tree().quit()
+		main.end_test()
 		return
 	main._sur["seen"] = main._sur["seen"] or t.retreating
 	main._sur["seen2"] = main._sur["seen2"] or t2.retreating
@@ -39,4 +39,4 @@ func tick(_delta: float) -> void:
 	var hold_ok: bool = not main._sur["seen2"] and t2.order != "move"
 	var ok: bool = retreat_ok and hold_ok
 	print("SURVIVAL %s retreat=%s hold_stays=%s | t: order=%s hp=%.1f hurt_t=%.2f retreating=%s pos=(%.1f,%.1f) goal=(%.1f,%.1f) | t2: order=%s pos=(%.1f,%.1f)" % ["PASS" if ok else "FAIL", retreat_ok, hold_ok, t.order, t.hp, t.hurt_t, t.retreating, t.position.x, t.position.z, t.goal.x, t.goal.z, t2.order, t2.position.x, t2.position.z])
-	main.get_tree().quit()
+	main.end_test()

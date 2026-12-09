@@ -59,4 +59,4 @@ func tick(_delta: float) -> void:
 		if not ok[k]:
 			good = false
 	print("DIRECTOR %s %s history=%s" % ["PASS" if good else "FAIL", ok, runs])
-	main.get_tree().quit()
+	main.end_test()

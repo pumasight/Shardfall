@@ -44,4 +44,4 @@ func tick(_delta: float) -> void:
 	var ok: bool = healed and tank_same and far_healed and self_same and paused_ok and cap_ok
 	print("MEDIC %s healed=%s tank_untouched=%s walked_to_far=%s no_self_heal=%s hit_pauses=%s cap_ok=%s(gain %.2f)" % [
 		"PASS" if ok else "FAIL", healed, tank_same, far_healed, self_same, paused_ok, cap_ok, gain])
-	main.get_tree().quit()
+	main.end_test()

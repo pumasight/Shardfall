@@ -49,4 +49,4 @@ func tick(_delta: float) -> void:
 	for k in ok:
 		all_ok = all_ok and ok[k]
 	print("CAMNAV %s %s" % ["PASS" if all_ok else "FAIL", str(ok)])
-	main.get_tree().quit(0 if all_ok else 1)
+	main.end_test(0 if all_ok else 1)

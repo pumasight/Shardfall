@@ -47,4 +47,4 @@ func tick(_delta: float) -> void:
 	ov_ok = ov_ok and not ov.contains("  -  ") and not ov.contains("\n-")
 	ok = ok and ov_ok
 	print("KEYMAP %s rows=%d conflicts=%s rebind=%s cursor=%s overview=%s" % ["PASS" if ok else "FAIL", KM.ROWS.size(), conf, rb_ok, ui_ok, ov_ok])
-	main.get_tree().quit()
+	main.end_test()

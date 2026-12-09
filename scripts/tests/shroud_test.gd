@@ -40,4 +40,4 @@ func tick(_delta: float) -> void:
 	var ok: bool = never0 and now_ok and share1 > 0.005 and mem_ok and share2 > share1 and edge_ok and shade_ok and seed_ok and ms < 50.0
 	print("SHROUD never0=%s now=%s mem=%s share=%.3f->%.3f edge=%s shade=%s seed=%s stamp60=%.1fms" % [never0, now_ok, mem_ok, share1, share2, edge_ok, shade_ok, seed_ok, ms])
 	print("%s shroud" % ["PASS" if ok else "FAIL"])
-	main.get_tree().quit(0 if ok else 1)
+	main.end_test(0 if ok else 1)

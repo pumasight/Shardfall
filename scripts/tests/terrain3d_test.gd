@@ -28,4 +28,4 @@ func tick(_delta: float) -> void:
 	main._terrain3d_lift_checks(problems)
 	main._terrain3d_pick_checks(problems)
 	print("TERRAIN3D %s problems=%s" % ["PASS" if problems.is_empty() else "FAIL", str(problems)])
-	main.get_tree().quit()
+	main.end_test()

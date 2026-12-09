@@ -29,4 +29,4 @@ func tick(_delta: float) -> void:
 	if main._sr["ph"] == 1 and main.test_t - main._sr["t1"] > 3.0:
 		var ok: bool = is_instance_valid(u0) and u0.alive and u0.retreating and sq2.holding
 		print("SQUADRETREAT %s retreating=%s squad_holding=%s hp=%.0f/%.0f" % ["PASS" if ok else "FAIL", str(u0.retreating), str(sq2.holding), u0.hp, u0.max_hp])
-		main.get_tree().quit()
+		main.end_test()

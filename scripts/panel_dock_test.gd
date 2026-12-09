@@ -50,4 +50,4 @@ static func run(main: Node) -> void:
 		ok = ok and r[k]
 	print("paneldock: %s" % str(r))
 	print("paneldock: PASS" if ok else "paneldock: FAIL")
-	main.get_tree().quit()
+	main.end_test()

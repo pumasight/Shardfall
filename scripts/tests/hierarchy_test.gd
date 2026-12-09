@@ -28,7 +28,7 @@ func tick(_delta: float) -> void:
 	var sq = main._sq["sq"]
 	if sq == null:
 		print("HIERARCHY FAIL no squad")
-		main.get_tree().quit()
+		main.end_test()
 		return
 	var pt: Vector3 = main._sq["pt"]
 	if main._sq["phase"] == 0:
@@ -51,4 +51,4 @@ func tick(_delta: float) -> void:
 	var released: bool = us[0].squad == null and not sq.members.has(us[0]) and sq.members.size() == 3
 	var ok: bool = main._sq["held"] and released and sq.holding
 	print("HIERARCHY %s held=%s released=%s members=%d" % ["PASS" if ok else "FAIL", main._sq["held"], released, sq.members.size()])
-	main.get_tree().quit()
+	main.end_test()

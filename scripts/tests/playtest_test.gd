@@ -41,4 +41,4 @@ func tick(_delta: float) -> void:
 		panel_ok = panel_ok and main.hud.playtest_panel == null
 	ok = ok and panel_ok
 	print("PLAYTEST79 %s panel=%s items=%d table=%s roundtrip=%s export=%s %s" % ["PASS" if ok else "FAIL", panel_ok, Playtest.ITEMS.size(), table_ok, trip_ok, export_ok, "; ".join(problems)])
-	main.get_tree().quit(0 if ok else 1)
+	main.end_test(0 if ok else 1)

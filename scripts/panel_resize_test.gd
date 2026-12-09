@@ -20,7 +20,7 @@ static func run(main: Node) -> void:
 			print("panelresize ", size_text, ": ", "ok" if good else "FAILED")
 			all_ok = all_ok and good
 		print("panelresize: PASS" if all_ok else "panelresize: FAIL")
-		main.get_tree().quit()
+		main.end_test()
 		return
 	await _measure(main)
 
@@ -116,4 +116,4 @@ static func _measure(main: Node) -> void:
 	print("panelresize %s: %d problems, %d resizable cards" % [tag, all.size(), pl._bz.size()])
 	pl.window_size = Callable()
 	print("panelresize: PASS" if all.is_empty() else "panelresize: FAIL")
-	main.get_tree().quit()
+	main.end_test()

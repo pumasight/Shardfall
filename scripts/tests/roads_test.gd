@@ -64,4 +64,4 @@ func tick(_delta: float) -> void:
 	var t0 := Time.get_ticks_msec()
 	Roads.plan(G.N, pb, eb, real_cost)
 	print("ROADS %s %s (flat len=%d, real %s, plan %d ms)" % ["PASS" if problems.is_empty() else "FAIL", "; ".join(problems), r1["path"].size(), real_info, Time.get_ticks_msec() - t0])
-	main.get_tree().quit()
+	main.end_test()

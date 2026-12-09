@@ -38,4 +38,4 @@ func tick(_delta: float) -> void:
 	G.hills = saved_hills
 	var ok: bool = on_card and flat_card and hover_hill and hover_flat and tag and no_tag and off_ok and note_none and note_one
 	print("HIGHVIEW %s card=%s flat_card=%s hover=%s/%s tag=%s no_tag=%s off=%s note=%s/%s" % ["PASS" if ok else "FAIL", on_card, flat_card, hover_hill, hover_flat, tag, no_tag, off_ok, note_none, note_one])
-	main.get_tree().quit()
+	main.end_test()

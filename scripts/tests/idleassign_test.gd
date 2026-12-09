@@ -61,4 +61,4 @@ func tick(_delta: float) -> void:
 	var block_ok: bool = not main.idle_watch.assigned.has(t_b) and t_b.order == "idle"
 	var ok: bool = reminded_ok and a_ok and hold_ok and wp_ok and bomber_ok and harvest_ok and group_ok and override_ok and b_ok and undo_ok and block_ok
 	print("IDLE74 %s reminded=%s assigned=%s hold=%s waypoint=%s bomber=%s harvest=%s group=%s override=%s t_b=%s undo=%s blocked=%s" % ["PASS" if ok else "FAIL", reminded_ok, a_ok, hold_ok, wp_ok, bomber_ok, harvest_ok, group_ok, override_ok, b_ok, undo_ok, block_ok])
-	main.get_tree().quit()
+	main.end_test()

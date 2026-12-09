@@ -11,7 +11,7 @@ const PLAYER_BASE := Vector2(34, 152)
 func tick(_delta: float) -> void:
 	if main.forest_info.is_empty():
 		print("FORESTSIGHT FAIL: run with SHARDFALL_MAP=forest")
-		main.get_tree().quit()
+		main.end_test()
 		return
 	var pb := main._free_cell_near(G.cell_of(Vector3(PLAYER_BASE.x, 0, PLAYER_BASE.y)))
 	var eb := main._free_cell_near(G.cell_of(Vector3(ENEMY_BASE.x, 0, ENEMY_BASE.y)))
@@ -35,4 +35,4 @@ func tick(_delta: float) -> void:
 	var seen_16m: bool = e.visible
 	var ok: bool = near_ok and seen_8m and not seen_16m
 	print("FORESTSIGHT %s in_forest=%s seen_8m=%s seen_%.0fm=%s" % ["PASS" if ok else "FAIL", near_ok, seen_8m, p0.distance_to(e.position), seen_16m])
-	main.get_tree().quit()
+	main.end_test()

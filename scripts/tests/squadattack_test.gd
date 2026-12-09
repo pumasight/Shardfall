@@ -14,7 +14,7 @@ func tick(_delta: float) -> void:
 		var sq = us[0].squad
 		if sq == null:
 			print("SQUADATTACK FAIL no squad")
-			main.get_tree().quit()
+			main.end_test()
 			return
 		for u in us:
 			sq.add(u)   # make sure all three are in the squad that gets the order
@@ -27,4 +27,4 @@ func tick(_delta: float) -> void:
 	var d1 := main._sa_dist(list, goal)
 	var d0: float = main._sa["d0"]
 	print("SQUADATTACK %s dist_start=%.1f dist_end=%.1f alive=%d" % ["PASS" if d1 < d0 - 8.0 else "FAIL", d0, d1, list.size()])
-	main.get_tree().quit()
+	main.end_test()

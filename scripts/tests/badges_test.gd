@@ -34,4 +34,4 @@ func tick(_delta: float) -> void:
 	print("badges: truce badge %s" % h.badge_truce.text)
 	print("badges: mode %s idle %s chip_visible %s" % [h.badge_mode.text, h.badge_idle.text, str(h.chip.visible)])
 	print("badges: PASS" if ok else "badges: FAIL")
-	main.get_tree().quit()
+	main.end_test()

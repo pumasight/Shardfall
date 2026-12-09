@@ -83,4 +83,4 @@ func tick(_delta: float) -> void:
 	var ok: bool = loop_ok and reacted and resumed and stop_ok and refuses and fights_ok
 	print("PATROL %s loop_seq=%s reacted=%s resumed=%s stop_ends=%s harvester_refuses=%s" % [
 		"PASS" if ok else "FAIL", str(seq.slice(0, 7)), reacted, resumed, stop_ok, refuses])
-	main.get_tree().quit()
+	main.end_test()

@@ -27,4 +27,4 @@ func tick(_delta: float) -> void:
 		problems.append("chosen starts at %d" % LevelsScript.chosen)
 	var ok := problems.is_empty()
 	print("LEVELSELECT %s problems=%s" % ["PASS" if ok else "FAIL", str(problems)])
-	main.get_tree().quit()
+	main.end_test()

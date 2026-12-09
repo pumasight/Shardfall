@@ -45,4 +45,4 @@ func tick(_delta: float) -> void:
 	print("FOGBANKS banks=%d cover=%.2f same=%s inside=%s kids=%s hidden_clear=%s shown_fog=%s moved=%d max_off=%.1f look=%s" % [
 		spots.size(), cover, same, inside, kids_ok, hidden_clear, shown_fog, moved, max_off, look_ok])
 	print("%s fogbanks" % ["PASS" if ok else "FAIL"])
-	main.get_tree().quit()
+	main.end_test()

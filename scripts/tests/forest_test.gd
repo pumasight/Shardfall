@@ -15,7 +15,7 @@ func tick(_delta: float) -> void:
 		var problems: Array = []
 		if main.forest_info.is_empty():
 			print("FOREST FAIL: run with SHARDFALL_MAP=forest")
-			main.get_tree().quit()
+			main.end_test()
 			return
 		var pb := G.cell_of(Vector3(PLAYER_BASE.x, 0, PLAYER_BASE.y))
 		var eb := G.cell_of(Vector3(ENEMY_BASE.x, 0, ENEMY_BASE.y))
@@ -65,4 +65,4 @@ func tick(_delta: float) -> void:
 	if not arrived:
 		main._scn["problems"].append("trooper did not arrive (alive=%s, closest %.0f m)" % [is_instance_valid(e) and e.alive, main._scn.get("best", 999.0)])
 	print("FOREST %s %s (trooper %.0f s)" % ["PASS" if main._scn["problems"].is_empty() else "FAIL", "; ".join(main._scn["problems"]), G.time - main._scn["t0"]])
-	main.get_tree().quit()
+	main.end_test()

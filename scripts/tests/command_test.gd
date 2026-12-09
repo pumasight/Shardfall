@@ -16,4 +16,4 @@ func tick(_delta: float) -> void:
 	var e = main._cmd["e"]
 	var ok: bool = is_instance_valid(e) and e.order == "idle" and e.goal.distance_to(main._cmd["before"]) < 0.01
 	print("COMMAND %s enemy_order=%s goal=(%.1f,%.1f)" % ["PASS" if ok else "FAIL", e.order, e.goal.x, e.goal.z])
-	main.get_tree().quit()
+	main.end_test()

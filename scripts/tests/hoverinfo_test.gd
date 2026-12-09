@@ -50,4 +50,4 @@ func tick(_delta: float) -> void:
 	print("hoverinfo: power plant tag %s" % power_ok)
 	print("hoverinfo: trees %s rocks %s crystal %s empty %s hidden %s tag %s option %s" % [tree_ok, rock_ok, crystal_ok, empty_ok, hidden_ok, tag_ok and tag_lines_ok, opt_ok])
 	print("hoverinfo: PASS" if ok else "hoverinfo: FAIL")
-	main.get_tree().quit()
+	main.end_test()

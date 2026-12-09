@@ -63,4 +63,4 @@ func tick(_delta: float) -> void:
 	var ok: bool = off_ok and guard_ok and home_ok and order_ok and auto_ok and retask_ok and next_ok and alert_ok
 	print("HARVGUARD %s off=%s guards=%d home=%d guard_ok=%s home_ok=%s order=%s auto=%s retask=%s next=%s alert=%s refinery=%s %s" % [
 		"PASS" if ok else "FAIL", off_ok, guards, home_n, guard_ok, home_ok, order_ok, auto_ok, retask_ok, next_ok, alert_ok, refinery, dbg if not ok else ""])
-	main.get_tree().quit(0 if ok else 1)
+	main.end_test(0 if ok else 1)

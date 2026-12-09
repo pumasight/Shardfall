@@ -43,4 +43,4 @@ func tick(_delta: float) -> void:
 		for i in main._steer["units"].size():
 			var u = main._steer["units"][i]
 			print("STEER %s arrived_at=%.1fs end=(%.1f,%.1f) max_slide_angle=%.0f deg backups=%d" % [u.kind, main._steer["done"][i], u.position.x, u.position.z, main._steer["slip"][i], main._steer["backs"][i]])
-		main.get_tree().quit()
+		main.end_test()

@@ -29,4 +29,4 @@ func tick(_delta: float) -> void:
 	var many_ok: bool = many.find("Squads: ") >= 0 and many.find(sq.name) >= 0 and many.find(tank.squad.name) >= 0
 	var ok: bool = forms and gather and roll and one_ok and many_ok
 	print("SQUADVIEW %s forms=%s gather=%s roll=%s one=%s many=%s" % ["PASS" if ok else "FAIL", forms, gather, roll, one_ok, many_ok])
-	main.get_tree().quit()
+	main.end_test()

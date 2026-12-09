@@ -57,4 +57,4 @@ func tick(_delta: float) -> void:
 	var ok: bool = early_none and charged and not seen_b and hid and obeys and floor_ok and off_ok
 	print("RANGEDREACT %s early_none=%s charged=%s unseen=%s hid=%s obeys=%s floor=%s off=%s" % [
 		"PASS" if ok else "FAIL", early_none, charged, not seen_b, hid, obeys, floor_ok, off_ok])
-	main.get_tree().quit()
+	main.end_test()

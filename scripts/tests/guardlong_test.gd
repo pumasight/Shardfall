@@ -12,7 +12,7 @@ func tick(_delta: float) -> void:
 				break
 		if h == null:
 			print("GUARDLONG FAIL no player harvester")
-			main.get_tree().quit()
+			main.end_test()
 			return
 		var gs: Array = []
 		for i in 2:
@@ -25,7 +25,7 @@ func tick(_delta: float) -> void:
 	var gs: Array = main._gl["gs"]
 	if G.game_over:   # the base fell before 10 minutes: judged on what happened until then
 		print("GUARDLONG %s game over at %.0fs broken=%s" % ["PASS" if main._gl["broken"] == "" else "FAIL", G.time - main._gl["t0"], main._gl["broken"]])
-		main.get_tree().quit()
+		main.end_test()
 		return
 	for u in G.units:   # job #166: no unit position may ever be NaN or infinite
 		var up: Vector3 = u.position
@@ -46,4 +46,4 @@ func tick(_delta: float) -> void:
 		var trips: bool = main._gl["states"].has("unload") or main._gl["states"].has("to_ref") or not h_alive
 		var ok: bool = main._gl["broken"] == "" and trips
 		print("GUARDLONG %s %s broken=%s states=%s" % ["PASS" if ok else "FAIL", main._gl["end"], main._gl["broken"], str(main._gl["states"].keys())])
-		main.get_tree().quit()
+		main.end_test()

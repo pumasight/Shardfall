@@ -12,7 +12,7 @@ func tick(_delta: float) -> void:
 				break
 		if target == null:
 			print("DEFEND FAIL no player building")
-			main.get_tree().quit()
+			main.end_test()
 			return
 		var us: Array = []
 		for i in 3:
@@ -20,7 +20,7 @@ func tick(_delta: float) -> void:
 		var sq = us[0].squad
 		if sq == null:
 			print("DEFEND FAIL no squad")
-			main.get_tree().quit()
+			main.end_test()
 			return
 		sq.defend(target)
 		main._df = {"b": target, "sq": sq, "t0": main.test_t, "phase": 0, "fought": false}
@@ -49,4 +49,4 @@ func tick(_delta: float) -> void:
 		var killed: bool = not is_instance_valid(foe) or not foe.alive
 		var ok: bool = main._df["held"] and (main._df["fought"] or killed)
 		print("DEFEND react %s fought=%s foe_dead=%s rehold=%s" % ["PASS" if ok else "FAIL", main._df["fought"], killed, sq.holding])
-		main.get_tree().quit()
+		main.end_test()

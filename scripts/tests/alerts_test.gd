@@ -61,4 +61,4 @@ func tick(_delta: float) -> void:
 		problems.append("F12 did not return to the calm list")
 	h.digest_items.clear()
 	print("ALERTS %s %s (items after tests=%d)" % ["PASS" if problems.is_empty() else "FAIL", "; ".join(problems), h.digest_items.size()])
-	main.get_tree().quit()
+	main.end_test()

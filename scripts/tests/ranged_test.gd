@@ -29,4 +29,4 @@ func tick(_delta: float) -> void:
 		return
 	var ok: bool = hit and (not main._scn["near_in"]) and main._scn["far_in"]
 	print("RANGED %s hit=%s near_blocked=%s far_in_reach=%s" % ["PASS" if ok else "FAIL", hit, not main._scn["near_in"], main._scn["far_in"]])
-	main.get_tree().quit()
+	main.end_test()

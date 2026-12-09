@@ -22,4 +22,4 @@ func tick(_delta: float) -> void:
 		return
 	var ok: bool = main._scn["first"] == "lure" and main._scn["unarmed"]
 	print("LURE %s first_target=%s lure_unarmed=%s" % ["PASS" if ok else "FAIL", main._scn["first"], main._scn["unarmed"]])
-	main.get_tree().quit()
+	main.end_test()

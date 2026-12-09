@@ -29,4 +29,4 @@ func tick(_delta: float) -> void:
 	if main.hud.obj_panel != null:
 		main.hud.obj_panel.modulate.a = 0.0
 	if main.shot_taken and main.test_t > main.shot_at + 1.0:   # the shot is saved over the next frames
-		main.get_tree().quit()
+		main.end_test()

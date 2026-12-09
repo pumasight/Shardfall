@@ -29,4 +29,4 @@ func tick(_delta: float) -> void:
 	var s_alive: bool = is_instance_valid(s) and s.alive
 	var ok: bool = killed and s_alive and main._scn["last_d"] > 11.0 and main._scn["tank_drop"] <= 0.15 * main._scn["tank_max"]
 	print("SNIPER %s trooper_killed=%s sniper_alive=%s shot_range=%.1f tank_drop=%.1f" % ["PASS" if ok else "FAIL", killed, s_alive, main._scn["last_d"], main._scn["tank_drop"]])
-	main.get_tree().quit()
+	main.end_test()

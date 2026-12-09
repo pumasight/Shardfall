@@ -17,4 +17,4 @@ func tick(_delta: float) -> void:
 	if main._scn["n"] % 20 == 0:
 		G.time += 2.5   # a few readings so the marker moves off EVEN
 	if main.shot_taken and main.test_t > main.shot_at + 1.0:
-		main.get_tree().quit()
+		main.end_test()

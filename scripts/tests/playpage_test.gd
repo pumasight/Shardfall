@@ -49,4 +49,4 @@ func tick(_delta: float) -> void:
 	print("playpage: Esc closes checklist %s (menu stayed shut %s)" % [str(esc_closed), str(menu_shut)])
 	ok = ok and esc_closed
 	print("playpage: PASS" if ok else "playpage: FAIL")
-	main.get_tree().quit()
+	main.end_test()

@@ -33,4 +33,4 @@ func tick(_delta: float) -> void:
 		return
 	var grown2: int = main._qm_total() - main._st["base"]
 	print("QM off %s queued=%d" % ["PASS" if grown2 == 0 else "FAIL", grown2])
-	main.get_tree().quit()
+	main.end_test()

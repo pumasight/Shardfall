@@ -51,4 +51,4 @@ func tick(_delta: float) -> void:
 		print("TRUCE %s seeds_differ=%s quiet=%s moved=%s ied_hit=%s ended=%s resumed=%s broke_by_order=%s" % ["PASS" if ok else "FAIL",
 			main._scn["seeds_differ"], main._scn["quiet"], main._scn["moved"], main._scn["ied_hit"], main._scn["ended"], main._scn["resumed"], main._scn["broke"]])
 		G.Truce.force = false
-		main.get_tree().quit()
+		main.end_test()

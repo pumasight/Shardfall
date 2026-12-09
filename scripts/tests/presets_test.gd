@@ -57,4 +57,4 @@ func tick(_delta: float) -> void:
 	L.chosen = saved_chosen
 	var good := not ok.values().has(false)
 	print("PRESETS %s %s" % ["PASS" if good else "FAIL", ok])
-	main.get_tree().quit()
+	main.end_test()

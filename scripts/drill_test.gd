@@ -107,4 +107,4 @@ static func run(main) -> void:
 
 static func _done(main, id: int, p: Array) -> void:
 	print("DRILL %d %s %s" % [id, "PASS" if p.is_empty() else "FAIL", str(p)])
-	main.get_tree().quit()
+	main.end_test()

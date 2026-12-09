@@ -166,4 +166,4 @@ func tick(_delta: float) -> void:
 		if not ok[k]:
 			good = false
 	print("ILLNESS %s %s spread=%s" % ["PASS" if good else "FAIL", ok, spread_runs])
-	main.get_tree().quit()
+	main.end_test()

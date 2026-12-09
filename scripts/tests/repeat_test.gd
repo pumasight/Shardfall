@@ -9,7 +9,7 @@ func tick(_delta: float) -> void:
 		var hq = G.nearest_building(P, "hq", Vector3.ZERO)
 		if hq == null:
 			print("REPEAT FAIL no HQ")
-			main.get_tree().quit()
+			main.end_test()
 			return
 		var bs: Vector2i = G.BUILDINGS["barracks"]["size"]
 		for off in [Vector2i(-9, 0), Vector2i(9, 0), Vector2i(0, -9), Vector2i(0, 9), Vector2i(-12, 4)]:
@@ -68,4 +68,4 @@ func tick(_delta: float) -> void:
 		main._rp["t"] = main.test_t
 	elif ph == 5 and el > 0.3:
 		print("REPEAT %s log=%s" % ["PASS" if bad.is_empty() else "FAIL " + str(bad), str(main._rp["log"])])
-		main.get_tree().quit()
+		main.end_test()

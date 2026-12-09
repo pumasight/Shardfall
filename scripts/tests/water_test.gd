@@ -65,4 +65,4 @@ func tick(_delta: float) -> void:
 			problems.append("river cell %s not solid" % str(c))
 			break
 	print("WATER %s %s (mode=%s, river cells=%d, fall faces=%s, ponds=%d %s)" % ["PASS" if problems.is_empty() else "FAIL", "; ".join(problems), mode, G.water.size(), str(main.water_info.get("fall_cells", 0)), (main.water_info.get("ponds", []) as Array).size(), str((main.water_info.get("ponds", []) as Array).map(func(p): return p["pos"]))])
-	main.get_tree().quit()
+	main.end_test()

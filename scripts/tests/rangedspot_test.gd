@@ -33,4 +33,4 @@ func tick(_delta: float) -> void:
 	var ok: bool = made and near and inexact and no_stack and seen_none and expired
 	print("RANGEDSPOT %s made=%s near=%s inexact=%s no_stack=%s seen_none=%s expired=%s" % [
 		"PASS" if ok else "FAIL", made, near, inexact, no_stack, seen_none, expired])
-	main.get_tree().quit()
+	main.end_test()

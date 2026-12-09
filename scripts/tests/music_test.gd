@@ -72,4 +72,4 @@ func tick(_delta: float) -> void:
 	for b in bad:
 		print("MUSIC FAIL ", b)
 	print("MUSIC PASS" if bad.is_empty() else "MUSIC FAIL (%d)" % bad.size())
-	main.get_tree().quit()
+	main.end_test()

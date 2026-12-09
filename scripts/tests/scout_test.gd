@@ -20,7 +20,7 @@ func tick(_delta: float) -> void:
 	var s = main._scn["s"]
 	if not is_instance_valid(s) or not s.alive:
 		print("SCOUT FAIL scout died")
-		main.get_tree().quit()
+		main.end_test()
 		return
 	if G.time - main._scn["t0"] < 240.0:
 		return
@@ -31,4 +31,4 @@ func tick(_delta: float) -> void:
 	var frac: float = float(n) / float(G.XC * G.XC)
 	var ok: bool = frac > 0.4 and main._scn["hidden"]
 	print("SCOUT %s explored=%.0f%% fled=%d hp=%.0f/%.0f hidden=%s" % ["PASS" if ok else "FAIL", frac * 100.0, s.scout_fled, s.hp, s.max_hp, main._scn["hidden"]])
-	main.get_tree().quit()
+	main.end_test()

@@ -102,4 +102,4 @@ func tick(_delta: float) -> void:
 		problems.append("bad saved value not reset to classic")
 	G.Features.set_art_look(saved)
 	print("ART %s %s %s" % ["PASS" if problems.is_empty() else "FAIL", str(counts), str(problems)])
-	main.get_tree().quit(0 if problems.is_empty() else 1)
+	main.end_test(0 if problems.is_empty() else 1)

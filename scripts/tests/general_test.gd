@@ -25,4 +25,4 @@ func tick(_delta: float) -> void:
 	ok = ok and once
 	print("\n".join(rows))
 	print("GENERAL %s hold_once=%s" % ["PASS" if ok else "FAIL", str(once)])
-	main.get_tree().quit()
+	main.end_test()

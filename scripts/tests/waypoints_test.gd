@@ -21,7 +21,7 @@ func tick(_delta: float) -> void:
 	var u = main._wp["u"]
 	if not is_instance_valid(u) or not u.alive:
 		print("WAYPOINTS FAIL unit died at t=%d seen=%d" % [int(main.test_t), main._wp["seen"].size()])
-		main.get_tree().quit()
+		main.end_test()
 		return
 	var seen: Array = main._wp["seen"]
 	if seen.is_empty() or u.goal.distance_to(seen[seen.size() - 1]) > 0.01:
@@ -34,7 +34,7 @@ func tick(_delta: float) -> void:
 		var at_end: bool = u.position.distance_to(pts[pts.size() - 1]) < 7.0   # amove stops a few metres short when the spot is taken
 		var ok: bool = in_order and at_end
 		print("WAYPOINTS %s legs_in_order=%s ended_at_last=%s pos=(%.1f,%.1f) t=%.1f" % ["PASS" if ok else "FAIL", in_order, at_end, u.position.x, u.position.z, main.test_t])
-		main.get_tree().quit()
+		main.end_test()
 	elif main.test_t - main._wp["t0"] > 90.0:
 		print("WAYPOINTS FAIL timeout seen=%d order=%s queue=%d pos=(%.1f,%.1f)" % [seen.size(), u.order, u.waypoints.size(), u.position.x, u.position.z])
-		main.get_tree().quit()
+		main.end_test()

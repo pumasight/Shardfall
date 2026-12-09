@@ -26,4 +26,4 @@ func tick(_delta: float) -> void:
 	var ok: bool = missing.is_empty() and mine_txt.contains("Battle Tank") and mine_txt.contains("HP ") \
 		and foe_txt.contains("(enemy)") and not foe_txt.contains("HP 7") and hidden_txt == "" and hq_txt.contains("Command Center")
 	print("INFO %s missing=%s mine=%d foe=%d hidden='%s' hq=%d" % ["PASS" if ok else "FAIL", missing, mine_txt.length(), foe_txt.length(), hidden_txt, hq_txt.length()])
-	main.get_tree().quit()
+	main.end_test()

@@ -12,7 +12,7 @@ func tick(_delta: float) -> void:
 		var hq = G.nearest_building(G.PLAYER, "hq", Vector3.ZERO)
 		if hq == null:
 			print("AUTOREPAIR FAIL no HQ")
-			main.get_tree().quit()
+			main.end_test()
 			return
 		# A skirmish test start has no War Factory yet: place one instantly near the HQ.
 		var fs: Vector2i = G.BUILDINGS["factory"]["size"]
@@ -24,7 +24,7 @@ func tick(_delta: float) -> void:
 		var f = G.nearest_building(G.PLAYER, "factory", Vector3.ZERO)
 		if f == null:
 			print("AUTOREPAIR FAIL no factory")
-			main.get_tree().quit()
+			main.end_test()
 			return
 		G.money[G.PLAYER] = 5000
 		var tank = main.spawn_unit("tank", G.PLAYER, f.position + Vector3(14.0, 0.0, 0.0))
@@ -63,4 +63,4 @@ func tick(_delta: float) -> void:
 		print("AUTOREPAIR %s near_factory=%s tank_back_healed=%s(hp %.2f) trooper_stayed=%s hq_quiet_mended=%s hq_hit_no_mend=%s" % [
 			"PASS" if ok else "FAIL", main._ar["near"], main._ar["tank_ok"], main._ar["tank_hp"], main._ar["tr_still"],
 			main._ar["hq_mended"], main._ar["hit_ok"]])
-		main.get_tree().quit()
+		main.end_test()

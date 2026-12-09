@@ -33,4 +33,4 @@ func tick(_delta: float) -> void:
 			problems.append("not won with no enemy buildings")
 	var ok := problems.is_empty()
 	print("LEVELWIN %s level=%s problems=%s" % ["PASS" if ok else "FAIL", str(main.level.get("id", "none")), str(problems)])
-	main.get_tree().quit()
+	main.end_test()

@@ -35,4 +35,4 @@ func tick(_delta: float) -> void:
 	ok = ok and h.log_box.get_child_count() == h.MESSAGE_LOG_MAX
 	print("messagelog: lines %d pop_hidden %s hint_logged %s idle_logged %s" % [h.log_box.get_child_count(), str(pop_hidden), str(hint_ok), str(idle_ok)])
 	print("messagelog: PASS" if ok else "messagelog: FAIL")
-	main.get_tree().quit()
+	main.end_test()

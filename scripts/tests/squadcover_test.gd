@@ -32,4 +32,4 @@ func tick(_delta: float) -> void:
 	print("SQUADCOVER %s shielded=%s foe_dead=%s rocket_dist_to_foe=%.1f" % ["PASS" if ok else "FAIL", str(shielded), str(foe_dead), rd])
 	if is_instance_valid(tank2) and is_instance_valid(rocket2):
 		print("SQUADCOVER_DBG cover_orders=%d tank=%s/%s rocket=%s/%s foe=%s" % [main._sc["sq"].cover_orders, str(tank2.position), tank2.order, str(rocket2.position), rocket2.order, str(foe2.position) if is_instance_valid(foe2) else "gone"])
-	main.get_tree().quit()
+	main.end_test()

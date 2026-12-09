@@ -28,4 +28,4 @@ func tick(_delta: float) -> void:
 		if not G.sfx.from_file.has(n):
 			problems.append("real sound file not loaded: " + n)
 	print("SOUND %s %s (cues=%d)" % ["PASS" if problems.is_empty() else "FAIL", "; ".join(problems), G.sfx._streams.size()])
-	main.get_tree().quit()
+	main.end_test()

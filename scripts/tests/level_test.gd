@@ -16,7 +16,7 @@ func tick(_delta: float) -> void:
 	var bad: Array = []
 	if G.hills.size() < 3:
 		print("LEVEL FAIL: need plateaus (got %d)" % G.hills.size())
-		main.get_tree().quit()
+		main.end_test()
 		return
 	var L = G.Levelling
 	var crew := func(p: Dictionary, kind: String, n: int) -> Array:
@@ -103,4 +103,4 @@ func tick(_delta: float) -> void:
 		if p4["integrity"] < 100.0 or L.stage(p4) == 3:
 			bad.append("pinned ridge fell")
 	print("LEVEL: %s %s" % ["PASS" if bad.is_empty() else "FAIL", "; ".join(bad)])
-	main.get_tree().quit()
+	main.end_test()

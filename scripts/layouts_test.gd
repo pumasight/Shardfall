@@ -56,4 +56,4 @@ static func run(main: Node) -> void:
 			ok = false
 	print("layouts: ", res)
 	print("layouts: PASS" if ok else "layouts: FAIL")
-	main.get_tree().quit()
+	main.end_test()

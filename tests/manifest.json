@@ -1,4 +1,4 @@
-{"note":"One test mode per line. speed: fast (<=8 s) | slow | long (>=60 s) | manual (look/screenshot or number-printing modes, not run by check.sh). covers: scripts whose change should run this mode (used by tools/check.sh --changed). Edit by hand; tools/check.sh --lint-manifest keeps it honest.",
+{"note":"One test mode per line. batch:false opts a fast mode out of the one-process batch. speed: fast (<=8 s) | slow | long (>=60 s) | manual (look/screenshot or number-printing modes, not run by check.sh). covers: scripts whose change should run this mode (used by tools/check.sh --changed). Edit by hand; tools/check.sh --lint-manifest keeps it honest.",
 "modes":[
   {"mode":"parseall","area":"all","speed":"fast","covers":["scripts/*"]},
   {"mode":"jam","area":"units","speed":"slow","covers":[]},

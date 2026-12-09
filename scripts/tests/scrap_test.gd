@@ -31,4 +31,4 @@ func tick(_delta: float) -> void:
 	if gained >= main._sv["want"] * 0.6 or main.test_t > 120.0:
 		var ok: bool = main._sv["amt_ok"] and gained >= main._sv["want"] * 0.6
 		print("SCRAP t=%d gained=%d of %d: %s" % [int(main.test_t), int(gained), int(main._sv["want"]), "PASS" if ok else "FAIL"])
-		main.get_tree().quit()
+		main.end_test()

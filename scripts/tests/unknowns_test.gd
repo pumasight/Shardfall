@@ -16,7 +16,7 @@ func tick(_delta: float) -> void:
 	var us: Array = G.unknowns
 	if us.size() < 3 or us.size() > 5:
 		print("UNKNOWNS FAIL: %d territories (run with SHARDFALL_MAP=forest)" % us.size())
-		main.get_tree().quit()
+		main.end_test()
 		return
 	var open: PackedByteArray = main.forest_info["open"]
 	var pb := G.cell_of(Vector3(PLAYER_BASE.x, 0, PLAYER_BASE.y))
@@ -88,4 +88,4 @@ func tick(_delta: float) -> void:
 	if not t3.alive:
 		bad.append("dead territory still kills")
 	print("UNKNOWNS %s territories=%d%s" % ["PASS" if bad.is_empty() else "FAIL", us.size(), "" if bad.is_empty() else " " + "; ".join(bad)])
-	main.get_tree().quit()
+	main.end_test()

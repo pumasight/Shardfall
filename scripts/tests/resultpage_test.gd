@@ -97,4 +97,4 @@ func tick(_delta: float) -> void:
 		problems.append("status cards not back after hide")
 	var ok := problems.is_empty()
 	print("RESULTPAGE %s problems=%s" % ["PASS" if ok else "FAIL", str(problems)])
-	main.get_tree().quit()
+	main.end_test()

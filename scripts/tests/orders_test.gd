@@ -20,7 +20,7 @@ func _ent(kind: String, p: Vector3, opts := {}) -> Dictionary:
 
 func _fail(msg: String) -> void:
 	print("ORDERS FAIL %s" % msg)
-	main.get_tree().quit()
+	main.end_test()
 
 
 func tick(_delta: float) -> void:
@@ -88,4 +88,4 @@ func tick(_delta: float) -> void:
 			for k in results:
 				ok = ok and results[k]
 			print("ORDERS %s %s" % ["PASS" if ok else "FAIL", str(results)])
-			main.get_tree().quit()
+			main.end_test()

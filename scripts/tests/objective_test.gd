@@ -62,4 +62,4 @@ func tick(_delta: float) -> void:
 		print("objective: mission %d steps=%d %s" % [id, steps.size(), bad_m if bad_m != "" else "ok"])
 	ok = ok and steps_ok
 	print("objective: PASS" if ok and changed and toggled else "objective: FAIL")
-	main.get_tree().quit()
+	main.end_test()

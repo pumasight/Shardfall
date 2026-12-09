@@ -80,4 +80,4 @@ func tick(_delta: float) -> void:
 		var hg = main._ro["hg"]
 		var lv: int = G.level_at(hg._centre())
 		print("ROLES highground %s level=%d note=%s" % ["PASS" if lv >= 1 else "FAIL", lv, hg.role_note if hg.role_note != "" else "terrain heights used (hill made by test)"])
-		main.get_tree().quit()
+		main.end_test()

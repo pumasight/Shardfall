@@ -37,4 +37,4 @@ func tick(_delta: float) -> void:
 	main._set_speed(1.0)
 	var ok: bool = ratio_ok and top and bottom and from_slow and main.speed_label != null and not main.speed_label.visible
 	print("GAMESPEED %s dist=%s clamp_top=%s clamp_bottom=%s from_slowmo=%s" % ["PASS" if ok else "FAIL", str(r), top, bottom, from_slow])
-	main.get_tree().quit()
+	main.end_test()

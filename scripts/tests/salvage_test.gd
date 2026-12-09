@@ -33,4 +33,4 @@ func tick(_delta: float) -> void:
 			if u.team == G.PLAYER and u.kind == "harvester":
 				print("   harv pos=%s state=%s order=%s tgt=%s path=%s/%d back=%.1f" % [u.position, u.hstate, u.order, u.crystal.position if u.crystal != null and is_instance_valid(u.crystal) else null, u.path_i, u.path.size(), u.back_t])
 	if main.test_t > 60.0:
-		main.get_tree().quit()
+		main.end_test()

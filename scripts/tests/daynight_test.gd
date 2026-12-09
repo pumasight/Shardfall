@@ -57,4 +57,4 @@ func tick(_delta: float) -> void:
 	print("DAYNIGHT_GRADUAL dusk_len=%.0f maxstep=%.4f slow=%s" % [dusk_len, maxstep, slow])
 	print("DAYNIGHT %s trooper_day=%.2f night=%.2f ratio=%.2f sensor_ratio=%.2f dusk=%.2f feature_off_exact=%s enemy_same=%s" % [
 		"PASS" if ok else "FAIL", day_t, night_t, ratio_t, ratio_s, dusk_t, off_ok, same])
-	main.get_tree().quit()
+	main.end_test()

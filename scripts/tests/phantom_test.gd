@@ -56,4 +56,4 @@ func tick(_delta: float) -> void:
 		and off_hits == 0 and fighting_excluded
 	print("PHANTOM %s day_hits=%d night_hits=%d frozen=%s resumed=%s no_damage=%s same_seed=%s off_hits=%d fighting_excluded=%s" % [
 		"PASS" if ok else "FAIL", day_hits, night_hits, frozen, resumed, no_damage, seq_same, off_hits, fighting_excluded])
-	main.get_tree().quit()
+	main.end_test()

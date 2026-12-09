@@ -24,4 +24,4 @@ func tick(_delta: float) -> void:
 			var fa := FileAccess.open(dump, FileAccess.WRITE)
 			fa.store_string(JSON.stringify(SG.capture(main), "  "))
 			fa.close()
-		main.get_tree().quit(0)
+		main.end_test(0)

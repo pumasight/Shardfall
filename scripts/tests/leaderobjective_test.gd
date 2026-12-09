@@ -57,4 +57,4 @@ func tick(_delta: float) -> void:
 	var refused: bool = q0.objective.is_empty() and st.pending.is_empty()
 	var ok: bool = announced != "" and chose and went and override_ok and refused
 	print("LEADEROBJECTIVE %s announced=\"%s\" distinct=%s set_off=%s player_order_wins=%s refusal=%s" % ["PASS" if ok else "FAIL", announced, chose, went, override_ok, refused])
-	main.get_tree().quit()
+	main.end_test()

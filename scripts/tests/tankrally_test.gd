@@ -44,4 +44,4 @@ func tick(_delta: float) -> void:
 		custom = fac.spawn_rally().distance_to(fac.rally) < 0.01
 	var ok: bool = inf != null and veh != null and tanks_free and inf_home and fwd and custom
 	print("TANKRALLY %s tank_squad_goal=%s infantry_goal=%s forward_rally=%s custom_rally_wins=%s" % ["PASS" if ok else "FAIL", veh_o.get("kind", ""), inf_o.get("kind", ""), fwd, custom])
-	main.get_tree().quit()
+	main.end_test()

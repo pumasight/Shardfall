@@ -45,4 +45,4 @@ func tick(_delta: float) -> void:
 	G.Features.invalidate()
 	G.Features.dir = old_dir
 	print("DISPLAY %s %s" % ["PASS" if problems.is_empty() else "FAIL", str(problems)])
-	main.get_tree().quit()
+	main.end_test()

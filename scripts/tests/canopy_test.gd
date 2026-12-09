@@ -9,7 +9,7 @@ extends "res://scripts/tests/test_base.gd"
 func tick(_delta: float) -> void:
 	if main.forest_info.is_empty() or G.canopy.is_empty():
 		print("CANOPY FAIL: run with SHARDFALL_MAP=forest and feature canopy on")
-		main.get_tree().quit()
+		main.end_test()
 		return
 	var canopy_cells: Array = []
 	var open_cells: Array = []
@@ -38,7 +38,7 @@ func tick(_delta: float) -> void:
 			break
 	if on_open == Vector2i(-1, -1) or on_canopy == Vector2i(-1, -1):
 		print("CANOPY FAIL: no open and canopy road cells 6-8 m apart (share %.2f)" % share)
-		main.get_tree().quit()
+		main.end_test()
 		return
 	var ap = main.spawn_unit("airscout", G.PLAYER, spot)
 	# Part 2: the air scout's explore picks must never be a canopy cell (20 picks, randomised).
@@ -57,4 +57,4 @@ func tick(_delta: float) -> void:
 	var ground_sees: bool = e_canopy.visible
 	var ok: bool = seen_open and not seen_canopy and ground_sees and share > 0.55 and share < 0.8 and picked_canopy == 0
 	print("CANOPY %s share=%.2f aerial_sees_open=%s aerial_sees_canopy=%s ground_sees_canopy=%s scout_canopy_picks=%d" % ["PASS" if ok else "FAIL", share, seen_open, seen_canopy, ground_sees, picked_canopy])
-	main.get_tree().quit()
+	main.end_test()

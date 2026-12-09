@@ -32,4 +32,4 @@ func tick(_delta: float) -> void:
 	var ok: bool = G.level_at(hill.position) == 2 and G.level_at(atk.position) == 0 and absf(ratio - G.HIGH_GROUND_DAMAGE) < 0.01 \
 		and hill_reach and not flat_reach
 	print("HIGHGROUND %s hill_loss=%.2f flat_loss=%.2f ratio=%.3f expected=%.2f hill_reach_13m=%s flat_reach_13m=%s" % ["PASS" if ok else "FAIL", hill_loss, flat_loss, ratio, G.HIGH_GROUND_DAMAGE, str(hill_reach), str(flat_reach)])
-	main.get_tree().quit()
+	main.end_test()

@@ -83,4 +83,4 @@ func tick(_delta: float) -> void:
 		G.units.erase(u)
 		u.queue_free()
 	print("PRISONERS %s %s" % ["PASS" if good else "FAIL", ok])
-	main.get_tree().quit()
+	main.end_test()

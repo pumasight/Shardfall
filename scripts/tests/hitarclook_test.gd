@@ -28,4 +28,4 @@ func tick(_delta: float) -> void:
 		G.HitArc.report(main._scn["tank"], main._scn["e1"], 8.0)
 		G.HitArc.report(main._scn["tank"], main._scn["e2"], 25.0)
 	if main.shot_taken and main.test_t > main.shot_at + 1.0:
-		main.get_tree().quit()
+		main.end_test()

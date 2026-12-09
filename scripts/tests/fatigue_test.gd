@@ -46,4 +46,4 @@ func tick(_delta: float) -> void:
 			good = false
 	print("FATIGUE %s %s (cap %.2f)" % ["PASS" if good else "FAIL", ok, F.CAP])
 	F.reset()
-	main.get_tree().quit()
+	main.end_test()

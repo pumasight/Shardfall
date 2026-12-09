@@ -55,4 +55,4 @@ func tick(_delta: float) -> void:
 	for k in ok:
 		all = all and ok[k]
 	print("RECAP ", "PASS" if all else "FAIL", " ", ok, " file=", path)
-	main.get_tree().quit()
+	main.end_test()

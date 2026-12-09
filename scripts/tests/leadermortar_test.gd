@@ -41,4 +41,4 @@ func tick(_delta: float) -> void:
 			met = not is_instance_valid(foe) or not foe.alive or closest < 8.0
 	var ok: bool = took != "" and met
 	print("LEADERMORTAR %s objective=\"%s\" guards=%d foe_met=%s closest_guard=%.1f m" % ["PASS" if ok else "FAIL", took, guards.size(), met, closest])
-	main.get_tree().quit()
+	main.end_test()

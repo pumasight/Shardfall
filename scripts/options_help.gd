@@ -137,7 +137,7 @@ const HELP := {
 	"leader_auto": ["If you ignore a leader's request for long enough, the leader acts on their own.", "on", "everyone", "", ""],
 	"reactive_move": ["A unit on a move order that gets shot stops, fights back, then carries on moving.", "on", "everyone", "", ""],
 	"protect_harvesters": ["Idle soldiers you have not ordered go and guard your harvesters first, while the base keeps a few men. Your own orders always win.", "on", "everyone", "", "Same rule for the enemy."],
-	"reinforce": ["Spare men above the base minimum gather behind the thinnest, most isolated forward squad and go in together. The base is filled last, except while it is under attack.", "on", "everyone", "", "Same rule for the enemy. Squads marked Alone on purpose are skipped."],
+	"reinforce": ["Spare men gather behind the thinnest forward squad and go in together. The base fills last, unless it is under attack.", "on", "everyone", "", "Same rule for the enemy. Squads marked Alone on purpose are skipped."],
 	"mixed_companies": ["Tank squads walk with about one infantryman per tank, who screens them. At most 7 infantry per squad. Off = by class.", "on", "everyone", "", "Same rule for the enemy. Your own orders win."],
 	"hill_garrison": ["A few free soldiers guard hills that overlook your base and crystals, help if attacked and retake it. Your orders win.", "on", "everyone", "", "Same rule for the enemy. Needs a map with hills."],
 	"squad_reinforce": ["A squad under attack that you do not answer for 10 seconds gets help from free squads nearby. The base guard stays.", "on", "everyone", "", "Same rule for the enemy. Your own orders always win."],

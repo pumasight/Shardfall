@@ -48,4 +48,4 @@ func tick(_delta: float) -> void:
 	var stuck: int = us.filter(func(u): return u.order != "idle" or u.position.distance_to(dest) > 14.0).size()
 	var ok: bool = distinct and by_free and stuck == 0 and min_gap >= rad * 2.0 - 0.15 and t_idle > 0.0
 	print("SLOTS %s distinct=%s bystander_slot_skipped=%s stuck=%d min_gap=%.2f radii_sum=%.2f all_idle_at=%.1fs" % ["PASS" if ok else "FAIL", distinct, by_free, stuck, min_gap, rad * 2.0, t_idle])
-	main.get_tree().quit()
+	main.end_test()

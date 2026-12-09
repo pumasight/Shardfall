@@ -21,4 +21,4 @@ func tick(_delta: float) -> void:
 	var still_moving: bool = t.order == "move" or t.order == "amove"
 	var ok: bool = before == 3 and queued_before == 2 and after == 1 and t.waypoints.is_empty() and still_moving and t.squad == squad_before
 	print("WAYPOINTS71 %s points_before=%d points_after=%d queued_before=%d order=%s" % ["PASS" if ok else "FAIL", before, after, queued_before, t.order])
-	main.get_tree().quit()
+	main.end_test()

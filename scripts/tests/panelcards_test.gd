@@ -75,4 +75,4 @@ func tick(_delta: float) -> void:
 	print("panelcards: button look %s" % str(btn_ok))
 	print("panelcards: sections %s styled %d with buttons %d power_bar %s" % [str(titles), styled, wraps, str(bar_ok)])
 	print("panelcards: PASS" if ok else "panelcards: FAIL")
-	main.get_tree().quit()
+	main.end_test()

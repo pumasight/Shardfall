@@ -157,4 +157,4 @@ func tick(_delta: float) -> void:
 	print("SAVELOAD %s %s" % ["PASS" if all else "FAIL", line.strip_edges()])
 	if not all:
 		print("SAVELOAD detail %s" % [ok])
-	main.get_tree().quit()
+	main.end_test()
