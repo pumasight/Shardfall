@@ -2,6 +2,9 @@ extends Node
 ## Global game state, rules data and helpers (autoloaded as G).
 
 const CELL := 2.0
+## Job change #185: a unit the player sent somewhere stays "posted" this long (game s): the helpers (hill garrison,
+## harvester guard, idle auto-assign, company escort-follow) leave it where the player put it.
+const POSTED_SECS := 600.0
 const N := 96
 const MAP := CELL * N
 const HASH := 8.0

@@ -37,6 +37,9 @@ var deployed := false        # change #13: sensor deployed (sees farther, cannot
 var target = null
 var goal := Vector3.ZERO
 var guard := Vector3.ZERO
+var posting := false           # Job change #185: the current move is an order, its end becomes the new post
+var post_away_t := 0.0              # Job change #185: seconds spent idle away from the post
+var returning := false         # Job change #185: walking back to the post (the post does not move on arrival)
 var chasing := false
 var path := PackedVector3Array()
 var path_i := 0
@@ -214,6 +217,7 @@ func cmd_move(p: Vector3, append := false) -> void:
 		return
 	waypoints.clear()
 	_begin(p, false)
+	posting = true
 
 
 func cmd_attack(t) -> void:
@@ -241,10 +245,12 @@ func cmd_amove(p: Vector3, append := false) -> void:
 		return
 	waypoints.clear()
 	_begin(p, true)
+	posting = true
 
 
 ## Starts a move (or attack-move) to p without touching the waypoint queue.
 func _begin(p: Vector3, amove: bool) -> void:
+	returning = false
 	order = "amove" if amove else "move"
 	target = null
 	chasing = false
@@ -269,7 +275,12 @@ func _next_waypoint() -> void:
 				return
 			patrol.clear()
 		order = "idle"
-		guard = position
+		# #185: only a real order (cmd_move / cmd_amove) makes a new post; a cover step, ranged-react step or
+		# retreat ends away from the post, and the unit walks back to it afterwards.
+		if posting:
+			guard = position
+		posting = false
+		returning = false
 		htimer = 1.0
 		return
 	var w: Dictionary = waypoints.pop_front()
@@ -316,6 +327,9 @@ func _patrol_next() -> bool:
 
 ## Job change #83: kinds that never guard (harvesters run their own loop; the rest are not fighters or are special).
 const GUARD_KINDS_OFF := ["hunter", "harvester", "bomber", "spy", "lure", "sensor", "scout", "airscout"]
+const POST_LEASH := 12.0           # m (6 cells): an idle unit gives up a chase this far from its post (#185)
+const POST_WAIT := 3.0             # s an idle unit away from its post waits before walking back (#185)
+const POST_SLACK := 4.0            # m (2 cells): farther than this from its post and an idle unit walks back (#185)
 const GUARD_HOLD_UNIT := 2.5       # m: a guard this close to its post stays put
 # Job change #115: guards keep a standoff ring so a harvester has room to work.
 const GUARD_RING_HARVESTER := 10.0 # m: guards of a harvester stand this far off it
@@ -622,7 +636,29 @@ func _think() -> void:
 				target = null
 		else:
 			target = G.find_enemy(team, position, reach, team == G.PLAYER or G.FAIR_UNITS)
+	_return_to_post()
 	_guard_think()   # Job change #83: last, so a fight picked above wins over the follow
+
+
+## Job change #185: an idle fighter that drifted from its post (it chased something that has since died or
+## gone out of sight) walks back. A move order ends in a post; only a player order, a retreat or a guard moves it.
+func _return_to_post() -> void:
+	if weapon == "" or order != "idle" or target != null or retreating or hurt_t > 0.0 or guard_of != null \
+			or kind == "harvester" or deployed or hp < max_hp * RETREAT_HP:
+		return
+	if position.distance_to(guard) <= POST_SLACK:
+		post_away_t = 0.0
+		return
+	post_away_t += 0.25   # wait a moment: the unit that made it step aside may still be passing
+	if post_away_t >= POST_WAIT:
+		post_away_t = 0.0
+		_go_back()
+
+
+## Walks back to the post. The post itself does not move when the walk ends (no drift in steps).
+func _go_back() -> void:
+	_begin(guard, false)
+	returning = true
 
 
 ## Change #20 auto-scout. Never fights. Hurt: goes home and heals. Enemy near: runs away (out of sight,
@@ -797,11 +833,11 @@ func _do_idle(delta: float) -> void:
 		return
 	if in_reach(target):
 		_fire_at(delta)
-	elif position.distance_to(guard) < 16.0:
+	elif position.distance_to(guard) < POST_LEASH:
 		_chase(delta)
 	else:
 		target = null
-		cmd_move(guard)
+		_go_back()
 
 
 func _do_move(delta: float) -> void:
@@ -1231,7 +1267,10 @@ func _room_ahead() -> float:
 			var side := Vector3(fw.z, 0.0, -fw.x)
 			if off.dot(side) < 0.0:
 				side = -side
+			var keep_post: Vector3 = o.guard
 			o.cmd_move(o.position + side * (radius + o.radius + 1.5) + fw * 1.0)
+			o.posting = false   # #185: a step aside is not a new post; it walks back later (after POST_WAIT)
+			o.guard = keep_post
 	if room < 0.4:
 		blocked_t += get_physics_process_delta_time() * 0.25
 	return room

@@ -13,7 +13,7 @@ const REMIND_GAP := 60.0       # s between reminders
 const ASSIGN_AFTER := 60.0     # s after the reminder before auto-assign
 const UNDO_TIME := 120.0       # s an undone unit stays idle, with no auto-assign
 const GAP_OK := 5.0            # s a unit may be busy (order flicker) before its idle timers reset
-const RECENT_ORDER := 15.0     # s after a player order during which a unit is not idle
+const RECENT_ORDER := G.POSTED_SECS     # s after a player order during which a unit is not idle
 const DEFEND_DIST := 10.0      # m in front of the HQ, toward the enemy HQ
 const REMIND_KINDS_ONLY := ["bomber", "spy", "lure"]   # one-use or special: remind only, never assign
 

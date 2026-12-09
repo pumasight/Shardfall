@@ -36,6 +36,7 @@ var mission_lab = null  # scripted-player mission runner (SHARDFALL_TEST=mission
 var duel_lab = null  # balance duel runner (SHARDFALL_TEST=duel)
 var aivai = null  # AI-vs-AI lab runner (SHARDFALL_TEST=aivai)
 var flash_test = null  # paused-view flash detector (SHARDFALL_TEST=flash)
+var post_t = null  # SHARDFALL_TEST=post (job #185)
 var stuckwp = null  # SHARDFALL_TEST=stuckwp (job #166)
 var perf_test = null  # frame-time budget runner (SHARDFALL_TEST=perf)
 var playtest_store = null  # Job change #79: playtest checklist results (created on first use)
@@ -1246,7 +1247,7 @@ func spawn_unit(kind: String, team: int, at: Vector3, rally = null):
 	if kind == "harvester":
 		u.start_harvest(null)
 	elif rally != null and not (team == G.PLAYER and ((kind in ["scout", "airscout"] and G.Features.on("auto_scouts")) or (kind == "spy" and G.Features.on("auto_spies")))):
-		G.issue(team, {"type": "move", "units": [u], "sim": true, "pos": rally + Vector3(G.grng.randf_range(-2.5, 2.5), 0.0, G.grng.randf_range(-2.5, 2.5))})
+		G.issue(team, {"type": "move", "units": [u], "sim": true, "auto": true, "pos": rally + Vector3(G.grng.randf_range(-2.5, 2.5), 0.0, G.grng.randf_range(-2.5, 2.5))})
 	# Join after the rally order: a direct order would take the unit out of its squad (Job change #35).
 	G.join_squad(u)
 	return u
@@ -2770,6 +2771,11 @@ func _test_tick(delta: float) -> void:
 		return
 	if test_mode == "guardlong":
 		_guardlong_test()
+		return
+	if test_mode in ["post", "postmixed", "postpass"]:   # job #185
+		if post_t == null:
+			post_t = preload("res://scripts/post_test.gd").new()
+		post_t.tick(self)
 		return
 	if test_mode == "stuckwp":   # job #166
 		if stuckwp == null:

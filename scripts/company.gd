@@ -6,6 +6,7 @@ extends RefCounted
 ## Switch "mixed_companies" (F4) off = the old rule (squads form by class only).
 ## Decision (DECISIONS.md): the officer is picked from the infantry, so the slow part leads and sets the pace.
 
+const PLAYER_POST_SECS := G.POSTED_SECS   # s a man the player posted is left alone by the escort-follow (#185)
 const EVERY := 4.0              # s between top-up passes
 const MIN_INFANTRY := 2         # a company with any vehicle wants at least this many infantry
 const PER_TANK := 1.0           # ...and about this many per vehicle
@@ -217,8 +218,9 @@ static func station(sq) -> void:
 		if G.squad_class(m) == "vehicle" and m.order != "idle":
 			moving = true
 	for m in alive:
-		if G.squad_class(m) != "infantry" or m.order != "idle" or m.hold_ground or m.garrison or m.hill_post >= 0:
-			continue
+		if G.squad_class(m) != "infantry" or m.order != "idle" or m.hold_ground or m.garrison or m.hill_post >= 0 \
+				or G.time - m.last_order_t < PLAYER_POST_SECS:
+			continue   # #185: a man the player posted stays where the player put him for a while
 		var d := Vector2(m.position.x - vc.x, m.position.z - vc.z).length()
 		if foe != null:
 			var spot := vc + dir * SCREEN
@@ -228,4 +230,4 @@ static func station(sq) -> void:
 			go.append([m, vc])
 	for e in go:
 		var p: Vector3 = G.cell_center(G.nearest_open(G.cell_of(e[1])))
-		G.issue(sq.team, {"type": "move", "units": [e[0]], "pos": p, "from_squad": true})
+		G.issue(sq.team, {"type": "move", "units": [e[0]], "pos": p, "from_squad": true, "auto": true})
