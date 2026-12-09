@@ -29,13 +29,15 @@ mkdir -p "$SHARDFALL_CHECK_XDG"
 export SHARDFALL_CHECK_XDG XDG_DATA_HOME="$SHARDFALL_CHECK_XDG"
 
 # Modes in the table, in table order. saveloadcont is a two-run comparison, handled in run_one.
-MODES="jam resultpage terrain3d autorepair difficulty survival quartermaster steward bomber groups command levelwin river
-daynight illness rank morale idleassign objective spy bunker highground roads truceborder surprise guard guardlong defend
-general patrol squadretreat breakthrough hills level art featuresio leaders saveload truce autopilot forest forestsight
-popup unknowns airscout autoscout lure newsdelay reactive uiscale bridge levelselect pause roles save ferry mud
-recap fatigue medic fallcover info ranged phantom keymap sensor colourblind playtest orderfeedback supplydrop
-roadbuild water squadattack waypoints71 bldpanel alerts hierarchy squadcover repeat levels sniper hunterkiller scrap sound
-scoreboard weather away presets quit sidepanel startpaths mappage modefeedback helpsync trucerules waypoints events officer ied staff canopy saveloadcont replay replaymenu prisoners wheelzoom edgescroll rockcolour hoverinfo panelcards messagelog badges missionpage sidepage helppage playpage fogbanks squadjoin squadview harvguard leaderbubble leaderobjective leadergather leaderspread leadermortar slots shroud rangedspot camfollow panelmove hitarc rangedreact hunter spots lab panelfuzz music layouts panelscale paneldock paneledge panelstate fxsearch nooverlap panelresize gamespeed battle skipahead helptext counters director allegations conscience officerconscience conscience92b missionmap autosave capture messagekinds voice tips stuckwp tankrally highview fieldbars garrison report camnav company post postmixed postpass drill101 drill102 drill103 drill104 drill105 drill106 drill107 drill108 drill109 drill110 drill111"
+# Modes come from tests/manifest.json (one mode per line: mode, area, speed, covers). Add a test = add a file
+# scripts/tests/<mode>_test.gd and one manifest line; nothing else to edit. The long modes below only run with --long.
+MANIFEST=tests/manifest.json
+MODES=$(grep -v '"speed":"manual"' "$MANIFEST" | grep -o '"mode":"[a-z0-9_]*"' | cut -d'"' -f4 | grep -v -x -E 'saveloop|scout' | tr '\n' ' ')
+# Lint: every scripts/tests/<mode>_test.gd must have a manifest line (else it would never run).
+for f in scripts/tests/*_test.gd; do
+	tm=$(basename "$f" _test.gd)
+	grep -q "\"mode\":\"$tm\"" "$MANIFEST" || { echo "ERROR: $f has no line in $MANIFEST"; exit 1; }
+done
 
 # Slow modes, run only with --long (each takes over the default timeout).
 LONG_MODES="saveloop scout"

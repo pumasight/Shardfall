@@ -67,6 +67,8 @@ Barracks and factories: select, then right-click the ground to set a rally point
 
 ## Tests
 
+**Adding a test:** create `scripts/tests/<mode>_test.gd` (`extends "res://scripts/tests/test_base.gd"`, write `func tick(_delta)`, reach the game as `main.<member>`, print `PASS`/`FAIL`, call `main.get_tree().quit()`), then add one line to `tests/manifest.json`. No edit to `main.gd` is needed; `tools/check.sh` stops with an error if a test file has no manifest line. `SHARDFALL_TEST=parseall` checks that every script compiles.
+
 The game has headless self-tests. They are selected with the `SHARDFALL_TEST` environment
 variable and print `PASS` or `FAIL`. Test runs use a fixed random seed (default 1; set `SHARDFALL_SEED=n` to try another), so a result repeats. Some modes need a map or level set too (`SHARDFALL_MAP_CHOICE=forest|river`, `SHARDFALL_CROSSING=bridge|ferry|both|none`, `SHARDFALL_LEVEL=1`). The same map can be picked in the mission menu or F4 > Display (Map, River crossing). Campaign missions keep their own map by default; on the mission page, point at a mission and press its "Mission map" button to play it on Desert, Forest or Forest + river (a lesson can grey a choice, with the reason; results on a changed map are marked "custom map" and keep separate records). `tools/missionmaps.sh [ids]` loads every mission on every map and checks routes (`SHARDFALL_TEST=missionmap`, `SHARDFALL_MISSION_MAP=own|desert|forest|river`). On the river map, F4 > Display > Water effects (full / simple / off; `SHARDFALL_WATER=` for one run) switches the flowing water, waterfall, mist, sound and two small lakes (drawing only). For example:
 
@@ -117,7 +119,8 @@ recordings with `tools/voices/render.sh` (needs Kokoro outside the repo, see the
 
 ## Project layout
 
-- `scripts/main.gd`: game setup, input, the main loop and the test runner.
+- `scripts/main.gd`: game setup, input and the main loop. It no longer holds the tests (see below).
+- `scripts/tests/<mode>_test.gd`: one file per `SHARDFALL_TEST=<mode>` (class `test_base.gd`: `main` is the game, `tick(delta)` runs each frame). `tests/manifest.json` lists every mode (area, speed, files it covers); `tools/check.sh` reads its mode list from it.
 - `scripts/g.gd`: shared game state and the order path (`G.issue`).
 - `scripts/unit.gd`, `scripts/building.gd`: units and buildings.
 - `scripts/ai.gd`: the enemy general.
