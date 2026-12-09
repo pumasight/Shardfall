@@ -231,6 +231,7 @@ const Prisoners = preload("res://scripts/prisoners.gd")  # #90 surrender and hol
 const Recap = preload("res://scripts/recap.gd")
 const Fatigue = preload("res://scripts/fatigue.gd")
 const Rank = preload("res://scripts/rank.gd")      # #34
+const OfficerIdentity = preload("res://scripts/officer_identity.gd")   # #199
 const Morale = preload("res://scripts/morale.gd")  # #33
 const Conscience = preload("res://scripts/conscience.gd")  # #92
 const Bonds = preload("res://scripts/bonds.gd")  # #93c

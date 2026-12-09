@@ -22,6 +22,9 @@ var _auth: Button
 var _decision: Label
 var _bm_label: Label
 var _alone: CheckBox
+var _ident: Label       # #199: the Identity tab text
+var _tab_btn: Button
+var _show_ident := false
 # Job change #78 slice 5: what each authority level lets the leader do on his own (shown as the tooltip).
 const AUTH_TIPS := [
 	"Cautious: the leader holds his ground. He still withdraws when outnumbered, but waits 90 s between withdrawals.",
@@ -36,6 +39,14 @@ func _ready() -> void:
 	custom_minimum_size = Vector2(240, 0)
 	var box := self
 	_title = _text(box)
+	_tab_btn = Button.new()   # #199: Orders / Identity tabs on the same card
+	_tab_btn.focus_mode = Control.FOCUS_NONE
+	_tab_btn.tooltip_text = "Switch between the officer's orders panel and who he is (blurb, record, medals)."
+	_tab_btn.pressed.connect(func():
+		_show_ident = not _show_ident
+		_refresh())
+	box.add_child(_tab_btn)
+	_ident = _text(box)
 	_card = _text(box)
 	_bar = ProgressBar.new()
 	_bar.max_value = 100.0
@@ -117,6 +128,9 @@ func _refresh() -> void:
 	else:
 		_title.text = "%s squad - officer %s" % [squad.name, squad.officer]
 	_card.text = OfficerScript.card_line(o)
+	_tab_btn.text = "Tab: Identity (click for Orders)" if _show_ident else "Tab: Orders (click for Identity)"
+	_ident.visible = _show_ident
+	_ident.text = G.OfficerIdentity.text_for(o, squad.officer, squad.leader) if _show_ident else ""
 	if G.OfficerScript.conscience_on() and o.has("leaning"):
 		_card.text += "\n" + OfficerScript.leaning_line(o)
 		var tl := OfficerScript.troubled_line(o)
