@@ -121,7 +121,7 @@ recordings with `tools/voices/render.sh` (needs Kokoro outside the repo, see the
 
 ## Project layout
 
-- `scripts/main.gd`: game setup, input and the main loop. It no longer holds the tests (see below).
+- `scripts/main.gd` + `scripts/game/game_*.gd`: the main scene script, split into a chain of layers (state, world, pointer, session, dev, input, sim); see `docs/ARCHITECTURE.md`. It no longer holds the tests (see below).
 - `scripts/tests/<mode>_test.gd`: one file per `SHARDFALL_TEST=<mode>` (class `test_base.gd`: `main` is the game, `tick(delta)` runs each frame). `tests/manifest.json` lists every mode (area, speed, files it covers); `tools/check.sh` reads its mode list from it.
 - `scripts/g.gd`: shared game state and the order path (`G.issue`).
 - `scripts/unit.gd`, `scripts/building.gd`: units and buildings.
