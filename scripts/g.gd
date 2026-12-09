@@ -583,11 +583,21 @@ func find_enemy(team: int, p: Vector3, r: float, need_seen: bool):
 			continue
 		if need_seen and not (b.seen if team == PLAYER and not FAIR_UNITS else side_sees(team, b.position, b.radius)):
 			continue
+		if b.kind == "bridge" and not _foe_on_bridge(team, b):
+			continue   # #186: idle guns do not pick a bridge by themselves; they shoot it only while the other side crosses it
 		var d: float = b.edge_dist(p)
 		if d <= r and d < bd:
 			bd = d
 			best = b
 	return best
+
+
+## True when a unit that is not on `team` stands on the planks of bridge `b` (same rule for both sides).
+func _foe_on_bridge(team: int, b) -> bool:
+	for u in units_near(b.position, 10.0):
+		if u.team != team and u.alive and b.cells.has(cell_of(u.position)):
+			return true
+	return false
 
 
 ## Change #46 lure: the nearest enemy lure that unit `u` can see with its own eyes, or null.

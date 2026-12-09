@@ -32,6 +32,7 @@ var cam
 var water_info := {}              # #144: what scripts/water.gd drew (for SHARDFALL_TEST=water)
 var hud
 var ai
+var enemy_force = null  # SHARDFALL_TEST=enemyforce (#186)
 var mission_lab = null  # scripted-player mission runner (SHARDFALL_TEST=mission)
 var duel_lab = null  # balance duel runner (SHARDFALL_TEST=duel)
 var aivai = null  # AI-vs-AI lab runner (SHARDFALL_TEST=aivai)
@@ -602,6 +603,14 @@ func _make_forest(fields: Array) -> void:
 	for b in [PLAYER_BASE]:
 		var bc := G.cell_of(Vector3(b.x, 0, b.y))
 		clear.append(Vector3i(bc.x, bc.y, 9))
+	if not level.is_empty():   # #186: a mission's enemy base has the full skirmish layout; keep all of it clear of trees
+		var ec := G.cell_of(Vector3(ENEMY_BASE.x, 0, ENEMY_BASE.y))
+		clear.append(Vector3i(ec.x, ec.y, 13))
+		for b in level.start.buildings:   # outposts away from the base (mission 9's bridge head), and scripted build-up spots
+			if int(b[1]) == G.ENEMY:
+				clear.append(Vector3i(int(b[2][0]), int(b[2][1]), 4))
+		for pl in level.get("enemy_plan", []):
+			clear.append(Vector3i(int(pl[1][0]), int(pl[1][1]), 4))
 	for f in fields + [Vector2(96, 96)]:
 		var fc := G.cell_of(Vector3(f.x, 0, f.y))
 		clear.append(Vector3i(fc.x, fc.y, 6))
@@ -2707,6 +2716,12 @@ func _test_tick(delta: float) -> void:
 		return
 	if test_mode == "aivai":
 		if aivai.tick(delta):
+			get_tree().quit(0)
+		return
+	if test_mode == "enemyforce":   # #186 (scripts/enemy_force_test.gd)
+		if enemy_force == null:
+			enemy_force = preload("res://scripts/enemy_force_test.gd").new(self)
+		if enemy_force.tick(delta):
 			get_tree().quit(0)
 		return
 	if test_mode == "mission":   # balance lab #178 (scripts/mission_lab.gd)

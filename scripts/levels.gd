@@ -210,7 +210,10 @@ static var pending_load := ""   # save slot to apply on the first tick after a s
 static func get_level(id: int) -> Dictionary:
 	if id >= 101:   # tactics drills (#182) live in drills.gd and are not part of the campaign order
 		return preload("res://scripts/drills.gd").get_level(id)
-	return LEVELS.get(id, {})
+	var lv: Dictionary = LEVELS.get(id, {}).duplicate(true)
+	if not lv.is_empty():
+		preload("res://scripts/enemy_plans.gd").apply(lv)   # #186: the enemy starts with a real force
+	return lv
 
 
 ## The map kind a campaign mission is played on ("desert" / "forest" / "river"): its "map" value.

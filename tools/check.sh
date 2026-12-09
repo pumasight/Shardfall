@@ -35,7 +35,7 @@ general patrol squadretreat breakthrough hills level art featuresio leaders save
 popup unknowns airscout autoscout lure newsdelay reactive uiscale bridge levelselect pause roles save ferry mud
 recap fatigue medic fallcover info ranged phantom keymap sensor colourblind playtest orderfeedback supplydrop
 roadbuild water squadattack waypoints71 bldpanel alerts hierarchy squadcover repeat levels sniper hunterkiller scrap sound
-scoreboard weather away presets quit sidepanel startpaths mappage modefeedback helpsync trucerules waypoints events officer ied staff canopy saveloadcont replay replaymenu prisoners wheelzoom edgescroll rockcolour hoverinfo panelcards messagelog badges missionpage sidepage helppage playpage fogbanks squadjoin squadview harvguard leaderbubble leaderobjective leadergather leaderspread leadermortar slots shroud rangedspot camfollow panelmove hitarc rangedreact hunter spots lab panelfuzz music layouts panelscale paneldock paneledge panelstate fxsearch nooverlap panelresize gamespeed battle skipahead helptext counters director allegations conscience officerconscience conscience92b missionmap autosave capture messagekinds voice tips stuckwp tankrally highview fieldbars garrison report camnav company drill101 drill102 drill103 drill104 drill105 drill106 drill107 drill108 drill109 drill110 drill111"
+scoreboard weather away presets quit sidepanel startpaths mappage modefeedback helpsync trucerules waypoints events officer ied staff canopy saveloadcont replay replaymenu prisoners wheelzoom edgescroll rockcolour hoverinfo panelcards messagelog badges missionpage sidepage helppage playpage fogbanks squadjoin squadview harvguard leaderbubble leaderobjective leadergather leaderspread leadermortar slots shroud rangedspot camfollow panelmove hitarc rangedreact hunter spots lab panelfuzz music layouts panelscale paneldock paneledge panelstate fxsearch nooverlap panelresize gamespeed battle skipahead helptext counters director allegations conscience officerconscience conscience92b missionmap autosave capture messagekinds voice tips stuckwp tankrally highview fieldbars garrison report camnav company drill101 drill102 drill103 drill104 drill105 drill106 drill107 drill108 drill109 drill110 drill111 enemyforce"
 
 # Slow modes, run only with --long (each takes over the default timeout).
 LONG_MODES="saveloop scout"
@@ -67,6 +67,7 @@ env_for() {
 		ferry) echo "SHARDFALL_MAP_CHOICE=river SHARDFALL_CROSSING=ferry" ;;
 		stuckwp) echo "SHARDFALL_LEVEL=2 SHARDFALL_MISSION_MAP=river" ;;   # #166: units reach their waypoint slots
 		levelwin|levels) echo "SHARDFALL_LEVEL=1" ;;
+		enemyforce) echo "SHARDFALL_LEVEL=9" ;;   # #186: every mission 1-9: tools/enemy_table.sh
 		drill1??) echo "SHARDFALL_LEVEL=${1#drill}" ;;   # #182 tactics drills
 		missionmap) echo "SHARDFALL_LEVEL=5 SHARDFALL_MISSION_MAP=river" ;;   # #149; all combinations: tools/missionmaps.sh
 		# Repair alone: a leader's new home-guard post (#111) can make the parked tank pull over.
