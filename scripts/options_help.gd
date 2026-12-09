@@ -96,6 +96,7 @@ const HELP := {
 	"sensor_beam": ["Draws a slowly turning beam around deployed sensors, so you see their reach.", "on", "everyone", "", "A little extra drawing."],
 	"ieds": ["Lets a side lay hidden mines near its base that hurt enemies who step on them.", "on", "everyone", "", ""],
 	"sniper": ["Adds the Sniper: very long range, fragile, picks off infantry.", "on", "everyone", "", ""],
+	"harvester_routing": ["Harvesters spread over crystal fields, avoid fields with enemy fighters near, and use the least busy refinery.", "on", "everyone", "", ""],
 	"harvester_scrap": ["Harvesters also pick up wrecks and building rubble when no crystal run is better.", "on", "everyone", "", ""],
 	"hunter_killer": ["Adds the Hunter Skimmer: a fast raider that hunts sensors, medics, artillery and harvesters on its own.", "on", "everyone", "", ""],
 	"lure": ["Adds a decoy that enemy units chase instead of your real ones.", "on", "everyone", "", ""],

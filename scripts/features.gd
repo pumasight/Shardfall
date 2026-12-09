@@ -38,6 +38,7 @@ const REGISTRY := {
 	"sensor_beam": {"name": "Sensor rotating beam (#114)", "kinds": []},
 	"ieds": {"name": "Hidden IEDs (#43)", "kinds": []},
 	"sniper": {"name": "Sniper (#44)", "kinds": ["sniper"]},
+	"harvester_routing": {"name": "Harvester routing (#173c)", "kinds": []},
 	"harvester_scrap": {"name": "Harvesters salvage scrap (#28)", "kinds": []},
 	"hunter_killer": {"name": "Hunter-killer (#19)", "kinds": ["hunter"]},
 	"lure": {"name": "Lure decoy (#46)", "kinds": ["lure"]},

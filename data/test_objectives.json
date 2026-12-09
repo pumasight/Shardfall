@@ -304,5 +304,14 @@
   "status": "open",
   "rev": 1,
   "start": 7
+ },
+ {
+  "id": "harvester_routing",
+  "title": "Harvesters spread out and avoid danger",
+  "from": "#173c",
+  "how": "1) Sandbox: build a second Refinery and train 4-5 more Harvesters. Watch them: they should split over different crystal fields, not queue on one. 2) Park a few enemy tanks (or let a wave come) next to a field: harvesters should prefer another field. 3) F4 > features: 'Harvester routing' off gives the old nearest-field behaviour.",
+  "expect": "Harvesters spread over fields and refineries; a field with visible enemy fighters is avoided while another exists; income does not drop. If they still pile up or wander too far, say so.",
+  "status": "open",
+  "rev": 1
  }
 ]

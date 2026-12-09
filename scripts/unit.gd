@@ -1429,6 +1429,9 @@ func _effects(delta: float) -> void:
 func _find_crystal(p: Vector3, maxd: float, scrap_cap := 40.0):
 	var best = null
 	var bd := maxd * maxd
+	var route: bool = kind == "harvester" and G.Features.on("harvester_routing")
+	var others: Array = G.HarvesterRouting.team_harvesters(team) if route else []
+	var bs := INF
 	if not G.Features.on("harvester_scrap"):
 		scrap_cap = 0.0
 	for c in G.crystals:
@@ -1439,7 +1442,14 @@ func _find_crystal(p: Vector3, maxd: float, scrap_cap := 40.0):
 			if scrap_cap <= 0.0 or d > scrap_cap * scrap_cap:
 				continue
 			d *= 0.8
-		if d < bd:
+		if route:
+			if d > maxd * maxd:
+				continue
+			var s: float = G.HarvesterRouting.field_score(self, c, sqrt(d), others)
+			if s < bs:
+				bs = s
+				best = c
+		elif d < bd:
 			bd = d
 			best = c
 	return best
@@ -1471,7 +1481,10 @@ func _next_crystal() -> void:
 
 
 func _go_return() -> void:
-	refinery = G.nearest_building(team, "refinery", position)
+	if kind == "harvester" and G.Features.on("harvester_routing"):
+		refinery = G.HarvesterRouting.pick_refinery(self, G.HarvesterRouting.team_harvesters(team))
+	else:
+		refinery = G.nearest_building(team, "refinery", position)
 	if refinery == null:
 		order = "idle"
 		htimer = 4.0
