@@ -8,6 +8,10 @@
 #   TIMEOUT=120            seconds per mode before it counts as a timeout
 #   KEEP=1                 keep the per-mode logs and print where they are
 # Switch:
+#   --smoke                only parseall + the first fast mode of each area (about a minute): a quick "is it alive" check
+#   --changed [REF]        only the modes whose manifest "covers" list names a script changed since REF (default HEAD,
+#                          plus untracked files), modes whose own test file changed, and parseall. A change to a core
+#                          file (g.gd, main.gd, unit.gd, entity.gd, building.gd, features.gd, tools/, tests/) runs ALL fast modes.
 #   --long                 also run the slow modes (saveloop, scout; each takes 150 s or more)
 #                          with 3x TIMEOUT. Same PASS/FAIL table. Use before a release or a big save/replay change.
 # Every mode here runs with --headless (no window). Windowed runs: tools/offscreen.sh (see README).
@@ -74,6 +78,39 @@ if [ "$1" = "--long" ]; then
 	MODES="$MODES $LONG_MODES"
 	# Hide the long modes from the skipped list, they run now.
 	SKIPPED=$(echo "$SKIPPED" | grep -v -E '^(saveloop|scout):')
+fi
+
+# --smoke / --changed (job #189 step 4): narrow MODES using the manifest. Both skip the slow/long modes unless named by "covers".
+if [ "$1" = "--smoke" ]; then
+	shift
+	MODES="parseall"
+	for area in $(grep -o '"area":"[a-z0-9_]*"' "$MANIFEST" | cut -d'"' -f4 | awk '!s[$0]++'); do
+		m=$(grep "\"area\":\"$area\"" "$MANIFEST" | grep '"speed":"fast"' | grep -o '"mode":"[a-z0-9_]*"' | cut -d'"' -f4 | grep -v -x -E 'parseall|replay|saveloadcont|waypoints' | head -n 1)
+		[ -n "$m" ] && MODES="$MODES $m"
+	done
+	MODES=$(echo "$MODES" | tr ' ' '\n' | awk '!s[$0]++' | tr '\n' ' ')
+elif [ "$1" = "--changed" ]; then
+	shift
+	REF=HEAD
+	case "$1" in ""|--*) ;; *) REF="$1"; shift ;; esac
+	CH=$( { git diff --name-only "$REF" 2>/dev/null; git ls-files -o --exclude-standard; } | sort -u)
+	if echo "$CH" | grep -q -E '^(scripts/(g|main|unit|entity|building|features)\.gd|tools/|tests/manifest\.json|project\.godot)'; then
+		echo "changed: a core file or the test tooling is in the diff, running all fast modes"
+		MODES=$(grep '"speed":"fast"' "$MANIFEST" | grep -o '"mode":"[a-z0-9_]*"' | cut -d'"' -f4 | tr '\n' ' ')
+	else
+		SEL="parseall"
+		for m in $MODES; do
+			line=$(grep "\"mode\":\"$m\"" "$MANIFEST")
+			hit=0
+			echo "$CH" | grep -q -x "scripts/tests/${m}_test.gd" && hit=1
+			for f in $(echo "$line" | grep -o '"covers":\[[^]]*\]' | grep -o 'scripts/[a-z0-9_/]*\.gd'); do
+				echo "$CH" | grep -q -x "$f" && hit=1
+			done
+			[ $hit = 1 ] && SEL="$SEL $m"
+		done
+		MODES="$SEL"
+	fi
+	echo "changed: $(echo "$CH" | grep -c .) files -> modes: $MODES"
 fi
 
 # Extra environment for a mode, from the "run with" text in its own FAIL message.
