@@ -221,8 +221,19 @@ while [ $i -lt "$JOBS" ]; do
 	[ -n "$grp" ] && echo "--batch$grp"
 	i=$((i + 1))
 done > "$RES/batch-groups.txt"
-# Long modes first (they set the wall time), then the batch groups, then the rest.
-{ for m in $SINGLE; do echo "--one $m"; done; cat "$RES/batch-groups.txt"; } |
+# Job #189 step 3: longest first, so the slowest modes start at once and the short ones fill the gaps at the end
+# (wall time is then about max(longest mode, total work / JOBS)). Order: speed "long" singles, batch groups, "slow", the rest.
+singles_of() {
+	for m in $SINGLE; do
+		sp=$(grep "\"mode\":\"$m\"" "$MANIFEST" | grep -o '"speed":"[a-z]*"' | cut -d'"' -f4)
+		case "$1:$sp" in
+			long:long|slow:slow) echo "--one $m" ;;
+			rest:long|rest:slow) ;;
+			rest:*) echo "--one $m" ;;
+		esac
+	done
+}
+{ singles_of long; cat "$RES/batch-groups.txt"; singles_of slow; singles_of rest; } |
 	nice -n 19 xargs -P "$JOBS" -L1 sh "$SELF"
 wall=$(( $(date +%s) - start ))
 
