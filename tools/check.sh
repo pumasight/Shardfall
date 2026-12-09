@@ -38,6 +38,8 @@ export SHARDFALL_CHECK_XDG XDG_DATA_HOME="$SHARDFALL_CHECK_XDG"
 MANIFEST=tests/manifest.json
 # Coupling ratchet (job #189e): raw G.units/G.buildings reaches may not rise. Fails the run before any mode starts.
 [ "$1" = "--one" ] || sh "$(dirname "$0")/lint_g.sh" || exit 1
+# Living strategy guide: its tables are generated from the game files; a stale page fails the run (fix: python3 tools/make_strategy_guide.py).
+[ "$1" = "--one" ] || python3 "$(dirname "$0")/make_strategy_guide.py" --check || { echo "docs/strategy-guide.html is out of date: run python3 tools/make_strategy_guide.py and commit it"; exit 1; }
 
 MODES=$(grep -v '"speed":"manual"' "$MANIFEST" | grep -o '"mode":"[a-z0-9_]*"' | cut -d'"' -f4 | grep -v -x -E 'saveloop|scout' | tr '\n' ' ')
 [ -n "$MODES_ONLY" ] && MODES="$MODES_ONLY"   # debugging aid: run just these modes

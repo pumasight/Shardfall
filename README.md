@@ -63,6 +63,8 @@ Press **F1** in the game to show or hide the full controls list. The short versi
 | { then right-click | Orders list: `{` picks a post kind (Hold, High ground, Defend, Move, Attack-move, Wait, Guard, Patrol, Retreat), each right-click adds post A, B, C... (Alt = top of the list; Guard = click a friendly unit or building; Patrol = two clicks). `}` picks how the next post ends (never, 20 s, until clear, until hurt). Shift+`{` clears. Any normal order drops the list. The ORDERS card shows the list: drag a row to reorder, X deletes, Insert at top, Clear. |
 | (automatic) | Self-control: posted units chase only a short leash (tanks 4 cells, infantry 6) and walk back. Spare men above the base minimum (default 3) gather behind the thinnest, most isolated forward squad and go in together; while the base is under attack the base comes first (30 s hold). Change the base minimum with the +/- on the squad (OFFICER) card, tick "Alone on purpose" to exclude a squad; a steady ring marks the squad being reinforced. F4 switch `reinforce`. |
 
+**Strategy guide (living):** `docs/strategy-guide.html` is generated from the game's own files by `python3 tools/make_strategy_guide.py` (unit and building tables, terrain numbers, drills, controls, recent changes). `tools/check.sh` fails if it is stale. The written advice is the PROSE block in that script: edit it when a change alters how the game should be played.
+
 Barracks and factories: select, then right-click the ground to set a rally point.
 
 **Goal:** destroy every enemy structure.
