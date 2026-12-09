@@ -228,7 +228,7 @@ func think(delta: float) -> void:
 	for sq in G.squads[team]:
 		var list: Array = sq.living()
 		var idle: bool = sq.role == "none" and not sq.locked and not list.is_empty() and sq.defend_b == null \
-			and sq.objective.is_empty() and not sq.holding and list.all(func(m): return m.order == "idle")
+			and sq.objective.is_empty() and not sq.holding and list.all(func(m): return m.is_free_for_staff())
 		if not idle:
 			_idle_since.erase(sq)
 			continue

@@ -424,6 +424,14 @@ func _guard_think() -> void:
 		_begin(anchor, false)
 
 
+## Job change #193: free for a leader's job. Idle, or only walking to / standing at a post the game gave it
+## (harvester_guard.gd), which leaders may re-task at once. A guard the player ordered never counts.
+func is_free_for_staff() -> bool:
+	if order == "idle":
+		return true
+	return auto_guard and guard_of != null and order == "move" and guard_moving and target == null and not retreating
+
+
 ## Job change #83: the guarded thing died or changed side: the guard goes idle where it stands.
 func _guard_end() -> void:
 	guard_of = null

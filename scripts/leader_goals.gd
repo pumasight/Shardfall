@@ -38,7 +38,7 @@ static var _seen := {}         # team -> {unit instance id: {"u", "first", "last
 static func fit(sq) -> bool:
 	var list: Array = sq.living()
 	return list.size() >= MIN_MEMBERS and not sq.locked \
-		and list.all(func(m): return m.order == "idle" and m.hp >= m.max_hp * FIT_HP \
+		and list.all(func(m): return m.is_free_for_staff() and m.hp >= m.max_hp * FIT_HP \
 			and not m.auto_fixing and not m.retreating)   # never cut a repair trip short
 
 

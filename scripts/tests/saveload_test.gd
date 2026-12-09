@@ -144,7 +144,7 @@ func tick(_delta: float) -> void:
 	SG.apply(loaded, main)
 	var d2: Dictionary = SG.capture(main)
 	var names := ["events", "surprise", "recap", "fatigue", "illness", "weather", "supply_drop",
-		"squads", "staff", "away", "idle_watch", "grng", "prisoners", "conscience", "officer_ties"]
+		"squads", "staff", "away", "idle_watch", "grng", "prisoners", "conscience", "officer_ties", "base_min"]
 	var all := true
 	var line := ""
 	for n in names:
