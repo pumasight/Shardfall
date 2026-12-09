@@ -24,13 +24,9 @@ func _physics_process(delta: float) -> void:
 		_lab_boot()
 		_autosave_check()
 		fog_t -= delta
-		if _fog_half:
-			_fog_half = false
-			_update_fog_b()   # #196: second half of the fog update, one tick after the first
-		elif fog_t <= 0.0:
+		if fog_t <= 0.0:
 			fog_t = 0.2
-			_update_fog_a()
-			_fog_half = true
+			_update_fog()
 		end_t -= delta
 		if end_t <= 0.0:
 			end_t = 1.0
