@@ -188,7 +188,7 @@ func stamp_explored(eyes: Array) -> void:
 					explored[cz * XC + cx] = time
 
 
-var units: Array = []
+var units: Array[Unit] = []
 var buildings: Array = []
 var player_orders := 0   # Job change #135: counts the player's unit orders (skip-ahead stops on one); not part of the sim hash
 ## Change #49: finished road cells, tree cells that can be cleared, running road jobs.
@@ -584,15 +584,15 @@ static func _hkey(x: int, y: int) -> int:
 	return (x + 4096) * 8192 + (y + 4096)
 
 
-func units_near(p: Vector3, r: float) -> Array:
-	var res: Array = []
+func units_near(p: Vector3, r: float) -> Array[Unit]:
+	var res: Array[Unit] = []
 	units_near_into(p, r, res)
 	return res
 
 
 ## Same result and order as units_near, but fills a caller-owned Array (no allocation per call).
 ## Hot loops keep one scratch Array per call site; never share it between nested callers.
-func units_near_into(p: Vector3, r: float, out: Array) -> void:
+func units_near_into(p: Vector3, r: float, out: Array[Unit]) -> void:
 	out.clear()
 	var r2 := r * r
 	var y0 := floori((p.z - r) / HASH)
@@ -724,6 +724,15 @@ func nearest_building(team: int, kind: String, p: Vector3):
 				bd = d
 				best = b
 	return best
+
+
+## All units of a team, optionally one kind (kind "" = any). Accessor: callers need not reach into the raw unit list.
+func units_of(team: int, kind: String = "") -> Array[Unit]:
+	var out: Array[Unit] = []
+	for u in units:
+		if u.team == team and (kind == "" or u.kind == kind):
+			out.append(u)
+	return out
 
 
 func nearest_unit_of(team: int, kind: String, p: Vector3):

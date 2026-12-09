@@ -38,9 +38,7 @@ static func danger(team: int, p: Vector3) -> bool:
 static func pick_refinery(h, others: Array):
 	var best = null
 	var bs := INF
-	for b in G.buildings:
-		if b.team != h.team or not b.alive or b.constructing or b.kind != "refinery":
-			continue
+	for b in G.producers(h.team, "refinery"):
 		var waiting := 0
 		for o in others:
 			if o != h and o.alive and o.refinery == b and (o.hstate == "to_ref" or o.hstate == "unload"):
@@ -53,8 +51,4 @@ static func pick_refinery(h, others: Array):
 
 
 static func team_harvesters(team: int) -> Array:
-	var out: Array = []
-	for u in G.units:
-		if u.team == team and u.kind == "harvester":
-			out.append(u)
-	return out
+	return G.units_of(team, "harvester")

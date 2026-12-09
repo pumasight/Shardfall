@@ -35,16 +35,16 @@ func tick(_delta: float) -> void:
 	G.rebuild_hash()
 	a._scout_think()
 	var fled_armed: bool = a.scout_fled == f0 + 1
-	e.free()
 	G.units.erase(e)
+	e.free()
 	a.scout_wait = 0.0
 	f0 = a.scout_fled
 	var h = main.spawn_unit("harvester", G.ENEMY, a.position + Vector3(12.0, 0.0, 0.0))
 	G.rebuild_hash()
 	a._scout_think()
 	var ignored_unarmed: bool = a.scout_fled == f0
-	h.free()
 	G.units.erase(h)
+	h.free()
 	var na: int = main._scn["va"].size()
 	var ns: int = main._scn["vs"].size()
 	var ok: bool = na > ns and fled_armed and ignored_unarmed and a.flying

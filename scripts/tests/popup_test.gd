@@ -37,8 +37,8 @@ func tick(_delta: float) -> void:
 		main._scn["targetable"] = G.find_enemy(G.ENEMY, b.position, 30.0, false) == b or hit
 		main._scn["hit"] = hit
 		if is_instance_valid(e):
+			G.units.erase(e)
 			e.free()
-		G.units.erase(e)
 		main._scn["phase"] = 2
 		main._scn["t2"] = G.time
 	elif ph == 2 and G.time - main._scn["t2"] > 8.0:

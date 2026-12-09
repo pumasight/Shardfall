@@ -12,8 +12,8 @@ func tick(_delta: float) -> void:
 		var s = main.spawn_unit("scout", G.PLAYER, bp + Vector3(12.0, 0.0, -6.0))
 		var e = main.spawn_unit("trooper", G.ENEMY, s.position + Vector3(12.0, 0.0, 0.0))
 		var hidden: bool = G.find_enemy(G.ENEMY, e.position, 30.0, false) != s
-		e.free()
 		G.units.erase(e)
+		e.free()
 		main._scn = {"s": s, "t0": G.time, "hidden": hidden}
 		print("SCOUT start hidden_at_12m=%s" % hidden)
 		return

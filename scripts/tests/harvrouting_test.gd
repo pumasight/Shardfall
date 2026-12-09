@@ -9,9 +9,8 @@ func tick(_delta: float) -> void:
 		print("harvrouting: FAIL (need 2 fields, have %d)" % fields.size())
 		main.end_test()
 		return
-	for u in G.units:   # the start harvesters would count as workers
-		if u.kind == "harvester":
-			u.hstate = "idle"
+	for u in G.units_of(G.PLAYER, "harvester") + G.units_of(G.ENEMY, "harvester"):   # start harvesters would count as workers
+		u.hstate = "idle"
 	var a = fields[0]
 	var b = null
 	for f in fields:   # a shard from a different field cluster

@@ -1,3 +1,4 @@
+class_name Unit
 extends "res://scripts/entity.gd"
 ## A moving unit: infantry, vehicles and harvesters.
 
@@ -1253,9 +1254,9 @@ func _follow(delta: float) -> bool:
 
 
 # Scratch lists for G.units_near_into, one per call site so they can never overlap (shared by all units: the sim is single-threaded).
-static var _nb_spot: Array = []
-static var _nb_room: Array = []
-static var _nb_sep: Array = []
+static var _nb_spot: Array[Unit] = []
+static var _nb_room: Array[Unit] = []
+static var _nb_sep: Array[Unit] = []
 var _sep_calm := false   # #196: last _separate found nothing to push away from
 const NEAR_GIVE_UP := 6.0  # seconds near the final point before a crowded unit stops
 const STUCK_GIVE_UP := 6   # blocked seconds in a row before a unit near its goal calls it arrived

@@ -1,3 +1,4 @@
+class_name Building
 extends "res://scripts/entity.gd"
 ## A structure. Rises from the ground while being built. Turrets shoot;
 ## the barracks and factory send new units to a rally point.
