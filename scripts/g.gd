@@ -735,6 +735,15 @@ func units_of(team: int, kind: String = "") -> Array[Unit]:
 	return out
 
 
+## All buildings of a team (any state). Accessor: callers need not reach into the raw list.
+func buildings_of(team: int) -> Array:
+	var out: Array = []
+	for b in buildings:
+		if b.team == team:
+			out.append(b)
+	return out
+
+
 func nearest_unit_of(team: int, kind: String, p: Vector3):
 	var best = null
 	var bd := INF

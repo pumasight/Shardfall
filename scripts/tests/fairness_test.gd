@@ -14,12 +14,12 @@ var _guard_res := {}
 
 func _kinds(team: int) -> String:
 	var b := {}
-	for x in G.buildings:
-		if x.team == team and x.alive and x.kind != "bridge":
+	for x in G.buildings_of(team):
+		if x.alive and x.kind != "bridge":
 			b[x.kind] = int(b.get(x.kind, 0)) + 1
 	var u := {}
-	for x in G.units:
-		if x.team == team and x.alive:
+	for x in G.units_of(team):
+		if x.alive:
 			u[x.kind] = int(u.get(x.kind, 0)) + 1
 	return "B%s U%s $%d earned=%d" % [str(b), str(u), G.money[team], G.earned[team]]
 
@@ -29,8 +29,8 @@ func guard_split(team: int) -> Dictionary:
 	var r := {"armed": 0, "harv_guard": 0, "home": 0, "squad_home": 0, "harvs": 0}
 	if hq == null:
 		return r
-	for u in G.units:
-		if u.team != team or not u.alive:
+	for u in G.units_of(team):
+		if not u.alive:
 			continue
 		if u.kind == "harvester":
 			r["harvs"] += 1
@@ -63,8 +63,8 @@ func tick(_delta: float) -> void:
 		print("FAIRNESS m=%d t=%d income/min P=%d E=%d guards=%s" % [id, int(G.time), (G.earned[0] - _last_earn[0]), (G.earned[1] - _last_earn[1]), str(guard_split(0))])
 		_last_earn = [G.earned[0], G.earned[1]]
 		if MARKS[_next] == 120.0 and OS.get_environment("GUARD_DEBUG") == "1":
-			for u in G.units:
-				if u.team == 0 and u.alive and u.weapon != "" and u.kind != "harvester":
+			for u in G.units_of(0):
+				if u.alive and u.weapon != "" and u.kind != "harvester":
 					var sq = u.squad
 					print("  DBG %s ord=%s guard=%s hp=%d/%d lastord=%.0f ret=%s fixing=%s hold=%s sq=%s" % [u.kind, u.order, u.guard_of != null, u.hp, u.max_hp, G.time - u.last_order_t, u.retreating, u.auto_fixing, u.hold_ground, "none" if sq == null else "role=%s obj=%s lock=%s holding=%s defb=%s" % [sq.role, sq.objective.get("kind", ""), sq.locked, sq.holding, sq.defend_b != null]])
 		if MARKS[_next] == 120.0:
