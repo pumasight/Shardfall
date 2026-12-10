@@ -8,6 +8,7 @@ signal closed
 
 const Pal = preload("res://scripts/art_palette.gd")
 const ObjectiveScript = preload("res://scripts/objective.gd")
+const EnemyPlansScript = preload("res://scripts/enemy_plans.gd")
 const FADE_S := 0.4
 
 var root: Control
@@ -53,6 +54,11 @@ func build(level: Dictionary) -> void:
 	col.add_child(rule)
 	col.add_child(_label("Goal: " + str(d["goal"]), 20, Color.WHITE, false))
 	col.add_child(_label(str(d["lose"]).replace("You lose if ", "You lose if: "), 16, Pal.STEEL_LIGHT, false))
+	var mine: String = EnemyPlansScript.start_text(level, 0)
+	var theirs: String = EnemyPlansScript.start_text(level, 1)
+	if theirs != "":   # #205: say what the enemy starts with, so a ready-made enemy base is not a surprise
+		col.add_child(_label("You start with: " + mine, 15, Pal.STEEL_LIGHT, false))
+		col.add_child(_label("Enemy starts with: " + theirs + ". It pays and builds under the same rules as you.", 15, Pal.GLOW_ORANGE, false))
 	var lesson := str(level.get("lesson", ""))
 	if lesson != "":
 		col.add_child(_label("Lesson: " + lesson, 20, Pal.GLOW_CYAN, false))

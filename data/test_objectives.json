@@ -313,5 +313,41 @@
   "expect": "Harvesters spread over fields and refineries; a field with visible enemy fighters is avoided while another exists; income does not drop. If they still pile up or wander too far, say so.",
   "status": "open",
   "rev": 1
+ },
+ {
+  "id": "fair_briefing",
+  "title": "The briefing says what the enemy starts with",
+  "from": "#205",
+  "how": "Start mission 5 (or 7, 9) from the title screen. On the briefing page read the two lines 'You start with' and 'Enemy starts with'. Then hover an enemy building: its name shows with '(enemy)'.",
+  "expect": "The enemy line lists its ready-made base (power, barracks, factory, turrets...) and any timed builds ('Builds later: Turret (~7 min)'). It should match what you see on the map. If it does not, say which building is missing.",
+  "status": "open",
+  "rev": 1
+ },
+ {
+  "id": "fair_ai",
+  "title": "The enemy no longer cheats (income, vision)",
+  "from": "#205",
+  "how": "Play mission 3 or Skirmish. Keep your base tucked away and build nothing near the enemy. Compare how soon its first wave finds you. Press F3/F10 or watch the log: the enemy should first walk to where your base STARTED, and only chase what it has seen. Also check its money does not grow faster than a harvester + the small trickle (reports/fairness/summary.md has the numbers).",
+  "expect": "Waves still come, but the enemy no longer goes straight to a hidden new building or unit you placed far from your start, and it has no free income. If it now stalls and never attacks, say so (that is a FIX).",
+  "status": "open",
+  "rev": 1
+ },
+ {
+  "id": "fair_guards",
+  "title": "Idle units guard harvesters first",
+  "from": "#205",
+  "how": "Sandbox or mission 4: train 6-8 troopers and some tanks, leave them idle at the base for about 2 minutes. Watch the log lines 'X squad is escorting Harvester 1' and the ring/guard markers.",
+  "expect": "Up to 3 units stand with each harvester (follow it to the field); at least 3 stay at the base. Squads you gave Hold/Defend/Hill orders to stay where they are. If everything still sits at the base, say so.",
+  "status": "open",
+  "rev": 1
+ },
+ {
+  "id": "fair_samekit",
+  "title": "Enemy has only what you can build",
+  "from": "#205",
+  "how": "Play mission 3, then mission 5. Read the briefing and the build menu: in 3 the enemy has no turret and you have none; in 5 you get Gun Turret and Popup Turret buttons and the enemy has them too. In mission 8 only, bunkers appear for both.",
+  "expect": "Every building and unit type you see on the enemy side is also on your build/train menu in that mission. If the enemy shows something you cannot build, say what.",
+  "status": "open",
+  "rev": 1
  }
 ]

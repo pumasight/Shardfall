@@ -4,7 +4,7 @@ extends RefCounted
 ## harvesters with fewer than PER_HARVESTER guards and sends idle, rested, un-ordered fighters to guard them
 ## (the ordinary guard order of #83, flagged `auto_guard` so squads and leaders may still re-task them at once).
 ## Team-neutral: the player's and the enemy's units follow the same rule. It keeps MIN_HOME armed units at the
-## base, never touches a unit the player ordered in the last PLAYER_ORDER_QUIET seconds, a squad that holds, is
+## base (a squad's own home-guard post does not count as an order, #205), never touches a unit the player ordered in the last PLAYER_ORDER_QUIET seconds, a squad that holds, is
 ## locked, has a role or an objective, or a unit with a guard order of its own (#160: those never lapse).
 ## Also warns the player once when a harvester is lost.
 
@@ -44,17 +44,28 @@ static func free_unit(u, team: int) -> bool:
 		return false
 	if u.riding != null or u.ferry_goal != null or u.auto_fixing or u.retreating or u.hp < u.max_hp * FIT_HP:
 		return false
-	if G.time - u.last_order_t < PLAYER_ORDER_QUIET or G.squad_class(u) == "support":
-		return false
 	var sq = u.squad
+	# #205: a squad's own "standing guard" order stamps last_order_t too (G.issue cannot tell it from the player's),
+	# so a home-guard squad's men are not "recently ordered by the player".
+	var home_only: bool = sq != null and _only_home_guard(sq)
+	if (G.time - u.last_order_t < PLAYER_ORDER_QUIET and not home_only) or G.squad_class(u) == "support":
+		return false
 	if sq != null and G.Company.on():
 		var al: Array = sq.living()   # #181: a company stays together; its officer sends it as a whole (leader_goals)
 		var c: Dictionary = G.Company.counts(al)
 		if c["veh"] > 0 and (G.squad_class(u) == "vehicle" or c["inf"] - 1 < G.Company.want_infantry(c["veh"])) and c["inf"] > 0:
 			return false
-	if sq != null and (sq.locked or sq.holding or sq.role != "none" or not sq.objective.is_empty() or sq.defend_b != null):
+	if sq != null and (sq.locked or sq.defend_b != null or (sq.holding and not _only_home_guard(sq))):
+		return false
+	if sq != null and (sq.role != "none" or not sq.objective.is_empty()) and not _only_home_guard(sq):
 		return false
 	return true
+
+
+## #205: a squad whose only job is the leader's own "standing guard at the base" is not on a real order: its men
+## may go and guard harvesters (the base still keeps MIN_HOME in tick()). Any other role or objective is real.
+static func _only_home_guard(sq) -> bool:
+	return sq.objective.get("kind", "") == "home" and sq.role == "defense" and not sq.gathering and not sq.locked
 
 
 static func tick(team: int, delta: float) -> void:

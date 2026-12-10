@@ -12,13 +12,13 @@ const PLAYER := 0
 const ENEMY := 1
 # Lab only (SHARDFALL_AIVAI_FAIR_TURRETS=1): turrets of BOTH teams need a visible target, like the
 # player's turrets always did. Off by default so normal play is unchanged. See reports/aivai-findings.md.
-var FAIR_TURRETS := OS.get_environment("SHARDFALL_AIVAI_FAIR_TURRETS") == "1"
+var FAIR_TURRETS := OS.get_environment("SHARDFALL_AIVAI_FAIR_TURRETS") != "0"   # #205: ON by default (team-neutral vision); "0" = old cheat, lab only
 # Lab only (SHARDFALL_AIVAI_FAIR_AI=1): the AI picks targets only from what its own team can see
 # (ai.gd _player_target and the defender count). Off by default. See reports/aivai-findings.md.
-var FAIR_AI := OS.get_environment("SHARDFALL_AIVAI_FAIR_AI") == "1"
+var FAIR_AI := OS.get_environment("SHARDFALL_AIVAI_FAIR_AI") != "0"   # #205: ON by default (team-neutral vision); "0" = old cheat, lab only
 # Lab only (SHARDFALL_AIVAI_FAIR_UNITS=1): AI units pick targets only from what their own team sees
 # (unit.gd auto-acquire). Without it, team B's units shoot through fog while team A's cannot (the team-B edge).
-var FAIR_UNITS := OS.get_environment("SHARDFALL_AIVAI_FAIR_UNITS") == "1"
+var FAIR_UNITS := OS.get_environment("SHARDFALL_AIVAI_FAIR_UNITS") != "0"   # #205: ON by default (team-neutral vision); "0" = old cheat, lab only
 # Lab only: the AI-vs-AI test mirrors team A's buildings, so their dock/exit sides mirror too (building.gd).
 var LAB_MIRROR := OS.get_environment("SHARDFALL_TEST") == "aivai"
 # Visual-only random draws (puffs, shake, sounds, wreck smoke) use this RNG, so they never
@@ -785,8 +785,15 @@ func has_power(team: int) -> bool:
 	return power_made(team) >= power_used(team)
 
 
+## #205: ONE list of what a mission lets either side build or train (levels.gd "unlocks"). The player's HUD and the
+## AI both ask this, so the enemy never gets a tool the player cannot have. Skirmish / no level = everything, both sides.
+func unlocked_for(_team: int, kind: String) -> bool:
+	var lv = world.level if world != null and "level" in world else {}
+	return lv.is_empty() or not lv.has("unlocks") or kind in lv["unlocks"]
+
+
 func can_build(team: int, kind: String) -> bool:
-	if not Features.kind_on(kind):
+	if not Features.kind_on(kind) or not unlocked_for(team, kind):
 		return false
 	if kind == "bunker" and not bunker_free(team):
 		return false
@@ -829,7 +836,7 @@ func claim_bunker(team: int) -> void:
 
 
 func can_train(team: int, kind: String) -> bool:
-	if not Features.kind_on(kind):
+	if not Features.kind_on(kind) or not unlocked_for(team, kind):
 		return false
 	if Breakthrough.locked(team, kind):
 		return false   # Job change #52: tech-locked until its time, unless this side has a breakthrough

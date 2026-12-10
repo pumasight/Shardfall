@@ -2103,11 +2103,10 @@ func _apply_unlocks() -> void:
 		unit_btns[k].visible = G.Features.kind_on(k)
 	if main.level.is_empty():
 		return
-	var unlocks: Array = main.level.get("unlocks", [])
 	for k in build_btns:
-		build_btns[k].visible = k in unlocks and G.Features.kind_on(k)
+		build_btns[k].visible = G.unlocked_for(0, k) and G.Features.kind_on(k)
 	for k in unit_btns:
-		unit_btns[k].visible = k in unlocks and G.Features.kind_on(k)
+		unit_btns[k].visible = G.unlocked_for(0, k) and G.Features.kind_on(k)
 
 
 func _train(k: String) -> void:

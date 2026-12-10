@@ -137,8 +137,9 @@ var _mem: Array = []
 # Lab only (SHARDFALL_AIVAI_BASE_MEM=1, with FAIR_AI): the AI knows where the enemy
 # start base is (map knowledge, like a human who scouted the map). Without it, fair
 # AIs never find a first target and stall with a full bank (session 89).
-var BASE_MEM := OS.get_environment("SHARDFALL_AIVAI_BASE_MEM") == "1"
+var BASE_MEM := OS.get_environment("SHARDFALL_AIVAI_BASE_MEM") != "0"   # #205: on by default (the start spot is map knowledge)
 var _base_known := false
+var _start_spots: Array = []   # where the other side STARTED: map knowledge, the AI may always search there
 # Lab only (SHARDFALL_AIVAI_SPEND=1): lifts the army cap and raises the harvester gate
 # in _produce so the bank can be spent. Off in normal play (session 90).
 var SPEND := OS.get_environment("SHARDFALL_AIVAI_SPEND") == "1"
@@ -169,11 +170,7 @@ func _physics_process(delta: float) -> void:
 	if G.game_over:
 		return
 	t += delta
-	# Income rises with living harvesters (floor 2/s, +1.5/s each; 2 harvesters = the old 5/s).
-	income += delta * (2.0 + 1.5 * harv_alive) * G.Fatigue.factor(T)
-	if income >= 1.0:
-		G.money[T] += int(income)
-		income -= int(income)
+	# #205: no AI-only income any more. The AI earns what its harvesters bring plus the small trickle both teams get (g.gd).
 	defend_cd -= delta
 	think -= delta
 	if think > 0.0:
@@ -228,7 +225,7 @@ func _bunker() -> void:
 	if not G.Features.on("bunkers") or not G.can_build(T, "bunker"):
 		return
 	var cost: int = G.BUILDINGS["bunker"]["cost"]
-	if G.money[T] < cost + 150:
+	if G.money[T] < cost + 150 or t < _build_busy_until:
 		return
 	var mine = G.nearest_building(T, "hq", Vector3.ZERO)
 	var theirs = G.nearest_building(O, "hq", Vector3.ZERO)
@@ -257,6 +254,7 @@ func _try_bunker(c0: Vector2i, size: Vector2i, cost: int) -> bool:
 			return false
 	G.money[T] -= cost
 	G.world.spawn_building("bunker", T, c0, false)
+	_build_busy_until = t + float(G.BUILDINGS["bunker"]["time"])
 	return true
 
 
@@ -377,7 +375,13 @@ func _sensors_alive() -> int:
 	return n
 
 
+## #205: the AI builds one building at a time and waits that building's build time before the next (the player's
+## construction takes time too), so a rebuilt base or a row of bunkers does not appear faster than a player could do it.
+var _build_busy_until := 0.0
+
 func _rebuild() -> void:
+	if t < _build_busy_until:
+		return
 	for entry in layout:
 		var kind: String = entry[0]
 		var c0: Vector2i = entry[1]
@@ -397,6 +401,7 @@ func _rebuild() -> void:
 			continue
 		G.money[T] -= cost
 		G.world.spawn_building(kind, T, c0, false)
+		_build_busy_until = t + float(G.BUILDINGS[kind]["time"])
 		return
 
 
@@ -425,6 +430,11 @@ func _player_target(from: Vector3):
 				k = i
 		best = _mem[k]
 		_mem.remove_at(k)
+	if best == null and G.FAIR_AI and not _start_spots.is_empty():
+		best = _start_spots[0]   # nothing seen and nothing remembered: search where they started
+		for sp in _start_spots:
+			if from.distance_squared_to(sp) < from.distance_squared_to(best):
+				best = sp
 	return best
 
 
@@ -453,6 +463,7 @@ func _attack() -> void:
 			for b in G.buildings:
 				if b.team == O:
 					_mem.append(b.position)
+					_start_spots.append(b.position)
 	# Team-neutral home: our own HQ. (It used to be the building nearest the top-right corner, which is
 	# our base only for team B; for team A it picked an arbitrary building and mis-sent idle units.)
 	var hq = G.nearest_building(T, "hq", Vector3.ZERO)

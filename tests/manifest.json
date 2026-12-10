@@ -125,6 +125,8 @@
   {"mode":"fogbanks","area":"map","speed":"fast","covers":["scripts/fogbanks.gd","scripts/weather.gd"]},
   {"mode":"squadjoin","area":"squads","speed":"fast","covers":[]},
   {"mode":"squadview","area":"squads","speed":"fast","covers":["scripts/squad_view.gd"]},
+  {"mode":"samekit","area":"levels","speed":"fast","covers":["scripts/enemy_plans.gd","scripts/levels.gd","scripts/ai.gd"]},
+  {"mode":"fairness","area":"squads","speed":"manual","covers":["scripts/harvester_guard.gd","scripts/leader_goals.gd","scripts/enemy_plans.gd"]},
   {"mode":"harvguard","area":"squads","speed":"fast","covers":["scripts/harvester_guard.gd","scripts/objective.gd"]},
   {"mode":"leaderbubble","area":"squads","speed":"fast","covers":[]},
   {"mode":"leaderobjective","area":"squads","speed":"long","covers":[]},

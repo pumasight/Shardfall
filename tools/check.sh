@@ -131,6 +131,8 @@ env_for() {
 		drill1??) echo "SHARDFALL_LEVEL=${1#drill}" ;;   # #182 tactics drills
 		missionmap) echo "SHARDFALL_LEVEL=5 SHARDFALL_MISSION_MAP=river" ;;   # #149; all combinations: tools/missionmaps.sh
 		# Repair alone: a leader's new home-guard post (#111) can make the parked tank pull over.
+		# #205: harvester guards would take the test's loose trooper before it joins the squad
+		leadergather) echo "SHARDFALL_FEATURES_OFF=protect_harvesters" ;;
 		autorepair) echo "SHARDFALL_FEATURES_OFF=leader_auto" ;;
 		*) echo "" ;;
 	esac

@@ -96,9 +96,9 @@ const LEVELS := {
 		"id": 5,
 		"map": "desert",
 		"name": "Hold the Line",
-		"lesson": "Enemy raiders hunt your harvesters. Pause (Space) to think, then give orders together.",
+		"lesson": "Enemy raiders hunt your harvesters. Pause (Space) to think, then give orders together. Gun and Popup Turrets are open to you now, same as the enemy.",
 		"stage": "Stage 5, under pressure. When the base is hit, build two tanks per harvester and pull the nearest squads in. Drop back after it is calm.",
-		"unlocks": ["power", "refinery", "barracks", "factory", "harvester", "trooper", "rocket", "tank"],
+		"unlocks": ["power", "refinery", "barracks", "factory", "harvester", "trooper", "rocket", "tank", "turret", "popup"],
 		"money": [1500, 600],
 		"start": {
 			"buildings": [["hq", 0, [14, 74]], ["power", 0, [20, 75]], ["refinery", 0, [13, 68]], ["barracks", 0, [24, 66]], ["hq", 1, [78, 18]]],
@@ -119,7 +119,7 @@ const LEVELS := {
 		"name": "Eyes Out",
 		"lesson": "A Scout explores on its own, runs from danger and reports what it finds. Orders still win. A list of posts (key {) sends a squad A, B, C.",
 		"stage": "Stage 3, light force and eyes. Scouts find the approach and the weak spot before the army moves. Raiding harvesters comes later (see the Tactics drills).",
-		"unlocks": ["power", "refinery", "barracks", "factory", "harvester", "trooper", "rocket", "tank", "scout"],
+		"unlocks": ["power", "refinery", "barracks", "factory", "harvester", "trooper", "rocket", "tank", "scout", "turret", "popup"],
 		"money": [1500, 600],
 		"start": {
 			"buildings": [["hq", 0, [14, 74]], ["power", 0, [20, 75]], ["refinery", 0, [13, 68]], ["barracks", 0, [24, 66]], ["hq", 1, [78, 18]]],
@@ -140,7 +140,7 @@ const LEVELS := {
 		"lesson": "In the forest you only see what is close. Trees block tanks; the road is the way through.",
 		"stage": "Stage 7, take ground. Move a full company forward by the road, keep a home guard and the harvester escorts behind.",
 		"map": "forest",
-		"unlocks": ["power", "refinery", "barracks", "factory", "harvester", "trooper", "tank"],
+		"unlocks": ["power", "refinery", "barracks", "factory", "harvester", "trooper", "tank", "turret", "popup", "rocket"],
 		"money": [1500, 600],
 		"start": {
 			"buildings": [["hq", 0, [14, 74]], ["power", 0, [20, 75]], ["refinery", 0, [13, 68]], ["barracks", 0, [24, 66]], ["hq", 1, [78, 18]]],
@@ -161,7 +161,7 @@ const LEVELS := {
 		"lesson": "Bunkers hold a corner of the forest. Spies slip into the canopy and show what hides there. Skippable: the same forest map as level 7.",
 		"stage": "Stage 8, finish. Hit the economy, then production, then the Command Center, from two directions, and never leave harvesters undefended.",
 		"map": "forest",
-		"unlocks": ["power", "refinery", "barracks", "factory", "harvester", "trooper", "tank", "bunker", "spy"],
+		"unlocks": ["power", "refinery", "barracks", "factory", "harvester", "trooper", "tank", "bunker", "spy", "turret", "popup", "rocket"],
 		"money": [1500, 600],
 		"start": {
 			"buildings": [["hq", 0, [14, 74]], ["power", 0, [20, 75]], ["refinery", 0, [13, 68]], ["barracks", 0, [24, 66]], ["hq", 1, [78, 18]]],
@@ -182,7 +182,7 @@ const LEVELS := {
 		"lesson": "A river is a wall with gates. Tanks need the bridge, men can take the ferry, and a split company is weak while it crosses.",
 		"stage": "Stage 7, take ground, across water. Scout the far bank, cross with a mixed company, keep the harvesters home and the bridge head covered.",
 		"map": "river",
-		"unlocks": ["power", "refinery", "barracks", "factory", "harvester", "trooper", "tank", "scout"],
+		"unlocks": ["power", "refinery", "barracks", "factory", "harvester", "trooper", "tank", "scout", "turret", "popup", "rocket"],
 		"money": [1500, 600],
 		"start": {
 			"buildings": [["hq", 0, [14, 74]], ["power", 0, [20, 75]], ["refinery", 0, [13, 68]], ["barracks", 0, [24, 66]], ["hq", 1, [78, 18]], ["power", 1, [72, 17]], ["barracks", 1, [70, 26]]],

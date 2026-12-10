@@ -25,11 +25,11 @@ const POP := ["popup", [79, 31]]
 
 # mission -> {"b": start buildings, "u": start units [kind, x, z, n], "plan": [[kind, [cx, cy], at_seconds], ...]}
 const PLANS := {
-	2: {"b": [HQ, P1, BAR], "u": [["trooper", 150, 64, 3]], "plan": [["turret", [74, 30], 420]]},
-	3: {"b": [HQ, P1, REF, BAR, T1], "u": [["harvester", 156, 50, 1], ["trooper", 150, 64, 3], ["tank", 156, 66, 1]],
+	2: {"b": [HQ, P1, BAR], "u": [["trooper", 150, 64, 4]], "plan": []},   # #205: no turrets before the player can build them (open from mission 5)
+	3: {"b": [HQ, P1, REF, BAR], "u": [["harvester", 156, 50, 1], ["trooper", 150, 64, 4], ["tank", 156, 66, 1]],
 		"plan": [["factory", [84, 22], 240], ["power", [88, 18], 300]]},
-	4: {"b": [HQ, P1, REF, BAR, FAC, T1], "u": [["harvester", 156, 50, 1], ["trooper", 150, 64, 3], ["rocket", 148, 66, 2], ["tank", 156, 66, 1]],
-		"plan": [["power", [88, 18], 200], ["turret", [84, 30], 300]]},
+	4: {"b": [HQ, P1, REF, BAR, FAC], "u": [["harvester", 156, 50, 1], ["trooper", 150, 64, 4], ["rocket", 148, 66, 2], ["tank", 156, 66, 1]],
+		"plan": [["power", [88, 18], 200]]},
 	5: {"b": [HQ, P1, P2, REF, BAR, FAC, T1, T2, POP], "u": [["harvester", 156, 50, 1], ["trooper", 150, 64, 4], ["rocket", 148, 66, 2], ["tank", 156, 66, 2]], "plan": []},
 	6: {"b": [HQ, P1, P2, REF, BAR, FAC, T1, T2, POP], "u": [["harvester", 156, 50, 1], ["trooper", 150, 64, 4], ["rocket", 148, 66, 2], ["tank", 156, 66, 2]], "plan": []},
 	7: {"b": [HQ, P1, P2, REF, BAR, FAC, T1, T2, POP], "u": [["harvester", 156, 50, 1], ["trooper", 150, 64, 5], ["rocket", 148, 66, 2], ["tank", 156, 66, 2]],
@@ -120,3 +120,28 @@ static func meets_minimum(id: int, f: Dictionary) -> bool:
 	if id < MIN_FROM_MISSION or id >= 101:
 		return true
 	return f["power"] >= 1 and f["factory"] >= 1 and f["defence"] >= 1 and f["units"] >= MIN_UNITS
+
+
+## #205: one plain line per side for the briefing, "Enemy starts with: ...", from the level's start lists.
+## `team` 1 = enemy, 0 = you. Counts buildings and units by display name; "" when the level lists none.
+static func start_text(lv: Dictionary, team: int) -> String:
+	var parts: PackedStringArray = []
+	var counts := {}
+	for b in lv.get("start", {}).get("buildings", []):
+		if int(b[1]) == team and b[0] != "bridge":
+			counts[str(G.BUILDINGS[b[0]]["name"])] = int(counts.get(str(G.BUILDINGS[b[0]]["name"]), 0)) + 1
+	for u in lv.get("start", {}).get("units", []):
+		if int(u[1]) == team:
+			var nm := str(G.UNITS[u[0]]["name"])
+			counts[nm] = int(counts.get(nm, 0)) + 1
+	for k in counts:
+		parts.append("%d %s" % [counts[k], k] if counts[k] > 1 else str(k))
+	var txt := ", ".join(parts)
+	if team == 1:
+		var later: Array = lv.get("enemy_plan", [])
+		if not later.is_empty():
+			var names: PackedStringArray = []
+			for e in later:
+				names.append("%s (~%d min)" % [str(G.BUILDINGS[e[0]]["name"]), int(round(float(e[2]) / 60.0))])
+			txt += ". Builds later: " + ", ".join(names)
+	return txt

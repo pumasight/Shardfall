@@ -52,8 +52,7 @@ func _spot(kind: String, hq) -> Variant:
 
 
 func _unlocked(kind: String) -> bool:
-	var lv: Dictionary = main.level
-	return lv.is_empty() or kind in lv.get("unlocks", [])
+	return G.unlocked_for(0, kind)
 
 
 func _think() -> void:

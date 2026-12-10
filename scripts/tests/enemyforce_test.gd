@@ -63,7 +63,7 @@ func tick(_delta: float) -> void:
 	var problems: Array = []
 	if not EnemyPlans.meets_minimum(id, start):
 		problems.append("mission %d enemy starts too small %s" % [id, str(start)])
-	if id >= 2 and id < 101 and end["units"] + end["buildings"] <= start["units"] + start["buildings"] and not G.game_over:
+	if id >= 2 and id < 101 and end["units"] + end["buildings"] <= start["units"] + start["buildings"] and G.earned[1] <= 0 and not G.game_over:   # #205: the old growth was a free bunker; a working harvester counts
 		problems.append("the enemy did not grow in %ds" % int(G.time))
 	if start["harv"] > 0 and end["harv"] == 0 and not G.game_over:
 		problems.append("the enemy lost its harvester and never replaced it")
