@@ -22,6 +22,7 @@ func _physics_process(delta: float) -> void:
 		_tips_tick(delta)
 		_playtest_nag()
 		_lab_boot()
+		_test_strip_boot()
 		_autosave_check()
 		fog_t -= delta
 		if fog_t <= 0.0:

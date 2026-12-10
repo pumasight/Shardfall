@@ -7,7 +7,10 @@
   "expect": "Trees block tanks and hide enemies from far away; the road is the way through; the 3 hint pop-ups appear; the mission can be won.",
   "status": "open",
   "rev": 1,
-  "start": 7
+  "start": 7,
+  "build": "d985e31",
+  "build_n": 519,
+  "build_rev": 1
  },
  {
   "id": "m8",
@@ -17,7 +20,10 @@
   "expect": "A bunker shoots from inside the forest; the Spy reveals what hides in the canopy (even Unknowns); hints appear.",
   "status": "open",
   "rev": 1,
-  "start": 8
+  "start": 8,
+  "build": "d985e31",
+  "build_n": 519,
+  "build_rev": 1
  },
  {
   "id": "m9",
@@ -27,7 +33,10 @@
   "expect": "The river cannot be waded; tanks need the bridge; the ferry is slow and carries few; the enemy has an HQ, power and barracks at the start.",
   "status": "open",
   "rev": 1,
-  "start": 9
+  "start": 9,
+  "build": "d985e31",
+  "build_n": 519,
+  "build_rev": 1
  },
  {
   "id": "rivermap",
@@ -36,7 +45,10 @@
   "how": "1) Pass or skip mission 9, then start a later mission or the next one in the list. 2) Look at the map in the first seconds.",
   "expect": "Missions after 9 are played on the river map, not the desert.",
   "status": "open",
-  "rev": 1
+  "rev": 1,
+  "build": "d985e31",
+  "build_n": 519,
+  "build_rev": 1
  },
  {
   "id": "d101",
@@ -46,7 +58,10 @@
   "expect": "The enemy waves walk into the turret and your men; win when the waves are cleared; 3 hints.",
   "status": "open",
   "rev": 1,
-  "start": 101
+  "start": 101,
+  "build": "d985e31",
+  "build_n": 519,
+  "build_rev": 1
  },
  {
   "id": "d102",
@@ -56,7 +71,10 @@
   "expect": "Raiders go for the harvesters, not the base; escorting or guarding them wins.",
   "status": "open",
   "rev": 1,
-  "start": 102
+  "start": 102,
+  "build": "d985e31",
+  "build_n": 519,
+  "build_rev": 1
  },
  {
   "id": "d103",
@@ -66,7 +84,10 @@
   "expect": "The outpost falls to a combined attack; scouting shows what is inside.",
   "status": "open",
   "rev": 1,
-  "start": 103
+  "start": 103,
+  "build": "d985e31",
+  "build_n": 519,
+  "build_rev": 1
  },
  {
   "id": "d104",
@@ -76,7 +97,10 @@
   "expect": "A counter-attack right after the wave works better than waiting.",
   "status": "open",
   "rev": 1,
-  "start": 104
+  "start": 104,
+  "build": "d985e31",
+  "build_n": 519,
+  "build_rev": 1
  },
  {
   "id": "d105",
@@ -86,7 +110,10 @@
   "expect": "Units on high ground show a bonus, shoot farther, take less damage and see more.",
   "status": "open",
   "rev": 1,
-  "start": 105
+  "start": 105,
+  "build": "d985e31",
+  "build_n": 519,
+  "build_rev": 1
  },
  {
   "id": "d106",
@@ -96,7 +123,10 @@
   "expect": "Tanks alone die to rockets in cover; the mix wins.",
   "status": "open",
   "rev": 1,
-  "start": 106
+  "start": 106,
+  "build": "d985e31",
+  "build_n": 519,
+  "build_rev": 1
  },
  {
   "id": "d107",
@@ -106,7 +136,10 @@
   "expect": "Nearby squads come to help and drop back after.",
   "status": "open",
   "rev": 1,
-  "start": 107
+  "start": 107,
+  "build": "d985e31",
+  "build_n": 519,
+  "build_rev": 1
  },
  {
   "id": "d108",
@@ -116,7 +149,10 @@
   "expect": "Hitting the economy first makes the push easier; the guard holds the base.",
   "status": "open",
   "rev": 1,
-  "start": 108
+  "start": 108,
+  "build": "d985e31",
+  "build_n": 519,
+  "build_rev": 1
  },
  {
   "id": "d109",
@@ -126,7 +162,10 @@
   "expect": "The convoy arrives if you keep it moving and covered.",
   "status": "open",
   "rev": 1,
-  "start": 109
+  "start": 109,
+  "build": "d985e31",
+  "build_n": 519,
+  "build_rev": 1
  },
  {
   "id": "d110",
@@ -136,7 +175,10 @@
   "expect": "Staged withdrawal saves the wounded; abandoning them loses the drill.",
   "status": "open",
   "rev": 1,
-  "start": 110
+  "start": 110,
+  "build": "d985e31",
+  "build_n": 519,
+  "build_rev": 1
  },
  {
   "id": "d111",
@@ -146,7 +188,10 @@
   "expect": "The river is a choke point; the enemy comes at the bridge and the ferry; holding both wins.",
   "status": "open",
   "rev": 1,
-  "start": 111
+  "start": 111,
+  "build": "d985e31",
+  "build_n": 519,
+  "build_rev": 1
  },
  {
   "id": "d112",
@@ -156,7 +201,10 @@
   "expect": "The squad walks post A, B, C in order, with the ORDERS card showing the list; any normal order drops it.",
   "status": "open",
   "rev": 1,
-  "start": 112
+  "start": 112,
+  "build": "d985e31",
+  "build_n": 519,
+  "build_rev": 1
  },
  {
   "id": "mixed",
@@ -165,7 +213,10 @@
   "how": "1) Mission 7 or 9 (Start). 2) Build 2-3 tanks and troopers. 3) Select a tank squad and send it far away. 4) Watch the squad card (key Page Down selects the next squad).",
   "expect": "A tank squad always has infantry with it; they keep station near the tanks, screen in front on contact, and the company moves together.",
   "status": "open",
-  "rev": 1
+  "rev": 1,
+  "build": "d985e31",
+  "build_n": 519,
+  "build_rev": 1
  },
  {
   "id": "posts",
@@ -174,7 +225,10 @@
   "how": "1) Skirmish (New game > Sandbox) with a squad of 4+ units. 2) Select it, press { (shows the post kind), right-click ground 3 times. 3) Press } to change how a post ends. 4) Drag a row on the ORDERS card to reorder; X deletes.",
   "expect": "The units walk post A then B then C, the card shows the list with markers on the ground, and a normal move order drops the list. (The key is { now, not ;).",
   "status": "open",
-  "rev": 1
+  "rev": 1,
+  "build": "d985e31",
+  "build_n": 519,
+  "build_rev": 1
  },
  {
   "id": "tankposts",
@@ -183,7 +237,10 @@
   "how": "1) Mission 7 (Start). 2) Send 3 tanks and a few troopers to a spot with no enemy near. 3) Press = for faster speed and let 1 minute of game time pass.",
   "expect": "The tanks stay within about 2 cells of the spot; if an enemy passes they fight a short way then walk back.",
   "status": "open",
-  "rev": 1
+  "rev": 1,
+  "build": "d985e31",
+  "build_n": 519,
+  "build_rev": 1
  },
  {
   "id": "reinforce",
@@ -192,7 +249,10 @@
   "how": "1) Skirmish. 2) Make two squads, send one far forward. 3) Let the forward squad lose 2-3 men. 4) Watch the spare men at the base.",
   "expect": "Spare men above the base minimum (default 3) gather behind the thinnest forward squad and go in together; while the base is attacked the base comes first.",
   "status": "open",
-  "rev": 1
+  "rev": 1,
+  "build": "d985e31",
+  "build_n": 519,
+  "build_rev": 1
  },
  {
   "id": "basemin",
@@ -201,7 +261,10 @@
   "how": "1) Select a whole squad. 2) On the OFFICER card press + and - next to the base minimum. 3) Tick 'Alone on purpose'.",
   "expect": "The number changes; a squad that is alone on purpose is not reinforced; a steady ring marks a squad being reinforced (no flashing).",
   "status": "open",
-  "rev": 1
+  "rev": 1,
+  "build": "d985e31",
+  "build_n": 519,
+  "build_rev": 1
  },
  {
   "id": "enemybuild",
@@ -210,7 +273,10 @@
   "how": "1) Play missions 1, 5 and 9 for the first 5 minutes each (4x speed with the = key). 2) Look at the enemy base with a scout or Tab/H.",
   "expect": "The enemy has more than one building and one unit: a real base for its mission and it keeps building.",
   "status": "open",
-  "rev": 1
+  "rev": 1,
+  "build": "d985e31",
+  "build_n": 519,
+  "build_rev": 1
  },
  {
   "id": "guide",
@@ -219,7 +285,10 @@
   "how": "1) Open docs/strategy-guide.html in a browser (in the game folder). 2) Compare a unit and a building cost with the game's build buttons. 3) Read the build-order advice.",
   "expect": "The page opens, the numbers match the game and the advice makes sense.",
   "status": "open",
-  "rev": 1
+  "rev": 1,
+  "build": "d985e31",
+  "build_n": 519,
+  "build_rev": 1
  },
  {
   "id": "ranged119",
@@ -228,7 +297,10 @@
   "how": "1) Skirmish on desert. 2) Build 2 Mortar units (artillery) and a scout or sensor. 3) Shell a group of enemy troopers from far away. 4) Then send fast units at the mortars.",
   "expect": "Mortars hit what you can see beyond tank range but have a minimum range; fast units or hunters kill them when they are alone.",
   "status": "open",
-  "rev": 1
+  "rev": 1,
+  "build": "d985e31",
+  "build_n": 519,
+  "build_rev": 1
  },
  {
   "id": "lab124",
@@ -237,7 +309,10 @@
   "how": "1) Run `SHARDFALL_LAB=1 godot --path .` from the game folder. 2) Press Enter to set up a scene, then 1/2/3 to rate it good / needs work / broken. 3) Esc closes and writes reports/PROVING.md.",
   "expect": "The lab opens as a calm sandbox, scenes set up, ratings save. Your ratings are the verdict.",
   "status": "open",
-  "rev": 1
+  "rev": 1,
+  "build": "d985e31",
+  "build_n": 519,
+  "build_rev": 1
  },
  {
   "id": "unitcard198",
@@ -246,7 +321,10 @@
   "how": "1) Skirmish or any mission. 2) Click one unit, then a whole squad. 3) Look under SELECTED.",
   "expect": "A UNIT card appears with HP, rank, morale, role, officer, reserves and orders; for several units a count and a line per unit class.",
   "status": "open",
-  "rev": 1
+  "rev": 1,
+  "build": "d985e31",
+  "build_n": 519,
+  "build_rev": 1
  },
  {
   "id": "officertab199",
@@ -255,7 +333,10 @@
   "how": "1) Select a whole squad. 2) On the OFFICER card press the Orders / Identity button.",
   "expect": "The tab shows a line for each trait, a service record (held, lost, kills) and up to three medals.",
   "status": "open",
-  "rev": 1
+  "rev": 1,
+  "build": "d985e31",
+  "build_n": 519,
+  "build_rev": 1
  },
  {
   "id": "testcard203",
@@ -264,7 +345,10 @@
   "how": "1) Press Ctrl+T (or Esc > Test objectives). 2) Press Pass on this row, then close and reopen it.",
   "expect": "The passed row is gone and the title screen's count is one lower. Broken rows stay, in red-brown.",
   "status": "open",
-  "rev": 1
+  "rev": 1,
+  "build": "d985e31",
+  "build_n": 519,
+  "build_rev": 1
  },
  {
   "id": "m1_target",
@@ -274,7 +358,10 @@
   "expect": "The goal reads 'Harvest 1,000 credits'; it feels reachable in about 6-9 minutes; the scoreboard par says 8 min.",
   "status": "open",
   "rev": 1,
-  "start": 1
+  "start": 1,
+  "build": "87df2b5",
+  "build_n": 523,
+  "build_rev": 1
  },
  {
   "id": "mission_difficulty",
@@ -284,7 +371,10 @@
   "expect": "Hard: first wave about 80 s and more enemy men at the start. Normal: about 120 s (as before). Easy: about 170 s, gentler. Mission 1 does not change.",
   "status": "open",
   "rev": 1,
-  "start": 3
+  "start": 3,
+  "build": "87df2b5",
+  "build_n": 523,
+  "build_rev": 1
  },
  {
   "id": "hunter300",
@@ -293,7 +383,10 @@
   "how": "1) Sandbox, build a War Factory, check the Hunter button price. 2) Send one against a harvester, then against a tank.",
   "expect": "Price is 300; it still kills harvesters and dies to tanks/turrets that catch it.",
   "status": "open",
-  "rev": 1
+  "rev": 1,
+  "build": "87df2b5",
+  "build_n": 523,
+  "build_rev": 1
  },
  {
   "id": "late_missions",
@@ -303,7 +396,10 @@
   "expect": "A real fight of roughly 6-12 minutes with losses. TELL ME if it is too hard: the scripted bot loses these, a human may not.",
   "status": "open",
   "rev": 1,
-  "start": 7
+  "start": 7,
+  "build": "87df2b5",
+  "build_n": 523,
+  "build_rev": 1
  },
  {
   "id": "harvester_routing",
@@ -312,7 +408,10 @@
   "how": "1) Sandbox: build a second Refinery and train 4-5 more Harvesters. Watch them: they should split over different crystal fields, not queue on one. 2) Park a few enemy tanks (or let a wave come) next to a field: harvesters should prefer another field. 3) F4 > features: 'Harvester routing' off gives the old nearest-field behaviour.",
   "expect": "Harvesters spread over fields and refineries; a field with visible enemy fighters is avoided while another exists; income does not drop. If they still pile up or wander too far, say so.",
   "status": "open",
-  "rev": 1
+  "rev": 1,
+  "build": "246f2d4",
+  "build_n": 525,
+  "build_rev": 1
  },
  {
   "id": "fair_briefing",
@@ -321,7 +420,10 @@
   "how": "Start mission 5 (or 7, 9) from the title screen. On the briefing page read the two lines 'You start with' and 'Enemy starts with'. Then hover an enemy building: its name shows with '(enemy)'.",
   "expect": "The enemy line lists its ready-made base (power, barracks, factory, turrets...) and any timed builds ('Builds later: Turret (~7 min)'). It should match what you see on the map. If it does not, say which building is missing.",
   "status": "open",
-  "rev": 1
+  "rev": 1,
+  "build": "374ecfe",
+  "build_n": 530,
+  "build_rev": 1
  },
  {
   "id": "fair_ai",
@@ -330,7 +432,10 @@
   "how": "Play mission 3 or Skirmish. Keep your base tucked away and build nothing near the enemy. Compare how soon its first wave finds you. Press F3/F10 or watch the log: the enemy should first walk to where your base STARTED, and only chase what it has seen. Also check its money does not grow faster than a harvester + the small trickle (reports/fairness/summary.md has the numbers).",
   "expect": "Waves still come, but the enemy no longer goes straight to a hidden new building or unit you placed far from your start, and it has no free income. If it now stalls and never attacks, say so (that is a FIX).",
   "status": "open",
-  "rev": 1
+  "rev": 1,
+  "build": "374ecfe",
+  "build_n": 530,
+  "build_rev": 1
  },
  {
   "id": "fair_guards",
@@ -339,7 +444,10 @@
   "how": "Sandbox or mission 4: train 6-8 troopers and some tanks, leave them idle at the base for about 2 minutes. Watch the log lines 'X squad is escorting Harvester 1' and the ring/guard markers.",
   "expect": "Up to 3 units stand with each harvester (follow it to the field); at least 3 stay at the base. Squads you gave Hold/Defend/Hill orders to stay where they are. If everything still sits at the base, say so.",
   "status": "open",
-  "rev": 1
+  "rev": 1,
+  "build": "374ecfe",
+  "build_n": 530,
+  "build_rev": 1
  },
  {
   "id": "fair_samekit",
@@ -348,6 +456,23 @@
   "how": "Play mission 3, then mission 5. Read the briefing and the build menu: in 3 the enemy has no turret and you have none; in 5 you get Gun Turret and Popup Turret buttons and the enemy has them too. In mission 8 only, bunkers appear for both.",
   "expect": "Every building and unit type you see on the enemy side is also on your build/train menu in that mission. If the enemy shows something you cannot build, say what.",
   "status": "open",
-  "rev": 1
+  "rev": 1,
+  "build": "374ecfe",
+  "build_n": 530,
+  "build_rev": 1
+ },
+ {
+  "id": "test_strip",
+  "title": "The new TEST screen: only new items, corner strip, F6/F7/F8",
+  "from": "#206",
+  "how": "1) Ctrl+T: the header says how many are new and how many minutes. 2) Press Start it on one item: the mission loads and a small strip appears bottom-left with Try / Expect. 3) F6 passes it, or F7 types a one-line Broken note, or Can't tell / Skip. 4) F8 sends a free note. 5) Ctrl+T > Show everything.",
+  "expect": "The list shows only new items first (fixes before features); the strip stays while you play; Broken and F8 notes save a screenshot, report folder and save snapshot (see reports/test-results.md); nothing flashes.",
+  "status": "open",
+  "rev": 1,
+  "start": 1,
+  "mins": 3,
+  "build": "after d55d955",
+  "build_n": 532,
+  "build_rev": 1
  }
 ]

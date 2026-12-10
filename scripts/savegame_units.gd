@@ -59,7 +59,7 @@ static func _enc(v, live_u: Array, live_b: Array):
 		TYPE_OBJECT:
 			if not is_instance_valid(v):
 				return null
-			if v is Node and v in G.units:
+			if v is Unit and v in G.units:
 				return {"u": live_u.find(v)}
 			if v in G.buildings:
 				return {"b": [v.cell0.x, v.cell0.y, str(v.kind)]}

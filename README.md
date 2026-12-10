@@ -58,6 +58,7 @@ Press **F1** in the game to show or hide the full controls list. The short versi
 | Ctrl+T | TEST card: the things to play and check in this build, each with steps and what to expect. Pass removes it; Broken asks for a one-line note and keeps it listed. Also in the Esc menu and on the title screen ("N to test"). Answers are appended to `reports/test-results.md` |
 | ; (semicolon) | Roll call: members and jobs of the selected squad (nothing selected: all squads). Also the OFFICER card's Roll call button. A ring marks where an officer is gathering a squad; selecting a squad shows a star and thin lines (F4 "Squad rings...") |
 | Esc | Cancel the current mode or autopilot; with nothing active, open the pause menu (Resume, Save, Load, Options, Controls, Quit to menu) |
+| F6 / F7 / F8 while the TEST strip shows (Ctrl+T > Start it) | Pass / Broken (one-line note) / report something else. See docs/testing-howto.md |
 | F5 / F8 | Quicksave / quickload (same level only; autosave is off by default; switch it on in the options: it writes only the 'auto' slot. Testing mode keeps all saves in a separate folder) |
 | L, then two clicks | Lay a road (units move faster on it) |
 | P / B / U | Doctrine priority / risk / quartermaster auto |

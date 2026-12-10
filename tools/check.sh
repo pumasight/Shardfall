@@ -294,6 +294,10 @@ for m in $MODES; do
 	if [ "$status" = PASS ]; then pass=$((pass + 1)); else fail=$((fail + 1)); fi
 	printf '%-19s %s %4s %s\n' "$m" "$status" "$secs" "$rest" | cut -c1-200
 done
+FAILED_MODES=$(for m in $MODES; do case "$(cat "$RES/$m.txt" 2>/dev/null)" in PASS*) ;; *) printf '%s ' "$m";; esac; done)
+# #206 regression set: a check that guards an objective Tim already passed reopens it for him (never silently fixed)
+[ -z "$FAILED_MODES" ] || python3 "$(dirname "$0")/regression.py" --failed $FAILED_MODES
+python3 "$(dirname "$0")/regression.py" --verify || fail=$((fail + 1))
 echo ""
 echo "Skipped (not run here):"
 echo "$SKIPPED" | while IFS=: read -r name why; do printf '  %-12s %s\n' "$name" "$why"; done

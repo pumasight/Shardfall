@@ -48,11 +48,24 @@ func _report_start() -> void:
 
 ## Job change #203: Ctrl+T, the Esc menu and the title screen toggle the TEST card (one object, built on first use).
 func toggle_test_card() -> void:
+	_ensure_test_card()
+	test_card.toggle()
+
+
+func _ensure_test_card() -> void:
 	if test_card == null:
 		test_card = preload("res://scripts/test_card.gd").new()
 		test_card.main = self
 		add_child(test_card)
-	test_card.toggle()
+
+
+## #206: Start reloads the scene, the objective being played is remembered in user://; bring its strip back (one check).
+func _test_strip_boot() -> void:
+	if _strip_checked or test_mode != "":
+		return
+	_strip_checked = true
+	if preload("res://scripts/test_objectives.gd").active_id() != "":
+		_ensure_test_card()
 
 
 ## Esc with nothing to cancel opens the pause menu. The sim pauses while it is open.

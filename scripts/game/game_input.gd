@@ -32,6 +32,10 @@ func _scroll_panel_under(n: Node, pos: Vector2) -> bool:
 
 
 func _unhandled_input(ev) -> void:
+	# #206: while the TEST strip is showing, F6 / F7 / F8 answer it (Pass / Broken / report something else)
+	if ev is InputEventKey and ev.pressed and not ev.echo and test_card != null and test_card.handle_key(ev.keycode):
+		get_viewport().set_input_as_handled()
+		return
 	if cap != null and cap.handle_key(ev):   # #152: Print Screen / Scroll Lock
 		return
 	if ev is InputEventMouseButton or ev is InputEventKey:

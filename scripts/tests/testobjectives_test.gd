@@ -4,6 +4,18 @@
 extends "res://scripts/tests/test_base.gd"
 
 
+func _rm_dir(path: String) -> void:
+	var d := DirAccess.open(path)
+	if d == null:
+		return
+	for f in d.get_files():
+		d.remove(f)
+	for sub in d.get_directories():
+		_rm_dir(path.path_join(sub))
+		d.remove(sub)
+	DirAccess.remove_absolute(path)
+
+
 func tick(_delta: float) -> void:
 	var Obj = preload("res://scripts/test_objectives.gd")
 	var old_p: String = Obj.progress_path
@@ -61,6 +73,67 @@ func tick(_delta: float) -> void:
 	ok["card_broken"] = Obj.listed().any(func(e): return e["id"] == real[3]["id"] and e["status"] == "broken")
 	card.hide_card()
 	ok["card_closed"] = not card.is_open()
+	# ---- #206: new-since filter, can't tell / skip, attachments, free note, strip keys
+	var top: int = 0
+	for e in Obj.all():
+		top = maxi(top, int(e["build_n"]))
+	var skipped: String = real[4]["id"]
+	var cant: String = real[5]["id"]
+	ok["skip"] = Obj.mark(skipped, "skip") and Obj.mark(cant, "cant") and Obj.listed().any(func(e): return e["id"] == skipped) and Obj.open_count() > 0
+	ok["no_close"] = Obj.all().filter(func(e): return e["id"] == skipped)[0]["status"] == "skip"
+	var saved: Dictionary = Obj._load_progress()
+	saved["_last_n"] = top   # everything is older than the last finished round
+	Obj._save_progress(saved)
+	var fresh: Array = Obj.new_list(false)
+	var ids: Array = fresh.map(func(e): return e["id"])
+	ok["new_filter"] = ids.has(skipped) and ids.has(cant) and ids.has(second) and not ids.has(real[10]["id"]) and Obj.new_list(true).size() > fresh.size()
+	ok["mins"] = Obj.minutes([{"mins": 2.0}, {"mins": 3.5}]) == 6
+	ok["build_stamp"] = Obj.validate().is_empty()
+	# a new objective (build_n above the last round) shows up on top of the old ones
+	var bumped: Array = JSON.parse_string(FileAccess.get_file_as_string(Obj.DATA_PATH))
+	bumped[10]["build_n"] = top + 1
+	bumped[11]["build_n"] = top + 1
+	bumped[11]["rev"] = 2   # a fix of something Tim reported goes first
+	var sf := FileAccess.open("user://test_objectives_data_scratch.json", FileAccess.WRITE)
+	sf.store_string(JSON.stringify(bumped))
+	sf.close()
+	Obj.data_path = "user://test_objectives_data_scratch.json"
+	var order: Array = Obj.new_list(false).map(func(e): return e["id"])
+	ok["new_order"] = order.size() > 2 and order[0] == bumped[11]["id"] and order[1] == bumped[10]["id"]
+	# the round finishes when every new, unanswered one is answered
+	var left: Array = Obj.all().filter(func(e): return e["status"] == "open" and int(e["build_n"]) > Obj.last_tested())
+	for e in left:
+		Obj.mark(e["id"], "done")
+	ok["round_done"] = Obj.finish_round_if_done(top + 1) and Obj.last_tested() == top + 1
+	Obj.data_path = old_d
+	# Broken attaches context, a report folder and a save snapshot; a free note is logged as NOTE
+	var Rep = preload("res://scripts/report.gd")
+	var old_rep: String = Rep.dir_override
+	var old_saves: String = card.saves_dir
+	Rep.dir_override = "user://test_card_reports"
+	card.saves_dir = "user://test_card_saves/"
+	var target: String = real[12]["id"]
+	card.answer(target, "broken", "wrong thing happened")
+	var blog := FileAccess.get_file_as_string(Obj.results_path)
+	ok["attach_ctx"] = blog.contains("| %s | BROKEN |" % target) and blog.contains("t=") and blog.contains("build=")
+	ok["attach_files"] = blog.contains("report ") and blog.contains(".save")
+	var nid: String = card.free_note("not on the list")
+	ok["free_note"] = FileAccess.get_file_as_string(Obj.results_path).contains("| %s | NOTE |" % nid)
+	ok["skip_logged"] = FileAccess.get_file_as_string(Obj.results_path).contains("| %s | SKIP |" % skipped)
+	# the strip: shows the active objective; F6 passes it; F7 opens the note box
+	var act: String = real[13]["id"]
+	Obj.set_active(act)
+	card.refresh_strip()
+	ok["strip_shows"] = card.strip_visible() and card.strip.find_child("s_pass", true, false) != null
+	ok["key_f7"] = card.handle_key(KEY_F7) is bool
+	card._strip_note = ""
+	card.refresh_strip()
+	ok["key_f6"] = card.handle_key(KEY_F6) and Obj.get_entry(act)["status"] == "done" and Obj.active_id() == "" and not card.strip_visible()
+	ok["key_ignored"] = not card.handle_key(KEY_F6)
+	Rep.dir_override = old_rep
+	card.saves_dir = old_saves
+	_rm_dir("user://test_card_reports")
+	_rm_dir("user://test_card_saves")
 	card.queue_free()
 	Obj.progress_path = old_p
 	Obj.results_path = old_r

@@ -201,6 +201,7 @@ var pause_label: Label = null
 var replay_bar: HBoxContainer = null   # Session 253 (#95c): pause and speed buttons while watching a replay
 var report = null   # #176: "Report a problem" (scripts/report.gd)
 var cap = null   # #152: screenshots and movies (scripts/capture.gd)
+var _strip_checked := false
 var test_card = null   # Job change #203: the TEST card (scripts/test_card.gd), built on first use
 var pause_menu = null   # Job change #97: Esc menu, built on first use (scripts/pause_menu.gd)
 
