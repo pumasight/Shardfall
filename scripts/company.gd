@@ -35,10 +35,14 @@ static func reset() -> void:
 	_mode = [1, 1]
 
 
-## Counts of a squad's living members: {"veh", "inf", "sup"}.
+## Counts of a squad's living members: {"veh", "inf", "sup", "med"}. Medics (Tim 2026-12-24) ride along:
+## they take no soldier's place and do not change what kind of squad it is.
 static func counts(alive: Array) -> Dictionary:
-	var c := {"veh": 0, "inf": 0, "sup": 0}
+	var c := {"veh": 0, "inf": 0, "sup": 0, "med": 0}
 	for m in alive:
+		if m.kind == "medic":
+			c["med"] += 1
+			continue
 		match G.squad_class(m):
 			"vehicle": c["veh"] += 1
 			"support": c["sup"] += 1

@@ -5,6 +5,15 @@ extends RefCounted
 ## Team-neutral: no team checks here. The AI is just another caller of hold().
 
 const MAX_MEMBERS := 11   # 7 infantry (Company.INFANTRY_CAP) + 4 vehicles
+const PATROL_ARC_RADIUS := 34.0   # m from the Command Center: outside the base buildings
+const SORTIE_RALLY := 24.0      # m from the Command Center: where the patrols join up
+const SORTIE_FRONT := 55.0      # m: how far out they go to meet the wave
+const SORTIE_GATHER := 12.0     # s at most to wait for each other
+const SORTIE_CALM := 15.0       # s with no enemy near before going back to patrol
+const SORTIE_MAX := 90.0        # s: go back anyway once the enemy is out of reach
+const PATROL_RING_STEP := 16.0    # each further patrolling squad sweeps this much farther out
+const PATROL_ARC_HALF := 85.0     # degrees each way from the threatened direction (nearly a half circle)
+const PATROL_ARC_POINTS := 5
 const HOLD_RADIUS := 4.0      # a member further than this from the hold point (and idle) is pulled back
 const OBJECTIVE_RADIUS := 9.0 # the same for a self-chosen objective: a whole squad needs the room (#111)
 const THINK_EVERY := 1.0      # seconds of game time between squad decisions
@@ -25,6 +34,8 @@ var _alive_prev := -1        # living member count at the last work-record check
 var _held_t := 0.0           # seconds held with no loss since the last "held" point
 var members: Array = []
 var leader = null            # first living member for now; the highest rank once #34 exists
+var away = null              # the commander while he is away healing; `leader` is then acting (wounded.gd)
+var healing := false         # the whole squad is back at base healing (wounded.gd)
 var holding := false
 var hold_pos := Vector3.ZERO
 var _t := 0.0
@@ -84,6 +95,13 @@ const Goals = preload("res://scripts/leader_goals.gd")
 var objective: Dictionary = {}  # Job change #111 step 2: what the leader chose to do (leader_goals.gd)
 var escort_pref = null          # the harvester that objective guards
 var calm_t := 0.0
+var patrol_ring := 0          # which patrol lane: 0 = nearest the base, each next one further out
+var sortie: Dictionary = {}    # patrols out meeting a wave: {"rally", "front", "stage", "t0", "calm"}
+var patrolling := false        # the commander's standing order; fights and automatic moves do not end it
+var patrol_points: Array = []
+var patrol_loop := false
+var patrol_side := ""         # "north-east" etc. while a base patrol has shifted to face a wave
+var ordered_t := -INF        # game time of the last direct order to the commander (g.issue)
 var gathering := false          # #111 step 3: the leader is rallying the squad before setting off
 var gather_pos := Vector3.ZERO
 var gather_t0 := 0.0
@@ -108,8 +126,28 @@ static func officer_name(n: int) -> String:
 	return "%s %s" % [OFFICER_FIRST[i % OFFICER_FIRST.size()], OFFICER_SURNAME[i / OFFICER_FIRST.size()]]
 
 
+## The commander goes to heal and `acting` leads. The squad is still his and keeps its job.
+func hand_over(acting) -> void:
+	away = leader
+	members.erase(away)
+	Goals.unpace([away])
+	away.squad = null
+	away.away_from = self
+	away.convalescing = true
+	leader = acting
+	_alive_prev = -1   # gone to heal is not a loss
+
+
+func take_back(u) -> void:
+	away = null
+	u.away_from = null
+	u.convalescing = false
+	add(u)
+	leader = u
+
+
 func add(u) -> void:
-	if members.has(u):
+	if u.away_from != null or members.has(u):
 		return
 	if u.squad != null and u.squad != self:
 		u.squad.remove(u)   # a unit is in one squad only (#108: it may have auto-joined another)
@@ -138,6 +176,119 @@ func living() -> Array:
 		if is_instance_valid(m) and m.alive:
 			out.append(m)
 	return out
+
+
+## The player sends this squad to escort a harvester (mouse guard order on the commander, or his panel).
+func guard_harvester(h) -> void:
+	set_role("none")
+	_drop_objective()
+	defend_b = null
+	holding = false
+	ordered_t = G.time
+	Goals.take(self, {"kind": "harvester", "target": h, "label": "guarding the harvester"})
+
+
+## A base patrol walks back and forth along an arc on one side of the Command Center, facing `dir`.
+static func patrol_arc_points(hq_pos: Vector3, dir: Vector3, ring := 0) -> Array:
+	var flat := Vector3(dir.x, 0.0, dir.z).normalized()
+	var pts: Array = []
+	for i in PATROL_ARC_POINTS:
+		var a := deg_to_rad(lerpf(-PATROL_ARC_HALF, PATROL_ARC_HALF, float(i) / (PATROL_ARC_POINTS - 1)))
+		pts.append(G.cell_center(G.nearest_open(G.cell_of(hq_pos + flat.rotated(Vector3.UP, a) * (PATROL_ARC_RADIUS + ring * PATROL_RING_STEP)))))
+	return pts
+
+
+## The innermost patrol lane no other patrolling squad of this team is using.
+func free_patrol_ring() -> int:
+	var used := {}
+	for q in G.squads[team]:
+		if q != self and q.patrolling and not q.living().is_empty():
+			used[q.patrol_ring] = true
+	var ring := 0
+	while used.has(ring):
+		ring += 1
+	return ring
+
+
+## Men whose patrol was knocked off (a fight, a pull-back, an automatic move) take it up again once idle.
+func _resume_patrol() -> void:
+	if not patrolling or healing or not sortie.is_empty() or locked or gathering or not objective.is_empty() or role != "none":
+		return
+	var lost: Array = living().filter(func(u): return u.kind != "medic" and u.patrol.is_empty() and u.order == "idle" and u.target == null and not u.retreating and not u.auto_fixing)
+	if not lost.is_empty():
+		G.issue(team, {"type": "patrol", "units": lost, "points": patrol_points, "loop": patrol_loop, "auto": true, "from_squad": true})
+
+
+## Tim 2026-12-24: on a wave warning the patrolling squads join up on that side, go out together to meet
+## the wave, then take up the patrol again facing that way. Not a new player order (auto).
+func patrol_toward(dir: Vector3, side: String) -> bool:
+	if not patrolling or healing or locked or leader == null or not is_instance_valid(leader):
+		return false
+	var hq = G.nearest_building(team, "hq", leader.position)
+	if hq == null:
+		return false
+	var flat := Vector3(dir.x, 0.0, dir.z).normalized()
+	patrol_points = patrol_arc_points(hq.position, dir, patrol_ring)
+	patrol_loop = false
+	patrol_side = side
+	sortie = {"rally": G.cell_center(G.nearest_open(G.cell_of(hq.position + flat * SORTIE_RALLY))),
+		"front": G.cell_center(G.nearest_open(G.cell_of(hq.position + flat * SORTIE_FRONT))),
+		"stage": "rally", "t0": G.time, "calm": 0.0}
+	_sortie_order("rally")
+	return true
+
+
+func _sortie_order(where: String) -> void:
+	G.issue(team, {"type": "amove", "units": living(), "pos": sortie[where], "auto": true, "from_squad": true})
+
+
+func _sortie_think(delta: float) -> void:
+	if sortie.is_empty():
+		return
+	if locked or not patrolling or living().is_empty():
+		sortie = {}
+		return
+	if sortie["stage"] == "rally":
+		var all_here := true
+		for q in G.squads[team]:
+			if not q.sortie.is_empty() and q.sortie["stage"] == "rally":
+				all_here = all_here and q.living().all(func(u): return u.position.distance_to(q.sortie["rally"]) <= OBJECTIVE_RADIUS + 3.0)
+		if all_here or G.time - sortie["t0"] >= SORTIE_GATHER:
+			sortie["stage"] = "front"
+			_sortie_order("front")
+		return
+	if G.find_enemy(team, _centre(), 30.0, true) != null:
+		sortie["calm"] = 0.0
+		return
+	sortie["calm"] += delta
+	var there := _centre().distance_to(sortie["front"]) <= OBJECTIVE_RADIUS + 6.0
+	if (there and sortie["calm"] >= SORTIE_CALM) or G.time - sortie["t0"] >= SORTIE_MAX:
+		sortie = {}
+		G.issue(team, {"type": "patrol", "units": living(), "points": patrol_points, "loop": patrol_loop, "auto": true, "from_squad": true})
+
+
+const MEDIC_REAR := 12.0    # m behind the commander, away from the enemy, when there is one
+const MEDIC_FOLLOW := 9.0   # m: a medic with nobody to treat stays this close to the commander
+var _medic_t2 := 0.0
+
+
+## Medics keep up with the commander (they skip patrol orders), but are left alone while someone needs them.
+func medics_follow() -> void:
+	if leader == null or not is_instance_valid(leader):
+		return
+	var spot: Vector3 = leader.position
+	var near: float = MEDIC_FOLLOW
+	var foe = G.find_enemy(team, leader.position, COVER_FOE_RANGE + 4.0, true)
+	if foe != null:
+		var away: Vector3 = leader.position - foe.position
+		away.y = 0.0
+		spot = G.cell_center(G.nearest_open(G.cell_of(leader.position + away.normalized() * MEDIC_REAR)))
+		near = 4.0
+	elif members.any(func(m): return m.kind != "medic" and m.armor == "infantry" and m.hp < m.max_hp):
+		near = G.Medics.SEEK_RANGE   # someone needs them: leave them to it
+	var behind: Array = members.filter(func(m): return m.kind == "medic" and m.position.distance_to(spot) > near)
+	if not behind.is_empty():
+		G.issue(team, {"type": "move", "units": behind, "pos": spot, "auto": true, "from_squad": true})
 
 
 ## Player/AI Hold order: an explicit order, so it ends any defend duty.
@@ -238,7 +389,7 @@ func _cover_think() -> void:
 		return
 	away = away.normalized()
 	for m in members:
-		if m == shield or m.order != "idle" or m._shields_line(from, shield):
+		if m == shield or m.kind == "medic" or m.order != "idle" or m._shields_line(from, shield):
 			continue
 		var cp: Vector3 = shield.position + away * (shield.radius + m.radius + 0.8)
 		cp.y = 0.0
@@ -474,16 +625,26 @@ func _think_escort() -> void:
 
 func think(delta: float) -> void:
 	members = living()
+	if not members.is_empty() and members.all(func(m): return m.kind == "medic"):
+		for m in members.duplicate():
+			remove(m)   # nobody left to look after: free for another squad
 	_pick_leader()
+	_medic_t2 += delta
+	if _medic_t2 >= 1.0:
+		_medic_t2 = 0.0
+		if not locked:
+			medics_follow()
 	_conscience_think(delta)
 	_record_work(delta)
+	_sortie_think(delta)
+	_resume_patrol()
 	_peak = maxi(_peak, members.size())
 	if members.is_empty() and _peak >= 3:
 		G.Conscience.record(team, "squad_wiped", self)
 		_peak = 0
 	if members.is_empty() and not objective.is_empty():
 		_drop_objective()   # a wiped-out squad frees its objective
-	if locked:
+	if locked or healing:
 		return
 	if fposmod(G.time, THINK_EVERY) < delta:   # stateless timer (not saved with the squad)
 		G.Company.station(self)   # #181
@@ -504,7 +665,7 @@ func think(delta: float) -> void:
 	var hp := Vector3(hold_pos.x, 0.0, hold_pos.z)
 	for m in members:
 		var mp := Vector3(m.position.x, 0.0, m.position.z)
-		if m.order == "idle" and mp.distance_to(hp) > (HOLD_RADIUS if objective.is_empty() else OBJECTIVE_RADIUS):
+		if m.kind != "medic" and m.order == "idle" and mp.distance_to(hp) > (HOLD_RADIUS if objective.is_empty() else OBJECTIVE_RADIUS):
 			back.append(m)
 	if not back.is_empty():
 		G.issue(team, {"type": _march(), "units": back, "pos": hold_pos, "from_squad": true})
@@ -878,6 +1039,8 @@ func request_artillery(target: Vector3, foes: int) -> bool:
 func request_medic() -> bool:
 	if not G.Features.on("squad_leaders") or members.is_empty():
 		return false
+	if members.any(func(m): return m.kind == "medic" and m.alive):
+		return true   # the squad has its own
 	if G.time < float(_support_quiet.get("medic", -INF)):
 		return false
 	_support_quiet["medic"] = G.time + SUPPORT_COOLDOWN
@@ -904,7 +1067,7 @@ func _pick_leader() -> void:
 		return
 	var best = leader if cur_ok else null
 	for m in members:
-		if is_instance_valid(m) and m.alive:
+		if is_instance_valid(m) and m.alive and m.kind != "medic":
 			if best == null:
 				best = m
 			if mixed and G.squad_class(m) == "infantry" and G.squad_class(best) != "infantry":

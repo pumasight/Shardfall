@@ -23,6 +23,7 @@ const UnitCardScript = preload("res://scripts/unitcard.gd")
 var panel_layout   # #120: drag cards by their header (panel_layout.gd)
 const BldPanelScript = preload("res://scripts/bldpanel.gd")
 const SquadPanelScript = preload("res://scripts/squadpanel.gd")
+const CommanderPanelScript = preload("res://scripts/commander_panel.gd")
 const OrdersPanelScript = preload("res://scripts/orders_panel.gd")   # #187b
 const PauseMenuScript = preload("res://scripts/pause_menu.gd")
 const HelpPanelScript = preload("res://scripts/helppanel.gd")
@@ -45,6 +46,10 @@ var orders_panel   # #187b: body of the ORDERS card
 var orders_card: PanelContainer
 var unit_card: PanelContainer   # #198
 var unit_panel
+var commander_panel   # COMMANDERS card (Tim 2026-12-24)
+var commander_card: PanelContainer
+var cmd_float: VBoxContainer   # commander panel beside the selected commander
+var cmd_strip: VBoxContainer   # names down the left edge
 var squad_panel   # Job change #36 part 3: officer panel for one selected squad
 var msgs: VBoxContainer
 # Job change #76: non-urgent alerts. Mode 0 = calm list, 1 = quiet (urgent only), 2 = old pop-up messages.
@@ -73,6 +78,9 @@ var side_cards: VBoxContainer
 var help_t := 25.0
 var help_lbl: Label   # Job change #97: shows the Controls table (pause menu)
 var help_sheet: Control   # the F1 help sheet (helppanel.gd, generated from the keymap)
+const STATUS_W := 86.0   # each small panel beside the mini map
+const STATUS_FONT := 10   # the small text of the STATUS card beside the mini map
+var side_panel: Control
 var left_panel: PanelContainer   # #116 step 3: left-edge panel holding the MESSAGES card
 var hint_panel: PanelContainer   # campaign hint pop-up, created on first use
 var hint_lbl: Label
@@ -81,7 +89,7 @@ var obj_panel: PanelContainer   # #69 always-visible objective box
 var top_bar: PanelContainer     # #116 top bar; the objective box sits under it (fix 2026-12-03: they overlapped)
 var obj_lbl: Label
 var obj_lose_lbl: Label
-var obj_collapsed := false   # mirrors the card fold
+var obj_collapsed := true   # the objective box is off until F2 / Alt+O (the start-of-mission banner still shows)
 var obj_intro: PanelContainer = null   # #129: the big start-of-mission banner
 var obj_intro_lbl: Label = null
 var obj_intro_t := 7.0   # seconds the big centred intro shows at level start
@@ -129,12 +137,16 @@ func _ready() -> void:
 	frame_layer.add_child(truce_border)
 
 	var side := PanelContainer.new()
+	side_panel = side
 	side.anchor_left = 1.0
 	side.anchor_right = 1.0
 	side.anchor_bottom = 1.0
 	side.offset_left = -SIDEBAR_W
 	side.grow_horizontal = Control.GROW_DIRECTION_BEGIN   # a wide card grows the panel leftwards, never off the window
-	side.add_theme_stylebox_override("panel", _style(Color(0.07, 0.08, 0.1, 0.94)))
+	var side_style := _style(Color(0.07, 0.08, 0.1, 0.94))
+	side_style.content_margin_right = 14.0   # Tim 2026-12-24: the scrollbar stays clear of the frame's scroll strip
+	side_style.content_margin_left = 6.0     # same total as before, so the full-panel pages still fit
+	side.add_theme_stylebox_override("panel", side_style)
 	add_child(side)
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 10)   # Job change #106: gap between cards
@@ -142,12 +154,18 @@ func _ready() -> void:
 	var col_scroll := ScrollContainer.new()
 	col_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	col_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	side.add_child(col_scroll)
+	# Tim 2026-12-24: the mini map is pinned at the very top, above the scrolling cards.
+	var column := VBoxContainer.new()
+	side.add_child(column)
+	col_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(col_scroll)
 	col_scroll.add_child(vb)
 	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	side_cards = vb
 	panel_layout.dock_target = vb
 	panel_layout.dock_rect = func(): return side.get_global_rect()
+	if main.cam != null:
+		main.cam.panel_rect = func(): return side.get_global_rect()
 	mission_page = ScrollContainer.new()
 	mission_page.set_anchors_preset(Control.PRESET_FULL_RECT)
 	mission_page.visible = false
@@ -171,8 +189,7 @@ func _ready() -> void:
 	side.add_child(result_page)
 	# Job change #106 step 5: the title, money and power bar sit in a STATUS card like the others.
 	var st := VBoxContainer.new()
-	st.add_theme_constant_override("separation", 6)
-	st.add_child(_label("SHARDFALL", 22, Color(0.5, 0.95, 0.9)))
+	st.add_theme_constant_override("separation", 2)
 	# Job change #116 step 1: credits and power live in a top bar (centred, clear of the side panel and the alerts).
 	var top := PanelContainer.new()
 	top_bar = top
@@ -192,36 +209,37 @@ func _ready() -> void:
 	var top_hb := HBoxContainer.new()   # credits + power: first rows of the STATUS card (added to `st` below)
 	top_hb.add_theme_constant_override("separation", 12)
 	st.add_child(top_hb)
-	st.move_child(top_hb, 1)   # right under the title
+	st.move_child(top_hb, 0)
 	var top_cards := HBoxContainer.new()
 	top_cards.add_theme_constant_override("separation", 8)
 	top_cards.alignment = BoxContainer.ALIGNMENT_CENTER
 	top_vb.add_child(top_cards)
-	credits_lbl = _label("", 22, Color(1.0, 0.85, 0.35))
+	credits_lbl = _label("", 14, Color(1.0, 0.85, 0.35))
 	top_hb.add_child(credits_lbl)
 	# Job change #106 step 2: power as a bar. The numbers text sits on the bar; fill colour says the state.
 	power_bar = ProgressBar.new()
 	power_bar.show_percentage = false
-	power_bar.custom_minimum_size = Vector2(120, 26)
+	power_bar.custom_minimum_size = Vector2(40, 14)
 	power_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL   # #120 step 3b: stretches with the top bar
 	power_bar.add_theme_stylebox_override("background", _bar_box(Color(0.15, 0.16, 0.19)))
 	top_hb.add_child(power_bar)
-	power_lbl = _label("", 13, Color.WHITE)
+	power_lbl = _label("", 9, Color.WHITE)
 	power_lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	power_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	power_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	power_bar.add_child(power_lbl)
-	status_extra = _label("", 13, Color(0.8, 0.85, 0.9))
+	status_extra = _label("", STATUS_FONT, Color(0.8, 0.85, 0.9))
 	status_extra.visible = false
 	st.add_child(status_extra)
-	st.move_child(status_extra, 2)
-	forces_lbl = _label("", 14, Color(0.85, 0.9, 1.0))
+	st.move_child(status_extra, 1)
+	forces_lbl = _label("", STATUS_FONT, Color(0.85, 0.9, 1.0))
 	st.add_child(forces_lbl)
-	st.move_child(forces_lbl, 3)
+	st.move_child(forces_lbl, 2)
 	# Job change #102 step 1: one compact grid of words; normal = dim, abnormal = bright.
 	var bg := GridContainer.new()
-	bg.columns = 2
-	bg.add_theme_constant_override("h_separation", 8)
+	bg.columns = 1
+	bg.add_theme_constant_override("h_separation", 6)
+	bg.add_theme_constant_override("v_separation", 0)
 	badge_mode = _badge()
 	bg.add_child(badge_mode)
 	badge_idle = _badge()
@@ -232,7 +250,9 @@ func _ready() -> void:
 	bg.add_child(badge_wx)
 	badge_truce = _badge()
 	bg.add_child(badge_truce)
-	st.add_child(bg)
+	var st2 := VBoxContainer.new()
+	st2.add_theme_constant_override("separation", 2)
+	st2.add_child(bg)
 	# Tim 2026-12-06: game speed on screen (keys - and = do the same).
 	var sp := HBoxContainer.new()
 	var spd_down := _button()
@@ -240,7 +260,7 @@ func _ready() -> void:
 	spd_down.tooltip_text = "Slower game speed (- key)"
 	spd_down.pressed.connect(func(): if main != null: main._step_speed(-1))
 	sp.add_child(spd_down)
-	speed_ui = _label("Speed 1x", 14, Color(0.8, 0.9, 1.0))
+	speed_ui = _label("Speed 1x", STATUS_FONT, Color(0.8, 0.9, 1.0))
 	speed_ui.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	speed_ui.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sp.add_child(speed_ui)
@@ -249,8 +269,12 @@ func _ready() -> void:
 	spd_up.tooltip_text = "Faster game speed (= key). Replays stay identical at any speed."
 	spd_up.pressed.connect(func(): if main != null: main._step_speed(1))
 	sp.add_child(spd_up)
-	st.add_child(sp)
-	vb.add_child(_card("STATUS", Color(1.0, 0.8, 0.35), st, Vector2(150, 0), false))
+	for sb in [spd_down, spd_up]:
+		sb.custom_minimum_size = Vector2(22, 18)
+		sb.add_theme_font_size_override("font_size", STATUS_FONT)
+	st2.add_child(sp)
+	var status_card := _card("STATUS", Color(1.0, 0.8, 0.35), st)
+	vb.add_child(status_card)
 	# Job change #129 step 2: the objective is a collapsible card right under STATUS (header click folds it).
 	var obj_body := VBoxContainer.new()
 	obj_lbl = _label("", 15, Color(0.9, 1.0, 0.85))
@@ -262,7 +286,9 @@ func _ready() -> void:
 	obj_body.add_child(obj_lbl)
 	obj_body.add_child(obj_lose_lbl)
 	obj_panel = _card("OBJECTIVE", Color(0.6, 0.95, 0.6), obj_body)
-	vb.add_child(obj_panel)
+	add_child(obj_panel)   # Tim 2026-12-24: on the main screen, F2 or Alt+O shows and hides it
+	obj_panel.custom_minimum_size = Vector2(290, 0)
+	obj_panel.visible = false
 	# Job change #134: BATTLE card (who is winning). Starts folded to one line: the header shows the verdict.
 	card_folded["BATTLE"] = true
 	var bat_body := VBoxContainer.new()
@@ -301,7 +327,9 @@ func _ready() -> void:
 	g3.columns = 2
 	# Job change #106 step 4: the game buttons start folded (click the GAME header to open them).
 	card_folded["GAME"] = true
-	vb.add_child(_card("GAME", Color(0.7, 0.72, 0.78), g3))
+	var game_card := _card("GAME", Color(0.7, 0.72, 0.78), g3)
+	vb.add_child(game_card)
+	game_card.visible = false   # Tim 2026-12-24: these live in the Esc menu now
 	for item in PauseMenuScript.SIDE_ITEMS:
 		var gb := _button()
 		gb.text = item[1]
@@ -327,6 +355,14 @@ func _ready() -> void:
 	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(left)
 	left_panel = left
+	left.visible = false   # Tim 2026-12-24: news shows at the top and fades; history is in the Esc menu
+	toast_box = VBoxContainer.new()
+	toast_box.anchor_right = 1.0
+	toast_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(toast_box)
+	toast_layer = Control.new()
+	toast_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(toast_layer)
 	left.add_child(_card("MESSAGES", Color(0.6, 0.8, 1.0), log_scroll, Vector2(150, 60), true))
 	_setup_msg_states()
 	var spacer := Control.new()
@@ -334,7 +370,27 @@ func _ready() -> void:
 	vb.add_child(spacer)
 	var mm = MinimapScript.new()
 	mm.main = main
-	vb.add_child(mm)
+	# Tim 2026-12-24: STATUS sits beside the mini map, in small text.
+	var map_row := HBoxContainer.new()
+	map_row.add_theme_constant_override("separation", 4)
+	column.add_child(map_row)
+	column.move_child(map_row, 0)
+	vb.remove_child(status_card)
+	map_row.add_child(status_card)
+	map_row.add_child(mm)   # full size, between the two small panels
+	mm.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	var right_card := PanelContainer.new()
+	var right_style: StyleBoxFlat = status_card.get_theme_stylebox("panel").duplicate()
+	right_style.set_content_margin_all(4)
+	right_card.add_theme_stylebox_override("panel", right_style)
+	right_card.add_child(st2)
+	map_row.add_child(right_card)
+	for c in [status_card, right_card]:
+		c.custom_minimum_size = Vector2(STATUS_W, 0)
+		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var tight: StyleBoxFlat = status_card.get_theme_stylebox("panel")
+	tight.set_content_margin_all(4)
+	vb.visibility_changed.connect(func(): map_row.visible = vb.visible)   # full-column pages (help, results) cover it
 	minimap = mm
 	# Job change #116 step 4: layout Classic = the old right-panel cards. Switch "New top bar + left panel layout" off
 	# in the F4 features panel (takes effect next game). Same cards, only moved.
@@ -357,7 +413,7 @@ func _ready() -> void:
 			if sc[0] == "MESSAGES":
 				sc[1].get_parent().remove_child(sc[1])
 				vb.add_child(sc[1])
-				vb.move_child(sc[1], vb.get_child_count() - 3)
+				vb.move_child(sc[1], vb.get_child_count() - 2)
 		left.visible = false
 		top.visible = false
 
@@ -370,7 +426,7 @@ func _ready() -> void:
 	bld_panel = BldPanelScript.new()
 	bld_panel.main = main
 	bld_panel.hud_ref = self
-	sel_body.add_child(bld_panel)
+	add_child(bld_panel)   # Tim 2026-12-24: floats beside the building, not in the side panel
 	sel_card = _card("SELECTED", Color(0.95, 0.75, 0.5), sel_body, Vector2(200, 0), false)
 	vb.add_child(sel_card)
 	vb.move_child(sel_card, obj_panel.get_index() + 1)
@@ -384,24 +440,42 @@ func _ready() -> void:
 	pt_card = _card("TO TEST", Color(0.55, 0.8, 1.0), pt_btn)
 	pt_card.visible = false
 	vb.add_child(pt_card)
-	vb.move_child(pt_card, vb.get_child_count() - 3)
+	vb.move_child(pt_card, vb.get_child_count() - 2)
 	# #134: BATTLE sits right under OBJECTIVE (both layouts); deferred because later setup code inserts other cards.
 	(func(): vb.move_child(battle_panel, obj_panel.get_index() + 1)).call_deferred()
+	commander_panel = CommanderPanelScript.new()
+	commander_panel.main = main
+	commander_panel.hud_ref = self
+	commander_card = _card("COMMANDERS", Color(1.0, 0.82, 0.1), commander_panel)
+	commander_card.visible = false
+	# Tim 2026-12-24: no more side cards for commanders. Their panel floats beside the selected commander, with the
+	# officer and orders details folded into it, and a strip of names down the left edge jumps between them.
+	cmd_float = VBoxContainer.new()
+	cmd_float.custom_minimum_size = Vector2(250, 0)
+	cmd_float.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cmd_float.visible = false
+	add_child(cmd_float)
+	cmd_float.add_child(commander_card)
+	card_heads["COMMANDERS"].visible = false
+	cmd_strip = VBoxContainer.new()
+	cmd_strip.add_theme_constant_override("separation", 3)
+	add_child(cmd_strip)
+	commander_panel.strip = cmd_strip
 	squad_panel = SquadPanelScript.new()
 	squad_panel.main = main
 	squad_panel.hud_ref = self
 	# #138: the officer box is a normal card (drag, resize, dock, fold, hide, opacity, layouts), shown while a squad is selected.
 	officer_card = _card("OFFICER", Color(0.85, 0.7, 0.95), squad_panel, Vector2(200, 0), false)
 	officer_card.visible = false
-	vb.add_child(officer_card)
-	vb.move_child(officer_card, sel_card.get_index() + 1)
+	cmd_float.add_child(officer_card)
+	card_folded["OFFICER"] = true
+	set_card_folded("OFFICER", true)
 	# #187b: the ORDERS card (orders list of the selection), shown while a selected unit has a list.
 	orders_panel = OrdersPanelScript.new()
 	orders_panel.main = main
 	orders_card = _card("ORDERS", Color(0.6, 0.85, 1.0), orders_panel, Vector2(200, 0), false)
 	orders_card.visible = false
-	vb.add_child(orders_card)
-	vb.move_child(orders_card, officer_card.get_index() + 1)
+	cmd_float.add_child(orders_card)
 	# #198: the UNIT card (display only), sits under SELECTED, shown while player units are selected.
 	unit_panel = UnitCardScript.new()
 	unit_panel.main = main
@@ -479,18 +553,21 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_update_objective(delta)
 	_update_battle()
-	var one = main.selected[0] if main.selected.size() == 1 else null
-	bld_panel.show_for(one)
+	bld_panel.show_for(_one_building())
 	_update_sel_card()
 	_update_pt_card()
 	_tick_msg_state(delta)
+	commander_panel.refresh(delta)
+	commander_card.visible = commander_panel.shown and not panel_layout.is_hidden("COMMANDERS")
 	squad_panel.show_for(main.selected)
 	officer_card.visible = squad_panel.shown and not panel_layout.is_hidden("OFFICER")
 	orders_panel.refresh()
 	orders_card.visible = orders_panel.shown and not panel_layout.is_hidden("ORDERS")
+	_place_commander()
 	unit_panel.refresh(delta)
 	unit_card.visible = unit_panel.shown and not panel_layout.is_hidden("UNIT")
 	digest_tick(delta)
+	toast_tick(delta)
 	var m: int = G.money[0]
 	shown_money = move_toward(shown_money, m, maxf(300.0, absf(m - shown_money) * 4.0) * delta)
 	credits_lbl.text = "$ %d" % int(shown_money)
@@ -524,7 +601,7 @@ func _process(delta: float) -> void:
 	if bar_on and xtra != "":
 		power_lbl.text += "   " + xtra
 	status_extra.text = xtra
-	forces_lbl.text = main.forces_text()
+	forces_lbl.text = main.forces_text().replace("   ", "\n")
 	status_extra.visible = xtra != "" and not bar_on
 	_btn_t -= delta
 	if _btn_t <= 0.0:
@@ -788,11 +865,106 @@ func show_result_banner(win: bool, sub: String) -> void:
 ## the old on-map pop-up stack is only shown when old_places is on (default off).
 const MESSAGE_LOG_MAX := 60
 var log_box: VBoxContainer
+## Tim 2026-12-24: the newest messages show at the top of the screen and fade as they get old.
+const TOAST_MAX := 4
+const TOAST_SECS := 7.0        # s on screen; urgent news stays TOAST_URGENT
+const TOAST_URGENT := 12.0
+const TOAST_FADE := 4.0        # the last seconds of that, fading out
+var toast_box: VBoxContainer
+var toast_layer: Control   # messages that float over the unit or building they are about
+
+
+## What a message is about: a unit / building (the text follows it), a map point, or null (top of screen).
+## Attack warnings always sit over the Command Center (Tim 2026-12-24).
+func toast_anchor(text: String, kind_id: String, at: Vector3 = Vector3.INF):
+	if kind_id in ["base_attacked", "building_lost", "wave_warning"] or text.to_lower().contains("under attack"):
+		var hq = G.nearest_building(G.PLAYER, "hq", Vector3.ZERO)
+		if hq != null:
+			return hq
+	if at != Vector3.INF:
+		return at
+	for q in G.squads[G.PLAYER]:
+		if q.leader == null or not is_instance_valid(q.leader):
+			continue
+		if (q.officer != "" and text.contains(q.officer)) or text.contains("Squad " + q.name) or text.contains(q.name + " squad"):
+			return q.leader
+	for k in G.UNITS:
+		if text == "%s ready" % G.UNITS[k]["name"]:
+			return G.nearest_building(G.PLAYER, G.UNITS[k]["from"], Vector3.ZERO)
+	for k in G.BUILDINGS:
+		if text.begins_with(G.BUILDINGS[k]["name"]):
+			return G.nearest_building(G.PLAYER, k, Vector3.ZERO)
+	return null
+
+
+func _place_toasts() -> void:
+	if toast_layer == null or main == null or main.cam == null or main.cam.cam == null:
+		return
+	var view := get_viewport().get_visible_rect().size
+	var right: float = view.x - side_width()
+	var top: float = toast_box.offset_top
+	var stack := {}   # anchor -> how many lines already sit over it (newest lowest)
+	var list := toast_layer.get_children()
+	list.reverse()
+	for l in list:
+		var a = l.get_meta("anchor")
+		if a is Object and not is_instance_valid(a):
+			l.visible = false
+			continue
+		var p: Vector3 = a if a is Vector3 else a.position
+		var sp: Vector2 = main.cam.cam.unproject_position(G.lifted(p) + Vector3(0.0, 3.0, 0.0))
+		var i: int = stack.get(a, 0)
+		stack[a] = i + 1
+		var sz: Vector2 = l.get_combined_minimum_size()
+		l.position = Vector2(clampf(sp.x - sz.x * 0.5, 4.0, maxf(4.0, right - sz.x)),
+			clampf(sp.y - 55.0 - i * 20.0, top, maxf(top, view.y - sz.y - 4.0)))
+
+
+func toast(text: String, col: Color, urgent := false, anchor = null) -> void:
+	if toast_box == null:
+		return
+	var l := _label(text, 17, col)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_theme_color_override("font_outline_color", Color.BLACK)
+	l.add_theme_constant_override("outline_size", 6)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.set_meta("left", TOAST_URGENT if urgent else TOAST_SECS)
+	l.set_meta("anchor", anchor)
+	var box: Control = toast_box
+	if anchor != null and toast_layer != null:
+		box = toast_layer
+		l.add_theme_font_size_override("font_size", 14)
+	box.add_child(l)
+	while box.get_child_count() > (TOAST_MAX if box == toast_box else TOAST_MAX * 2):
+		var old := box.get_child(0)
+		box.remove_child(old)
+		old.queue_free()
+
+
+## The right panel's width now (it is wider when the mini map has its two small panels).
+func side_width() -> float:
+	return maxf(SIDEBAR_W, side_panel.size.x) if side_panel != null else float(SIDEBAR_W)
+
+
+func toast_tick(delta: float) -> void:
+	if toast_box == null:
+		return
+	var bar: Control = top_bar
+	toast_box.offset_right = -side_width()
+	toast_box.offset_top = bar.get_global_rect().end.y + 6.0 if bar != null and bar.visible else 10.0
+	for l in toast_box.get_children() + (toast_layer.get_children() if toast_layer != null else []):
+		var t: float = l.get_meta("left") - delta
+		l.set_meta("left", t)
+		l.modulate.a = clampf(t / TOAST_FADE, 0.0, 1.0)
+		if t <= 0.0:
+			l.get_parent().remove_child(l)
+			l.queue_free()
+	_place_toasts()
 var log_scroll: ScrollContainer
 var old_places := false   # Options "Messages: Old places" will set this; off = right panel only
 
 
-func log_line(text: String, col: Color = Color.WHITE, kind: String = "") -> void:
+func log_line(text: String, col: Color = Color.WHITE, kind: String = "", at: Vector3 = Vector3.INF) -> void:
 	if log_box == null:
 		return
 	var ms := Time.get_ticks_msec()
@@ -823,6 +995,8 @@ func log_line(text: String, col: Color = Color.WHITE, kind: String = "") -> void
 		log_box.remove_child(old)
 		old.queue_free()
 	log_scroll.scroll_vertical = 0
+	if l.visible:
+		toast(text, MK.text_colour(imp, col, cb) if on else col, imp == 1, toast_anchor(text, str(info[2]), at))
 	if G.voice != null:
 		# #153/#165: speaks it when the Quiet - Noisy slider allows, and ONLY when the line is visible in the log
 		# (a filtered-out line used to be spoken with no text on screen).
@@ -884,7 +1058,7 @@ func alert(text: String, col: Color = Color.WHITE, at: Vector3 = Vector3.INF, ki
 	alert_count += 1
 	if MK.is_fight_kind(str(MK.classify(text, kind)[2])):
 		fight_alert_count += 1
-	log_line(text, col, kind)
+	log_line(text, col, kind, at)
 	if MK.colours_on():
 		col = MK.text_colour(MK.classify(text, kind)[0], col, G.Features.colourblind())
 	if not old_places:
@@ -1036,7 +1210,9 @@ func _update_objective(delta: float) -> void:
 		obj_intro_t -= delta
 	obj_text_refresh()
 	_update_env_label()
-	obj_panel.visible = not G.game_over and not panel_layout.is_hidden("OBJECTIVE")
+	obj_panel.visible = not obj_collapsed and not G.game_over and not panel_layout.is_hidden("OBJECTIVE")
+	if obj_panel.visible:
+		obj_panel.position = Vector2(8.0, top_bar.get_global_rect().end.y + 8.0 if top_bar != null and top_bar.visible else 8.0)
 	# the big intro would cover the mission page, so it waits for it to close
 	obj_intro.visible = obj_intro_t > 0.0 and not G.game_over and not (level_panel != null and level_panel.visible)
 	if idle_lbl != null:   # old layout only: sits just under the screen-centre, clear of every card
@@ -1087,8 +1263,7 @@ func _battle_head_text() -> void:
 
 
 func toggle_objective() -> void:
-	_toggle_card("OBJECTIVE")
-	obj_collapsed = card_folded.get("OBJECTIVE", false)
+	obj_collapsed = not obj_collapsed
 	obj_intro_t = 0.0
 
 
@@ -1543,6 +1718,7 @@ func toggle_features_panel() -> void:
 		vlab.custom_minimum_size = Vector2(110, 0)
 		vlab.clip_text = true   # a long "Ambient volume: 50%" must not widen the panel
 		var vsl := HSlider.new()
+		vsl.scrollable = false   # Tim 2026-12-24: the wheel scrolls the panel, it must not turn the volume up
 		vsl.min_value = spec[2]
 		vsl.max_value = spec[3]
 		vsl.step = spec[4]
@@ -1606,6 +1782,7 @@ func toggle_features_panel() -> void:
 		slab.text = "%s: %d%%" % [spec[1], roundi(spec[4] * 100.0)]
 		slab.custom_minimum_size = Vector2(110, 0)
 		var sl := HSlider.new()
+		sl.scrollable = false   # the wheel scrolls the panel, not the slider
 		sl.min_value = spec[2]
 		sl.max_value = spec[3]
 		sl.step = 0.01
@@ -2132,7 +2309,7 @@ var section_cards: Array = []   # [title, PanelContainer]
 
 ## Job change #102 step 1: a small status word for the STATUS card.
 func _badge() -> Label:
-	var l := _label("", 13, Color(0.6, 0.65, 0.7))
+	var l := _label("", STATUS_FONT, Color(0.6, 0.65, 0.7))
 	l.mouse_filter = Control.MOUSE_FILTER_PASS   # hover shows the tooltip
 	return l
 
@@ -2184,9 +2361,46 @@ var _sel_was_empty := true
 
 
 ## #129 step 3: the SELECTED card hides itself when nothing is selected (menu switch turns that off).
+## Show the commander panel while one squad (or units with an orders list) is selected, beside them.
+func _place_commander() -> void:
+	var q = squad_panel._squad_of(main.selected) if not main.selected.is_empty() else null
+	commander_card.visible = q != null and commander_card.visible
+	cmd_float.visible = not G.game_over and (q != null or orders_panel.shown)
+	var bar_end: float = top_bar.get_global_rect().end.y + 8.0 if top_bar != null and top_bar.visible else 8.0
+	cmd_strip.visible = not G.game_over
+	cmd_strip.position = Vector2(8.0, bar_end + (obj_panel.size.y + 8.0 if obj_panel.visible else 0.0))
+	if not cmd_float.visible or main.cam == null or main.cam.cam == null or main.selected.is_empty():
+		return
+	var lead = q.leader if q != null else main.selected[0]
+	if lead == null or not is_instance_valid(lead):
+		return
+	cmd_float.reset_size()
+	var view := get_viewport().get_visible_rect().size
+	var sz: Vector2 = cmd_float.get_combined_minimum_size()
+	var sp: Vector2 = main.cam.cam.unproject_position(G.lifted(lead.position))
+	var right: float = view.x - side_width() - 6.0
+	var x: float = sp.x + 70.0
+	if x + sz.x > right:
+		x = sp.x - 70.0 - sz.x   # no room on the right: sit on the other side of them
+	cmd_float.position = Vector2(clampf(x, 6.0, maxf(6.0, right - sz.x)), clampf(sp.y - 60.0, bar_end, maxf(bar_end, view.y - sz.y - 6.0)))
+
+
+## The single selection, or the first building when every selected thing is that kind of building.
+func _one_building():
+	if main.selected.is_empty() or not is_instance_valid(main.selected[0]):
+		return null
+	var first = main.selected[0]
+	if main.selected.size() == 1:
+		return first
+	for e in main.selected:
+		if not is_instance_valid(e) or not e.is_building or e.kind != first.kind:
+			return null
+	return first
+
+
 func _update_sel_card() -> void:
 	var empty: bool = main.selected.is_empty()
-	sel_card.visible = not panel_layout.is_hidden("SELECTED") and (not empty or panel_layout.saved.has("showempty:SELECTED"))
+	sel_card.visible = not bld_panel.visible and not panel_layout.is_hidden("SELECTED") and (not empty or panel_layout.saved.has("showempty:SELECTED"))
 	# #130 step 2: when the card is kept visible while empty, it folds with the selection and opens with it (switch in the card menu).
 	if empty != _sel_was_empty:
 		_sel_was_empty = empty

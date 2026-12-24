@@ -27,6 +27,17 @@ func tick(_delta: float) -> void:
 	main.hud.toggle_objective()
 	var toggled: bool = main.hud.obj_collapsed != was
 	main.hud.toggle_objective()
+	# Tim 2026-12-24: off the side panel; Alt+O shows it on the main screen and hides it again.
+	var key := InputEventKey.new()
+	key.pressed = true
+	key.alt_pressed = true
+	key.keycode = KEY_O
+	main._key(key)
+	main.hud._update_objective(0.0)
+	toggled = toggled and main.hud.obj_panel.visible and main.hud.obj_panel.get_parent() == main.hud
+	main._key(key)
+	main.hud._update_objective(0.0)
+	toggled = toggled and not main.hud.obj_panel.visible
 	print("objective: progress changes %s, collapse toggles %s" % [changed, toggled])
 	# #177: every mission has >= 3 "Next:" steps; walking them in order shows each one, then the calm line.
 	var NS = load("res://scripts/next_steps.gd")

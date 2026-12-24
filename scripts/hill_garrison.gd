@@ -151,7 +151,7 @@ static func _fill(team: int, idx: int, have: int, hq, home_n: int) -> int:
 			taken[sq] = int(taken.get(sq, 0)) + 1
 		G.issue(team, {"type": "move", "units": [u], "pos": post_pos(idx, have), "auto": true, "from_squad": true})
 		u.hill_post = idx
-		if sq != null and not sq.locked:
+		if sq != null and not sq.locked and sq.leader != u:
 			sq.remove(u)   # the man now belongs to the hill, not to an idle squad that may be re-tasked
 		if squad == null and sq != null:
 			squad = sq

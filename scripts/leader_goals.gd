@@ -37,7 +37,7 @@ static var _seen := {}         # team -> {unit instance id: {"u", "first", "last
 ## True when the squad is free, rested and big enough to choose something to do.
 static func fit(sq) -> bool:
 	var list: Array = sq.living()
-	return list.size() >= MIN_MEMBERS and not sq.locked \
+	return list.size() >= MIN_MEMBERS and not sq.locked and not sq.patrolling and G.time - sq.ordered_t >= G.POSTED_SECS \
 		and list.all(func(m): return m.is_free_for_staff() and m.hp >= m.max_hp * FIT_HP \
 			and not m.auto_fixing and not m.retreating)   # never cut a repair trip short
 

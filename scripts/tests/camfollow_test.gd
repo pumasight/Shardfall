@@ -37,7 +37,7 @@ func tick(_delta: float) -> void:
 		ok["off_does_not_move"] = Vector2(main.cam.position.x - u.position.x, main.cam.position.z - u.position.z).length() > 30.0
 	main.hud._update_objective(0.0)
 	ok["obj_box_exists"] = main.hud.obj_panel != null
-	ok["obj_card_in_column"] = main.hud.obj_panel.get_parent() == main.hud.card_bodies["STATUS"].get_parent().get_parent().get_parent()
+	ok["obj_card_in_column"] = main.hud.obj_panel.get_parent() == main.hud
 	var all_ok := true
 	for k in ok:
 		all_ok = all_ok and ok[k]

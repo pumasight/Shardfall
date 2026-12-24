@@ -28,9 +28,10 @@ static func run(main: Node) -> void:
 	pl.update_drop_indicator(Vector2.ZERO, false)
 	r["line_off_release"] = not pl.drop_indicator_visible()
 	pl.dock_card("UNITS", 1)
+	var landed := card.get_index() == 1   # read at once: later frames may re-arrange the OTHER cards
 	await main.get_tree().process_frame
 	await main.get_tree().process_frame
-	r["child"] = card.get_parent() == col and pl.is_docked("UNITS") and card.get_index() == 1
+	r["child"] = card.get_parent() == col and pl.is_docked("UNITS") and landed
 	r["saved"] = pl.saved.has("dock:UNITS") and not pl.saved.has("UNITS")
 	# stays put: the column re-flowing must not push it out
 	G.hud.message("dock test", Color.WHITE)

@@ -18,6 +18,15 @@ func tick(_delta: float) -> void:
 		main.selected = [b]
 		P.show_for(b)
 		ok["panel_%s" % k] = b != null and P.visible and P._box.get_child_count() > 0
+	# Tim 2026-12-24: the Command Center offers only what this mission allows (no dead Bunker button).
+	var was_level: Dictionary = main.level
+	main.level = {"unlocks": ["power", "barracks"]}
+	P._sig = ""
+	main.selected = [made["hq"]]
+	P.show_for(made["hq"])
+	ok["hq_only_unlocked"] = main._find_btn(P._box, "1  Build Power") != null and main._find_btn(P._box, "2  Build Barracks") != null and P._box.find_children("*", "Button", true, false).filter(func(x): return not x.is_queued_for_deletion() and x.text.contains("Bunker")).is_empty()
+	main.level = was_level
+	P._sig = ""
 	var bar = made["barracks"]
 	G.money[G.PLAYER] = 5000
 	ok["queued"] = G.queue_unit(G.PLAYER, "trooper")
@@ -42,6 +51,37 @@ func tick(_delta: float) -> void:
 	P.show_for(bar)
 	main._find_btn(P._box, "Repeat:").pressed.emit()
 	ok["repeat_off"] = G.repeat_kind[G.PLAYER]["barracks"] == ""
+	# Tim 2026-12-24: the panel floats beside the building and Alt+keys work its commands.
+	main.selected = [bar]
+	P.show_for(bar)
+	var sz := Vector2(350.0, 120.0)
+	var mid: Vector2 = P.spot(Vector2(600.0, 400.0), sz, 40.0, 1340.0, 900.0)
+	var edge: Vector2 = P.spot(Vector2(1900.0, 2000.0), sz, 40.0, 1340.0, 900.0)
+	ok["floats_on_map"] = P.get_parent() == main.hud and mid == Vector2(425.0, 445.0) and edge == Vector2(990.0, 774.0)
+	var alt := InputEventKey.new()
+	alt.pressed = true
+	alt.alt_pressed = true
+	alt.keycode = KEY_P
+	main._key(alt)
+	ok["alt_p_repeats"] = G.repeat_kind[G.PLAYER]["barracks"] == "trooper"
+	P.show_for(bar)
+	main._key(alt)
+	var queued: int = G.queues[G.PLAYER]["barracks"].size()
+	P.show_for(bar)
+	alt.keycode = KEY_1
+	main._key(alt)
+	ok["alt_1_builds"] = G.queues[G.PLAYER]["barracks"].size() == queued + 1
+	P.show_for(bar)
+	ok["build_buttons"] = main._find_btn(P._box, "1  Trooper $") != null
+	alt.shift_pressed = true
+	main._key(alt)
+	ok["alt_shift_1_cancels"] = G.queues[G.PLAYER]["barracks"].size() == queued
+	alt.shift_pressed = false
+	alt.keycode = KEY_R
+	P.show_for(bar)
+	main._key(alt)
+	ok["alt_r_rally"] = main.mode == "rally"
+	main.mode = ""
 	var eb = main.spawn_building("barracks", G.ENEMY, Vector2i(60, 90), true)
 	main.selected = [eb]
 	P.show_for(eb)

@@ -24,6 +24,9 @@ const HINTS := {
 }
 const ITEMS := [
 	["resume", "Resume"],
+	["new_game", "New game"],
+	["skip", "Skip to action"],
+	["history", "Message history (show / hide)"],
 	["save", "Save (quick slot)"],
 	["load", "Load (quick slot)"],
 	["options", "Options"],

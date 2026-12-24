@@ -118,6 +118,9 @@ func pick(sp: Vector2):
 		if oc.length_squared() - t * t <= rr * rr and t < bt:
 			bt = t
 			best = u
+	var boss = commander_at(sp)
+	if boss != null and (best == null or (best.team == G.PLAYER and best.squad == boss.squad)):
+		return boss
 	if best != null:
 		return best
 	for b in G.buildings:
@@ -128,6 +131,31 @@ func pick(sp: Vector2):
 		var box := AABB(G.lifted(b.position) - Vector3(hx, 0.0, hz), Vector3(hx * 2.0, b.height + 1.0, hz * 2.0))
 		if box.intersects_ray(o, d) != null:
 			return b
+	return null
+
+
+## Tim 2026-12-24: the whole gold ring and the name tag select a commander, not just the man's body.
+func commander_at(sp: Vector2):
+	var c: Camera3D = cam.cam
+	for sq in G.squads[G.PLAYER]:
+		var u = sq.leader
+		if u == null or not is_instance_valid(u) or not u.alive or not u.visible:
+			continue
+		var foot: Vector3 = G.lifted(u.position)
+		if not c.is_position_behind(foot):
+			var mid := c.unproject_position(foot)
+			var reach: float = maxf(14.0, mid.distance_to(c.unproject_position(foot + c.global_transform.basis.x * 1.3)))
+			if sp.distance_to(mid) <= reach:
+				return u
+		var tag = u._lead_mark.get_node_or_null("Tag") if u._lead_mark != null else null
+		var head: Vector3 = foot + Vector3(0.0, 4.2, 0.0)
+		if tag == null or c.is_position_behind(head):
+			continue
+		var k: float = tag.pixel_size * c.get_viewport().get_visible_rect().size.y / (2.0 * tan(deg_to_rad(c.fov) * 0.5))
+		var half := Vector2(tag.text.length() * tag.font_size * 0.28, tag.font_size * 0.65) * k
+		var at := c.unproject_position(head) - Vector2(0.0, tag.offset.y * k)
+		if Rect2(at - half, half * 2.0).has_point(sp):
+			return u
 	return null
 
 

@@ -157,6 +157,14 @@ func _key(ev) -> void:
 		if k == KEY_ESCAPE:
 			_close_menu(true)
 		return
+	if ev.alt_pressed and ev.keycode == KEY_O:   # Tim 2026-12-24: show / hide the objective
+		hud.toggle_objective()
+		return
+	# Tim 2026-12-24: Alt+key runs the commands on the selected building's panel.
+	if ev.alt_pressed and hud.bld_panel.hotkey(ev.keycode, ev.shift_pressed):
+		return
+	if ev.alt_pressed and hud.commander_panel.hotkey(ev.keycode):
+		return
 	# Job change #79 part 3c: while the playtest panel is open, Up/Down/1/2 act on its focused item.
 	if hud.playtest_panel != null and not ev.ctrl_pressed and not ev.shift_pressed and (k == KEY_UP or k == KEY_DOWN or k == KEY_1 or k == KEY_2):
 		hud.playtest_key(playtest_list(), k)

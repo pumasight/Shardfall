@@ -581,6 +581,9 @@ func _attack() -> void:
 		G.hud.alert("Enemy attack wave %d incoming from the %s!" % [wave_n, _compass(home - dest)], Color(1.0, 0.45, 0.35))
 		G.sfx.play("warn", null, -6.0)
 		G.hud.ping_minimap(home)
+	for sq in G.squads[O]:
+		if sq.patrol_toward(home - dest, _compass(home - dest)) and G.hud != null:
+			G.hud.message("%s: patrol moving out to meet them to the %s." % [sq.officer if sq.officer != "" else sq.name, sq.patrol_side], Color(0.6, 0.9, 1.0))
 
 
 ## Change #23: after a few waves (and enough intelligence), a group with at least three siege units shells the

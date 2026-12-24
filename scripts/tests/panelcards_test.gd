@@ -18,15 +18,19 @@ func tick(_delta: float) -> void:
 		if not card.find_children("*", "Button", true, false).is_empty():
 			wraps += 1
 	# Job change #100 step 1: the MESSAGES log card joins the four cards. Every card has a fold head button, so 5.
-	var ok: bool = titles == ["STATUS", "OBJECTIVE", "BATTLE", "STRUCTURES", "UNITS", "GAME", "MESSAGES", "SELECTED", "TO TEST", "OFFICER", "ORDERS", "UNIT"] and styled == 12 and wraps == 12
-	# Job change #129 step 3: SELECTED card hides when nothing is selected, shows (with the HQ panel) when something is.
+	var ok: bool = titles == ["STATUS", "OBJECTIVE", "BATTLE", "STRUCTURES", "UNITS", "GAME", "MESSAGES", "SELECTED", "TO TEST", "COMMANDERS", "OFFICER", "ORDERS", "UNIT"] and styled == 13 and wraps == 13
+	# SELECTED card hides when nothing is selected. A building shows its own panel on the map instead (Tim 2026-12-24);
+	# a unit shows the card.
 	main.selected = []
 	main.hud._process(0.0)
 	var sel_ok: bool = not main.hud.sel_card.visible
 	var hq = G.nearest_building(G.PLAYER, "hq", Vector3(18.0, 0.0, 153.0))
 	main.selected = [hq]
 	main.hud._process(0.0)
-	sel_ok = sel_ok and main.hud.sel_card.visible and main.hud.bld_panel.visible and main.hud.sel_lbl.text != "" and main.hud.bld_panel.get_parent() == main.hud.sel_lbl.get_parent()
+	sel_ok = sel_ok and not main.hud.sel_card.visible and main.hud.bld_panel.visible and main.hud.bld_panel.get_parent() == main.hud
+	main.selected = [main.spawn_unit("trooper", G.PLAYER, hq.position + Vector3(8.0, 0.0, 8.0))]
+	main.hud._process(0.0)
+	sel_ok = sel_ok and main.hud.sel_card.visible and not main.hud.bld_panel.visible
 	main.selected = []
 	ok = ok and sel_ok
 	# Job change #130 step 1: TO TEST card shows with items, hides at 0, "keep visible" switch overrides, hide works.
@@ -50,6 +54,10 @@ func tick(_delta: float) -> void:
 	var bar_ok: bool = main.hud.power_bar != null and main.hud.power_lbl.get_parent() == main.hud.power_bar
 	bar_ok = bar_ok and main.hud.power_bar.max_value >= 1.0
 	ok = ok and bar_ok
+	# Tim 2026-12-24: STATUS sits in one row with the mini map, at the top of the side panel.
+	ok = ok and main.hud.card_bodies["STATUS"].get_parent().get_parent().get_parent() == main.hud.minimap.get_parent()
+	var row: Array = main.hud.minimap.get_parent().get_children()
+	ok = ok and row.size() == 3 and row[1] == main.hud.minimap and main.hud.minimap.custom_minimum_size == Vector2(230, 230)
 	# Job change #106 step 3: a unit button has a bordered normal box and a hover box that differs from it.
 	var btn_ok := false
 	var sample: Button = main.hud.unit_btns.values()[0] if not main.hud.unit_btns.is_empty() else null

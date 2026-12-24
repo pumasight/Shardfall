@@ -53,7 +53,7 @@ func tick(_delta: float) -> void:
 	main.hud.set_msg_expanded(false)
 	# SELECTED: kept visible while empty, it folds when the selection empties and opens when something is selected.
 	main.hud.panel_layout.saved["showempty:SELECTED"] = [1.0, 0.0]
-	var hq = G.nearest_building(G.PLAYER, "hq", Vector3(18.0, 0.0, 153.0))
+	var hq = G.nearest_building(G.ENEMY, "hq", Vector3(18.0, 0.0, 153.0))   # not ours: our buildings have their own panel
 	main.hud.set_card_folded("SELECTED", true)
 	main.hud._process(0.0)   # the folded SELECTED card is now visible (showempty); snapshot with it in place
 	await main.get_tree().process_frame

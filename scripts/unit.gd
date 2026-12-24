@@ -18,6 +18,8 @@ var weapon := ""
 var reach := 10.0
 var sight := 15.0
 var _chevron: Label3D = null  # high-ground marker, created on first use
+const INFANTRY_SCALE := 1.5   # Tim 2026-12-24: troopers were too small to see; looks only, no rule changes
+var _lead_mark: Node3D = null   # gold ring + star + name over the player's squad leaders
 var _sick_mark: Label3D = null  # green "+" while sick (#86), created on first use
 var dmg := 10.0
 var sick_until := -1.0      # illness (#86): game time the troopers recover; -1 = healthy
@@ -133,6 +135,9 @@ var flying := false          # change #40: air units ignore terrain, units and b
 var scout_fled := 0          # flee legs made (tests / debug)
 var cover_resume = null      # amove goal to resume after a cover move (null = none)
 var hill_post := -1          # Job change #174: index in G.hills of the plateau this man garrisons (-1 = none)
+var convalescing := false    # badly hurt, away being healed (wounded.gd)
+var away_from = null         # the squad this commander will come back to once healed (wounded.gd)
+var loose_t := 0.0           # s this unit has stood idle with no squad (stragglers.gd)
 var auto_guard := false      # Job change #171: this guard post was given by the game (harvester_guard.gd), not by the player
 var guard_of = null          # Job change #83: friendly unit or building this unit guards (null = none)
 var guard_pt := Vector3.ZERO # Job change #83: fixed post next to a guarded building
@@ -160,6 +165,8 @@ func init(k: String, t: int) -> void:
 	turn_rate = 10.0 if armor == "infantry" else 4.0
 	var parts = Models.build_unit(self, k, G.TEAM_COLORS[t])
 	body = parts["body"]
+	if armor == "infantry" and G.UNITS[k]["from"] == "barracks":
+		body.scale = Vector3.ONE * INFANTRY_SCALE
 	turret = parts.get("turret")
 	muzzle = parts.get("muzzle")
 	cargo_vis = parts.get("cargo")
@@ -546,6 +553,60 @@ func set_deployed(on: bool) -> void:
 		target = null
 
 
+## Gold ring on the ground plus a star and name, so the player can find squad leaders at any zoom.
+## How hurt a commander is, in words and colour (map name and COMMANDERS card).
+static func lead_condition(frac: float) -> Array:
+	if frac >= 0.9:
+		return ["OK", Color(1.0, 0.82, 0.1)]
+	if frac >= 0.5:
+		return ["HURT", Color(1.0, 0.55, 0.1)]
+	return ["BADLY HURT", Color(1.0, 0.2, 0.15)]
+
+
+func _update_lead_mark() -> void:
+	var lead: bool = team == G.PLAYER and squad != null and squad.leader == self
+	if lead and _lead_mark == null:
+		_lead_mark = Node3D.new()
+		add_child(_lead_mark)
+		var gold := Color(1.0, 0.82, 0.1)
+		var m := StandardMaterial3D.new()
+		m.albedo_color = gold
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		var ring := MeshInstance3D.new()
+		var torus := TorusMesh.new()
+		torus.inner_radius = 0.85
+		torus.outer_radius = 1.15
+		ring.mesh = torus
+		ring.material_override = m
+		ring.position.y = 0.1
+		_lead_mark.add_child(ring)
+		var tag := Label3D.new()
+		tag.name = "Tag"
+		tag.font_size = 40
+		tag.fixed_size = true   # same size on screen however far the camera is
+		tag.pixel_size = 0.0005   # Tim 2026-12-24: 0.0009 was far too big
+		tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		tag.no_depth_test = true
+		tag.outline_size = 14
+		tag.outline_modulate = Color(0.05, 0.05, 0.08, 0.95)
+		tag.modulate = gold
+		tag.position.y = 4.2
+		_lead_mark.add_child(tag)
+	if _lead_mark != null:
+		_lead_mark.visible = lead
+		if lead:
+			var who: String = squad.officer if squad.officer != "" else "Leader"
+			_lead_mark.get_node("Tag").text = "\u2605 " + ("Acting for " + who if squad.away != null else who)
+			var state := lead_condition(hp / max_hp)
+			var tag3 = _lead_mark.get_node("Tag")
+			if state[0] != "OK":
+				tag3.text += "  %s %d%%" % [state[0], roundi(100.0 * hp / max_hp)]
+			tag3.modulate = state[1]
+			# stack names by squad (Alpha, Bravo...) so leaders standing together stay readable
+			if squad.name != "":
+				_lead_mark.get_node("Tag").offset.y = 46.0 * (squad.name.unicode_at(0) % 3)
+
+
 ## Small "^" above units on raised ground, so the bonus is readable.
 func _update_chevron() -> void:
 	var on_high := G.level_at(position) > 0
@@ -559,7 +620,7 @@ func _update_chevron() -> void:
 		_chevron.outline_size = 14   # #139: dark edge, readable on sand
 		_chevron.outline_modulate = Color(0.05, 0.05, 0.08, 0.95)
 		_chevron.modulate = Color(0.95, 0.85, 0.35)
-		_chevron.position = Vector3(0.0, 2.4, 0.0)
+		_chevron.position = Vector3(0.0, 3.2, 0.0)
 		add_child(_chevron)
 	if _chevron != null:
 		_chevron.visible = on_high
@@ -1396,6 +1457,7 @@ func _separate(delta: float) -> void:
 func _effects(delta: float) -> void:
 	anim_t += delta
 	_update_chevron()
+	_update_lead_mark()
 	_update_sick_mark()
 	if armor == "infantry":
 		body.position.y = (5.0 + sin(anim_t * 3.0) * 0.4) if flying else (absf(sin(anim_t * 9.0)) * 0.12 if moving else 0.0)

@@ -11,6 +11,9 @@ func tick(_delta: float) -> void:
 		h.log_box.remove_child(c)
 		c.free()
 	h.old_places = false
+	for c in h.toast_box.get_children():
+		h.toast_box.remove_child(c)
+		c.free()
 	h.message("LOG-TEST-ONE", Color(1, 0, 0))
 	h.alert("LOG-TEST-TWO", Color(0, 1, 0), Vector3.INF)
 	var kids: Array = h.log_box.get_children()
@@ -21,6 +24,24 @@ func tick(_delta: float) -> void:
 		ok = ok and kids[1].get_theme_color("font_color").is_equal_approx(Color(1, 0, 0))
 	var pop_hidden: bool = not h.msgs.get_child(h.msgs.get_child_count() - 1).visible
 	ok = ok and pop_hidden
+	# Tim 2026-12-24: the same news shows at the top of the screen, then fades away; the side log is off.
+	var top_ok: bool = not h.left_panel.visible and h.toast_box.get_child_count() == 2
+	h.toast_tick(h.TOAST_SECS - 1.0)
+	top_ok = top_ok and h.toast_box.get_child_count() == 2 and h.toast_box.get_child(0).modulate.a < 0.5
+	h.toast_tick(h.TOAST_URGENT)
+	top_ok = top_ok and h.toast_box.get_child_count() == 0
+	print("messagelog: top fade %s" % str(top_ok))
+	ok = ok and top_ok
+	# Tim 2026-12-24: messages float over what they are about; attack warnings over the Command Center.
+	var hq = G.nearest_building(G.PLAYER, "hq", Vector3.ZERO)
+	var over_ok: bool = h.toast_anchor("Our base is under attack!", "base_attacked") == hq and h.toast_anchor("Harvester under attack!", "") == hq
+	over_ok = over_ok and h.toast_anchor("news", "", Vector3(5, 0, 5)) == Vector3(5, 0, 5) and h.toast_anchor("LOG-TEST", "") == null
+	over_ok = over_ok and h.toast_anchor("Trooper ready", "") == G.nearest_building(G.PLAYER, "barracks", Vector3.ZERO)
+	h.message("Our base is under attack!")
+	h.toast_tick(0.1)
+	over_ok = over_ok and h.toast_layer.get_child_count() >= 1 and h.toast_layer.get_child(h.toast_layer.get_child_count() - 1).get_meta("anchor") == hq
+	print("messagelog: over units %s" % str(over_ok))
+	ok = ok and over_ok
 	# Job change #100 step 2: a campaign hint goes into the log and its on-map pop-up stays hidden by default
 	h.show_hint("HINT-TEST")
 	var hint_ok: bool = h.log_box.get_child(0).text.ends_with("Hint: HINT-TEST") and (h.hint_panel == null or not h.hint_panel.visible)

@@ -160,9 +160,14 @@ func _notification(what: int) -> void:
 
 
 func _menu_action(act: String) -> void:
+	if act in ["new_game", "skip"] and pause_menu != null and pause_menu.is_open():
+		_close_menu(true)   # also on the Esc menu (Tim 2026-12-24)
 	match act:
 		"resume":
 			_close_menu(true)
+		"history":
+			_close_menu(true)
+			G.hud.left_panel.visible = not G.hud.left_panel.visible
 		"save":
 			_quicksave("quick")
 		"load":

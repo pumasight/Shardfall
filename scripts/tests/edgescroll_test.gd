@@ -55,6 +55,11 @@ func tick(_delta: float) -> void:
 	ok["dwell_resets_outside"] = main.cam.edge_dwell == 0.0
 	# Job #98c map-edge cue: the flag needs the clamp to have held AND the cursor to push.
 	ok["clamp_cue"] = main.cam.edge_cue_due(true, tl) and not main.cam.edge_cue_due(false, tl) and not main.cam.edge_cue_due(true, Vector2.ZERO)
+	# Over the side panel only the thin strip at the border scrolls (Tim 2026-12-24).
+	var real := main.get_viewport().get_visible_rect().size
+	var panel: Rect2 = main.cam.panel_rect.call()
+	ok["scrollbar_does_not_pan"] = panel.has_point(Vector2(real.x - 14.0, real.y * 0.5)) and main.cam.edge_pan(Vector2(real.x - 14.0, real.y * 0.5), real) == Vector2.ZERO
+	ok["frame_strip_pans"] = main.cam.edge_pan(Vector2(real.x - 2.0, real.y * 0.5), real).x > 0.0
 	var all_ok := true
 	for k in ok:
 		all_ok = all_ok and ok[k]

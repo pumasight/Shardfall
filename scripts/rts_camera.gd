@@ -18,6 +18,10 @@ const FOLLOW_RATE := 6.0
 const EDGE_BAND := 24.0   # default band; the Options choice is edge_band below
 ## Job change #98 step 5b: band width (px) and speed multiplier, chosen in the level panel and saved in camera.cfg.
 static var edge_band := 24.0
+## Tim 2026-12-24: over the right-hand panel only this thin strip at the window border (the war frame) scrolls,
+## so reaching for the scrollbar does not move the map. main.gd sets panel_rect to the panel's screen rect.
+const PANEL_BAND := 6.0
+var panel_rect := Callable()
 static var edge_speed := 1.0
 const EDGE_MIN := 0.3
 ## The cursor must sit in the band this long before the map moves, so crossing the screen to a panel
@@ -74,6 +78,9 @@ func shake_at(p: Vector3, s: float) -> void:
 ## window or away from the edges. Left and top border push toward -x and +y; right and bottom the opposite.
 func edge_pan(mp: Vector2, vs: Vector2) -> Vector2:
 	if mp.x < 0.0 or mp.y < 0.0 or mp.x > vs.x or mp.y > vs.y:
+		return Vector2.ZERO
+	if panel_rect.is_valid() and (panel_rect.call() as Rect2).has_point(mp) \
+			and minf(minf(mp.x, vs.x - mp.x), minf(mp.y, vs.y - mp.y)) >= PANEL_BAND:
 		return Vector2.ZERO
 	return Vector2(
 		-_edge_factor(mp.x) + _edge_factor(vs.x - mp.x),

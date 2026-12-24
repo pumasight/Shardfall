@@ -205,6 +205,8 @@ const SquadView = preload("res://scripts/squad_view.gd")
 const HighView = preload("res://scripts/high_ground_view.gd")
 const CrystalBars = preload("res://scripts/crystal_bars.gd")   # Job change #173
 const HarvGuard = preload("res://scripts/harvester_guard.gd")   # Job change #171
+const Stragglers = preload("res://scripts/stragglers.gd")
+const Wounded = preload("res://scripts/wounded.gd")
 const HarvesterRouting = preload("res://scripts/harvester_routing.gd")   # Job change #173c
 const SquadAttack = preload("res://scripts/squad_attack.gd")   # Job change #180
 const Company = preload("res://scripts/company.gd")   # Job change #181
@@ -798,7 +800,7 @@ func has_power(team: int) -> bool:
 ## AI both ask this, so the enemy never gets a tool the player cannot have. Skirmish / no level = everything, both sides.
 func unlocked_for(_team: int, kind: String) -> bool:
 	var lv = world.level if world != null and "level" in world else {}
-	return lv.is_empty() or not lv.has("unlocks") or kind in lv["unlocks"]
+	return kind == "medic" or lv.is_empty() or not lv.has("unlocks") or kind in lv["unlocks"]
 
 
 func can_build(team: int, kind: String) -> bool:
@@ -1019,6 +1021,8 @@ func tick(delta: float) -> void:
 		HillGarrison.tick(team, delta)   # Job change #174 (before the harvester escorts, which take what is left)
 		HarvGuard.tick(team, delta)   # Job change #171
 		SquadAttack.tick(team)   # Job change #180
+		Wounded.tick(team, delta)   # badly hurt men go back to the barracks (Tim 2026-12-24)
+		Stragglers.tick(team, delta)   # idle men with no squad join one (Tim 2026-12-24)
 	for d in ieds.duplicate():
 		d.think(delta)
 		if d.triggered:
@@ -1090,6 +1094,39 @@ func issue(team: int, cmd: Dictionary) -> void:
 			list.append(u)
 	if list.is_empty():
 		return
+	# Tim 2026-12-24: a squad is its commander's for as long as he lives. A direct order to him goes to the
+	# whole squad, and the squad drops what it was doing and is left to carry it out.
+	var led: Array = []
+	if not cmd.get("from_squad", false) and not cmd.get("auto", false) and cmd.get("type", "") != "clear_waypoints":
+		for u in list:
+			if u.away_from != null:
+				u.away_from.take_back(u)   # an order to the healing commander: his squad goes with him
+		for u in list.duplicate():
+			var sq = u.squad
+			if sq == null or sq.locked or sq.leader != u:
+				continue
+			led.append(sq)
+			sq.healing = false
+			if cmd.get("type", "") == "guard" and "kind" in cmd.target and cmd.target.kind == "harvester":
+				sq.guard_harvester(cmd.target)   # gathers the squad first; he stays with it
+				for m in sq.living():
+					list.erase(m)
+				continue
+			sq.set_role("none")
+			sq._drop_objective()
+			sq.holding = false
+			sq.defend_b = null
+			sq.ordered_t = time
+			sq.patrol_side = ""
+			sq.sortie = {}
+			sq.patrolling = cmd.get("type", "") == "patrol"
+			if sq.patrolling:
+				sq.patrol_points = cmd.points.duplicate()
+				sq.patrol_loop = cmd.get("loop", true)
+				sq.holding = false
+			for m in sq.living():
+				if not list.has(m):
+					list.append(m)
 	# Job change #160: a guard order the player gave lasts until the player cancels it: orders from the staff or
 	# a squad (from_squad / auto) skip units that are guarding something.
 	if cmd.get("from_squad", false) or cmd.get("auto", false):
@@ -1148,9 +1185,12 @@ func issue(team: int, cmd: Dictionary) -> void:
 	# Clearing a queue does not change squad membership (Job change #71).
 	if not cmd.get("from_squad", false) and cmd.get("type", "") != "clear_waypoints":
 		for u in list:
-			if u.squad != null and not u.squad.locked:
+			if u.squad != null and not u.squad.locked and not led.has(u.squad):
 				u.squad.remove(u)
 	match cmd.get("type", ""):
+		"squad_hold":   # COMMANDERS card: the squad stays where it is now
+			for sq in led:
+				sq.hold(sq._centre())
 		"move", "amove":
 			_spread_order(list, cmd.pos, cmd.type == "amove", append)
 		"attack":
@@ -1194,7 +1234,10 @@ func issue(team: int, cmd: Dictionary) -> void:
 ## else a new one, so squads are not scattered over the map or a mix of slow guns and tanks.
 ## Harvesters and other unarmed units never join.
 func join_squad(u) -> void:
-	if u.weapon == "" or u.kind == "harvester" or u.kind == "hunter":   # hunters work alone (#19)
+	if u.away_from == null and u.kind == "medic":
+		_join_medic(u)
+		return
+	if u.away_from != null or u.weapon == "" or u.kind == "harvester" or u.kind == "hunter":   # hunters work alone (#19)
 		return
 	var list: Array = squads[u.team]
 	var sq = null
@@ -1209,7 +1252,7 @@ func join_squad(u) -> void:
 			if empty == null:
 				empty = s
 			continue
-		if alive.size() >= SquadScript.MAX_MEMBERS or not Company.can_take(alive, u) or Reinforce.skip_join(s, u):
+		if alive.size() - Company.counts(alive)["med"] >= SquadScript.MAX_MEMBERS or not Company.can_take(alive, u) or Reinforce.skip_join(s, u):
 			continue   # (#188: a unit made at the base does not trickle into a far forward squad)
 		var d := INF
 		for m in alive:
@@ -1236,6 +1279,26 @@ func join_squad(u) -> void:
 		formed = true
 	sq.add(u)
 	SquadView.joined(sq, u, formed)
+
+
+## Tim 2026-12-24: a medic joins the squad with the fewest medics (then the most men). No squad yet: it waits
+## loose and stragglers.gd brings it back here.
+func _join_medic(u) -> void:
+	if u.squad != null:
+		return
+	var best = null
+	var best_score := INF
+	for s in squads[u.team]:
+		var alive: Array = s.living()
+		var c: Dictionary = Company.counts(alive)
+		if s.locked or s.alone_on_purpose or alive.size() == c["med"]:
+			continue
+		var score: float = c["med"] * 100.0 - (alive.size() - c["med"])
+		if score < best_score:
+			best_score = score
+			best = s
+	if best != null:
+		best.add(u)
 
 
 ## The class a unit squads up with (#108). Long-range guns that need guarding are "support".

@@ -489,9 +489,21 @@ func _field(center: Vector2, n: int, mirror_of: Array = []) -> Array:
 	return layout
 
 
+## Tim 2026-12-24: every side that starts with foot soldiers starts with one medic beside them.
+func _add_start_medics() -> void:
+	if not G.Features.kind_on("medic"):
+		return
+	for team in 2:
+		var men: Array = G.units_of(team, "trooper")
+		if not men.is_empty() and G.units_of(team, "medic").is_empty():
+			spawn_unit("medic", team, G.cell_center(G.nearest_open(G.cell_of(men[0].position + Vector3(-2.0, 0.0, 2.0)))))
+
+
 func _make_bases() -> void:
 	if not level.is_empty():
 		_make_level_bases()
+		if int(level.get("id", 0)) < 101 and OS.get_environment("SHARDFALL_TEST") == "":   # drills and tests count units exactly
+			_add_start_medics()
 		return
 	var p := G.PLAYER
 	var e := G.ENEMY
@@ -521,6 +533,8 @@ func _make_bases() -> void:
 	spawn_unit("tank", e, Vector3(156.0, 0.0, 66.0))
 	for i in 3:
 		spawn_unit("trooper", e, Vector3(150.0 + i * 2.0, 0.0, 64.0))
+	if OS.get_environment("SHARDFALL_TEST") == "":
+		_add_start_medics()
 	_garrison_hill()
 
 

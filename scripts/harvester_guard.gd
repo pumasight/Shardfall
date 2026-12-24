@@ -55,7 +55,7 @@ static func free_unit(u, team: int) -> bool:
 		var c: Dictionary = G.Company.counts(al)
 		if c["veh"] > 0 and (G.squad_class(u) == "vehicle" or c["inf"] - 1 < G.Company.want_infantry(c["veh"])) and c["inf"] > 0:
 			return false
-	if sq != null and (sq.locked or sq.defend_b != null or (sq.holding and not _only_home_guard(sq))):
+	if sq != null and (sq.patrolling or sq.locked or sq.defend_b != null or (sq.holding and not _only_home_guard(sq))):
 		return false
 	if sq != null and (sq.role != "none" or not sq.objective.is_empty()) and not _only_home_guard(sq):
 		return false
