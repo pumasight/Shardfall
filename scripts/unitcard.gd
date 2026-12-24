@@ -1,19 +1,23 @@
 # Shardfall - GPL-3.0-or-later
-## Job change #198 (stage A of docs/design/CARDS-AND-UPGRADES.md): the UNIT card. Display only, no sim state.
+## Job change #198 (stage A of docs/design/CARDS-AND-UPGRADES.md): the info box beside the selection. Display only.
+## Tim 2026-12-24: it replaces the SELECTED and UNIT side cards; anything that is not a player unit gets
+## main.selection_text(). Own buildings have their own panel (bldpanel.gd), so this box stays away.
 ## `text_for(selected)` builds the card text from existing state (rank.gd, morale.gd, squad.gd, orders_list.gd).
-## The card body (a Label) is refreshed by hud.gd at 4 Hz, only while the selection is not empty.
+## The body (a Label) is refreshed by hud.gd at 4 Hz, only while the selection is not empty.
 extends VBoxContainer
 
 var main   # main.gd
+var bld_panel
 var shown := false
 var _lbl: Label
 var _t := 0.0
 var _sig := ""
+var _last: Array = []
 
 
 func _ready() -> void:
-	mouse_filter = Control.MOUSE_FILTER_PASS
-	custom_minimum_size = Vector2(230, 0)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	custom_minimum_size = Vector2(220, 0)
 	_lbl = Label.new()
 	_lbl.add_theme_font_size_override("font_size", 12)
 	_lbl.add_theme_color_override("font_color", Color(0.85, 0.9, 0.95))
@@ -24,16 +28,20 @@ func _ready() -> void:
 
 ## Called every frame by hud.gd; rebuilds the text 4 times a second and only when it changed.
 func refresh(delta: float) -> void:
-	var sel: Array = main.selected.filter(func(e): return is_instance_valid(e) and e.get("team") == G.PLAYER and G.UNITS.has(e.kind))
-	shown = not sel.is_empty()
+	var all: Array = main.selected.filter(func(e): return is_instance_valid(e) and e.alive)
+	var sel: Array = all.filter(func(e): return e.team == G.PLAYER and G.UNITS.has(e.kind))
+	shown = not all.is_empty() and not bld_panel.visible
 	if not shown:
 		_sig = ""
 		return
+	if all != _last:   # a new click shows at once
+		_last = all
+		_sig = ""
 	_t -= delta
 	if _t > 0.0 and _sig != "":
 		return
 	_t = 0.25
-	var s := text_for(sel)
+	var s := text_for(sel) if not sel.is_empty() else String(main.selection_text())
 	if s != _sig:
 		_sig = s
 		_lbl.text = s
@@ -74,6 +82,13 @@ static func _one(u) -> String:
 		out.append(_officer_line(u.squad, u == u.squad.leader))
 		out.append("Reserves: %s" % (u.squad.last_decision if u.squad.last_decision != "" else "none asked for"))
 	out.append("Orders: " + _orders(u))
+	var hgl: String = G.HighView.unit_line(u)
+	if hgl != "":
+		out.append(hgl)
+	if u.kind == "harvester":
+		out.append("Cargo %d / 500" % int(u.cargo))
+	if u.armor == "vehicle" and u.hp < u.max_hp * 0.7:
+		out.append("Damaged: right-click your War Factory to repair")
 	return "\n".join(out)
 
 

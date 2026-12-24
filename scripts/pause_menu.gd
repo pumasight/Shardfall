@@ -13,6 +13,7 @@ const HINTS := {
 	"options": "Display, sound and gameplay options (F4).",
 	"controls": "List of keys and mouse controls (F1).",
 	"screenshot": "Save a picture of the game window.",
+	"playtest": "New things to try: the play-test checklist. The number is how many are untested.",
 	"tests": "Things to play and check: Pass or Broken for each (Ctrl+T). Answers go to reports/test-results.md.",
 	"report": "Save a folder with the replay, messages, logs and a picture, so a problem can be looked at. Key: End. Nothing is sent anywhere.",
 	"movie": "Start or stop recording a movie of the game.",
@@ -32,6 +33,7 @@ const ITEMS := [
 	["options", "Options"],
 	["controls", "Controls"],
 	["screenshot", "Screenshot"],   # Job change #152
+	["playtest", "To test  (F10)"],   # Tim 2026-12-24: was the TO TEST side card
 	["tests", "Test objectives (Ctrl+T)"],   # Job change #203
 	["report", "Report a problem"],   # Job change #176
 	["movie", "Record movie (start / stop)"],
@@ -58,6 +60,7 @@ const SIDE_ITEMS := [
 var panel: PanelContainer
 # Whether the sim was already paused before the menu opened, so Resume puts that state back.
 var was_paused := false
+var _to_test: Button
 
 
 func build(parent: Node) -> void:   # the HUD is a CanvasLayer, not a Control
@@ -68,8 +71,8 @@ func build(parent: Node) -> void:   # the HUD is a CanvasLayer, not a Control
 	panel.anchor_bottom = 0.5
 	panel.offset_left = -150.0
 	panel.offset_right = 150.0
-	panel.offset_top = -310.0   # taller since the Replay item (#95c)
-	panel.offset_bottom = 310.0
+	panel.offset_top = -340.0   # taller since the Replay item (#95c)
+	panel.offset_bottom = 340.0
 	panel.visible = false
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
@@ -88,6 +91,8 @@ func build(parent: Node) -> void:   # the HUD is a CanvasLayer, not a Control
 		b.tooltip_text = HINTS.get(item[0], "")
 		b.pressed.connect(func(): action.emit(item[0]))
 		box.add_child(b)
+		if item[0] == "playtest":
+			_to_test = b
 	# Job change #140: brightness - / + with live preview (same saved value as F4 > Display)
 	var brow := HBoxContainer.new()
 	brow.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -119,6 +124,7 @@ func is_open() -> bool:
 
 func open(paused_now: bool) -> void:
 	was_paused = paused_now
+	_to_test.text = "To test: %d  (F10)" % G.hud.pt_count
 	panel.visible = true
 
 

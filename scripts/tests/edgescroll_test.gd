@@ -57,6 +57,8 @@ func tick(_delta: float) -> void:
 	ok["clamp_cue"] = main.cam.edge_cue_due(true, tl) and not main.cam.edge_cue_due(false, tl) and not main.cam.edge_cue_due(true, Vector2.ZERO)
 	# Over the side panel only the thin strip at the border scrolls (Tim 2026-12-24).
 	var real := main.get_viewport().get_visible_rect().size
+	ok["no_panel_without_page"] = not main.hud.side_panel.visible and not (main.cam.panel_rect.call() as Rect2).has_area()
+	main.hud.toggle_help()
 	var panel: Rect2 = main.cam.panel_rect.call()
 	ok["scrollbar_does_not_pan"] = panel.has_point(Vector2(real.x - 14.0, real.y * 0.5)) and main.cam.edge_pan(Vector2(real.x - 14.0, real.y * 0.5), real) == Vector2.ZERO
 	ok["frame_strip_pans"] = main.cam.edge_pan(Vector2(real.x - 2.0, real.y * 0.5), real).x > 0.0

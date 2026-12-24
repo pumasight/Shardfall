@@ -83,6 +83,9 @@ func _signature(b) -> String:
 	var can := ""   # which build buttons are usable (not the money itself: that changes all the time)
 	for k in _makes(b.kind):
 		can += "1" if G.can_train(G.PLAYER, k) and G.money[G.PLAYER] >= G.unit_cost(G.PLAYER, k) else "0"
+	if b.kind == "hq":   # a new Power Plant or a used bunker slot changes what can be built
+		for k in _buildable():
+			can += "1" if G.can_build(G.PLAYER, k) else "0"
 	return "%d|%s|%d|%s|%s|%s|%d|%s|%d|%d" % [b.get_instance_id(), b.kind, int(b.hp), q, str(b.rally),
 		can + str(G.repeat_kind[G.PLAYER].get(from, "")), G.Fatigue.percent(G.PLAYER),
 		str(G.Truce.active), _harvesters(), int(b.constructing)] + "|" + str(main.mode)
@@ -129,7 +132,7 @@ func _rebuild(b) -> void:
 		"bunker":
 			_text("Bunker: holds a position and defends the area.")
 		_:
-			_text("Build and train from the sidebar.")
+			_text("Build from the Command Center; train at the Barracks or War Factory.")
 
 
 func _hq(b) -> void:
@@ -140,16 +143,28 @@ func _hq(b) -> void:
 	_text("Truce: %s" % ("active" if G.Truce.active else "none"))
 	_row()
 	_btn("Jump to base", func(): G.cam.position = Vector3(b.position.x, G.cam.position.y, b.position.z))
-	var r := _row()
+	var grid := GridContainer.new()
+	grid.columns = 2
+	_box.add_child(grid)
 	var n := 0
-	for k in G.BUILD_ORDER:   # the same buildings as the STRUCTURES list: only what this mission allows
-		if G.Features.kind_on(k) and G.unlocked_for(G.PLAYER, k):
-			var key := ""
-			if n < 9:
-				_hot[KEY_1 + n] = main.start_place.bind(k)
-				key = "%d  " % (n + 1)
-			n += 1
-			_btn("%sBuild %s $%d" % [key, G.BUILDINGS[k]["name"], int(G.BUILDINGS[k]["cost"])], main.start_place.bind(k), r)
+	for k in _buildable():
+		var key := ""
+		if n < 9:
+			_hot[KEY_1 + n] = main.start_place.bind(k)
+			key = "%d  " % (n + 1)
+		n += 1
+		var d: Dictionary = G.BUILDINGS[k]
+		_btn("%sBuild %s $%d" % [key, d["name"], int(d["cost"])], main.start_place.bind(k), grid)
+		var bt: Button = grid.get_child(grid.get_child_count() - 1)
+		bt.disabled = not G.can_build(G.PLAYER, k)
+		var req: String = d["req"]
+		var need := "" if req == "" or G.count_buildings(G.PLAYER, req) > 0 else "Requires %s\n" % G.BUILDINGS[req]["name"]
+		bt.tooltip_text = need + String(d.get("hint", ""))
+
+
+## The buildings this mission allows, in the usual order.
+func _buildable() -> Array:
+	return G.BUILD_ORDER.filter(func(k): return G.Features.kind_on(k) and G.unlocked_for(G.PLAYER, k))
 
 
 func _producer(b) -> void:
@@ -170,6 +185,7 @@ func _producer(b) -> void:
 		var count: int = q.count(k)
 		_btn("%s%s $%d%s" % [key, G.UNITS[k]["name"], G.unit_cost(G.PLAYER, k), "  x%d" % count if count > 0 else ""], train.bind(k), grid)
 		var bt: Button = grid.get_child(grid.get_child_count() - 1)
+		bt.tooltip_text = String(G.UNITS[k].get("hint", ""))   # what the unit is for (was on the side card)
 		bt.disabled = not G.can_train(G.PLAYER, k) or G.money[G.PLAYER] < G.unit_cost(G.PLAYER, k)
 		bt.gui_input.connect(func(ev):
 			if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_RIGHT:

@@ -4,7 +4,7 @@
 extends "res://scripts/tests/test_base.gd"
 
 ## SHARDFALL_TEST=battle (#134): scripted states give the expected sign, the marker is smoothed, unseen enemy = unknown,
-## the "Exact balance" switch changes the answer and is off by default, and the card changes nothing in the sim.
+## the "Exact balance" switch changes the answer and is off by default, and the strip changes nothing in the sim.
 func tick(_delta: float) -> void:
 	const B = preload("res://scripts/battle.gd")
 	var mk := func(army: float, base: float, harv: int) -> Dictionary:
@@ -44,7 +44,10 @@ func tick(_delta: float) -> void:
 	var untouched: bool = G.money == money0 and G.units.size() == n_units0
 	G.time = t0
 	main.hud._update_battle()
-	var card_ok: bool = main.hud.battle_panel != null and main.hud.card_bodies.has("BATTLE") and main.hud.card_heads["BATTLE"].text.contains("BATTLE")
+	var bar = main.hud.battle_bar   # Tim 2026-12-24: a strip above the mini map, no card
+	main.hud.battle.update(G, main.last_seen, false)
+	bar.refresh()
+	var card_ok: bool = not main.hud.card_bodies.has("BATTLE") and bar.get_parent() == main.hud.minimap.get_parent().get_parent() and bar.label != "" and bar.tooltip_text.contains(":")
 	var ok: bool = signs and unk_ok and words and advice_ok and differs and smooth and default_off and untouched and card_ok
 	print("BATTLE %s signs=%s (lead %.2f behind %.2f even %.2f) unknown=%s words=%s advice=%s exact_vs_fog=%s smooth=%s (%.2f %.2f %.2f) default_off=%s sim_untouched=%s card=%s" % [
 		"PASS" if ok else "FAIL", signs, lead["raw"], behind["raw"], even["raw"], unk_ok, words, advice_ok, differs, smooth, s1, s2, s3, default_off, untouched, card_ok])

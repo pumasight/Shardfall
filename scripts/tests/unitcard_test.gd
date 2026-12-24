@@ -21,17 +21,27 @@ func tick(_delta: float) -> void:
 	ok = ok and t2.contains("2 units") and t2.contains("1 x Battle Tank")
 	b.retreating = true
 	ok = ok and UC.text_for([b]).contains("Retreating")
-	# the live card: shown for a player selection, hidden when empty, hideable through the layout
+	# Tim 2026-12-24: the box floats beside what is clicked (no side card) and follows the selection.
 	main.selected = [a]
 	main.hud._process(0.0)
-	var live: bool = main.hud.unit_card.visible and main.hud.unit_panel._lbl.text.contains("Trooper")
+	var live: bool = main.hud.unit_card.visible and main.hud.cmd_float.visible and main.hud.unit_card.get_parent() == main.hud.cmd_float
+	live = live and main.hud.unit_panel._lbl.text.contains("Trooper") and not main.hud.card_bodies.has("UNIT") and not main.hud.card_bodies.has("SELECTED")
 	main.selected = [b]
 	main.hud.unit_panel._t = 0.0
 	main.hud._process(0.0)
 	live = live and main.hud.unit_panel._lbl.text.contains("Battle Tank")
+	var foe = main.spawn_unit("trooper", G.ENEMY, Vector3(28.0, 0.0, 20.0))
+	main.selected = [foe]
+	main.hud.unit_panel._t = 0.0
+	main.hud._process(0.0)
+	live = live and main.hud.unit_card.visible and main.hud.unit_panel._lbl.text.contains("HP ")
+	var hq = G.nearest_building(G.PLAYER, "hq", Vector3(18.0, 0.0, 153.0))
+	main.selected = [hq]
+	main.hud._process(0.0)
+	live = live and not main.hud.unit_card.visible and main.hud.bld_panel.visible
 	main.selected = []
 	main.hud._process(0.0)
-	live = live and not main.hud.unit_card.visible
+	live = live and not main.hud.unit_card.visible and not main.hud.cmd_float.visible
 	print("unitcard: text %s live %s" % [str(ok), str(live)])
 	print("unitcard: PASS" if ok and live else "unitcard: FAIL")
 	main.end_test()

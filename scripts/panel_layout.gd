@@ -15,6 +15,8 @@ var just_dragged := false
 ## Step 2: positions are saved as fractions of the window, so they survive a resolution change.
 var path := "user://layout.json"
 const FLOATING := ["COMMANDERS", "OFFICER", "ORDERS"]
+const RETIRED := ["GAME", "STRUCTURES", "UNITS"]   # Tim 2026-12-24: no longer cards on screen, whatever a layout says
+var retired: Array = RETIRED.duplicate()
 var persist := OS.get_environment("SHARDFALL_TEST") == ""   # tests opt in, so they never read Tim's file
 var saved := {}      # title -> [fx, fy]
 var _press := {}     # title -> mouse position at press
@@ -172,7 +174,8 @@ func _side_panel() -> Control:
 
 
 func _restore_dock(title: String) -> void:
-	if dock_target != null and saved.has("dock:" + title):
+	# MESSAGES stays off the column: news shows on the map, the history comes from the Esc menu.
+	if dock_target != null and saved.has("dock:" + title) and title != "MESSAGES":
 		dock_card(title, int(saved["dock:" + title][0]))
 
 
@@ -706,10 +709,18 @@ func is_hidden(title: String) -> bool:
 	return saved.has("hidden:" + title)
 
 
+## Card-machinery tests use the retired cards as their examples: bring them back.
+func unretire() -> void:
+	retired.clear()
+	for t in RETIRED:
+		if cards.has(t):
+			cards[t]["card"].visible = not is_hidden(t)
+
+
 func set_hidden(title: String, hide: bool) -> void:
 	if not cards.has(title):
 		return
-	cards[title]["card"].visible = not hide
+	cards[title]["card"].visible = not hide and not title in retired
 	if hide:
 		saved["hidden:" + title] = [1.0, 0.0]
 	else:
@@ -734,7 +745,7 @@ func reset_look(title: String) -> void:
 	if not cards.has(title):
 		return
 	cards[title]["card"].modulate.a = 1.0
-	cards[title]["card"].visible = true
+	cards[title]["card"].visible = not title in retired
 	saved.erase("opacity:" + title)
 	saved.erase("hidden:" + title)
 	save_saved()
@@ -744,7 +755,7 @@ func _apply_look(title: String) -> void:
 	if not cards.has(title):
 		return
 	cards[title]["card"].modulate.a = opacity_of(title)
-	cards[title]["card"].visible = not is_hidden(title)
+	cards[title]["card"].visible = not is_hidden(title) and not title in retired
 
 
 ## #127: contents scale with the card. Factor = body size / default size (smaller side for tall cards, width only

@@ -38,13 +38,11 @@ var power_bar: ProgressBar
 var forces_lbl: Label   # how many troops / vehicles / harvesters / squads the player has
 var status_extra: Label   # #161: war fatigue / morale words when the power bar is hidden
 var power_state := -1   # 0 ok, 1 tight, 2 low: which fill colour is showing
-var sel_lbl: Label
-var sel_card: PanelContainer   # #129 step 3: the SELECTED card
 var bld_panel   # Job change #68: command panel for one selected player building
 var officer_card: PanelContainer   # #138: the OFFICER card (body = squad_panel)
 var orders_panel   # #187b: body of the ORDERS card
 var orders_card: PanelContainer
-var unit_card: PanelContainer   # #198
+var unit_card: PanelContainer   # #198: info box floating beside the selection
 var unit_panel
 var commander_panel   # COMMANDERS card (Tim 2026-12-24)
 var commander_card: PanelContainer
@@ -75,6 +73,8 @@ var help_page: ScrollContainer       # #102 step 4: F1 help sheet inside the rig
 var playtest_page: ScrollContainer  # #102 step 6: F10 playtest checklist inside the right panel
 var result_page: ScrollContainer  # #105 step 1: level-complete / defeat screen inside the right panel
 var side_cards: VBoxContainer
+var map_box: VBoxContainer   # Tim 2026-12-24: battle strip, status and mini map, top right
+var map_btn: Button
 var help_t := 25.0
 var help_lbl: Label   # Job change #97: shows the Controls table (pause menu)
 var help_sheet: Control   # the F1 help sheet (helppanel.gd, generated from the keymap)
@@ -165,7 +165,7 @@ func _ready() -> void:
 	panel_layout.dock_target = vb
 	panel_layout.dock_rect = func(): return side.get_global_rect()
 	if main.cam != null:
-		main.cam.panel_rect = func(): return side.get_global_rect()
+		main.cam.panel_rect = func(): return side.get_global_rect() if side.visible else Rect2()
 	mission_page = ScrollContainer.new()
 	mission_page.set_anchors_preset(Control.PRESET_FULL_RECT)
 	mission_page.visible = false
@@ -289,22 +289,15 @@ func _ready() -> void:
 	add_child(obj_panel)   # Tim 2026-12-24: on the main screen, F2 or Alt+O shows and hides it
 	obj_panel.custom_minimum_size = Vector2(290, 0)
 	obj_panel.visible = false
-	# Job change #134: BATTLE card (who is winning). Starts folded to one line: the header shows the verdict.
-	card_folded["BATTLE"] = true
-	var bat_body := VBoxContainer.new()
+	# Job change #134: who is winning; the strip is placed above the mini map further down.
 	battle = BattleScript.new()
 	battle_bar = BattleBarScript.new()
 	battle_bar.battle = battle
-	battle_lbl = _label("", 12, Color(0.9, 0.92, 0.95))
-	battle_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	battle_lbl.custom_minimum_size = Vector2(200, 0)
-	bat_body.add_child(battle_bar)
-	bat_body.add_child(battle_lbl)
-	battle_panel = _card("BATTLE", Color(0.95, 0.6, 0.35), bat_body)
-	vb.add_child(battle_panel)
 	var g1 := HFlowContainer.new()   # #120 3c: re-flows when the card is resized
 	g1.custom_minimum_size = Vector2(428, 0)
-	top_cards.add_child(_card("STRUCTURES", Color(0.45, 0.7, 1.0), g1, Vector2(FLOW_MIN_W, 0), false))
+	var structures_card := _card("STRUCTURES", Color(0.45, 0.7, 1.0), g1, Vector2(FLOW_MIN_W, 0), false)
+	top_cards.add_child(structures_card)
+	structures_card.visible = false   # Tim 2026-12-24: buildings are placed from the Command Center panel
 	for k in G.BUILD_ORDER:
 		var b := _button()
 		b.pressed.connect(Callable(main, "start_place").bind(k))
@@ -313,7 +306,9 @@ func _ready() -> void:
 		build_btns[k] = b
 	var g2 := HFlowContainer.new()
 	g2.custom_minimum_size = Vector2(752, 0)
-	top_cards.add_child(_card("UNITS", Color(0.5, 0.9, 0.5), g2, Vector2(FLOW_MIN_W, 0), false))
+	var units_card := _card("UNITS", Color(0.5, 0.9, 0.5), g2, Vector2(FLOW_MIN_W, 0), false)
+	top_cards.add_child(units_card)
+	units_card.visible = false   # Tim 2026-12-24: units are built from the Barracks / War Factory panel
 	for k in G.UNIT_ORDER:
 		var b := _button()
 		b.pressed.connect(_train.bind(k))
@@ -390,7 +385,24 @@ func _ready() -> void:
 		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var tight: StyleBoxFlat = status_card.get_theme_stylebox("panel")
 	tight.set_content_margin_all(4)
-	vb.visibility_changed.connect(func(): map_row.visible = vb.visible)   # full-column pages (help, results) cover it
+	column.add_child(battle_bar)
+	column.move_child(battle_bar, 0)
+	battle_bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	# Tim 2026-12-24: the mini map is the one card left on screen, top right. The column only shows for pages.
+	map_box = VBoxContainer.new()
+	map_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.remove_child(battle_bar)
+	column.remove_child(map_row)
+	map_box.add_child(battle_bar)
+	map_box.add_child(map_row)
+	map_btn = Button.new()
+	map_btn.text = "Bigger map  (Alt+M)"
+	map_btn.add_theme_font_size_override("font_size", 11)
+	map_btn.focus_mode = Control.FOCUS_NONE
+	map_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	map_btn.pressed.connect(toggle_map_size)
+	map_box.add_child(map_btn)
+	add_child(map_box)
 	minimap = mm
 	# Job change #116 step 4: layout Classic = the old right-panel cards. Switch "New top bar + left panel layout" off
 	# in the F4 features panel (takes effect next game). Same cards, only moved.
@@ -417,32 +429,10 @@ func _ready() -> void:
 		left.visible = false
 		top.visible = false
 
-	# Job change #129 step 3: selection info + building commands are the SELECTED card (side column).
-	var sel_body := VBoxContainer.new()
-	sel_body.custom_minimum_size = Vector2(240, 0)
-	sel_lbl = _label("", 15, Color.WHITE)
-	sel_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	sel_body.add_child(sel_lbl)
 	bld_panel = BldPanelScript.new()
 	bld_panel.main = main
 	bld_panel.hud_ref = self
 	add_child(bld_panel)   # Tim 2026-12-24: floats beside the building, not in the side panel
-	sel_card = _card("SELECTED", Color(0.95, 0.75, 0.5), sel_body, Vector2(200, 0), false)
-	vb.add_child(sel_card)
-	vb.move_child(sel_card, obj_panel.get_index() + 1)
-	# Job change #130 step 1: "N to test [F10]" is the TO TEST card (hides itself at 0 items). Classic keeps the old label.
-	pt_btn = Button.new()
-	pt_btn.flat = true
-	pt_btn.add_theme_font_size_override("font_size", 14)
-	pt_btn.add_theme_color_override("font_color", Color(0.7, 0.9, 1.0))
-	pt_btn.tooltip_text = "Click or press F10: open the play-test checklist."
-	pt_btn.pressed.connect(func(): toggle_playtest_panel(main.playtest_list()))
-	pt_card = _card("TO TEST", Color(0.55, 0.8, 1.0), pt_btn)
-	pt_card.visible = false
-	vb.add_child(pt_card)
-	vb.move_child(pt_card, vb.get_child_count() - 2)
-	# #134: BATTLE sits right under OBJECTIVE (both layouts); deferred because later setup code inserts other cards.
-	(func(): vb.move_child(battle_panel, obj_panel.get_index() + 1)).call_deferred()
 	commander_panel = CommanderPanelScript.new()
 	commander_panel.main = main
 	commander_panel.hud_ref = self
@@ -480,13 +470,21 @@ func _ready() -> void:
 	orders_card.visible = false
 	cmd_float.add_child(orders_card)
 	orders_card.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	# #198: the UNIT card (display only), sits under SELECTED, shown while player units are selected.
+	# Tim 2026-12-24: what is clicked is described in a small box beside it (no SELECTED / UNIT side cards).
 	unit_panel = UnitCardScript.new()
 	unit_panel.main = main
-	unit_card = _card("UNIT", Color(0.95, 0.85, 0.55), unit_panel, Vector2(200, 0), false)
+	unit_panel.bld_panel = bld_panel
+	unit_card = PanelContainer.new()
+	var unit_style: StyleBoxFlat = status_card.get_theme_stylebox("panel").duplicate()
+	unit_style.border_color = Color(0.95, 0.85, 0.55)
+	unit_style.set_content_margin_all(6)
+	unit_card.add_theme_stylebox_override("panel", unit_style)
+	unit_card.mouse_filter = Control.MOUSE_FILTER_IGNORE   # display only: clicks go through to the map
+	unit_card.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	unit_card.visible = false
-	vb.add_child(unit_card)
-	vb.move_child(unit_card, sel_card.get_index() + 1)
+	unit_card.add_child(unit_panel)
+	cmd_float.add_child(unit_card)
+	cmd_float.move_child(unit_card, 0)
 
 	msgs = VBoxContainer.new()
 	msgs.position = Vector2(14, 10)
@@ -557,9 +555,8 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_update_objective(delta)
 	_update_battle()
+	_update_side()
 	bld_panel.show_for(_one_building())
-	_update_sel_card()
-	_update_pt_card()
 	_tick_msg_state(delta)
 	commander_panel.refresh(delta)
 	commander_card.visible = commander_panel.shown and not panel_layout.is_hidden("COMMANDERS")
@@ -567,9 +564,9 @@ func _process(delta: float) -> void:
 	officer_card.visible = squad_panel.shown and not panel_layout.is_hidden("OFFICER")
 	orders_panel.refresh()
 	orders_card.visible = orders_panel.shown and not panel_layout.is_hidden("ORDERS")
-	_place_commander()
 	unit_panel.refresh(delta)
-	unit_card.visible = unit_panel.shown and not panel_layout.is_hidden("UNIT")
+	unit_card.visible = unit_panel.shown
+	_place_commander()
 	digest_tick(delta)
 	toast_tick(delta)
 	var m: int = G.money[0]
@@ -611,7 +608,6 @@ func _process(delta: float) -> void:
 	if _btn_t <= 0.0:
 		_btn_t = 0.2   # buttons refresh at ~5 Hz (perf #194); text/colour barely change faster
 		_refresh_buttons(m)
-	sel_lbl.text = main.selection_text() if not main.selected.is_empty() else "Nothing selected"
 	for l in msgs.get_children():
 		var t: float = l.get_meta("t") - delta
 		l.set_meta("t", t)
@@ -742,30 +738,12 @@ func _update_env_label() -> void:
 	env_lbl.tooltip_text = "\n".join(tips)
 
 
-var battle: RefCounted           # #134 BATTLE card maths (battle.gd), display only
+var battle: RefCounted           # #134 battle maths (battle.gd), display only
 var battle_bar: Control
-var battle_lbl: Label
-var battle_panel: PanelContainer
-var pt_card: PanelContainer   # #130 step 1: the TO TEST card
-var pt_btn: Button
 var pt_count := 0
-var playtest_badge: Label = null   # Job change #79 part 3b: "N to test [F10]" under the idle count
-
-## Job change #79 part 3b: small badge with the number of untested checklist items (0 hides it).
+## Job change #79 part 3b: number of untested checklist items. Tim 2026-12-24: shown on the Esc menu button, no card.
 func set_playtest_badge(n: int) -> void:
 	pt_count = n
-	if pt_card != null and G.Features.on("new_layout"):
-		pt_btn.text = "%d to test  [F10]" % n
-		_update_pt_card()
-		return
-	if playtest_badge == null:
-		if n <= 0:
-			return
-		playtest_badge = _label("", 15, Color(0.7, 0.9, 1.0))
-		playtest_badge.position = Vector2(get_viewport().get_visible_rect().size.x * 0.5 - 60.0, 120.0)
-		add_child(playtest_badge)
-	playtest_badge.text = "%d to test  [F10]" % n
-	playtest_badge.visible = n > 0
 
 
 ## Job change (Tim 2026-12-02): persistent mode banner (top centre, "" hides it) and a big feedback line
@@ -898,7 +876,29 @@ func toast_anchor(text: String, kind_id: String, at: Vector3 = Vector3.INF):
 	for k in G.BUILDINGS:
 		if text.begins_with(G.BUILDINGS[k]["name"]):
 			return G.nearest_building(G.PLAYER, k, Vector3.ZERO)
-	return null
+	return _topic_anchor(text.to_lower())
+
+
+## Tim 2026-12-24: hints and power warnings sit over what they are about: the first thing of ours they name.
+const TOPICS := {"harvester": "harvester", "barracks": "barracks", "war factory": "factory", "refinery": "refinery",
+		"power plant": "power", "low power": "power", "power is low": "power", "command center": "hq"}
+
+
+func _topic_anchor(low: String):
+	if not (low.begins_with("hint: ") or low.contains("low power") or low.contains("power is low")):
+		return null
+	var best := ""
+	var best_at := low.length()
+	for word in TOPICS:
+		var i := low.find(word)
+		if i >= 0 and i < best_at:
+			best = TOPICS[word]
+			best_at = i
+	if best == "":
+		return null
+	if G.UNITS.has(best):
+		return G.nearest_unit_of(G.PLAYER, best, Vector3.ZERO)
+	return G.nearest_building(G.PLAYER, best, Vector3.ZERO)
 
 
 func _place_toasts() -> void:
@@ -932,7 +932,7 @@ func toast(text: String, col: Color, urgent := false, anchor = null) -> void:
 	l.add_theme_color_override("font_outline_color", Color.BLACK)
 	l.add_theme_constant_override("outline_size", 6)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	l.set_meta("left", TOAST_URGENT if urgent else TOAST_SECS)
+	l.set_meta("left", TOAST_URGENT if urgent or anchor != null else TOAST_SECS)   # on the map: longer, to be noticed
 	l.set_meta("anchor", anchor)
 	var box: Control = toast_box
 	if anchor != null and toast_layer != null:
@@ -947,6 +947,8 @@ func toast(text: String, col: Color, urgent := false, anchor = null) -> void:
 
 ## The right panel's width now (it is wider when the mini map has its two small panels).
 func side_width() -> float:
+	if side_panel != null and not side_panel.visible:
+		return 0.0
 	return maxf(SIDEBAR_W, side_panel.size.x) if side_panel != null else float(SIDEBAR_W)
 
 
@@ -1037,8 +1039,8 @@ const READY_GREEN := Color(0.55, 1.0, 0.6)
 const READY_SECS := 4.0
 
 
-func message(text: String, col: Color = Color.WHITE, kind: String = "") -> void:
-	log_line(text, col, kind)
+func message(text: String, col: Color = Color.WHITE, kind: String = "", at: Vector3 = Vector3.INF) -> void:
+	log_line(text, col, kind, at)
 	if MK.colours_on():
 		col = MK.text_colour(MK.classify(text, kind)[0], col, G.Features.colourblind())
 	var l := _label(text, 19, col)
@@ -1245,25 +1247,14 @@ func obj_text_refresh() -> void:
 
 ## #134: refresh the BATTLE card (the maths runs once per ~2 s of game time; this never touches the sim).
 func _update_battle() -> void:
-	if battle_panel == null:
-		return
-	battle_panel.visible = not G.game_over and not panel_layout.is_hidden("BATTLE")
-	if not battle_panel.visible or G.paused:
+	battle_bar.visible = not G.game_over
+	if not battle_bar.visible or G.paused:
 		return
 	var before: float = battle._next_t
 	battle.update(G, main.last_seen, G.Features.on("battle_exact"))
 	if battle._next_t == before:
 		return   # not time yet
-	var unk_txt := "" if battle.unknown.is_empty() else "  (? = unknown, not scouted)"
-	battle_lbl.text = "%s, %s.\n%s%s" % [BattleScript.word(battle.score), BattleScript.trend_mark(battle.trend), battle.line, unk_txt]
-	battle_bar.queue_redraw()
-	_battle_head_text()
-
-
-func _battle_head_text() -> void:
-	var folded: bool = card_folded.get("BATTLE", false)
-	var arrow := "^" if battle.trend >= BattleScript.TREND_EPS else ("v" if battle.trend <= -BattleScript.TREND_EPS else "-")
-	card_heads["BATTLE"].text = _fold_mark("BATTLE  %s %s" % [BattleScript.word(battle.score), arrow], not folded)
+	battle_bar.refresh()
 
 
 func toggle_objective() -> void:
@@ -2197,6 +2188,32 @@ func close_help_page() -> void:
 ## The status cards come back only when no right-panel page is open.
 func _refresh_side_cards() -> void:
 	side_cards.visible = not any_side_page_open()
+	_update_side()
+
+
+const MAP_SMALL := 230.0
+const MAP_BIG := 520.0
+
+
+func toggle_map_size() -> void:
+	var big: bool = minimap.custom_minimum_size.x <= MAP_SMALL
+	var side_len := minf(MAP_BIG, get_viewport().get_visible_rect().size.y - 140.0) if big else MAP_SMALL
+	minimap.custom_minimum_size = Vector2(side_len, side_len)
+	map_btn.text = "%s map  (Alt+M)" % ("Smaller" if big else "Bigger")
+	_update_side()
+
+
+## Every frame: the column shows only for a page or a card someone docked there; the map box sits top right.
+func _update_side() -> void:
+	if map_box == null:
+		return
+	side_panel.visible = not side_cards.visible or side_cards.get_children().any(func(c): return c is PanelContainer and c.visible)
+	map_box.visible = side_cards.visible   # pages (help, results) take its place
+	var sz := map_box.get_combined_minimum_size()
+	map_box.size = sz
+	var top: float = top_bar.get_global_rect().end.y + 6.0 if top_bar != null and top_bar.visible else 8.0
+	# 14 px clear of the edge, so the edge-scroll strip still works beside it
+	map_box.position = Vector2(get_viewport().get_visible_rect().size.x - side_width() - sz.x - 14.0, top)
 
 
 
@@ -2361,21 +2378,17 @@ func _refresh_badges() -> void:
 	badge_truce.tooltip_text = "Truce: green frame, no attacks until it ends" if G.Truce.active else "War: no truce is running"
 
 
-var _sel_was_empty := true
-
-
-## #129 step 3: the SELECTED card hides itself when nothing is selected (menu switch turns that off).
-## Show the commander panel while one squad (or units with an orders list) is selected, beside them.
+## Show the info box (plus commander panel for a squad, and the orders list) beside what is selected.
 func _place_commander() -> void:
 	var q = squad_panel._squad_of(main.selected) if not main.selected.is_empty() else null
 	commander_card.visible = q != null and commander_card.visible
-	cmd_float.visible = not G.game_over and (q != null or orders_panel.shown)
+	cmd_float.visible = not G.game_over and (q != null or orders_panel.shown or unit_panel.shown)
 	var bar_end: float = top_bar.get_global_rect().end.y + 8.0 if top_bar != null and top_bar.visible else 8.0
 	cmd_strip.visible = not G.game_over
 	cmd_strip.position = Vector2(8.0, bar_end + (obj_panel.size.y + 8.0 if obj_panel.visible else 0.0))
 	if not cmd_float.visible or main.cam == null or main.cam.cam == null or main.selected.is_empty():
 		return
-	var lead = q.leader if q != null else main.selected[0]
+	var lead = q.leader if q != null and main.selected.size() > 1 else main.selected[0]   # one man clicked: sit by him
 	if lead == null or not is_instance_valid(lead):
 		return
 	cmd_float.reset_size()
@@ -2400,85 +2413,6 @@ func _one_building():
 		if not is_instance_valid(e) or not e.is_building or e.kind != first.kind:
 			return null
 	return first
-
-
-func _update_sel_card() -> void:
-	var empty: bool = main.selected.is_empty()
-	sel_card.visible = not bld_panel.visible and not panel_layout.is_hidden("SELECTED") and (not empty or panel_layout.saved.has("showempty:SELECTED"))
-	# #130 step 2: when the card is kept visible while empty, it folds with the selection and opens with it (switch in the card menu).
-	if empty != _sel_was_empty:
-		_sel_was_empty = empty
-		if not panel_layout.saved.has("noautoopen:SELECTED"):
-			if empty:
-				set_card_folded("SELECTED", true)
-			else:
-				_begin_sel_overlay()
-	if sel_overlay:
-		_place_sel_overlay()
-
-
-## #131 point 3: auto-opening SELECTED floats its body over the cards below (the card keeps its folded slot, nothing moves).
-## Clicking the header (deliberate open) or an empty selection ends the overlay.
-var sel_overlay := false
-var _sel_bg: Panel
-
-
-func _begin_sel_overlay() -> void:
-	if not card_folded.get("SELECTED", false) or sel_overlay:
-		set_card_folded("SELECTED", false)
-		return
-	var body: Control = card_bodies["SELECTED"]
-	if _sel_bg == null:
-		_sel_bg = Panel.new()
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(0.1, 0.11, 0.14, 0.98)
-		sb.set_corner_radius_all(5)
-		sb.shadow_color = Color(0, 0, 0, 0.55)
-		sb.shadow_size = 10
-		_sel_bg.add_theme_stylebox_override("panel", sb)
-		_sel_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_sel_bg.show_behind_parent = true
-		body.add_child(_sel_bg)
-		body.move_child(_sel_bg, 0)
-	_sel_bg.visible = true
-	sel_overlay = true
-	body.top_level = true
-	body.z_index = 60
-	body.visible = true
-	card_heads["SELECTED"].text = _fold_mark("SELECTED", true)
-	_place_sel_overlay()
-
-
-func _place_sel_overlay() -> void:
-	var body: Control = card_bodies["SELECTED"]
-	var head: Control = card_heads["SELECTED"]
-	var hr := head.get_global_rect()
-	var win := get_viewport().get_visible_rect().size
-	var sz := body.get_combined_minimum_size()
-	body.size = Vector2(maxf(hr.size.x, sz.x), sz.y)
-	var y := hr.end.y + 4.0
-	if y + sz.y > win.y:   # no room below: grow upward from the header, inside the window
-		y = maxf(0.0, hr.position.y - sz.y)
-	body.global_position = Vector2(hr.position.x, y)
-	_sel_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-
-
-func _end_sel_overlay() -> void:
-	if not sel_overlay:
-		return
-	sel_overlay = false
-	var body: Control = card_bodies["SELECTED"]
-	body.top_level = false
-	body.z_index = 0
-	if _sel_bg != null:
-		_sel_bg.visible = false
-
-
-## #130 step 1: TO TEST card shows only with items to test (menu switch keeps it visible when empty).
-func _update_pt_card() -> void:
-	if pt_card == null:
-		return
-	pt_card.visible = G.Features.on("new_layout") and not panel_layout.is_hidden("TO TEST") and (pt_count > 0 or panel_layout.saved.has("showempty:TO TEST"))
 
 
 ## resize_min: smallest body size; Vector2.ZERO = no resize grip. use_h: the height can be dragged too.
@@ -2849,8 +2783,6 @@ func _toggle_card(title: String) -> void:
 func set_card_folded(title: String, folded: bool) -> void:
 	if not card_bodies.has(title):
 		return
-	if title == "SELECTED":
-		_end_sel_overlay()
 	card_folded[title] = folded
 	card_bodies[title].visible = not folded
 	if card_grips.has(title):
@@ -2859,8 +2791,6 @@ func set_card_folded(title: String, folded: bool) -> void:
 		msg_unread = 0
 		card_heads[title].modulate = Color.WHITE
 	card_heads[title].text = _fold_mark(title, not folded) + (" (%d new)" % msg_unread if title == "MESSAGES" and folded and msg_unread > 0 else "")
-	if title == "BATTLE" and battle != null:
-		_battle_head_text()
 
 
 ## Flat box for the power bar (fill and background). Rounded so it matches the cards.
@@ -3000,22 +2930,16 @@ func _open_panel_menu(title: String) -> void:
 			_panel_menu.add_item(t)
 			_panel_menu.set_item_tooltip(_panel_menu.item_count - 1, OptHelp.card_tip(_panel_menu.item_count - 1) + "  (?)")
 		_panel_menu.set_item_as_checkable(6, true)
-		_panel_menu.set_item_as_checkable(8, true)
-		for i in [10, 11, 12]:
+		for i in [9, 10]:
 			_panel_menu.set_item_as_checkable(i, true)
 		_panel_menu.id_pressed.connect(_on_panel_menu)
 		add_child(_panel_menu)
 	_panel_menu_title = title
 	_panel_menu.set_item_checked(6, panel_layout.scale_on(title))
-	_panel_menu.set_item_disabled(8, title != "SELECTED" and title != "TO TEST")
-	_panel_menu.set_item_text(8, "Hide when nothing to test" if title == "TO TEST" else "Hide when nothing is selected")
-	_panel_menu.set_item_checked(8, not panel_layout.saved.has("showempty:" + title))
+	_panel_menu.set_item_disabled(9, title != "MESSAGES")
 	_panel_menu.set_item_disabled(10, title != "MESSAGES")
-	_panel_menu.set_item_disabled(11, title != "MESSAGES")
-	_panel_menu.set_item_disabled(12, title != "SELECTED")
-	_panel_menu.set_item_checked(10, msg_pinned)
-	_panel_menu.set_item_checked(11, panel_layout.saved.has("hoverexpand"))
-	_panel_menu.set_item_checked(12, not panel_layout.saved.has("noautoopen:SELECTED"))
+	_panel_menu.set_item_checked(9, msg_pinned)
+	_panel_menu.set_item_checked(10, panel_layout.saved.has("hoverexpand"))
 	_panel_menu.popup(Rect2i(Vector2i(get_viewport().get_mouse_position()), Vector2i.ZERO))
 
 
@@ -3030,23 +2954,16 @@ func _on_panel_menu(id: int) -> void:
 		panel_layout.set_hidden(t, true)
 	elif id == 6:
 		panel_layout.set_scale_on(t, not panel_layout.scale_on(t))
-	elif id == 9:
+	elif id == 8:
 		panel_layout.fit_to_contents(t)
-	elif id == 10:
+	elif id == 9:
 		set_msg_pinned(not msg_pinned)
-	elif id == 11 or id == 12:
-		var k2 := "hoverexpand" if id == 11 else "noautoopen:SELECTED"
+	elif id == 10:
+		var k2 := "hoverexpand"
 		if panel_layout.saved.has(k2):
 			panel_layout.saved.erase(k2)
 		else:
 			panel_layout.saved[k2] = [1.0, 0.0]
-		panel_layout.save_saved()
-	elif id == 8:
-		var key := "showempty:" + t
-		if panel_layout.saved.has(key):
-			panel_layout.saved.erase(key)
-		else:
-			panel_layout.saved[key] = [1.0, 0.0]
 		panel_layout.save_saved()
 	elif panel_layout.is_docked(t):
 		panel_layout.float_card(t)

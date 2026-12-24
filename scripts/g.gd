@@ -1051,7 +1051,7 @@ func tick(delta: float) -> void:
 				var b = prods[0]
 				world.spawn_unit(ukind, team, b.exit_point(), b.spawn_rally())
 				if team == PLAYER and hud != null:
-					hud.message("%s ready" % s["name"], Color(0.6, 1.0, 0.6))
+					hud.message("%s ready" % s["name"], Color(0.6, 1.0, 0.6), "", b.position)   # over the one that built it
 					hud.bounce_button(ukind)
 					if sfx != null:
 						sfx.play("bell")

@@ -18,38 +18,38 @@ func tick(_delta: float) -> void:
 		if not card.find_children("*", "Button", true, false).is_empty():
 			wraps += 1
 	# Job change #100 step 1: the MESSAGES log card joins the four cards. Every card has a fold head button, so 5.
-	var ok: bool = titles == ["STATUS", "OBJECTIVE", "BATTLE", "STRUCTURES", "UNITS", "GAME", "MESSAGES", "SELECTED", "TO TEST", "COMMANDERS", "OFFICER", "ORDERS", "UNIT"] and styled == 13 and wraps == 13
-	# SELECTED card hides when nothing is selected. A building shows its own panel on the map instead (Tim 2026-12-24);
-	# a unit shows the card.
-	main.selected = []
-	main.hud._process(0.0)
-	var sel_ok: bool = not main.hud.sel_card.visible
-	var hq = G.nearest_building(G.PLAYER, "hq", Vector3(18.0, 0.0, 153.0))
-	main.selected = [hq]
-	main.hud._process(0.0)
-	sel_ok = sel_ok and not main.hud.sel_card.visible and main.hud.bld_panel.visible and main.hud.bld_panel.get_parent() == main.hud
-	main.selected = [main.spawn_unit("trooper", G.PLAYER, hq.position + Vector3(8.0, 0.0, 8.0))]
-	main.hud._process(0.0)
-	sel_ok = sel_ok and main.hud.sel_card.visible and not main.hud.bld_panel.visible
-	main.selected = []
-	ok = ok and sel_ok
-	# Job change #130 step 1: TO TEST card shows with items, hides at 0, "keep visible" switch overrides, hide works.
+	var ok: bool = titles == ["STATUS", "OBJECTIVE", "STRUCTURES", "UNITS", "GAME", "MESSAGES", "COMMANDERS", "OFFICER", "ORDERS"] and styled == 9 and wraps == 9
+	# Tim 2026-12-24: no TO TEST card; the count is on an Esc menu button (F10 opens the list as before).
 	main.hud.set_playtest_badge(3)
-	var pt_ok: bool = main.hud.pt_card.visible and main.hud.pt_btn.text.begins_with("3 to test")
+	main._open_menu()
+	var pt_btns: Array = main.pause_menu.panel.find_children("*", "Button", true, false).filter(func(b): return b.text.begins_with("To test"))
+	var pt_ok: bool = pt_btns.size() == 1 and pt_btns[0].text == "To test: 3  (F10)"
+	main._menu_action("playtest")
+	pt_ok = pt_ok and not main.pause_menu.is_open() and main.hud.playtest_panel != null and main.hud.playtest_panel.visible
+	main.hud.toggle_playtest_panel(main.playtest_list())
 	main.hud.set_playtest_badge(0)
-	pt_ok = pt_ok and not main.hud.pt_card.visible
-	main.hud.panel_layout.saved["showempty:TO TEST"] = [1.0, 0.0]
-	main.hud._update_pt_card()
-	pt_ok = pt_ok and main.hud.pt_card.visible
-	main.hud.panel_layout.saved.erase("showempty:TO TEST")
-	main.hud.set_playtest_badge(2)
-	main.hud.panel_layout.set_hidden("TO TEST", true)
-	main.hud._update_pt_card()
-	pt_ok = pt_ok and not main.hud.pt_card.visible
-	main.hud.panel_layout.set_hidden("TO TEST", false)
-	main.hud.set_playtest_badge(0)
-	print("panelcards: TO TEST card %s" % str(pt_ok))
+	print("panelcards: TO TEST menu %s" % str(pt_ok))
 	ok = ok and pt_ok
+	# Tim 2026-12-24: no UNITS side card; the buildings that make units have the buttons.
+	ok = ok and not main.hud.card_bodies["UNITS"].is_visible_in_tree() and not main.hud.card_bodies["STRUCTURES"].is_visible_in_tree()
+	# Tim 2026-12-24: the mini map is the one card on screen, top right; a saved layout cannot bring the column back.
+	var pl = main.hud.panel_layout
+	pl.saved = {"dock:GAME": [3], "dock:MESSAGES": [3], "dock:STRUCTURES": [3], "dock:UNITS": [4]}
+	pl._apply_all()
+	main.hud._process(0.0)
+	var box: Control = main.hud.map_box
+	var one_ok: bool = not main.hud.side_panel.visible and box.visible and box.get_global_rect().end.x <= main.get_viewport().get_visible_rect().size.x and main.hud.side_width() == 0.0
+	main.hud.toggle_map_size()
+	one_ok = one_ok and main.hud.minimap.custom_minimum_size.x != 230.0
+	main.hud.toggle_map_size()
+	one_ok = one_ok and main.hud.minimap.custom_minimum_size.x == 230.0
+	main.hud.toggle_help()
+	one_ok = one_ok and main.hud.side_panel.visible and not box.visible
+	main.hud.toggle_help()
+	main.hud._process(0.0)
+	one_ok = one_ok and not main.hud.side_panel.visible and box.visible
+	print("panelcards: one card %s" % str(one_ok))
+	ok = ok and one_ok
 	# Job change #106 step 2: the power readout is a bar, and its label sits on the bar.
 	var bar_ok: bool = main.hud.power_bar != null and main.hud.power_lbl.get_parent() == main.hud.power_bar
 	bar_ok = bar_ok and main.hud.power_bar.max_value >= 1.0

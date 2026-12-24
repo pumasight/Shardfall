@@ -182,6 +182,9 @@ func _menu_action(act: String) -> void:
 			cap.screenshot()
 		"movie":
 			cap.toggle_movie()
+		"playtest":
+			_close_menu(true)
+			G.hud.toggle_playtest_panel(call("playtest_list"))   # lives further down the script chain
 		"tests":   # #203: the pause menu closes, the card opens
 			_close_menu(true)
 			toggle_test_card()

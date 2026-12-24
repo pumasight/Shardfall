@@ -37,6 +37,13 @@ func tick(_delta: float) -> void:
 	var over_ok: bool = h.toast_anchor("Our base is under attack!", "base_attacked") == hq and h.toast_anchor("Harvester under attack!", "") == hq
 	over_ok = over_ok and h.toast_anchor("news", "", Vector3(5, 0, 5)) == Vector3(5, 0, 5) and h.toast_anchor("LOG-TEST", "") == null
 	over_ok = over_ok and h.toast_anchor("Trooper ready", "") == G.nearest_building(G.PLAYER, "barracks", Vector3.ZERO)
+	# Tim 2026-12-24: a hint sits over the thing it is about (the first one it names); a plain hint stays at the top.
+	var hv = G.nearest_unit_of(G.PLAYER, "harvester", Vector3.ZERO)
+	if hv == null:
+		hv = main.spawn_unit("harvester", G.PLAYER, Vector3(20.0, 0.0, 20.0))
+	over_ok = over_ok and h.toast_anchor("Hint: Enemy raiders go after harvesters. Keep troopers near the barracks.", "") == hv
+	over_ok = over_ok and h.toast_anchor("Hint: build barracks for troopers", "") == G.nearest_building(G.PLAYER, "barracks", Vector3.ZERO)
+	over_ok = over_ok and h.toast_anchor("Hint: take your time", "") == null
 	h.message("Our base is under attack!")
 	h.toast_tick(0.1)
 	over_ok = over_ok and h.toast_layer.get_child_count() >= 1 and h.toast_layer.get_child(h.toast_layer.get_child_count() - 1).get_meta("anchor") == hq

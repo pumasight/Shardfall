@@ -6,6 +6,7 @@ extends RefCounted
 
 static func run(main: Node) -> void:
 	var pl = G.hud.panel_layout
+	pl.unretire()
 	pl.window_size = func(): return Vector2(1600, 900)
 	main.get_window().size = Vector2i(1600, 900)   # headless windows start at 64x64, which makes cards overlap
 	await main.get_tree().process_frame

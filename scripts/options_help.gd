@@ -170,11 +170,9 @@ const CARD_MENU := [
 	["Hide (F4 > Show hidden panels)", "Hides this card. Bring it back from the F4 page."],
 	["Scale contents with panel", "When you resize the card, its text and buttons grow or shrink with it."],
 	["Dock in side panel / Float", "Docked: sits in the side panel. Float: you can drag it anywhere."],
-	["Hide when nothing is selected", "The card only shows while something is selected."],
 	["Fit to contents", "Shrinks the card to just fit what is inside."],
 	["Keep expanded (pin)", "The message log stays open instead of folding away."],
 	["Hover to expand", "Folded cards open when the mouse rests on their header."],
-	["Auto-open when something is selected", "The selection card opens by itself when you select something."],
 ]
 
 ## Entries that live in feature modules (scripts/features/) are merged in here.

@@ -160,6 +160,9 @@ func _key(ev) -> void:
 	if ev.alt_pressed and ev.keycode == KEY_O:   # Tim 2026-12-24: show / hide the objective
 		hud.toggle_objective()
 		return
+	if ev.alt_pressed and ev.keycode == KEY_M:   # Tim 2026-12-24: bigger / smaller mini map
+		hud.toggle_map_size()
+		return
 	# Tim 2026-12-24: Alt+key runs the commands on the selected building's panel.
 	if ev.alt_pressed and hud.bld_panel.hotkey(ev.keycode, ev.shift_pressed):
 		return

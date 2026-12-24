@@ -9,7 +9,6 @@ func tick(_delta: float) -> void:
 		for i in 5:
 			main.spawn_unit("tank", G.PLAYER, Vector3(18.0 + i * 3.0, 0.0, 150.0))
 		G.time = 100.0
-		main.hud.set_card_folded("BATTLE", false)
 		main.hud.help_panel.visible = false
 		main._scn = {"n": 0}
 		return

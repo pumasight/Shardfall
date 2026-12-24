@@ -252,11 +252,11 @@ func _events_quiet_start(E) -> bool:
 
 
 ## Job change #130 step 2 SHARDFALL_TEST=panelstate: MESSAGES expand/collapse/pin, unread counter while folded,
-## SELECTED auto-open with the selection, and a frame-time budget for the state tick.
+## and a frame-time budget for the state tick.
 func _panel_positions() -> Array:
 	var out := []
 	for t in hud.card_bodies:
-		if t != "MESSAGES" and t != "SELECTED":
+		if t != "MESSAGES":
 			out.append(hud.card_bodies[t].get_global_rect())
 	return out
 
@@ -266,6 +266,7 @@ func _panel_positions() -> Array:
 func _panelmove_test() -> void:
 	var pl = hud.panel_layout
 	var PL = preload("res://scripts/panel_layout.gd")
+	pl.unretire()
 	pl.window_size = func(): return Vector2(1000, 600)
 	var ok := true
 	var card: Control = null
