@@ -48,7 +48,7 @@ var unit_card: PanelContainer   # #198
 var unit_panel
 var commander_panel   # COMMANDERS card (Tim 2026-12-24)
 var commander_card: PanelContainer
-var cmd_float: VBoxContainer   # commander panel beside the selected commander
+var cmd_float: HBoxContainer   # commander panel beside the selected commander
 var cmd_strip: VBoxContainer   # names down the left edge
 var squad_panel   # Job change #36 part 3: officer panel for one selected squad
 var msgs: VBoxContainer
@@ -450,12 +450,14 @@ func _ready() -> void:
 	commander_card.visible = false
 	# Tim 2026-12-24: no more side cards for commanders. Their panel floats beside the selected commander, with the
 	# officer and orders details folded into it, and a strip of names down the left edge jumps between them.
-	cmd_float = VBoxContainer.new()
-	cmd_float.custom_minimum_size = Vector2(250, 0)
+	cmd_float = HBoxContainer.new()   # side by side: a tall officer card must not push the orders off the commander
+	cmd_float.theme = Theme.new()
+	cmd_float.theme.default_font_size = 12
 	cmd_float.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cmd_float.visible = false
 	add_child(cmd_float)
 	cmd_float.add_child(commander_card)
+	commander_card.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	card_heads["COMMANDERS"].visible = false
 	cmd_strip = VBoxContainer.new()
 	cmd_strip.add_theme_constant_override("separation", 3)
@@ -468,6 +470,7 @@ func _ready() -> void:
 	officer_card = _card("OFFICER", Color(0.85, 0.7, 0.95), squad_panel, Vector2(200, 0), false)
 	officer_card.visible = false
 	cmd_float.add_child(officer_card)
+	officer_card.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	card_folded["OFFICER"] = true
 	set_card_folded("OFFICER", true)
 	# #187b: the ORDERS card (orders list of the selection), shown while a selected unit has a list.
@@ -476,6 +479,7 @@ func _ready() -> void:
 	orders_card = _card("ORDERS", Color(0.6, 0.85, 1.0), orders_panel, Vector2(200, 0), false)
 	orders_card.visible = false
 	cmd_float.add_child(orders_card)
+	orders_card.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	# #198: the UNIT card (display only), sits under SELECTED, shown while player units are selected.
 	unit_panel = UnitCardScript.new()
 	unit_panel.main = main
@@ -908,7 +912,7 @@ func _place_toasts() -> void:
 	list.reverse()
 	for l in list:
 		var a = l.get_meta("anchor")
-		if a is Object and not is_instance_valid(a):
+		if typeof(a) == TYPE_OBJECT and not is_instance_valid(a):   # "is" errors on a freed unit
 			l.visible = false
 			continue
 		var p: Vector3 = a if a is Vector3 else a.position

@@ -41,7 +41,7 @@ func _ready() -> void:
 	_title = _text(box)
 	_tab_btn = Button.new()   # #199: Orders / Identity tabs on the same card
 	_tab_btn.focus_mode = Control.FOCUS_NONE
-	_tab_btn.tooltip_text = "Switch between the officer's orders panel and who he is (blurb, record, medals)."
+	_tab_btn.tooltip_text = "Who he is: blurb, record, medals."
 	_tab_btn.pressed.connect(func():
 		_show_ident = not _show_ident
 		_refresh())
@@ -76,7 +76,7 @@ func _ready() -> void:
 	var row3 := HBoxContainer.new()   # #188b: how many men the base keeps, and the "leave this squad alone" switch
 	box.add_child(row3)
 	_bm_label = Label.new()
-	_bm_label.add_theme_font_size_override("font_size", 14)
+	_bm_label.add_theme_font_size_override("font_size", 12)
 	_bm_label.tooltip_text = "Men the base keeps back. Extra base men reinforce thin squads far out."
 	row3.add_child(_bm_label)
 	_btn(row3, "-", func(): G.issue(G.PLAYER, {"type": "base_min", "delta": -1}))
@@ -128,7 +128,7 @@ func _refresh() -> void:
 	else:
 		_title.text = "%s squad - officer %s" % [squad.name, squad.officer]
 	_card.text = OfficerScript.card_line(o)
-	_tab_btn.text = "Tab: Identity (click for Orders)" if _show_ident else "Tab: Orders (click for Identity)"
+	_tab_btn.text = "Hide biography" if _show_ident else "Show biography"
 	_ident.visible = _show_ident
 	_ident.text = G.OfficerIdentity.text_for(o, squad.officer, squad.leader) if _show_ident else ""
 	if G.OfficerScript.conscience_on() and o.has("leaning"):
@@ -242,7 +242,7 @@ func _say(reply: String) -> void:
 
 func _text(box: VBoxContainer) -> Label:
 	var l := Label.new()
-	l.add_theme_font_size_override("font_size", 14)
+	l.add_theme_font_size_override("font_size", 12)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size = Vector2(200, 0)
 	box.add_child(l)

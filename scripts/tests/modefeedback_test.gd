@@ -247,6 +247,13 @@ func _medics_and_boxes(at: Vector3) -> Dictionary:
 	G.hud.commander_panel.refresh(10.0)
 	G.hud._process(0.0)
 	ok["panel_beside_commander"] = G.hud.cmd_float.visible and G.hud.commander_card.get_parent() == G.hud.cmd_float and G.hud.officer_card.get_parent() == G.hud.cmd_float
+	G.hud.set_card_folded("OFFICER", false)
+	ok["officer_beside_orders"] = G.hud.cmd_float.get_combined_minimum_size().y <= maxf(G.hud.officer_card.get_combined_minimum_size().y, G.hud.commander_card.get_combined_minimum_size().y) + 1.0
+	G.hud.set_card_folded("OFFICER", true)
+	for t in ["COMMANDERS", "OFFICER", "ORDERS"]:   # Tim's saved layout docks COMMANDERS
+		G.hud.panel_layout.dock_card(t, 3)
+		G.hud.panel_layout.move_card(t, Vector2(20, 20))
+	ok["layout_leaves_panel_alone"] = G.hud.commander_card.get_parent() == G.hud.cmd_float and G.hud.officer_card.get_parent() == G.hud.cmd_float
 	ok["strip_lists_commanders"] = G.hud.cmd_strip.get_child_count() >= 2
 	sq.holding = false
 	var alt := InputEventKey.new()

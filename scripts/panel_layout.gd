@@ -14,6 +14,7 @@ var window_size := Callable()   # returns Vector2; the test overrides it
 var just_dragged := false
 ## Step 2: positions are saved as fractions of the window, so they survive a resolution change.
 var path := "user://layout.json"
+const FLOATING := ["COMMANDERS", "OFFICER", "ORDERS"]
 var persist := OS.get_environment("SHARDFALL_TEST") == ""   # tests opt in, so they never read Tim's file
 var saved := {}      # title -> [fx, fy]
 var _press := {}     # title -> mouse position at press
@@ -64,6 +65,8 @@ func is_free(title: String) -> bool:
 
 ## Moves a card to a screen position (pixels), taking it out of its container if needed.
 func move_card(title: String, pos: Vector2) -> void:
+	if title in FLOATING:   # saved layouts must not pull these out of the panel beside the commander
+		return
 	if not cards.has(title):
 		return
 	var c: Dictionary = cards[title]
@@ -121,6 +124,8 @@ func dock_index_at(y: float) -> int:
 
 
 func dock_card(title: String, index := -1) -> void:
+	if title in FLOATING:   # saved layouts must not pull these out of the panel beside the commander
+		return
 	if not cards.has(title) or dock_target == null:
 		return
 	var c: Dictionary = cards[title]
