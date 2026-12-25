@@ -24,6 +24,11 @@ func tick(_delta: float) -> void:
 		problems.append("old end panel still shown")
 	if not main.hud.any_side_page_open():
 		problems.append("side page not counted as open")
+	main.get_window().size = Vector2i(1600, 900)   # headless windows start tiny
+	main.hud._update_side()
+	var board: Control = main.hud.result_page.get_node_or_null("Scoreboard")
+	if board != null and -main.hud.side_panel.offset_left < maxf(430.0, board.get_combined_minimum_size().x):   # Tim 2026-12-24: it was cut off
+		problems.append("result page narrower than the scoreboard: %d < %d" % [-main.hud.side_panel.offset_left, board.get_combined_minimum_size().x])
 	if main.hud.side_cards.visible:
 		problems.append("status cards not hidden under the result page")
 	if not main.hud.truce_border._menu_open():

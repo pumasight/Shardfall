@@ -91,12 +91,12 @@ func _tag(q, who: String, s: Dictionary) -> void:
 	_tags[q].text = "\u2605 %s  %d/%d%s" % [who, s["foot"], G.Company.INFANTRY_CAP, "  " + note if note != "" else ""]
 
 
-## Alt+1..4: the four orders, for the commander whose panel is open.
+## Alt+1..5: the orders, for the commander whose panel is open.
 func hotkey(code: int) -> bool:
 	var i := code - KEY_1
-	if i < 0 or i > 3 or open_sq == null or not is_visible_in_tree():
+	if i < 0 or i > 4 or open_sq == null or not is_visible_in_tree():
 		return false
-	order(open_sq, ["patrol", "attack", "hold", "guard"][i])
+	order(open_sq, ["patrol", "attack", "hold", "guard", "post"][i])
 	return true
 
 
@@ -210,6 +210,7 @@ func _make_row(q) -> Dictionary:
 	_button(row, "2  Attack nearest", func(): order(q, "attack"), "Attack-move on the nearest enemy your side can see.")
 	_button(row, "3  Hold here", func(): order(q, "hold"), "Stay where the squad is now.")
 	_button(row, "4  Guard harvester", func(): order(q, "guard"), "Escort the nearest harvester.")
+	_button(row, "5  Send to a spot", func(): order(q, "post"), "Then click where they should stay. Click one of your buildings to garrison it.")
 	return {"box": card, "name": head, "task": task, "cond": cond, "ranks": ranks, "strength": strength, "bar": bar, "fill": fill, "buttons": row}
 
 
@@ -229,10 +230,22 @@ func _look(q) -> void:
 		return
 	open_sq = q
 	_t = 0.0
+	_look_select(q)
+	# Tim 2026-12-24: go to the officer himself and mark him, on the map and the mini map.
+	var lead = q.leader
+	if lead == null or not is_instance_valid(lead):
+		main.cam.position = main.CamNav.centre_of(q.living())
+		return
+	main.cam.position = lead.position
+	hud_ref.ping_minimap(lead.position)
+	if G.fx != null:
+		G.fx.marker(lead.position, Color(1.0, 0.85, 0.2))
+
+
+func _look_select(q) -> void:
 	main._clear_sel()
 	for u in q.living():
 		main._add_sel(u)
-	main.cam.position = main.CamNav.centre_of(q.living())
 
 
 ## Returns true when the order was given.
@@ -243,6 +256,11 @@ func order(q, what: String) -> bool:
 	var c: Vector3 = q._centre()
 	var who: String = q.officer if q.officer != "" else q.name
 	match what:
+		"post":
+			_look_select(q)   # his men stay selected, the camera stays where the player is looking
+			main.start_post(q)
+			_t = 0.0
+			return true
 		"patrol":
 			var hq = G.nearest_building(G.PLAYER, "hq", c)
 			if hq == null:

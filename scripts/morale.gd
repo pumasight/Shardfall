@@ -17,6 +17,7 @@ const FIRED_ROF := 1.10            # rate of fire multiplier (reload time is div
 const SHAKEN_ROF := 0.90
 const RETREAT_SHIFT := 0.10        # added to the retreat HP fraction while shaken (half of it taken off when fired up)
 const ROUT_PER_TICK := 0.06        # chance per 0.25 s that a routing unit actually breaks and runs
+const SHOT_IN_BACK := 1.5        # Tim 2026-12-24: damage taken by a routing unit while it is running
 const HISTORY := 12
 
 static var value := [START, START]
@@ -151,6 +152,11 @@ static func retreat_hp(u, basic: float) -> float:
 	return basic
 
 
+## A rout has a price (both sides): while a broken unit is on the run, every hit on it counts for more.
+static func rout_mult(e) -> float:
+	return SHOT_IN_BACK if e.routed and on() and e.get("moving") == true else 1.0
+
+
 ## Every unit think tick: a routing unit may break and run for home; a rallied one stops being routed.
 static func think_unit(u) -> void:
 	if not on() or (u.weapon == "" and u.kind != "harvester"):
@@ -166,7 +172,7 @@ static func think_unit(u) -> void:
 		u.hold_ground = false
 		u._retreat()
 		if u.team == G.PLAYER and G.hud != null and routs[u.team] % 4 == 1:
-			G.hud.message("Our troops are breaking!", Color(1.0, 0.5, 0.4))
+			G.hud.message("Our troops are breaking! Running men take 50% more damage.", Color(1.0, 0.5, 0.4))
 
 
 static func _announce(team: int, before: float, after: float) -> void:

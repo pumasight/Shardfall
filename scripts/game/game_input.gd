@@ -67,6 +67,9 @@ func _unhandled_input(ev) -> void:
 					_spot_pick_at(ev.position)
 					_try_place()
 					return
+				if mode == "post":   # Tim 2026-12-24: the commander panel's "Send to a spot"
+					post_click(pick(ev.position), ground_at(ev.position))
+					return
 				if mode == "squad_attack":
 					_attack_selected_squads(ground_at(ev.position))
 					if not ev.shift_pressed:
@@ -159,6 +162,12 @@ func _key(ev) -> void:
 		return
 	if ev.alt_pressed and ev.keycode == KEY_O:   # Tim 2026-12-24: show / hide the objective
 		hud.toggle_objective()
+		return
+	if ev.alt_pressed and ev.keycode == KEY_H:   # Tim 2026-12-24: every heavy unit, for a rally or a flank
+		select_heavies()
+		return
+	if ev.alt_pressed and ev.keycode == KEY_N:
+		toggle_names()
 		return
 	if ev.alt_pressed and ev.keycode == KEY_M:   # Tim 2026-12-24: bigger / smaller mini map
 		hud.toggle_map_size()
@@ -614,6 +623,55 @@ func mode_banner() -> String:
 	return "[ %s ]   " % t
 
 
+## Commander panel: the next map click says where this squad goes to stay.
+func start_post(q) -> void:
+	_cancel_mode()
+	post_squad = q
+	mode = "post"
+	hud.message("Send squad: click a spot, or one of your buildings to garrison it. Esc cancels.", Color(0.6, 0.9, 1.0))
+
+
+## One of our buildings = garrison it; anything else = hold that spot.
+func post_click(ge, p: Vector3) -> void:
+	mode = ""
+	var q = post_squad
+	if q == null or q.living().is_empty() or q.leader == null:
+		return
+	var cmd := {"type": "squad_hold", "units": [q.leader], "pos": p}
+	var where := "that spot"
+	if ge != null and ge.team == G.PLAYER and ge.is_building:
+		cmd["target"] = ge
+		cmd["pos"] = ge.position
+		where = "the " + _entity_name(ge)
+	G.issue(G.PLAYER, cmd)
+	G.fx.marker(cmd["pos"], Color(0.6, 0.9, 1.0))
+	hud.message("%s: going to hold %s." % [q.officer if q.officer != "" else q.name, where], Color(0.6, 0.9, 1.0))
+
+
+## All our armed vehicles (not harvesters). Right-click moves them, F attack-moves; they leave their squads for it
+## unless the squad's leader is one of them.
+func select_heavies() -> void:
+	var list: Array = G.units_of(G.PLAYER).filter(func(u): return is_instance_valid(u) and u.alive \
+			and u.armor == "vehicle" and u.weapon != "" and u.kind != "harvester")
+	if list.is_empty():
+		hud.message("No heavy units yet: build them at the War Factory.", Color(1.0, 0.7, 0.4))
+		return
+	_cancel_mode()
+	_clear_sel()
+	for u in list:
+		_add_sel(u)
+	hud.message("%d heavy units selected: right-click to move, F to attack-move." % list.size(), Color(0.6, 0.9, 1.0))
+
+
+func toggle_names() -> void:
+	var L = preload("res://scripts/labels.gd")
+	L.names_on = not L.names_on
+	for u in G.units_of(G.PLAYER):
+		if is_instance_valid(u) and u.alive:
+			u._update_lead_mark()
+	hud.message("Names on (Alt+N)" if L.names_on else "Names off (Alt+N)", Color(0.8, 0.85, 0.9))
+
+
 func order_move_to(p: Vector3) -> void:
 	var units := _sel_units()
 	if not units.is_empty():
@@ -625,6 +683,8 @@ func forces_text() -> String:
 	var troops := 0
 	var vehicles := 0
 	var harv := 0
+	var foot_kinds := {}   # Tim 2026-12-24: what the troops and vehicles are made of
+	var veh_kinds := {}
 	for u in G.units:
 		if not is_instance_valid(u) or not u.alive or u.team != G.PLAYER:
 			continue
@@ -632,16 +692,32 @@ func forces_text() -> String:
 			harv += 1
 		elif u.armor == "vehicle":
 			vehicles += 1
+			veh_kinds[u.kind] = veh_kinds.get(u.kind, 0) + 1
 		else:
 			troops += 1
+			foot_kinds[u.kind] = foot_kinds.get(u.kind, 0) + 1
 	var sq := 0
 	for q in G.squads[G.PLAYER]:
 		if q.living().size() > 0:
 			sq += 1
-	var s := "Troops %d   Vehicles %d   Harvesters %d" % [troops, vehicles, harv]
+	# parts are split by three spaces; the status card puts each on its own line
+	var s := "Troops %d%s   Vehicles %d%s   Harvesters %d" % [troops, _kind_lines(foot_kinds), vehicles, _kind_lines(veh_kinds), harv]
 	if sq > 0:
 		s += "   Squads %d" % sq
 	return s
+
+
+## One indented line per unit kind, in the usual build order, with names short enough for the narrow card.
+func _kind_lines(counts: Dictionary) -> String:
+	var kinds: Array = G.UNIT_ORDER.filter(func(k): return counts.has(k))
+	for k in counts:
+		if not kinds.has(k):
+			kinds.append(k)
+	var out := ""
+	for k in kinds:
+		var nm: String = String(G.UNITS[k]["name"]).replace(" Trooper", "").replace("Battle ", "")
+		out += "\n  %s %d" % [nm, counts[k]]
+	return out
 
 
 ## What a unit is doing, in plain words (selection panel).

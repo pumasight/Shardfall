@@ -75,6 +75,7 @@ var result_page: ScrollContainer  # #105 step 1: level-complete / defeat screen 
 var side_cards: VBoxContainer
 var map_box: VBoxContainer   # Tim 2026-12-24: battle strip, status and mini map, top right
 var map_btn: Button
+var army_health: Control   # Tim 2026-12-24: hurt summary over the Barracks and War Factory
 var help_t := 25.0
 var help_lbl: Label   # Job change #97: shows the Controls table (pause menu)
 var help_sheet: Control   # the F1 help sheet (helppanel.gd, generated from the keymap)
@@ -401,8 +402,24 @@ func _ready() -> void:
 	map_btn.focus_mode = Control.FOCUS_NONE
 	map_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	map_btn.pressed.connect(toggle_map_size)
-	map_box.add_child(map_btn)
+	var btn_row := HBoxContainer.new()
+	btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	btn_row.add_child(map_btn)
+	for spec in [["Heavies  (Alt+H)", "Select all your armed vehicles.", main.select_heavies],
+			["Names  (Alt+N)", "Show or hide unit and squad names on the map.", main.toggle_names]]:
+		var mb := Button.new()
+		mb.text = spec[0]
+		mb.tooltip_text = spec[1]
+		mb.add_theme_font_size_override("font_size", 11)
+		mb.focus_mode = Control.FOCUS_NONE
+		mb.pressed.connect(spec[2])
+		btn_row.add_child(mb)
+	map_box.add_child(btn_row)
 	add_child(map_box)
+	army_health = preload("res://scripts/army_health.gd").new()
+	army_health.main = main
+	add_child(army_health)
+	move_child(army_health, map_box.get_index())   # the mini map stays on top
 	minimap = mm
 	# Job change #116 step 4: layout Classic = the old right-panel cards. Switch "New top bar + left panel layout" off
 	# in the F4 features panel (takes effect next game). Same cards, only moved.
@@ -556,6 +573,7 @@ func _process(delta: float) -> void:
 	_update_objective(delta)
 	_update_battle()
 	_update_side()
+	army_health.refresh()
 	bld_panel.show_for(_one_building())
 	_tick_msg_state(delta)
 	commander_panel.refresh(delta)
@@ -2203,12 +2221,29 @@ func toggle_map_size() -> void:
 	_update_side()
 
 
+const PAGE_W := 430.0   # what the column was wide when the mini map sat in it
+
+
+## A page (results, help, options) gets room for its widest line; without one the column keeps its usual width.
+func _page_width() -> float:
+	if side_cards.visible:
+		return float(SIDEBAR_W)
+	var w := PAGE_W
+	for page in [mission_page, features_page, help_page, playtest_page, result_page]:
+		if page.visible:
+			for c in page.get_children():
+				if c is Control and c.visible and not c.is_queued_for_deletion():
+					w = maxf(w, c.get_combined_minimum_size().x + 40.0)   # panel margins and scrollbar
+	return minf(w, maxf(SIDEBAR_W, get_viewport().get_visible_rect().size.x * 0.7))
+
+
 ## Every frame: the column shows only for a page or a card someone docked there; the map box sits top right.
 func _update_side() -> void:
 	if map_box == null:
 		return
 	side_panel.visible = not side_cards.visible or side_cards.get_children().any(func(c): return c is PanelContainer and c.visible)
 	map_box.visible = side_cards.visible   # pages (help, results) take its place
+	side_panel.offset_left = -_page_width()
 	var sz := map_box.get_combined_minimum_size()
 	map_box.size = sz
 	var top: float = top_bar.get_global_rect().end.y + 6.0 if top_bar != null and top_bar.visible else 8.0

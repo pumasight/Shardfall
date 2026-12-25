@@ -43,19 +43,19 @@ func _draw() -> void:
 		if cam.is_position_behind(wp):
 			continue
 		var sp := cam.unproject_position(G.lifted(wp))
-		var w := 50.0 if e.is_building else clampf(e.radius * 22.0, 22.0, 40.0)
+		var w := 60.0 if e.is_building else clampf(e.radius * 28.0, 34.0, 52.0)   # Tim 2026-12-24: bigger, readable in a fight
 		var frac := clampf(e.hp / e.max_hp, 0.0, 1.0)
 		var col := Color(0.3, 0.9, 0.3)
 		if frac < 0.3:
 			col = Color(0.95, 0.25, 0.2)
 		elif frac < 0.6:
 			col = Color(0.95, 0.8, 0.2)
-		draw_rect(Rect2(sp.x - w * 0.5 - 1.0, sp.y - 1.0, w + 2.0, 6.0), Color(0, 0, 0, 0.7))
-		draw_rect(Rect2(sp.x - w * 0.5, sp.y, w * frac, 4.0), col)
+		draw_rect(Rect2(sp.x - w * 0.5 - 2.0, sp.y - 2.0, w + 4.0, 11.0), Color(0, 0, 0, 0.8))
+		draw_rect(Rect2(sp.x - w * 0.5, sp.y, w * frac, 7.0), col)
 		if e.constructing:
-			draw_rect(Rect2(sp.x - w * 0.5, sp.y + 6.0, w * e.built, 3.0), Color(0.4, 0.7, 1.0))
+			draw_rect(Rect2(sp.x - w * 0.5, sp.y + 10.0, w * e.built, 3.0), Color(0.4, 0.7, 1.0))
 		elif not e.is_building and e.kind == "harvester" and e.cargo > 0.0:
-			draw_rect(Rect2(sp.x - w * 0.5, sp.y + 6.0, w * e.cargo / 500.0, 3.0), Color(0.3, 1.0, 0.9))
+			draw_rect(Rect2(sp.x - w * 0.5, sp.y + 10.0, w * e.cargo / 500.0, 3.0), Color(0.3, 1.0, 0.9))
 	for e in main.selected:
 		if is_instance_valid(e) and e.is_building and (e.kind == "barracks" or e.kind == "factory"):
 			var a: Vector3 = e.exit_point()
@@ -209,7 +209,8 @@ func _draw_garrison(cam: Camera3D) -> void:
 		_ring(cam, c, 8.0, Color(0.6, 0.85, 1.0, 0.5))
 		if not cam.is_position_behind(c):
 			var sp := cam.unproject_position(G.lifted(c))
-			Labels.backed(self, font, sp + Vector2(-40.0, -10.0), "Garrison: %d" % n, 13, Color(0.8, 0.92, 1.0))
+			if Labels.names_on:
+				Labels.backed(self, font, sp + Vector2(-40.0, -10.0), "Garrison: %d" % n, 13, Color(0.8, 0.92, 1.0))
 
 
 ## Job change #170 (display only): a ring where an officer is gathering a squad, and for each selected
@@ -223,7 +224,8 @@ func _draw_squad_view(cam: Camera3D) -> void:
 			_ring(cam, sq.gather_pos, 7.0, Color(0.75, 0.85, 1.0, 0.75))
 			if not cam.is_position_behind(sq.gather_pos):
 				var sp := cam.unproject_position(G.lifted(sq.gather_pos))
-				Labels.backed(self, font, sp + Vector2(-30.0, -8.0), "%s: %s" % [sq.name, G.SquadView.here_text(sq)], 14, Color(0.85, 0.92, 1.0))
+				if Labels.names_on:
+					Labels.backed(self, font, sp + Vector2(-30.0, -8.0), "%s: %s" % [sq.name, G.SquadView.here_text(sq)], 14, Color(0.85, 0.92, 1.0))
 	var rm: Dictionary = G.Reinforce.mission[G.PLAYER]   # #188b: steady marker on the squad being reinforced + line to staging
 	if not rm.is_empty() and is_instance_valid(rm["sq"]) and not rm["sq"].living().is_empty():
 		var rc: Vector3 = rm["sq"]._centre()
@@ -244,7 +246,8 @@ func _draw_squad_view(cam: Camera3D) -> void:
 			if m != ld and not cam.is_position_behind(m.position):
 				draw_line(a, cam.unproject_position(G.lifted(m.position)), Color(1.0, 0.9, 0.5, 0.35), 1.0)
 		var top := cam.unproject_position(G.lifted(ld.position + Vector3(0.0, ld.height + 1.6, 0.0)))
-		Labels.backed(self, font, top + Vector2(-18.0, -4.0), "* %s" % sq.name, 14, Color(1.0, 0.9, 0.5))
+		if Labels.names_on:
+			Labels.backed(self, font, top + Vector2(-18.0, -4.0), "* %s" % sq.name, 14, Color(1.0, 0.9, 0.5))
 
 
 ## Job change #180: a squad in contact. ONE expanding ring that fades over ~1.2 s when the attack starts,

@@ -15,6 +15,7 @@ func ping(pos: Vector3) -> void:
 func _ready() -> void:
 	custom_minimum_size = Vector2(230, 230)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	clip_contents = true   # the camera view box must not spill onto the status card beside the map
 
 
 func _process(delta: float) -> void:

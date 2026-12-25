@@ -1188,9 +1188,12 @@ func issue(team: int, cmd: Dictionary) -> void:
 			if u.squad != null and not u.squad.locked and not led.has(u.squad):
 				u.squad.remove(u)
 	match cmd.get("type", ""):
-		"squad_hold":   # COMMANDERS card: the squad stays where it is now
+		"squad_hold":   # COMMANDERS card: stay here, at a spot (cmd.pos), or garrison a building (cmd.target)
 			for sq in led:
-				sq.hold(sq._centre())
+				if cmd.has("target") and is_instance_valid(cmd.target) and cmd.target.alive:
+					sq.defend(cmd.target)
+				else:
+					sq.hold(cmd.get("pos", sq._centre()))
 		"move", "amove":
 			_spread_order(list, cmd.pos, cmd.type == "amove", append)
 		"attack":

@@ -164,9 +164,11 @@ var orders_top := false      # the card's "Insert at top" toggle (same as holdin
 var orders_first = null      # first point of a Patrol post (Vector3) while the second click is pending
 
 
+var post_squad = null   # the squad waiting for its "Send to a spot" click
 const MODE_BANNERS := {
 	"place": "BUILD: click to place, right-click cancels",
 	"rally": "RALLY POINT: click the ground",
+	"post": "SEND SQUAD: click a spot, or one of your buildings to garrison it (Esc cancels)",
 	"squad_attack": "ATTACK SQUAD: click the target (Shift keeps the mode)",
 	"squad_defend": "DEFEND: click the building or area to guard",
 	"road_a": "ROAD MODE: click the first point. Esc/right-click cancels",

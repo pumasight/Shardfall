@@ -46,6 +46,10 @@ static func begin_frame(hud) -> void:
 				_placed.append(c.get_global_rect().grow(4.0))
 
 
+## Tim 2026-12-24: Alt+N hides unit and squad names when the screen gets busy (display only).
+static var names_on := true
+
+
 ## Draws `text` in a pill whose left edge starts at `at` (or ends at `left_edge` when the right side is taken). Returns the rect used. Stacks down (then up) past used rects.
 static func pill(canvas: CanvasItem, font: Font, at: Vector2, text: String, fsize: int, col := Color.WHITE, view := Rect2(), left_edge := -1.0) -> Rect2:
 	var ts := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize)

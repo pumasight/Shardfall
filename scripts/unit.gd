@@ -592,11 +592,21 @@ func _update_lead_mark() -> void:
 		tag.modulate = gold
 		tag.position.y = 4.2
 		_lead_mark.add_child(tag)
+		var full: Label3D = tag.duplicate()   # Tim 2026-12-24: green star = this officer has a full squad
+		full.name = "Full"
+		full.text = "\u2605"
+		full.font_size = 64
+		full.modulate = Color(0.25, 1.0, 0.35)
+		_lead_mark.add_child(full)
 	if _lead_mark != null:
 		_lead_mark.visible = lead
 		if lead:
 			var who: String = squad.officer if squad.officer != "" else "Leader"
-			_lead_mark.get_node("Tag").text = "\u2605 " + ("Acting for " + who if squad.away != null else who)
+			var full: bool = G.Company.foot(squad.living()) >= G.Company.INFANTRY_CAP   # no more men can join
+			var names: bool = preload("res://scripts/labels.gd").names_on   # Alt+N: the gold ring stays
+			_lead_mark.get_node("Full").visible = full and names
+			_lead_mark.get_node("Tag").visible = names
+			_lead_mark.get_node("Tag").text = ("" if full else "\u2605 ") + ("Acting for " + who if squad.away != null else who)
 			var state := lead_condition(hp / max_hp)
 			var tag3 = _lead_mark.get_node("Tag")
 			if state[0] != "OK":
@@ -605,6 +615,7 @@ func _update_lead_mark() -> void:
 			# stack names by squad (Alpha, Bravo...) so leaders standing together stay readable
 			if squad.name != "":
 				_lead_mark.get_node("Tag").offset.y = 46.0 * (squad.name.unicode_at(0) % 3)
+				_lead_mark.get_node("Full").offset.y = _lead_mark.get_node("Tag").offset.y + 50.0   # just above the name
 
 
 ## Small "^" above units on raised ground, so the bonus is readable.
