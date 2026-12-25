@@ -220,6 +220,7 @@ static func build_panel(d: Dictionary, callbacks: Dictionary) -> PanelContainer:
 			row.add_child(b)
 		box.add_child(row)
 	var bar := HBoxContainer.new()
+	bar.add_theme_constant_override("separation", 12)
 	for pair in [["Continue", "continue"], ["Replay", "replay"], ["Menu", "menu"]]:
 		var b := Button.new()
 		b.text = pair[0]
@@ -228,6 +229,24 @@ static func build_panel(d: Dictionary, callbacks: Dictionary) -> PanelContainer:
 		b.tooltip_text = {"continue": "Start the next mission." if b.text == "Next mission" else "Keep playing.", "replay": "Watch this game again.", "menu": "Back to the menu."}.get(pair[1], "")
 		if callbacks.has(pair[1]):
 			b.pressed.connect(callbacks[pair[1]])
+		_dress(b, pair[1] == "continue")
 		bar.add_child(b)
 	box.add_child(bar)
 	return p
+
+
+## Tim 2026-12-24: the way on was plain text he did not see. The first button is big and orange, the others boxed.
+static func _dress(b: Button, primary: bool) -> void:
+	b.custom_minimum_size = Vector2(300 if primary else 110, 60 if primary else 48)
+	b.add_theme_font_size_override("font_size", 28 if primary else 15)
+	if primary:   # dark text on bright amber: nothing else on the panel looks like it
+		for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+			b.add_theme_color_override(c, Color(0.08, 0.06, 0.02))
+	for state in ["normal", "hover", "pressed"]:
+		var box := StyleBoxFlat.new()
+		var fill := Color(1.0, 0.72, 0.1) if primary else Color(0.15, 0.17, 0.21)
+		box.bg_color = fill.lightened(0.18) if state == "hover" else (fill.darkened(0.2) if state == "pressed" else fill)
+		box.border_color = Color(1.0, 0.95, 0.7) if primary else Color(0.4, 0.45, 0.55)
+		box.set_border_width_all(2)
+		box.set_corner_radius_all(4)
+		b.add_theme_stylebox_override(state, box)

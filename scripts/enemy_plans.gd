@@ -25,7 +25,9 @@ const POP := ["popup", [79, 31]]
 
 # mission -> {"b": start buildings, "u": start units [kind, x, z, n], "plan": [[kind, [cx, cy], at_seconds], ...]}
 const PLANS := {
-	2: {"b": [HQ, P1, BAR], "u": [["trooper", 150, 64, 4]], "plan": []},   # #205: no turrets before the player can build them (open from mission 5)
+	# Tim 2026-12-24: mission 2 starts level. The same as the player's base and men (and money, levels.gd); the barracks
+	# is built and paid for during play, as the player's is. #205: no turrets before mission 5.
+	2: {"b": [HQ, P1, REF], "u": [["harvester", 156, 50, 1], ["trooper", 150, 64, 2]], "plan": [["barracks", [72, 22], 60]]},
 	3: {"b": [HQ, P1, REF, BAR], "u": [["harvester", 156, 50, 1], ["trooper", 150, 64, 4], ["tank", 156, 66, 1]],
 		"plan": [["factory", [84, 22], 240], ["power", [88, 18], 300]]},
 	4: {"b": [HQ, P1, REF, BAR, FAC], "u": [["harvester", 156, 50, 1], ["trooper", 150, 64, 4], ["rocket", 148, 66, 2], ["tank", 156, 66, 1]],

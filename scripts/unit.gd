@@ -922,11 +922,19 @@ func _do_idle(delta: float) -> void:
 		return
 	if in_reach(target):
 		_fire_at(delta)
+	elif _holds_high(target):
+		target = null
 	elif position.distance_to(guard) < G.Discipline.leash_of(self):
 		_chase(delta)
 	else:
 		target = null
 		_go_back()
+
+
+## Tim 2026-12-24: a unit on high ground does not walk down after an enemy. It shoots what it can reach from up there;
+## only an order moves it off.
+func _holds_high(t) -> bool:
+	return G.level_at(position) > G.level_at(t.position)
 
 
 func _do_move(delta: float) -> void:
@@ -1046,7 +1054,7 @@ func _do_react(delta: float) -> void:
 		react_t = REACT_CALM
 		if in_reach(target):
 			_fire_at(delta)
-		else:
+		elif not _holds_high(target):
 			_chase(delta)
 		return
 	target = null

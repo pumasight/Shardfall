@@ -36,7 +36,7 @@ const LEVELS := {
 		"lesson": "No power, no production. Keep the plant ahead of what you build.",
 		"stage": "Stage 2, early security. Five to seven rifle men from the barracks (a squad holds at most 7), a few on high ground over the base and the field.",
 		"unlocks": ["power", "refinery", "barracks", "harvester", "trooper"],
-		"money": [1000, 400],
+		"money": [1000, 1000],
 		"start": {
 			"buildings": [["hq", 0, [14, 74]], ["power", 0, [20, 75]], ["refinery", 0, [13, 68]], ["hq", 1, [78, 18]]],
 			"units": [["harvester", 0, [46, 146]], ["trooper", 0, [46, 139]], ["trooper", 0, [48, 139]], ["trooper", 1, [150, 64]]],

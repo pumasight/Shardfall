@@ -45,9 +45,9 @@ const RUBBLE := 0.25
 ## War Factory repair: health per second (share of max) and credits per point of health.
 const REPAIR_RATE := 0.06
 # High ground: direct fire from a lower level does this much damage (tunable).
-const HIGH_GROUND_DAMAGE := 0.75
+const HIGH_GROUND_DAMAGE := 0.6
 # High ground: range and sight bonuses (tunable). Range applies when standing above the target.
-const HIGH_GROUND_RANGE := 1.25
+const HIGH_GROUND_RANGE := 1.4
 const HIGH_GROUND_SIGHT := 1.3
 # Change #47 step 2: units standing in forest (within 2 cells of a tree) are seen only this close.
 const FOREST_SIGHT := 10.0

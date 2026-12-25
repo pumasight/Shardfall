@@ -12,7 +12,7 @@ func tick(_delta: float) -> void:
 	hill.position = Vector3(85.0, 0.0, 85.0)
 	flat.position = Vector3(20.0, 0.0, 20.0)
 	main.selected = [hill]
-	var on_card: bool = main.selection_text().find("On high ground: +25% range, +30% sight, -25% damage") >= 0
+	var on_card: bool = main.selection_text().find("On high ground: +40% range, +30% sight, -40% damage") >= 0
 	main.selected = [flat]
 	var flat_card: bool = main.selection_text().find("high ground") < 0
 	var hover_hill: bool = G.HighView.ground_line(hill.position).find("High ground (height 2)") >= 0

@@ -55,6 +55,8 @@ func _call_out(at: Vector3) -> void:
 		var men: Array = sq.living()
 		if men.is_empty() or sq.locked or not men.all(func(m): return m.order == "idle" and m.target == null):
 			continue   # taken with Enter, or already marching or fighting
+		if men.filter(func(m): return G.level_at(m.position) > 0).size() * 2 >= men.size():
+			continue   # the hill guard stays on its hill
 		if not called.has(sq):
 			called[sq] = {"holding": sq.holding, "pos": sq.hold_pos, "defend": sq.defend_b}
 			G.hud.alert("%s: the base is under attack, moving to help." % sq.name, Color(1.0, 0.8, 0.5))
