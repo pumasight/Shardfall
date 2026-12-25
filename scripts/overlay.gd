@@ -220,6 +220,11 @@ func _draw_squad_view(cam: Camera3D) -> void:
 		return
 	var font := ThemeDB.fallback_font
 	for sq in G.squads[G.PLAYER]:
+		if Labels.names_on and sq.on_post() and sq.leader != null and is_instance_valid(sq.leader):
+			var at: Vector3 = sq.leader.position
+			if not cam.is_position_behind(at):
+				Labels.backed(self, font, cam.unproject_position(G.lifted(at)) + Vector2(-24.0, 22.0), "on post", 13, Color(0.75, 0.9, 0.75))
+	for sq in G.squads[G.PLAYER]:
 		if sq.gathering and not sq.living().is_empty():
 			_ring(cam, sq.gather_pos, 7.0, Color(0.75, 0.85, 1.0, 0.75))
 			if not cam.is_position_behind(sq.gather_pos):

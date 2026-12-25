@@ -292,7 +292,6 @@ func tick(_delta: float) -> void:
 	ok["no_defect_in_truce"] = not Df.allowed(G.PLAYER)
 	G.Truce.active = false
 	ok["allowed_later"] = Df.allowed(G.PLAYER)
-	var old_name: String = h1.officer
 	ok["quit_way"] = Df.leave(G.PLAYER, h1, 0.9) == "quit"
 	ok["replacement_new_name"] = int(h1.rec["num"]) >= 100 and int(h1.rec["stage"]) == 0 and float(h1.rec["trust"]) == 40.0
 	ok["cooldown_blocks"] = not Df.allowed(G.PLAYER) and Df.allowed(G.ENEMY)

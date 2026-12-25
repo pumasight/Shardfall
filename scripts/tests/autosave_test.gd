@@ -12,7 +12,6 @@ func tick(_delta: float) -> void:
 	var old_dir: String = SG.dir
 	var old_tdir: String = SG.testing_dir
 	var old_fdir: String = G.Features.dir
-	var da := DirAccess.open("user://")
 	for sub in ["n", "t", "f"]:
 		var p: String = ProjectSettings.globalize_path(base + sub)
 		if DirAccess.dir_exists_absolute(p):

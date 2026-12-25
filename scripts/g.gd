@@ -1111,6 +1111,7 @@ func issue(team: int, cmd: Dictionary) -> void:
 				continue
 			led.append(sq)
 			sq.healing = false
+			sq.remember_post()
 			if cmd.get("type", "") == "guard" and "kind" in cmd.target and cmd.target.kind == "harvester":
 				sq.guard_harvester(cmd.target)   # gathers the squad first; he stays with it
 				for m in sq.living():
@@ -1290,7 +1291,6 @@ func join_squad(u) -> void:
 			if officers < SquadScript.MAX_OFFICERS:
 				_promote(u.team)
 			return
-		var n: int = list.size()
 		sq = _new_squad(u.team)
 		formed = true
 	sq.add(u)

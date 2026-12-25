@@ -140,7 +140,7 @@ func _process(delta: float) -> void:
 		mv.y += 1.0
 	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
 		mv.y -= 1.0
-	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+	if (Input.is_key_pressed(KEY_A) and not Input.is_key_pressed(KEY_CTRL)) or Input.is_key_pressed(KEY_LEFT):   # Ctrl+A selects the army
 		mv.x -= 1.0
 	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
 		mv.x += 1.0

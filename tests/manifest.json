@@ -125,6 +125,7 @@
   {"mode":"pacebuilding","area":"ai","speed":"fast","covers":["leader_goals.gd","squad_attack.gd"]},
   {"mode":"officercap","area":"ai","speed":"fast","covers":["g.gd","squad.gd"]},
   {"mode":"officerslead","area":"ai","speed":"fast","covers":["officers_lead.gd","staff.gd","squad.gd","g.gd"]},
+  {"mode":"onpost","area":"ai","speed":"fast","covers":["officers_lead.gd","staff.gd","squad.gd","g.gd","game/game_input.gd","keymap.gd"]},
   {"mode":"boxarmy","area":"ui","speed":"fast","covers":["game/game_input.gd"]},
   {"mode":"messagelog","area":"ui","speed":"fast","covers":[]},
   {"mode":"badges","area":"ui","speed":"fast","covers":["scripts/truce.gd"]},

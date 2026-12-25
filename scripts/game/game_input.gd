@@ -286,6 +286,8 @@ func _key(ev) -> void:
 				from = e.kind
 				break
 		G.hud.message(G.toggle_repeat(G.PLAYER, from), Color(0.7, 0.9, 1.0))
+	elif k == KEY_A and ev.ctrl_pressed:
+		_select_army()
 	elif k == KEY_A and G.Features.on("guard"):   # Job change #83: guard a friendly unit or building
 		_start_guard_mode()
 	elif k == KEY_COMMA and G.Features.on("patrol"):   # Job change #82: patrol route (P is staff priority)
@@ -472,6 +474,15 @@ func _box_select(r: Rect2, add: bool) -> void:
 			boxed.append(u)
 	for u in box_picks(boxed):
 		_add_sel(u)
+
+
+## Tim 2026-12-25: Ctrl+A, every fighter on the map, officers on post included, for a major push.
+func _select_army() -> void:
+	_cancel_mode()
+	_clear_sel()
+	for u in box_picks(G.units_of(G.PLAYER).filter(func(e): return e.alive)):
+		_add_sel(u)
+	G.hud.message("Whole army selected (%d)." % selected.size(), Color(0.6, 0.9, 1.0))
 
 
 ## Tim 2026-12-24: a box over an army takes the fighters only, so harvesters and scouts stay at their work instead of

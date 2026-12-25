@@ -18,7 +18,7 @@ const TEXT_COLOR := Color(0.92, 0.93, 0.96)
 
 # Keymap rows with no key (text-only) get their key label here.
 const TEXT_KEYS := {
-	"select": "Left-drag", "group_set": "Ctrl+1-9", "group_add": "Shift+1-9", "scroll": "WASD / arrows",
+	"select": "Left-drag", "group_set": "Ctrl+1-9", "selectall": "Ctrl+A", "group_add": "Shift+1-9", "scroll": "WASD / arrows",
 	"rmb_drag": "Middle-drag", "rally": "Right-click", "shift_rmb": "Shift+Right-click", "quit": "Ctrl+Q, window X",
 }
 
@@ -27,6 +27,7 @@ const SHORT := {
 	"report": "save a folder for a bug report",
 	"select": "select units (double-click: all of that type)",
 	"group_set": "set a group (1-9 selects, tap twice: centre)",
+	"selectall": "select the whole army for a push",
 	"camback": "camera back to before the last jump",
 	"squadnext": "next squad: select it and centre",
 	"squadprev": "previous squad: select it and centre",
@@ -70,7 +71,7 @@ static func sections() -> Array:
 			["Double-click", "a unit: all of that type; a building: all of that kind"]]},
 		{"title": "ORDERS", "column": 0, "rows": [["Right-click", "move, attack, or send harvesters to crystals"],
 			"f", "x", "comma", "a", "shift_rmb", "orders", "orders_end", "g", "j", "e"]},
-		{"title": "GROUPS AND SQUADS", "column": 0, "rows": ["group_set", "group_add", "group_flags", "squadnext", "squadprev",
+		{"title": "GROUPS AND SQUADS", "column": 0, "rows": ["selectall", "group_set", "group_add", "group_flags", "squadnext", "squadprev",
 			"k", "r", "enter", "rollcall"]},
 		{"title": "STAFF AND DOCTRINE", "column": 1, "rows": ["o", "u", "p", "b", "y", "n", "away", "truce"]},
 		{"title": "BUILDINGS AND PRODUCTION", "column": 1, "rows": ["rally", "repeat", "road", "ied", "policy", "respond", "decide",

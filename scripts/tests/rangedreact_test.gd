@@ -11,7 +11,7 @@ func tick(_delta: float) -> void:
 	# A: known shooter out of reach -> trooper charges it after the delay (and not before).
 	var tr = main.spawn_unit("trooper", G.PLAYER, c)
 	var sn = main.spawn_unit("sniper", G.ENEMY, c + Vector3(26.0, 0.0, 0.0))
-	var eye = main.spawn_unit("trooper", G.PLAYER, c + Vector3(14.0, 0.0, 6.0))   # its eyes see the sniper
+	main.spawn_unit("trooper", G.PLAYER, c + Vector3(14.0, 0.0, 6.0))   # its eyes see the sniper
 	G.rebuild_hash()
 	tr.threat = sn
 	tr.hurt_t = 3.0

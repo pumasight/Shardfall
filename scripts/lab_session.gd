@@ -216,7 +216,6 @@ static func run_test(m) -> void:
 	# The windowed lab driven by key events (no real window needed), saving to a test folder.
 	DirAccess.remove_absolute("user://lab_ui/proving.json")
 	var ui = start(m, "user://lab_ui")
-	var shown: int = ui.lab.quick_list().size()
 	ui._unhandled_key_input(_key(KEY_ENTER))
 	var set_ok: bool = ui.lab.spawned.size() == Scenes.SCENES[0].setup.units.size()
 	ui._unhandled_key_input(_key(KEY_1))

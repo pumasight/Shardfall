@@ -1,6 +1,6 @@
 # Shardfall - GPL-3.0-or-later
 ## SHARDFALL_TEST=perf (job #97 part 4): a seeded 120 s game with 40 units per side.
-## Measures the CPU work per frame (process + physics, see _work_ms) and fails above the budget below. Results go to user://perf_history.txt
+## Measures the wall-clock time per frame (see _work_ms) and fails above the budget below. Results go to user://perf_history.txt
 ## (one line per run) so the next run can flag a regression of more than 20% against the last one.
 extends RefCounted
 
@@ -16,6 +16,7 @@ const HISTORY := "user://perf_history.txt"
 var main = null
 var frames := []                 # work time per frame in ms, after warm-up
 var frame_no := 0
+var prev_us := 0
 var spawned := false
 var last_line := ""
 
@@ -30,18 +31,24 @@ func step() -> bool:
 	if not spawned:
 		_spawn_armies()
 		spawned = true
-	elif frame_no > WARMUP_FRAMES:
-		frames.append(_work_ms())
+	else:
+		var ms := _work_ms()
+		if frame_no > WARMUP_FRAMES:
+			frames.append(ms)
 	if G.time < GAME_SECONDS:
 		return false
 	_report()
 	return true
 
 
-## CPU work of the last process + physics step, in ms. The headless loop is paced (about 60 fps), so the wall
-## gap between frames would always read ~16.7 ms; the engine's own timers show the real cost instead.
+## Wall-clock time since the last call, in ms. Run with --fixed-fps 60 so frames are not paced and the gap is the
+## real CPU cost (no drawing). The engine's TIME_PROCESS monitors are not used: they report the slowest frame of
+## each second, which made the average read about ten times too high.
 func _work_ms() -> float:
-	return (Performance.get_monitor(Performance.TIME_PROCESS) + Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)) * 1000.0
+	var now := Time.get_ticks_usec()
+	var ms := (now - prev_us) / 1000.0
+	prev_us = now
+	return ms
 
 
 func _spawn_armies() -> void:

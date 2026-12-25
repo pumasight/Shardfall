@@ -76,7 +76,6 @@ static func _measure(main: Node) -> void:
 		var card: Control = pl.cards[t]["card"]
 		if not card.is_visible_in_tree():
 			continue
-		var z: Dictionary = pl._bz[t]
 		var steps := [Vector2(40, 60), Vector2(-30, 150), Vector2(120, 300), Vector2(-200, -400), Vector2(500, 900), Vector2(-500, -900)]
 		for s in steps:
 			var rect := card.get_global_rect()

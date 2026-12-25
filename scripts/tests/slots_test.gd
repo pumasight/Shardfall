@@ -37,8 +37,6 @@ func tick(_delta: float) -> void:
 		if us.all(func(u): return u.order == "idle"):
 			t_idle = t0
 			break
-	var first := INF
-	var last := 0.0
 	var min_gap := INF
 	var rad: float = us[0].radius
 	for a in us:

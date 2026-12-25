@@ -12,7 +12,7 @@ func tick(_delta: float) -> void:
 	G.squads[G.PLAYER] = []
 	var a = main.spawn_unit("trooper", G.PLAYER, Vector3(20.0, 0.0, 20.0))
 	var forms: bool = G.SquadView.last_line.find("forms") >= 0
-	var b = main.spawn_unit("trooper", G.PLAYER, Vector3(22.0, 0.0, 20.0))
+	main.spawn_unit("trooper", G.PLAYER, Vector3(22.0, 0.0, 20.0))
 	var tank = main.spawn_unit("tank", G.PLAYER, Vector3(60.0, 0.0, 60.0))
 	var sq = a.squad
 	sq.gathering = true

@@ -310,7 +310,6 @@ func _panelmove_test() -> void:
 	var c10: bool = pl.saved.is_empty() and not pl.is_free("STRUCTURES")
 	# step 3a: code-placed panels (top bar, objective box) keep a clamped, saved shift
 	hud._update_objective(0.0)
-	var tb: Control = hud.top_bar
 	pl.window_size = func(): return Vector2(1800, 900)
 	get_window().size = Vector2i(1800, 900)   # headless windows start at 64x64
 	await get_tree().process_frame

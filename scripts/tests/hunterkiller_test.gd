@@ -29,7 +29,6 @@ func tick(_delta: float) -> void:
 	var es = main._scn["es"]
 	var em = main._scn["em"]
 	var eh = main._scn["eh"]
-	var ok := {}
 	if main._scn["phase"] == 0:
 		if G.time - main._scn["t0"] < 2.0:
 			return   # let the fog catch up so the player's sensor really shows the enemies

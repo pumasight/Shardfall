@@ -63,7 +63,6 @@ func tick(_delta: float) -> void:
 			main._ro["def_fought"] = true
 		if main.test_t - main._ro["t1"] < 40.0:
 			return
-		var d: Object = main._ro["def"]
 		var foe = main._ro["foe"]
 		var foe_dead: bool = not is_instance_valid(foe) or not foe.alive
 		var ok_def: bool = main._ro.get("def_fought", false) or foe_dead

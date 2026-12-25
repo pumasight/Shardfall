@@ -218,7 +218,7 @@ func think(delta: float) -> void:
 		return
 	_t = 0.0
 	for sq in G.squads[team]:
-		if sq.holding or sq.locked or sq.living().is_empty():
+		if sq.holding or sq.locked or sq.living().is_empty() or sq.on_post():
 			continue
 		if G.time < _quiet_until.get(sq, 0.0):
 			continue
@@ -333,6 +333,9 @@ func ask_reinforce(sq, pos: Vector3, foes: int) -> void:
 	# Away mode (#75): nobody is there to press Y/N, so doctrine answers at once.
 	if away != null and away.on:
 		sq.send_reinforcements(pos, foes, doctrine_sends(), " (away: doctrine decided)")
+		return
+	if team == G.PLAYER and sq.on_post():   # an officer on his post asks nothing
+		sq.send_reinforcements(pos, foes, doctrine_sends(), " (on post: doctrine decided)")
 		return
 	pending ={"sq": sq, "kind": "reinforce", "pos": pos, "foes": foes,
 		"expires": G.time + EXPIRE_AFTER, "doctrine_at": G.time + ASK_WAIT}

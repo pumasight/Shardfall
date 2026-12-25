@@ -41,7 +41,7 @@ const KINDS := {
 	"wave_warning": [2, "combat", ["attack wave", "is coming", "leveling the", "has been leveled", "wearing down", "incoming fire", "killed our", "trees rustle", "shelling the ridge"]],
 	"enemy_sighted": [2, "intel", ["spotted", "enemy units in the", "intel report", "unknowns located", "heard something", "unusual activity"]],
 	"promotion": [2, "staff", ["promoted", "fell after", "has fallen"]],
-	"support_request": [2, "staff", ["requests", "outnumbered", "counter-attacking", "pulling back", "is in contact", "surrendered", "hesitates", "refuse"]],
+	"support_request": [2, "staff", ["requests", "outnumbered", "counter-attacking", "pulling back", "is in contact", "surrendered", "hesitates", "refuse", "about to lose our post"]],
 	"decision": [2, "staff", ["decision -", "yes, n = no", "y = yes", "(press the number"]],
 	"defection": [2, "staff", ["has quit", "has deserted", "has gone over", "a new officer"]],
 	"harvester_lost": [2, "economy", ["harvester lost", "harvester destroyed", "harvester killed"]],

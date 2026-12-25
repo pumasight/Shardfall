@@ -40,7 +40,6 @@ func tick(_delta: float) -> void:
 	ok = ok and same
 	# Job change #109: gradual twilight. Dusk lasts >= 140 s, the biggest change in one second is small,
 	# and the weather blend moves only part of the way in 1 s of a 10 Hz update.
-	var steps := 0
 	var maxstep := 0.0
 	var prev := 0.0
 	var dusk_len := 0.0

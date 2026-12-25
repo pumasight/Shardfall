@@ -134,6 +134,8 @@ static func task_of(q) -> String:
 		return "healing at base"
 	if q.gathering:
 		return "gathering: %s" % q.objective.get("label", "the squad")
+	if q.on_post():
+		return "on post (runs itself)"
 	if not q.objective.is_empty():
 		return str(q.objective.get("label", "on a job"))
 	if q.role != "none":

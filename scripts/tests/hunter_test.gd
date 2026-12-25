@@ -17,7 +17,7 @@ func tick(_delta: float) -> void:
 			u.hold_ground = true   # the rest of the army stays home, so only the hunters can reach the foe
 	var Goals = preload("res://scripts/leader_goals.gd")
 	var cell := func(p: Vector3) -> Vector3: return G.cell_center(G.nearest_open(G.cell_of(p)))
-	var hidden = main.spawn_unit("mortar", G.PLAYER, cell.call(base - toward * 30.0))   # far from any enemy sight
+	main.spawn_unit("mortar", G.PLAYER, cell.call(base - toward * 30.0))   # far from any enemy sight
 	await main.get_tree().physics_frame
 	Goals.note_shooters(G.ENEMY)
 	var no_peek: bool = Goals._seen.get(G.ENEMY, {}).is_empty()
@@ -34,7 +34,7 @@ func tick(_delta: float) -> void:
 		if not Goals._seen.get(G.PLAYER, {}).is_empty():
 			t_seen = G.time
 	for i in 3:
-		var bg = main.spawn_unit("buggy", G.PLAYER, cell.call(base + toward * 14.0 + side * (i * 2.0)))   # fast raiders
+		main.spawn_unit("buggy", G.PLAYER, cell.call(base + toward * 14.0 + side * (i * 2.0)))   # fast raiders
 	t0 = G.time
 	while G.time - t0 < 90.0 and took == "":
 		await main.get_tree().physics_frame

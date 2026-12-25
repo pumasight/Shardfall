@@ -60,6 +60,7 @@ const ROWS := [
 	["n", KEY_N, "reject the staff proposal", "Orders"],
 	["shift_rmb", 0, "Shift + right-click: queue a waypoint", "Orders"],
 	["select", 0, "left-drag: select; Tab: centre on selection", "Selection and groups"],
+	["selectall", 0, "Ctrl+A: select the whole army (officers on post go back afterwards)", "Selection and groups"],
 	["group_set", 0, "Ctrl+1-9: set group; 1-9: select group, tap twice to centre on it", "Selection and groups"],
 	["group_add", 0, "Shift+1-9: add the selection to a group", "Selection and groups"],
 	["group_flags", KEY_C, "group flags on / off", "Selection and groups"],

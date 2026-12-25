@@ -60,6 +60,7 @@ var yours := false   # the player gave this squad an order: its officer waits fo
 var alone_on_purpose := false   # Job change #188: never reinforced, never counted as under-manned
 # Roles (Job change #41): a standing job the staff/autopilot or the player (R key) gives the squad.
 # Every behaviour reuses hold / attack-move (_go_hold, _go_attack); nothing here moves units directly.
+const POST_HOME_RADIUS := 30.0   # a Hold this close to the Command Center counts as guarding the base
 const ROLES := ["none", "defense", "strike", "highground", "escort", "recon"]
 const ROLE_NAMES := {"none": "No role", "defense": "Base Defense", "strike": "Strike", "highground": "High Ground",
 	"escort": "Harvester Escort", "recon": "Recon"}
@@ -107,6 +108,8 @@ var patrol_points: Array = []
 var patrol_loop := false
 var patrol_side := ""         # "north-east" etc. while a base patrol has shifted to face a wave
 var ordered_t := -INF        # game time of the last direct order to the commander (g.issue)
+var post: Dictionary = {}     # Tim 2026-12-25: the post to go back to after a push the player ordered
+var post_warned := false      # the one "about to be overrun" warning has been given
 var gathering := false          # #111 step 3: the leader is rallying the squad before setting off
 var gather_pos := Vector3.ZERO
 var gather_t0 := 0.0
@@ -181,6 +184,47 @@ func living() -> Array:
 		if is_instance_valid(m) and m.alive:
 			out.append(m)
 	return out
+
+
+## Tim 2026-12-25: guarding the base or holding high ground. Such an officer runs himself and asks nothing.
+## Empty when he has no post.
+func post_now() -> Dictionary:
+	var men := living()
+	if locked or men.is_empty():
+		return {}
+	if defend_b != null and is_instance_valid(defend_b) and defend_b.alive:
+		return {"b": defend_b}
+	if objective.get("kind", "") in ["home", "hill"]:
+		return {"pos": objective["pos"]}
+	if role == "defense" or role == "highground":
+		return {"role": role}
+	if holding and (hold_pos.distance_to(_home()) <= POST_HOME_RADIUS \
+			or men.filter(func(m): return G.level_at(m.position) > 0).size() * 2 >= men.size()):
+		return {"pos": hold_pos}
+	return {}
+
+
+func on_post() -> bool:
+	return team == G.PLAYER and not post_now().is_empty()
+
+
+## Called before an order from the player takes a squad off its post, so that it can go back afterwards.
+func remember_post() -> void:
+	if team == G.PLAYER and post.is_empty():
+		post = post_now()
+
+
+## Go back to the remembered post and hand the squad back to its officer.
+func return_to_post() -> void:
+	var p := post
+	post = {}
+	yours = false
+	if p.has("b") and is_instance_valid(p["b"]) and p["b"].alive:
+		defend(p["b"])
+	elif p.has("pos"):
+		hold(p["pos"])
+	elif p.has("role"):
+		set_role(p["role"])
 
 
 ## The player sends this squad to escort a harvester (mouse guard order on the commander, or his panel).
@@ -298,6 +342,7 @@ func medics_follow() -> void:
 
 ## Player/AI Hold order: an explicit order, so it ends any defend duty.
 func hold(p: Vector3) -> void:
+	post = {}   # a new place to stand replaces the old post
 	if _delay_order("hold", p):
 		return
 	_drop_objective()
@@ -327,6 +372,7 @@ func _post() -> Vector3:
 ## Attack: attack-move the whole squad to a point and drop any hold (Job change #35 part 3).
 ## An explicit order, so it ends any defend duty.
 func attack(p: Vector3) -> void:
+	remember_post()
 	if _delay_order("attack", p):
 		return
 	_drop_objective()
@@ -352,6 +398,7 @@ func order_from_player() -> void:
 ## Defend a friendly building: hold beside it; if it takes damage, attack-move onto the nearby enemy;
 ## when the fight is over, go back to holding beside it.
 func defend(b) -> void:
+	post = {}
 	_drop_objective()
 	defend_b = b
 	_defend_hp = b.hp
@@ -1092,6 +1139,7 @@ func _pick_leader() -> void:
 ## Player takes direct control (Enter). Cancels the squad's own order logic until give_back().
 func take() -> void:
 	locked = true
+	post = {}   # under direct control: no automatic return
 	holding = false
 	defend_b = null
 

@@ -405,22 +405,28 @@ func _rebuild() -> void:
 		return
 
 
-func _player_target(from: Vector3):
-	var best = null
-	var bd := INF
+## Spots of the player's buildings this AI can see, or of the units if it sees no building. Costly (a scan of
+## both armies): when asking for many units in one go, call it once and pass the result to _player_target.
+func _seen_targets() -> Array:
+	var out: Array = []
 	for b in G.buildings:
 		if b.team == O and (not G.FAIR_AI or G.side_sees(T, b.position, b.radius)):
-			var d := from.distance_squared_to(b.position)
-			if d < bd:
-				bd = d
-				best = b.position
-	if best == null:
+			out.append(b.position)
+	if out.is_empty():
 		for u in G.units:
 			if u.team == O and (not G.FAIR_AI or G.side_sees(T, u.position, u.radius)):
-				var d := from.distance_squared_to(u.position)
-				if d < bd:
-					bd = d
-					best = u.position
+				out.append(u.position)
+	return out
+
+
+func _player_target(from: Vector3, seen = null):
+	var best = null
+	var bd := INF
+	for p in (_seen_targets() if seen == null else seen):
+		var d := from.distance_squared_to(p)
+		if d < bd:
+			bd = d
+			best = p
 	if best == null and G.FAIR_AI and not _mem.is_empty():
 		# Nothing in sight: search the nearest remembered spot. It is used once; if the
 		# player's buildings are still there, the AI sees them on arrival and re-remembers.
@@ -481,9 +487,12 @@ func _attack() -> void:
 				_issue(T, {"type": "move", "units": alive, "pos": home})
 			print("[ai-feint] team=%d kind=%s_back" % [T, p.get("kind", "probe")])
 	# Units that pushed into the player's side keep going to the next target.
+	var seen = null   # worked out once for all of them: it was redone per unit and froze big battles
 	for u in army:
 		if u.order == "idle" and u.position.distance_to(home) > 55.0:
-			var tgt = _player_target(u.position)
+			if seen == null:
+				seen = _seen_targets()
+			var tgt = _player_target(u.position, seen)
 			if tgt != null:
 				_issue(T, {"type": "amove", "units": [u], "pos": tgt})
 	# An early raid on the player's harvester.
