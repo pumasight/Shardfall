@@ -4,6 +4,10 @@ extends RefCounted
 ## command path as the player and the AI, and a direct player order removes the unit from its squad.
 ## Team-neutral: no team checks here. The AI is just another caller of hold().
 
+const MAX_OFFICERS := 10   # Tim 2026-12-24: squads per side; men beyond that stay loose until there is room
+const START_OFFICERS := 2   # Tim 2026-12-24: the first squads get an officer at once; later ones are promotions
+const PROMOTE_BATTLES := 5  # battles a soldier must survive to be made an officer
+const PROMOTE_MEN := 3      # loose units that must be waiting for him
 const MAX_MEMBERS := 11   # 7 infantry (Company.INFANTRY_CAP) + 4 vehicles
 const PATROL_ARC_RADIUS := 34.0   # m from the Command Center: outside the base buildings
 const SORTIE_RALLY := 24.0      # m from the Command Center: where the patrols join up
@@ -52,6 +56,7 @@ var _fighting := false
 # Direct control (Job change #37): the player took this squad. Staff/autopilot leave it alone and its
 # members stay in the squad even when given direct orders. Handing back resumes with a fresh Hold.
 var locked := false
+var yours := false   # the player gave this squad an order: its officer waits for Enter before choosing jobs again
 var alone_on_purpose := false   # Job change #188: never reinforced, never counted as under-manned
 # Roles (Job change #41): a standing job the staff/autopilot or the player (R key) gives the squad.
 # Every behaviour reuses hold / attack-move (_go_hold, _go_attack); nothing here moves units directly.
@@ -334,6 +339,14 @@ func _go_attack(p: Vector3) -> void:
 	var list := living()
 	if not list.is_empty():
 		G.issue(team, {"type": "amove", "units": list, "pos": p, "from_squad": true})
+
+
+## A direct order from the player: the officer drops his own job until the squad is handed back.
+func order_from_player() -> void:
+	yours = true
+	_drop_objective()
+	if role != "none":
+		set_role("none")
 
 
 ## Defend a friendly building: hold beside it; if it takes damage, attack-move onto the nearby enemy;
@@ -1086,6 +1099,7 @@ func take() -> void:
 ## Hand the squad back to the staff: it holds where it stands.
 func give_back() -> void:
 	locked = false
+	yours = false
 	var list := living()
 	if list.is_empty():
 		return

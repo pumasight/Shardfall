@@ -201,12 +201,14 @@ static func check(sq, delta: float) -> void:
 ## Keep the group's pace while it marches; stop pacing once most of it has arrived.
 static func _pace_check(sq, o: Dictionary) -> void:
 	var list: Array = sq.living()
-	var near: int = list.filter(func(m): return m.position.distance_to(o["pos"]) <= ARRIVE_RADIUS).size()
+	# building / escort objectives carry a target, not a spot
+	var spot: Vector3 = o["pos"] if o.has("pos") else o["target"].position
+	var near: int = list.filter(func(m): return m.position.distance_to(spot) <= ARRIVE_RADIUS).size()
 	if near * 2 >= list.size():
 		unpace(list)
 		sq.paced = false
 		if not (o["kind"] in NO_SPREAD):
-			spread(sq, o["pos"])
+			spread(sq, spot)
 	else:
 		pace(sq)
 

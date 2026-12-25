@@ -11,6 +11,7 @@ func _init() -> void:
 ## base at 105 s; a held trooper, a trooper with a queued waypoint and a bomber are never assigned; a player order
 ## takes a unit back from auto-assign; Backspace gives the batch back and it is not re-assigned for 2 minutes.
 func tick(_delta: float) -> void:
+	G.Features._snap["states"]["officers_lead"] = "off"   # this check needs squads that wait for orders
 	# Hill garrison (#174) would take free men up a hill; this test is about the idle reminder.
 	G.Features._snap["states"]["hill_garrison"] = "off"
 	for u in G.units:

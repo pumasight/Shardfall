@@ -97,7 +97,7 @@ static func _answered_now(sq) -> bool:
 		return true   # a Y/N question about this squad is open: the player is being asked
 	if sq.team == G.PLAYER and G.world != null:
 		for e in G.world.selected:
-			if is_instance_valid(e) and e.squad == sq:
+			if is_instance_valid(e) and not e.is_building and e.squad == sq:
 				return true
 	return false
 

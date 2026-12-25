@@ -332,7 +332,7 @@ static func _squads_out() -> Array:
 			if sq.defend_b != null and is_instance_valid(sq.defend_b):
 				db = [sq.defend_b.cell0.x, sq.defend_b.cell0.y]
 			list.append({"name": sq.name, "officer": sq.officer, "rec": sq.rec.duplicate(true), "members": mem,
-				"holding": sq.holding, "hold_pos": _v_out(sq.hold_pos), "defend": db, "role": sq.role, "locked": sq.locked, "alone": sq.alone_on_purpose, "objective": _obj_out(sq.objective, live)})
+				"holding": sq.holding, "hold_pos": _v_out(sq.hold_pos), "defend": db, "role": sq.role, "locked": sq.locked, "yours": sq.yours, "alone": sq.alone_on_purpose, "objective": _obj_out(sq.objective, live)})
 		out.append(list)
 	return out
 
@@ -384,6 +384,7 @@ static func _squads_in(arr: Array) -> void:
 			sq.hold_pos = _v_in(e["hold_pos"])
 			sq.role = str(e["role"])
 			sq.locked = bool(e["locked"])
+			sq.yours = bool(e.get("yours", false))
 			sq.alone_on_purpose = bool(e.get("alone", false))
 			sq.objective = _obj_in(e.get("objective", {}), team, live)
 			if sq.objective.get("kind", "") == "harvester":

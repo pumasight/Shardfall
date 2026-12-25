@@ -6,6 +6,7 @@ extends "res://scripts/tests/test_base.gd"
 ## Job change #108 step 1 SHARDFALL_TEST=squadjoin: a new unit joins the nearby squad of its class, not just the
 ## last squad with room; tanks, troopers and long-range guns get separate squads. Instant.
 func tick(_delta: float) -> void:
+	G.free_officers = G.SquadScript.MAX_OFFICERS   # this is about who joins whom, not promotion
 	for u in G.units.duplicate():
 		if u.squad != null:
 			u.squad.remove(u)

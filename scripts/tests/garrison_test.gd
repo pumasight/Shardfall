@@ -7,6 +7,7 @@ extends "res://scripts/tests/test_base.gd"
 ## its home guard; a man the player ordered is not taken and a later order ends a post; foes at the hill raise the
 ## "garrison is under attack" line and send help; when the garrison is gone the hill is "taken" and retaken; off switch.
 func tick(_delta: float) -> void:
+	G.Features._snap["states"]["officers_lead"] = "off"   # this check needs squads that wait for orders
 	for u in G.units.duplicate():
 		if u.team == G.PLAYER and (u.kind == "harvester" or u.weapon != ""):
 			u.alive = false

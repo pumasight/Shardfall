@@ -330,6 +330,7 @@ func reset() -> void:
 	Defection.reset()
 	Illness.reset()
 	Rank.reset()
+	free_officers = SquadScript.START_OFFICERS
 	Morale.reset()
 	Prisoners.reset()
 	Registry.reset_one("weather")   # still here, before time = 0 below, as it always was
@@ -605,7 +606,8 @@ func units_near_into(p: Vector3, r: float, out: Array[Unit]) -> void:
 			var cell = _hash.get(kx + y)
 			if cell != null:
 				for u in cell:
-					if p.distance_squared_to(u.position) <= r2:
+					# a unit can die and be freed after the grid was built this frame
+					if is_instance_valid(u) and p.distance_squared_to(u.position) <= r2:
 						out.append(u)
 
 
@@ -634,28 +636,30 @@ func find_enemy(team: int, p: Vector3, r: float, need_seen: bool):
 	for u in units_near(p, r + 2.0):
 		if u.team == team or not u.alive:
 			continue
-		# Team-aware fog: the player checks the player's vision; other teams check their own units/buildings.
-		if need_seen and not (u.visible if team == PLAYER and not FAIR_UNITS else side_sees(team, u.position, u.radius)):
-			continue
 		var d: float = u.edge_dist(p)
 		if u.kind == "scout" and d > SCOUT_STEALTH:
 			continue
-		if d <= r and d < bd:
-			bd = d
-			best = u
+		if d > r or d >= bd:
+			continue   # distance first: side_sees scans the whole army, so only ask for a man who could be picked
+		# Team-aware fog: the player checks the player's vision; other teams check their own units/buildings.
+		if need_seen and not (u.visible if team == PLAYER and not FAIR_UNITS else side_sees(team, u.position, u.radius)):
+			continue
+		bd = d
+		best = u
 	if best != null:
 		return best
 	for b in buildings:
 		if b.team == team or not b.alive or b.concealed():
 			continue
+		var d: float = b.edge_dist(p)
+		if d > r or d >= bd:
+			continue
 		if need_seen and not (b.seen if team == PLAYER and not FAIR_UNITS else side_sees(team, b.position, b.radius)):
 			continue
 		if b.kind == "bridge" and not _foe_on_bridge(team, b):
 			continue   # #186: idle guns do not pick a bridge by themselves; they shoot it only while the other side crosses it
-		var d: float = b.edge_dist(p)
-		if d <= r and d < bd:
-			bd = d
-			best = b
+		bd = d
+		best = b
 	return best
 
 
@@ -1156,6 +1160,10 @@ func issue(team: int, cmd: Dictionary) -> void:
 	if team == PLAYER and not cmd.get("from_squad", false):
 		player_orders += 1
 		SquadAttack.answered(list)   # Job change #180: an order to a squad answers its "under attack" wait
+		if not cmd.get("auto", false):
+			for u in list:
+				if u.squad != null:
+					u.squad.order_from_player()
 	var append: bool = cmd.get("append", false)
 	# Job change #187: a direct player order drops the orders list (the "orders" command itself edits it).
 	if cmd.get("type", "") not in ["orders", "clear_waypoints"] and not cmd.get("from_squad", false) and not cmd.get("auto", false):
@@ -1190,6 +1198,8 @@ func issue(team: int, cmd: Dictionary) -> void:
 	match cmd.get("type", ""):
 		"squad_hold":   # COMMANDERS card: stay here, at a spot (cmd.pos), or garrison a building (cmd.target)
 			for sq in led:
+				if team == PLAYER and not cmd.get("from_squad", false):
+					sq.order_from_player()
 				if cmd.has("target") and is_instance_valid(cmd.target) and cmd.target.alive:
 					sq.defend(cmd.target)
 				else:
@@ -1236,6 +1246,9 @@ func issue(team: int, cmd: Dictionary) -> void:
 ## squad of its own class within JOIN_RADIUS, else the nearest same-class squad anywhere, else an empty squad,
 ## else a new one, so squads are not scattered over the map or a mix of slow guns and tanks.
 ## Harvesters and other unarmed units never join.
+var free_officers: int = SquadScript.START_OFFICERS   # join-rule tests raise it
+
+
 func join_squad(u) -> void:
 	if u.away_from == null and u.kind == "medic":
 		_join_medic(u)
@@ -1271,17 +1284,80 @@ func join_squad(u) -> void:
 	if sq == null:
 		sq = empty
 	if sq == null:
+		var officers: int = list.filter(func(s): return not s.living().is_empty()).size()
+		if officers >= free_officers:
+			# No free officer: he waits loose (stragglers.gd asks again), unless a veteran can be promoted now.
+			if officers < SquadScript.MAX_OFFICERS:
+				_promote(u.team)
+			return
 		var n: int = list.size()
-		var nm: String = SquadScript.NAMES[n % SquadScript.NAMES.size()]
-		if n >= SquadScript.NAMES.size():
-			nm += " %d" % (n / SquadScript.NAMES.size() + 1)
-		sq = SquadScript.new(u.team, nm)
-		sq.officer = SquadScript.officer_name(n)
-		sq.rec = OfficerScript.make(n)   # traits, confidence, trust, work record (Job change #36 part 2)
-		list.append(sq)
+		sq = _new_squad(u.team)
 		formed = true
 	sq.add(u)
 	SquadView.joined(sq, u, formed)
+
+
+func _new_squad(team: int):
+	var list: Array = squads[team]
+	var n: int = list.size()
+	var nm: String = SquadScript.NAMES[n % SquadScript.NAMES.size()]
+	if n >= SquadScript.NAMES.size():
+		nm += " %d" % (n / SquadScript.NAMES.size() + 1)
+	var sq = SquadScript.new(team, nm)
+	sq.officer = SquadScript.officer_name(n)
+	sq.rec = OfficerScript.make(n)   # traits, confidence, trust, work record (Job change #36 part 2)
+	list.append(sq)
+	return sq
+
+
+## Tim 2026-12-24: officers are earned. A soldier who has survived PROMOTE_BATTLES battles gets a squad of his own
+## once every squad is full and at least PROMOTE_MEN loose units are waiting. Team-neutral. With the rank feature
+## off battles are not counted, so any soldier may be chosen.
+func _promote(team: int) -> void:
+	var list: Array = squads[team]
+	for s in list:
+		if not s.locked and not _is_full(s.living()):
+			return
+	var loose: Array = units.filter(func(m): return m.team == team and m.alive and m.squad == null and m.away_from == null \
+			and m.weapon != "" and m.kind != "harvester" and m.kind != "hunter" and squad_class(m) != "support")
+	var vet = null
+	for m in units:
+		if m.team != team or not m.alive or m.away_from != null or m.weapon == "" or squad_class(m) != "infantry":
+			continue
+		if Rank.on() and m.battles < SquadScript.PROMOTE_BATTLES:
+			continue
+		if m.squad != null and (m.squad.locked or m.squad.leader == m):
+			continue
+		if vet == null or m.battles > vet.battles:
+			vet = m
+	if vet == null:
+		return
+	loose.erase(vet)
+	if loose.size() < SquadScript.PROMOTE_MEN:
+		return
+	if vet.squad != null:
+		vet.squad.remove(vet)
+	var sq = _new_squad(team)
+	sq.add(vet)
+	SquadView.joined(sq, vet, true)
+	loose.sort_custom(func(a, b): return a.position.distance_squared_to(vet.position) < b.position.distance_squared_to(vet.position))
+	for m in loose:
+		var c: Dictionary = Company.counts(sq.living())
+		if (squad_class(m) == "vehicle" and c["veh"] < Company.MAX_VEHICLES) or (squad_class(m) == "infantry" and c["inf"] < Company.INFANTRY_CAP):
+			sq.add(m)
+			SquadView.joined(sq, m, false)
+
+
+## A squad that would take no more soldiers: a tank company has its escort, any other has seven men.
+func _is_full(alive: Array) -> bool:
+	if alive.is_empty():
+		return true
+	var c: Dictionary = Company.counts(alive)
+	if c["sup"] > 0:
+		return true
+	if c["veh"] > 0:
+		return c["inf"] >= Company.want_infantry(c["veh"])
+	return c["inf"] >= Company.INFANTRY_CAP
 
 
 ## Tim 2026-12-24: a medic joins the squad with the fewest medics (then the most men). No squad yet: it waits

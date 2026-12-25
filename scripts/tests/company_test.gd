@@ -7,6 +7,8 @@ extends "res://scripts/tests/test_base.gd"
 ## join; the top-up pulls free infantry from a pure infantry squad; idle infantry walk back to their tanks and step
 ## in front on contact; the card line shows the mix; the officer is an infantryman; the switch turns it all off.
 func tick(_delta: float) -> void:
+	G.Features._snap["states"]["officers_lead"] = "off"   # this check needs squads that wait for orders
+	G.free_officers = G.SquadScript.MAX_OFFICERS   # this is about who joins whom, not promotion
 	for u in G.units.duplicate():
 		if u.squad != null:
 			u.squad.remove(u)

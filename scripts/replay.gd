@@ -355,7 +355,7 @@ static func _v_in(a) -> Vector3:
 static func _target_out(t) -> Dictionary:
 	if not is_instance_valid(t):
 		return {}
-	var ui := G.units.find(t)
+	var ui: int = G.units.find(t) if t is Unit else -1   # a typed Array refuses to search for a building
 	if ui >= 0:
 		return {"u": ui}
 	var bi := G.buildings.find(t)

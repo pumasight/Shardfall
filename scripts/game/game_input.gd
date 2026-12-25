@@ -464,11 +464,21 @@ func click_selects_squad() -> bool:
 func _box_select(r: Rect2, add: bool) -> void:
 	if not add or _sel_building() != null:
 		_clear_sel()
+	var boxed: Array = []
 	for u in G.units:
 		if u.team != G.PLAYER or cam.cam.is_position_behind(u.position):
 			continue
 		if r.has_point(cam.cam.unproject_position(G.lifted(u.position + Vector3(0, 0.8, 0)))):
-			_add_sel(u)
+			boxed.append(u)
+	for u in box_picks(boxed):
+		_add_sel(u)
+
+
+## Tim 2026-12-24: a box over an army takes the fighters only, so harvesters and scouts stay at their work instead of
+## going to get shot. A box with nothing but those still picks them, and Shift+click adds one on purpose.
+func box_picks(boxed: Array) -> Array:
+	var army: Array = boxed.filter(func(u): return u.kind not in ["harvester", "collector", "scout", "airscout"])
+	return army if not army.is_empty() else boxed
 
 
 ## Job change #68: sets the selected barracks/factory rally point (right-click ground and the building panel use it).
@@ -1165,7 +1175,7 @@ func _take_or_return_squads() -> void:
 	if sqs.is_empty():
 		G.hud.message("Enter needs selected squad units.", Color(0.8, 0.8, 0.8))
 		return
-	var all_taken := sqs.all(func(q): return q.locked)
+	var all_taken := sqs.all(func(q): return q.locked or q.yours)
 	for q in sqs:
 		if all_taken:
 			q.give_back()

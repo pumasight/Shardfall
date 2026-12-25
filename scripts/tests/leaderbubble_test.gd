@@ -6,6 +6,7 @@ extends "res://scripts/tests/test_base.gd"
 ## Job change #111 step 1 SHARDFALL_TEST=leaderbubble: a pending leader proposal waits for an answer for 10 game
 ## seconds, then the leader does it (the squad takes the Hold). Instant; uses game time only.
 func tick(_delta: float) -> void:
+	G.Features._snap["states"]["officers_lead"] = "off"   # this check needs squads that wait for orders
 	var a = main.spawn_unit("trooper", G.PLAYER, Vector3(20.0, 0.0, 20.0))
 	main.spawn_unit("trooper", G.ENEMY, Vector3(26.0, 0.0, 20.0))   # the foe in contact the proposal is about
 	var sq = a.squad

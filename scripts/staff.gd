@@ -51,11 +51,13 @@ var _role_t := 0.0
 
 
 var away = null   # Job change #75: away mode (F6), see away.gd
+var lead = null   # officers running their squads by default, see officers_lead.gd
 
 
 func _init(t: int) -> void:
 	team = t
 	away = preload("res://scripts/away.gd").new(t)
+	lead = preload("res://scripts/officers_lead.gd").new(t)
 
 
 ## Q key: switch the Quartermaster between AUTO and off.
@@ -147,6 +149,8 @@ func suggest_role(sq) -> String:
 	for q in G.squads[team]:
 		if q != sq and q.role != "none" and not q.living().is_empty() and want.has(q.role):
 			want.erase(q.role)
+	if not autopilot:
+		want = want.filter(func(r): return r != "strike")   # attacks are the player's call
 	return want[0] if not want.is_empty() else "defense"
 
 
@@ -157,7 +161,7 @@ func _assign_roles(delta: float) -> void:
 		return
 	_role_t = 0.0
 	for sq in G.squads[team]:
-		if sq.role == "none" and sq.objective.is_empty() and not sq.locked and not sq.living().is_empty():
+		if sq.role == "none" and sq.objective.is_empty() and not sq.locked and not sq.yours and not sq.living().is_empty():
 			var r: String = suggest_role(sq)
 			sq.set_role(r)
 			G.hud.alert("Operations: %s takes the %s role." % [sq.name, sq.role_name()], Color(0.7, 0.9, 1.0))
@@ -169,12 +173,15 @@ func think(delta: float) -> void:
 	if away.on:
 		away.think(delta, self)
 	_quartermaster(delta)
-	if autopilot:
+	var leading: bool = team == G.PLAYER and lead.on(self)
+	if autopilot or leading:
 		_assign_roles(delta)
+	if leading:
+		lead.think(delta, self)
 	_t += delta
 	if not pending.is_empty() and pending["sq"].locked:
 		pending = {}   # the player took that squad
-	if autopilot and not pending.is_empty():
+	if (autopilot or (leading and not pending.has("doctrine_at"))) and not pending.is_empty():
 		approve()
 	# Job change #78 Y/N: nobody answered the reserves question in time, so doctrine decides.
 	if not pending.is_empty() and pending.has("doctrine_at") and G.time > pending["doctrine_at"]:
@@ -220,10 +227,13 @@ func think(delta: float) -> void:
 			if G.Features.on("leader_auto"):   # off = no bubble, no auto-act: the proposal just expires
 				pending["auto_at"] = G.time + DECIDE_SECS
 				pending["text"] = "%s: in contact, taking hold here?" % sq.name
+			if team == G.PLAYER and lead.on(self):
+				approve()   # his officer decides: nothing to ask the player
+				return
 			G.hud.alert("Operations: %s is in contact. Hold here? Y = yes, N = no" % sq.name, Color(1.0, 0.85, 0.4))
 			return
 	# Idle and without a role for a while (player team only): propose one.
-	if team != G.PLAYER:
+	if team != G.PLAYER or lead.on(self):   # officers who lead take their jobs without asking (_assign_roles)
 		return
 	for sq in G.squads[team]:
 		var list: Array = sq.living()
