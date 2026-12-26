@@ -53,6 +53,11 @@ func tick(_delta: float) -> void:
 	G.time = 0.0
 	var slow: bool = dusk_len >= 140.0 and maxstep < 0.03
 	ok = ok and slow
+	# side_sees() skips far men on the promise that night and weather never lengthen sight.
+	var never_longer: bool = G.Daynight.NIGHT_SIGHT.values().max() <= 1.0 and G.Daynight.GROUND_NIGHT_SIGHT <= 1.0 \
+		and G.Weather.GROUND_SIGHT.max() <= 1.0 and G.Weather.AERIAL_SIGHT.max() <= 1.0
+	ok = ok and never_longer
+	print("DAYNIGHT_SIGHTCAP %s" % ("ok" if never_longer else "a multiplier is over 1: fix side_sees in g.gd"))
 	print("DAYNIGHT_GRADUAL dusk_len=%.0f maxstep=%.4f slow=%s" % [dusk_len, maxstep, slow])
 	print("DAYNIGHT %s trooper_day=%.2f night=%.2f ratio=%.2f sensor_ratio=%.2f dusk=%.2f feature_off_exact=%s enemy_same=%s" % [
 		"PASS" if ok else "FAIL", day_t, night_t, ratio_t, ratio_s, dusk_t, off_ok, same])

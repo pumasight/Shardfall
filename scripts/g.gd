@@ -616,8 +616,14 @@ func units_near_into(p: Vector3, r: float, out: Array[Unit]) -> void:
 func side_sees(team: int, p: Vector3, extra: float) -> bool:
 	for u in units:
 		if u.team == team and u.alive:
+			# Cheap reject first: sight_now() is costly and most men are far off. Night and weather only
+			# ever shorten sight (daynight_test checks that), so this is the longest it can be.
+			var most: float = u.sight * (SENSOR_DEPLOY_SIGHT if u.deployed else 1.0) * HIGH_GROUND_SIGHT + extra
+			var d2: float = p.distance_squared_to(u.position)
+			if d2 > most * most:
+				continue
 			var r: float = u.sight_now() + extra
-			if p.distance_squared_to(u.position) <= r * r:
+			if d2 <= r * r:
 				return true
 	for b in buildings:
 		if b.team == team and not b.constructing:
