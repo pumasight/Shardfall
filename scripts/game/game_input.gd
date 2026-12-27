@@ -381,6 +381,11 @@ func _key(ev) -> void:
 		hud.message("Group flags %s" % ("on" if group_flags else "off"))
 	elif k >= KEY_1 and k <= KEY_3 and not G.ChoicePoints.open_point.is_empty() and not ev.ctrl_pressed and not ev.shift_pressed:
 		G.ChoicePoints.choose(k - KEY_1)   # #92b: answer the open decision
+	elif k >= KEY_0 and k <= KEY_9 and G.Features.on("officer_keys"):   # Tim 2026-12-26: numbers pick officers
+		if ev.ctrl_pressed or ev.shift_pressed:
+			hud.message("The number keys pick your officers. Groups of your own: switch \"Number keys pick officers\" off (F4).", Color(1.0, 0.8, 0.5))
+		else:
+			_pick_officer(9 if k == KEY_0 else k - KEY_1)
 	elif k >= KEY_1 and k <= KEY_9:
 		var n := k - KEY_1 + 1
 		if ev.ctrl_pressed or ev.shift_pressed:   # Ctrl: replace the group, Shift: add to it
@@ -398,6 +403,19 @@ func _key(ev) -> void:
 
 
 # ---------------------------------------------------------------- selection and orders
+
+## Officer number `i` (0 = the first) and his squad; the second tap goes to him.
+func _pick_officer(i: int) -> void:
+	var list: Array = G.squads[G.PLAYER]
+	if i >= list.size() or list[i].living().is_empty():
+		hud.message("You have no officer %d now." % (i + 1), Color(1.0, 0.8, 0.5))
+		return
+	if CamNav.tap(i + 1, Time.get_ticks_msec()):
+		CamNav.remember(cam.position)
+		hud.commander_panel._look(list[i])
+	else:
+		hud.commander_panel._look_select(list[i])
+
 
 func _clear_sel() -> void:
 	for e in selected:

@@ -43,7 +43,7 @@ Press **F1** in the game to show or hide the full controls list. The short versi
 | Right-click a plateau cliff with tanks/mortars selected | Shell the ridge (about 90 s with 3-4 tanks); when it falls a new way up opens. Kill the shelling units to stop it (F4 switch "Levelling ridges") |
 | F, then left-click | Attack-move (fight anything on the way) |
 | X | Stop |
-| 1-9 / Ctrl+1-9 | Select / set a group (tap a number twice: centre the camera on it) |
+| 1-9, 0 | Pick officer 1-10 and his squad (tap twice: go there); then Alt+1-5 gives his orders |
 | ` (backtick) | Camera back to where it was before the last jump (alert click, Tab, H, idle, group, squad); again = forth |
 | Page Down / Page Up | Select the next / previous squad and centre on it |
 | WASD, arrows, screen edges | Scroll the camera |

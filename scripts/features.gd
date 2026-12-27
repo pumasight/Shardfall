@@ -101,6 +101,7 @@ const REGISTRY := {
 	"recap": {"name": "Game recap file and panel (#88)", "kinds": []},
 	"illness": {"name": "Illness among the troops (#86)", "kinds": []},
 	"enemy_squads": {"name": "The enemy sends whole squads", "kinds": []},
+	"officer_keys": {"name": "Number keys pick officers", "kinds": []},
 	"officer_grades": {"name": "Officer grades after a mission (trial)", "kinds": []},
 	"supply": {"name": "Supply lines (stage 1)", "kinds": []},
 	"rank": {"name": "Unit rank (#34)", "kinds": []},

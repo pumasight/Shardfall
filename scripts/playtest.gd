@@ -37,7 +37,7 @@ const ITEMS := [
 		"how": "Start a game and watch the screen edge. Wait for the first truce (4-8 min).",
 		"expect": "The frame is red and solid at war. In a truce it turns green and dashed, with one flash. M hides it."},
 	{"id": "groups72", "title": "Control groups and flags", "commit": "#72",
-		"how": "Select 3 troopers and press Ctrl+1. Give a move order. Press C.",
+		"how": "In options (F4) switch \"Number keys pick officers\" off. Select 3 troopers and press Ctrl+1. Give a move order. Press C.",
 		"expect": "'Group 1 set (3 units)'. Each unit shows a numbered flag. The bottom-left bar shows 'moving'. C hides the flags."},
 	{"id": "reactive71", "title": "Reactive move", "commit": "#71",
 		"how": "Move a trooper and let an enemy shoot it while it walks.",

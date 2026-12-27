@@ -18,7 +18,7 @@ const TEXT_COLOR := Color(0.92, 0.93, 0.96)
 
 # Keymap rows with no key (text-only) get their key label here.
 const TEXT_KEYS := {
-	"select": "Left-drag", "group_set": "Ctrl+1-9", "selectall": "Ctrl+A", "group_add": "Shift+1-9", "scroll": "WASD / arrows",
+	"select": "Left-drag", "group_set": "1-9, 0", "selectall": "Ctrl+A", "group_add": "Ctrl / Shift+1-9", "scroll": "WASD / arrows",
 	"rmb_drag": "Middle-drag", "rally": "Right-click", "shift_rmb": "Shift+Right-click", "quit": "Ctrl+Q, window X",
 }
 
@@ -26,12 +26,12 @@ const TEXT_KEYS := {
 const SHORT := {
 	"report": "save a folder for a bug report",
 	"select": "select units (double-click: all of that type)",
-	"group_set": "set a group (1-9 selects, tap twice: centre)",
+	"group_set": "pick officer 1-10 (tap twice: go there)",
 	"selectall": "select the whole army for a push",
 	"camback": "camera back to before the last jump",
 	"squadnext": "next squad: select it and centre",
 	"squadprev": "previous squad: select it and centre",
-	"group_add": "add the selection to a group",
+	"group_add": "groups of your own, when officer keys are off",
 	"scroll": "screen edges too; Q / E rotate; wheel zooms",
 	"rmb_drag": "pan the camera",
 	"rally": "ground, with a barracks or factory selected",
@@ -55,7 +55,7 @@ static func _quick() -> Array:
 		["Attack-move", "%s, then left-click: fight on the way" % _k("f")],
 		["Guard", "1 select, 2 press %s, 3 click a friendly unit" % _k("a")],
 		["Patrol", "%s: click points, right-click starts; fights on the way" % _k("comma")],
-		["Groups", "Ctrl+1-9 sets a group, 1-9 selects it"],
+		["Officers", "1-9 and 0 pick an officer, tap twice to go there"],
 		["Build", "click a building: its panel has queue and rally"],
 		["Pause", "%s pauses; Esc cancels a mode or opens the menu" % _k("space")],
 	]

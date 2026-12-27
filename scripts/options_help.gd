@@ -156,6 +156,7 @@ const HELP := {
 	"phantom": ["At night a unit may freeze for a few seconds, hearing something. Harmless.", "on", "everyone", "", ""],
 	"recap": ["Writes a short recap file and shows a recap panel after each game.", "on", "everyone", "", ""],
 	"enemy_squads": ["The enemy leads through officers like you do: whole squads attack, raid and defend. Off = it sends single men.", "on", "everyone", "", ""],
+	"officer_keys": ["1-9 and 0 pick officers 1-10, tap twice to go there. Off = the keys hold groups you make yourself with Ctrl+number.", "on", "everyone", "1-9, 0", ""],
 	"officer_grades": ["After a mission the staff suggests a grade for each officer and you decide. A trial: no effect yet.", "on", "everyone", "", ""],
 	"supply": ["Fighters run low on ammo far from base and fire slower. From level 5. Unfinished: no trucks yet.", "off", "everyone", "", ""],
 	"rank": ["Units that survive battles are promoted and get tougher.", "on", "everyone", "", ""],

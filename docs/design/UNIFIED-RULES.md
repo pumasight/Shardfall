@@ -1,7 +1,7 @@
 # One game: old rules to match the new direction (2026-12-26; Tim approved the direction and the decisions below)
 
 Tim: "The old game rules can be changed to match the new direction of the game." Suggested by Fable from reading the
-code. Built so far: step 1, step 2 (being measured) (and the grading trial, OFFICER-GRADES.md). Balance effects are reasoned, not measured, unless a step says so.
+code. Built so far: steps 1 and 2, and the number keys of step 3 (and the grading trial, OFFICER-GRADES.md). Balance effects are reasoned, not measured, unless a step says so.
 
 ## The rules, once unified
 1. You give orders to officers, not to men.

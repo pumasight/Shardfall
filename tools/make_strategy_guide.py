@@ -216,7 +216,7 @@ PROSE = """
 <div class="g g2">
  <div class="c"><h3>Orders list (posts)</h3>Press <kbd>{</kbd> to pick a post kind (Hold, High ground, Defend, Move, Attack-move, Wait, Guard, Patrol, Retreat), then right-click: each click adds post <b>A, B, C&hellip;</b> Units work down the list. <kbd>}</kbd> sets how a post ends (never, 20 s, until clear, until hurt). The ORDERS card lets you drag to reorder.</div>
  <div class="c"><h3>Self-control (automatic)</h3>Posted units chase only a short leash (tanks 4 cells, infantry 6) and walk back. Spare men above the <b>base minimum (default 3)</b> gather behind the thinnest forward squad and go in together. If the base is attacked, the base comes first. Tick <i>Alone on purpose</i> to exclude a squad.</div>
- <div class="c"><h3>Quick orders</h3><kbd>F</kbd> + click attack-move &middot; <kbd>X</kbd> stop &middot; <kbd>G</kbd> hold ground &middot; <kbd>J</kbd> hold squad &middot; <kbd>K</kbd> squad attack &middot; <kbd>1-9</kbd> groups &middot; <kbd>H</kbd> jump to base &middot; <kbd>`</kbd> back to where the camera was.</div>
+ <div class="c"><h3>Quick orders</h3><kbd>F</kbd> + click attack-move &middot; <kbd>X</kbd> stop &middot; <kbd>G</kbd> hold ground &middot; <kbd>J</kbd> hold squad &middot; <kbd>K</kbd> squad attack &middot; <kbd>1-9</kbd> <kbd>0</kbd> pick an officer &middot; <kbd>H</kbd> jump to base &middot; <kbd>`</kbd> back to where the camera was.</div>
  <div class="c"><h3>Autopilot and staff</h3><kbd>O</kbd> turns autopilot on; <kbd>P</kbd>/<kbd>B</kbd>/<kbd>U</kbd> set doctrine; <kbd>Y</kbd>/<kbd>N</kbd> approve or reject staff proposals. Any order you give yourself wins.</div>
 </div>
 

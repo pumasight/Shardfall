@@ -52,7 +52,7 @@ func refresh(delta: float) -> void:
 		_rows[q]["box"].visible = is_open
 		_rows[q]["task"].text = task_of(q)
 		var s := strength_of(q)
-		_rows[q]["name"].text = "%s \u2605 %s \u00b7 %s  %d/%d" % ["\u25be" if is_open else "\u25b8", who, q.name, s["foot"], G.Company.INFANTRY_CAP]
+		_rows[q]["name"].text = "%s %s \u2605 %s \u00b7 %s  %d/%d" % ["\u25be" if is_open else "\u25b8", key_of(q), who, q.name, s["foot"], G.Company.INFANTRY_CAP]
 		var extra := ""
 		if s["veh"] > 0:
 			extra += "  Vehicles %d/%d" % [s["veh"], G.Company.MAX_VEHICLES]
@@ -80,6 +80,11 @@ func refresh(delta: float) -> void:
 	shown = not live.is_empty()
 
 
+## The number key that picks him: 1-9, then 0 for the tenth.
+static func key_of(q) -> String:
+	return str((G.squads[G.PLAYER].find(q) + 1) % 10)
+
+
 ## The commander's line in the edge strip: name, soldiers, and a word when something is wrong. Click = go there.
 func _tag(q, who: String, s: Dictionary) -> void:
 	if strip == null:
@@ -94,7 +99,7 @@ func _tag(q, who: String, s: Dictionary) -> void:
 	var note := "healing" if q.healing else ("acting" if q.away != null else ("" if state == "OK" else state))
 	if note == "" and G.Supply.on():
 		note = G.Supply.word(q)
-	_tags[q].text = "\u2605 %s  %d/%d%s" % [who, s["foot"], G.Company.INFANTRY_CAP, "  " + note if note != "" else ""]
+	_tags[q].text = "%s \u2605 %s  %d/%d%s" % [key_of(q), who, s["foot"], G.Company.INFANTRY_CAP, "  " + note if note != "" else ""]
 
 
 ## Alt+1..5: the orders, for the commander whose panel is open.
