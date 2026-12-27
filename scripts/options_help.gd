@@ -84,6 +84,7 @@ const HELP := {
 	"bldpanel": ["Clicking a building shows its own small command card.", "on", "everyone", "", ""],
 	"squadpanel": ["Shows a card with your squad leader's name, mood and orders.", "on", "everyone", "", ""],
 	"squad_roles": ["Squads can take roles such as guard or raid, and act to fit them.", "on", "everyone", "", ""],
+	"point_man": ["When raiders run, your officers stop at the edge of the base and send one man to look. If he is hit, all pull back.", "on", "you", "", "Squads you gave an order do what you said."],
 	"officers_lead": ["Squads 1-3 guard the base until you order them. Later ones pick their own jobs but never attack. Enter hands a squad back.", "on", "you", "", ""],
 	"squad_leaders": ["Squad leaders speak up and ask for support when they are in trouble.", "on", "everyone", "", ""],
 	"suicide_bomber": ["Adds a cheap fast unit that blows itself up on a target.", "on", "everyone", "", ""],

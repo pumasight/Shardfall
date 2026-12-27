@@ -202,6 +202,7 @@ var ieds: Array = []   # change #43: planted IEDs (armed, not yet triggered)
 const RoadBuild = preload("res://scripts/road_build.gd")
 const SquadScript = preload("res://scripts/squad.gd")
 const SquadView = preload("res://scripts/squad_view.gd")
+const PointMan = preload("res://scripts/point_man.gd")
 const HighView = preload("res://scripts/high_ground_view.gd")
 const CrystalBars = preload("res://scripts/crystal_bars.gd")   # Job change #173
 const HarvGuard = preload("res://scripts/harvester_guard.gd")   # Job change #171
@@ -1086,6 +1087,7 @@ func notify_attacked(victim, attacker) -> void:
 	if victim.is_building or victim.kind == "harvester":
 		Company.note_attacked(victim.team)   # Job change #181
 	SquadAttack.on_hit(victim, attacker)   # Job change #180
+	PointMan.on_hit(victim)
 	if victim.team == PLAYER:
 		if (victim.is_building or victim.kind == "harvester") and time - _alert_t > 15.0 and hud != null:
 			_alert_t = time

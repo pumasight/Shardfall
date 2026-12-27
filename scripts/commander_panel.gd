@@ -4,6 +4,7 @@
 ## Click a name to select the squad and look at it.
 ## One box per commander with its own colour stripe; only the chosen one (clicked here or on the map) is open.
 extends VBoxContainer
+const OrderText = preload("res://scripts/order_text.gd")
 const UnitScript = preload("res://scripts/unit.gd")
 const Rank = preload("res://scripts/rank.gd")
 
@@ -50,7 +51,7 @@ func refresh(delta: float) -> void:
 		var who: String = q.officer if q.officer != "" else "No name yet"
 		var is_open: bool = q == open_sq
 		_rows[q]["box"].visible = is_open
-		_rows[q]["task"].text = task_of(q)
+		_rows[q]["task"].text = OrderText.card(q)
 		var s := strength_of(q)
 		_rows[q]["name"].text = "%s %s \u2605 %s \u00b7 %s  %d/%d" % ["\u25be" if is_open else "\u25b8", key_of(q), who, q.name, s["foot"], G.Company.INFANTRY_CAP]
 		var extra := ""
@@ -96,10 +97,10 @@ func _tag(q, who: String, s: Dictionary) -> void:
 		b.add_theme_color_override("font_color", STRIPES[maxi(0, G.squads[G.PLAYER].find(q)) % STRIPES.size()])
 		_tags[q] = b
 	var state: String = UnitScript.lead_condition(s["lead"] / 100.0)[0]
-	var note := "healing" if q.healing else ("acting" if q.away != null else ("" if state == "OK" else state))
+	var note := "" if q.healing else ("acting" if q.away != null else ("" if state == "OK" else state))
 	if note == "" and G.Supply.on():
 		note = G.Supply.word(q)
-	_tags[q].text = "%s \u2605 %s  %d/%d%s" % [key_of(q), who, s["foot"], G.Company.INFANTRY_CAP, "  " + note if note != "" else ""]
+	_tags[q].text = "%s \u2605 %s  %d/%d%s" % [key_of(q), who, s["foot"], G.Company.INFANTRY_CAP, "  " + note if note != "" else ""] + "  \u00b7 " + task_of(q)
 
 
 ## Alt+1..5: the orders, for the commander whose panel is open.
@@ -141,28 +142,7 @@ static func ranks_of(q) -> String:
 
 ## One short line: what the squad is doing right now.
 static func task_of(q) -> String:
-	if q.healing:
-		return "healing at base"
-	if q.gathering:
-		return "gathering: %s" % q.objective.get("label", "the squad")
-	if q.on_post():
-		return "on post (runs itself)"
-	if not q.objective.is_empty():
-		return str(q.objective.get("label", "on a job"))
-	if q.role != "none":
-		return q.role_name()
-	if not q.sortie.is_empty():
-		return "joining up" if q.sortie["stage"] == "rally" else "meeting the wave to the %s" % q.patrol_side
-	if q.patrolling:
-		return "patrolling the front" if q.patrol_side == "" else "patrolling the %s side" % q.patrol_side
-	var lead = q.leader
-	if lead == null:
-		return ""
-	if lead.order == "amove" or lead.order == "attack":
-		return "attacking"
-	if lead.order == "move":
-		return "moving"
-	return "holding" if q.holding else "waiting for orders"
+	return OrderText.of(q)
 
 
 func _make_row(q) -> Dictionary:
@@ -185,9 +165,9 @@ func _make_row(q) -> Dictionary:
 	head.clip_text = true
 	head.add_theme_color_override("font_color", stripe)
 	var task := Label.new()
-	task.add_theme_font_size_override("font_size", 13)
-	task.add_theme_color_override("font_color", Color(0.7, 0.75, 0.82))
-	task.clip_text = true
+	task.add_theme_font_size_override("font_size", 14)
+	task.add_theme_color_override("font_color", Color(1.0, 0.95, 0.75))
+	task.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	task.custom_minimum_size = Vector2(215, 0)
 	box.add_child(task)
 	var cond := Label.new()

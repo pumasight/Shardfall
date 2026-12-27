@@ -4,6 +4,7 @@
 ## guard the base until the player orders them, officers 4-10 also choose their own jobs (officers_auto.gd). A squad the player orders is his until Enter hands it back; an Enter-taken squad is never moved.
 extends RefCounted
 
+const PointMan = preload("res://scripts/point_man.gd")
 const THREAT_RANGE := 20.0   # an enemy this close to one of our buildings is an attack on the base
 const CALM_SECS := 8.0       # this long without one = the attack is over
 const EVERY := 1.0
@@ -38,11 +39,12 @@ func think(delta: float, staff) -> void:
 	_t = 0.0
 	_guard_home(step)
 	_posts(step)
+	PointMan.think(team)
 	var at = _attacked_spot()
 	if at != null:
 		_calm = 0.0
 		_call_out(at)
-	elif not called.is_empty():
+	elif not called.is_empty() and not called.keys().any(func(q): return q.look.has("man")):   # he looks first, then they go back
 		_calm += step
 		if _calm >= CALM_SECS:
 			_stand_down()
@@ -122,7 +124,7 @@ func _call_out(at: Vector3) -> void:
 		var men: Array = sq.living()
 		# On the march to a job he chose himself: the base comes first.
 		var own_march: bool = not called.has(sq) and not sq.yours and sq.auto_job in ["escort", "high", "forward"]
-		if men.is_empty() or sq.locked or not men.all(func(m): return m.target == null and (m.order == "idle" or own_march)):
+		if men.is_empty() or sq.locked or sq.look.has("man") or not men.all(func(m): return m.target == null and (m.order == "idle" or own_march)):
 			continue   # taken with Enter, or already marching or fighting
 		if men.filter(func(m): return G.level_at(m.position) > 0).size() * 2 >= men.size():
 			continue   # the hill guard stays on its hill
@@ -135,6 +137,7 @@ func _call_out(at: Vector3) -> void:
 func _stand_down() -> void:
 	for sq in called:
 		var was: Dictionary = called[sq]
+		sq.look.erase("man")
 		if sq.living().is_empty() or sq.locked or not sq.post.is_empty():
 			continue   # a squad the player has since ordered goes back by _posts, not here
 		if sq.auto_job != was["auto"]:

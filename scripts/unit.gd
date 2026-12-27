@@ -68,6 +68,7 @@ var hk_mission := "auto"   # change #19 hunter-killer: target type it prefers (s
 var hk_pick = null          # the target the hunter chose itself (a different target = a player order)
 var hk_fleeing := false
 var hk_prowl_t := 0.0
+var home_t := -1.0       # medics.gd: when this medic, the last of his squad, was sent home (-1 = not)
 var lure_unseen := 0.0   # change #46: seconds a chased lure has been out of sight
 var back_t := 0.0
 var wait_t := 0.0   # seconds spent waiting for a vehicle in front (head-on jam breaker)
@@ -602,6 +603,12 @@ func _update_lead_mark() -> void:
 		full.font_size = 64
 		full.modulate = Color(0.25, 1.0, 0.35)
 		_lead_mark.add_child(full)
+		var job: Label3D = tag.duplicate()   # Tim 2026-12-27: his orders, right under the name
+		job.name = "Job"
+		job.font_size = 30
+		job.outline_size = 12
+		job.modulate = Color(0.95, 0.97, 1.0)
+		_lead_mark.add_child(job)
 	if _lead_mark != null:
 		_lead_mark.visible = lead
 		if lead:
@@ -610,16 +617,34 @@ func _update_lead_mark() -> void:
 			var names: bool = preload("res://scripts/labels.gd").names_on   # Alt+N: the gold ring stays
 			_lead_mark.get_node("Full").visible = full and names
 			_lead_mark.get_node("Tag").visible = names
+			_lead_mark.get_node("Job").visible = names
+			_lead_mark.get_node("Job").text = preload("res://scripts/order_text.gd").of(squad)
 			_lead_mark.get_node("Tag").text = ("" if full else "\u2605 ") + ("Acting for " + who if squad.away != null else who)
 			var state := lead_condition(hp / max_hp)
 			var tag3 = _lead_mark.get_node("Tag")
 			if state[0] != "OK":
 				tag3.text += "  %s %d%%" % [state[0], roundi(100.0 * hp / max_hp)]
 			tag3.modulate = state[1]
-			# stack names by squad (Alpha, Bravo...) so leaders standing together stay readable
+			# stack names of leaders standing together so they stay readable
 			if squad.name != "":
-				_lead_mark.get_node("Tag").offset.y = 46.0 * (squad.name.unicode_at(0) % 3)
+				_lead_mark.get_node("Tag").offset.y = NAME_STEP * _names_below()
+				_lead_mark.get_node("Job").offset.y = _lead_mark.get_node("Tag").offset.y - 44.0   # just under it
 				_lead_mark.get_node("Full").offset.y = _lead_mark.get_node("Tag").offset.y + 50.0   # just above the name
+
+
+const NAME_STEP := 130.0   # a name with the star above it and the orders under it
+const NAME_NEAR := 14.0    # m: leaders closer than this get their names stacked
+
+
+## How many earlier officers of this side stand so close that their names would cover this one.
+func _names_below() -> int:
+	var n := 0
+	for q in G.squads[team]:
+		if q == squad:
+			break
+		if q.leader != null and is_instance_valid(q.leader) and q.leader.position.distance_to(position) < NAME_NEAR:
+			n += 1
+	return n
 
 
 ## Small "^" above units on raised ground, so the bonus is readable.

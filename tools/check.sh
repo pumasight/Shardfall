@@ -140,6 +140,7 @@ env_for() {
 		leadergather) echo "SHARDFALL_FEATURES_OFF=protect_harvesters,officers_lead" ;;
 		# The older squad rules, still used by the enemy and when "officers lead" is off. officerslead, officersauto
 		# and baseguard test the same things with officers in charge.
+		pointman) echo "SHARDFALL_LEVEL=7" ;;   # its long road out of the base
 		staff|reinforce|discipline|leadermortar|leaderobjective) echo "SHARDFALL_FEATURES_OFF=officers_lead" ;;
 		autorepair) echo "SHARDFALL_FEATURES_OFF=leader_auto" ;;
 		*) echo "" ;;

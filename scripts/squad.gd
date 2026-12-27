@@ -53,6 +53,7 @@ var _fighting := false
 # Direct control (Job change #37): the player took this squad. Staff/autopilot leave it alone and its
 # members stay in the squad even when given direct orders. Handing back resumes with a fresh Hold.
 var locked := false
+var look := {}         # point_man.gd: who is looking ahead ("man", "edge", "spot"), and until when not to look again
 var yours := false   # the player gave this squad an order: its officer waits for Enter before choosing jobs again
 ## Officers 4-10 (docs/design/OFFICERS-6-10.md): the job the officer himself chose: "escort", "high" or "forward"; "free" =
 ## none yet. "" = the player gave him something else to do: hands off until Enter (give_back).
@@ -326,6 +327,11 @@ const MEDIC_FOLLOW := 9.0   # m: a medic with nobody to treat stays this close t
 var _medic_t2 := 0.0
 
 
+## True while the commander is walking somewhere: his medics come along now and treat people on the way.
+func marching() -> bool:
+	return leader != null and is_instance_valid(leader) and leader.order != "idle" and leader.path_i < leader.path.size()
+
+
 ## Medics keep up with the commander (they skip patrol orders), but are left alone while someone needs them.
 func medics_follow() -> void:
 	if leader == null or not is_instance_valid(leader):
@@ -338,7 +344,7 @@ func medics_follow() -> void:
 		away.y = 0.0
 		spot = G.cell_center(G.nearest_open(G.cell_of(leader.position + away.normalized() * MEDIC_REAR)))
 		near = 4.0
-	elif members.any(func(m): return m.kind != "medic" and m.armor == "infantry" and m.hp < m.max_hp):
+	elif not marching() and members.any(func(m): return m.kind != "medic" and m.armor == "infantry" and m.hp < m.max_hp):
 		near = G.Medics.SEEK_RANGE   # someone needs them: leave them to it
 	var behind: Array = members.filter(func(m): return m.kind == "medic" and m.position.distance_to(spot) > near)
 	if not behind.is_empty():
@@ -395,6 +401,8 @@ func _post() -> Vector3:
 func attack(p: Vector3) -> void:
 	remember_post()
 	auto_job = ""
+	if led():
+		G.staff[team].lead.called.erase(self)   # an order ends the help at the base
 	if _delay_order("attack", p):
 		return
 	_drop_objective()
@@ -595,6 +603,8 @@ func _nearest_enemy_building(p: Vector3):
 func _role_think(delta: float) -> void:
 	if role == "none" or role == "recon" or members.is_empty():
 		return
+	if look.has("man"):
+		return   # one man is looking ahead (point_man.gd)
 	if led() and G.staff[team].lead.called.has(self):
 		return   # out helping the base: his standing job waits
 	_role_t += delta
@@ -715,6 +725,7 @@ func think(delta: float) -> void:
 	if not members.is_empty() and members.all(func(m): return m.kind == "medic"):
 		for m in members.duplicate():
 			remove(m)   # nobody left to look after: free for another squad
+			G.Medics.go_home(m)
 	_pick_leader()
 	_medic_t2 += delta
 	if _medic_t2 >= 1.0:

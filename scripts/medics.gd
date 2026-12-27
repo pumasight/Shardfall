@@ -15,6 +15,7 @@ const DANGER := 14.0        # m: an enemy this close to the medic: back away
 const PATIENT_DANGER := 10.0  # m: do not walk to a patient with an enemy this close to him
 const STEP_BACK := 9.0      # m
 const OWN_ORDER := 10.0     # s a loose medic obeys the player's order before looking after himself
+const NEAR_HOME := 14.0     # m from the Command Center
 const TICK := 0.25          # the think tick that calls us
 const HEALABLE := ["trooper", "rocket", "sniper", "scout", "spy", "bomber", "medic"]
 
@@ -26,6 +27,8 @@ static func can_heal(m, u) -> bool:
 ## One think tick for medic `m`.
 static func think(m) -> void:
 	var danger := _back_away(m)
+	var leaving: bool = _homeward(m, danger) or (m.squad != null and m.squad.marching() \
+		and m.position.distance_to(m.squad.leader.position) > m.squad.MEDIC_FOLLOW)   # Tim 2026-12-27: go when the squad goes
 	if m.hurt_t > 0.0:   # hit in the last few seconds (Unit sets 3 s): no healing
 		return
 	var best = null
@@ -45,9 +48,31 @@ static func think(m) -> void:
 	if best == null:
 		return
 	if m.edge_dist(best.position) - best.radius <= HEAL_RANGE:
-		_heal(m, best, not danger)
-	elif not danger and m.order == "idle" and G.find_enemy(m.team, best.position, PATIENT_DANGER, true) == null:
+		_heal(m, best, not danger and not leaving)
+	elif not danger and not leaving and m.order == "idle" and G.find_enemy(m.team, best.position, PATIENT_DANGER, true) == null:
 		m.cmd_move(best.position)   # walk to the patient; a player order always replaces this
+
+
+## Tim 2026-12-27: the last of a destroyed squad does not stay on the battlefield. He walks to the base and joins a squad there.
+static func go_home(m) -> void:
+	var hq = G.nearest_building(m.team, "hq", m.position)
+	if hq == null or m.position.distance_to(hq.position) < NEAR_HOME:
+		return
+	m.home_t = G.time
+	m.cmd_move(G.cell_center(G.nearest_open(G.cell_of(hq.position + (m.position - hq.position).normalized() * 8.0))))
+
+
+## Keeps him walking (backing away from an enemy interrupts it) until he is home, in a squad, or the player orders him.
+static func _homeward(m, danger: bool) -> bool:
+	if m.home_t < 0.0:
+		return false
+	var hq = G.nearest_building(m.team, "hq", m.position)
+	if hq == null or m.squad != null or m.last_order_t > m.home_t or m.position.distance_to(hq.position) < NEAR_HOME:
+		m.home_t = -1.0
+		return false
+	if not danger and m.order == "idle":
+		go_home(m)
+	return true
 
 
 ## True while an enemy is close. A player's fresh order to a medic on his own is obeyed first.
