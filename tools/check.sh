@@ -120,6 +120,11 @@ fi
 
 # Extra environment for a mode, from the "run with" text in its own FAIL message.
 env_for() {
+	# Standard is the core game: tests of the extras switch them on.
+	case "$1" in
+		allegations|conscience|conscience92b|officerconscience|prisoners|recap|saveload|choicepoints|defection|bonds|squadpanel) echo "SHARDFALL_FEATURES_ON=officer_stories,events,illness" ;;
+		breakthrough|newsdelay|events|illness|phantom|unknowns|supplydrop) echo "SHARDFALL_FEATURES_ON=events,illness,phantom,breakthrough,unknowns" ;;
+	esac
 	case "$1" in
 		forest|forestsight|unknowns|canopy) echo "SHARDFALL_MAP_CHOICE=forest" ;;   # #143: the map option, not the old env vars
 		river|water) echo "SHARDFALL_MAP_CHOICE=river SHARDFALL_CROSSING=none" ;;

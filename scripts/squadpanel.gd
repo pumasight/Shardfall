@@ -59,9 +59,11 @@ func _ready() -> void:
 	_cool = _text(box)
 	var row := HBoxContainer.new()
 	box.add_child(row)
-	_btn(row, "Praise", _praise)
+	if G.Features.on("officer_stories"):   # otherwise the grade after the mission is the judgement
+		_btn(row, "Praise", _praise)
 	_btn(row, "Encourage", _encourage)
-	_btn(row, "Reprimand", _reprimand)
+	if G.Features.on("officer_stories"):
+		_btn(row, "Reprimand", _reprimand)
 	var row2 := HBoxContainer.new()   # second row: five buttons in one row made the side column too wide
 	box.add_child(row2)
 	_btn(row2, "Go there", go_there)

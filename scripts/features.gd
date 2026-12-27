@@ -103,6 +103,7 @@ const REGISTRY := {
 	"enemy_squads": {"name": "The enemy sends whole squads", "kinds": []},
 	"officer_keys": {"name": "Number keys pick officers", "kinds": []},
 	"officer_grades": {"name": "Officer grades after a mission (trial)", "kinds": []},
+	"officer_stories": {"name": "Officer stories: conscience, prisoners, claims", "kinds": []},
 	"supply": {"name": "Supply lines (stage 1)", "kinds": []},
 	"rank": {"name": "Unit rank (#34)", "kinds": []},
 	"morale": {"name": "Army morale (#33)", "kinds": []},
@@ -134,7 +135,12 @@ static func invalidate() -> void:
 ## Lab only: SHARDFALL_FEATURES_OFF=spies,bunkers forces those ids off for one run without
 ## touching the player's features.json. Empty in normal play.
 ## Switches that stay off until the player turns them on (F4 shows them as off).
-const DEFAULT_OFF := ["flash_cues", "power_bar_status", "battle_exact", "mission_memory", "director_strong", "reputation", "supply"]
+const DEFAULT_OFF := ["flash_cues", "power_bar_status", "battle_exact", "mission_memory", "director_strong", "reputation", "supply", "officer_stories"]
+## Tim 2026-12-26: Standard is the core game (officers, supply, ground). Random extras belong to Chaos; a level built
+## around one keeps it. The officer stories hang on one switch. FORCE ON in F4 still turns on any single one.
+const CHAOS_ONLY := {"events": [], "illness": [], "phantom": [], "breakthrough": [], "unknowns": [8]}   # id -> levels that keep it
+const STORIES := {"prisoners": true, "allegations": true, "conscience": true, "officer_conscience": true, "choicepoints": true, "reputation": true}
+static var FORCED_ON: PackedStringArray = OS.get_environment("SHARDFALL_FEATURES_ON").split(",", false)   # tests
 static var FORCED_OFF: PackedStringArray = OS.get_environment("SHARDFALL_FEATURES_OFF").split(",", false)
 ## States and disables as they were when the current game started (never changes mid-game).
 static var _snap := {}
@@ -162,8 +168,12 @@ static func on(id: String) -> bool:
 	var st: String = states.get(id, "auto") if states != null else "auto"
 	if st == "off":
 		return false
-	if st == "on":
+	if st == "on" or id in FORCED_ON:
 		return true
+	if CHAOS_ONLY.has(id) and _snap.get("preset", "standard") != "chaos" and not LevelsScript.chosen in CHAOS_ONLY[id]:
+		return false
+	if STORIES.has(id) and not on("officer_stories"):
+		return false
 	if id in DEFAULT_OFF:
 		return false
 	var dis = _snap.get("disabled")
@@ -449,13 +459,13 @@ static func next_fog_look(cur: String) -> String:
 
 
 ## Presets (Job change #94): one choice sets many switches at once.
-## Classic = original rules only; Standard = the tested set (the default); Chaos = everything built, events High.
+## Classic = original rules only; Standard = the core game (the default); Chaos = everything built, events High.
 ## Tutorial levels (TUTORIAL_LEVELS) always run Classic, for that game only.
 const PRESET_NAMES := ["classic", "standard", "chaos"]
 const PRESET_INFO := {
 	"classic": "Classic: original rules only. No events, surprises, illness, weather or recap.",
-	"standard": "Standard: the tested set. Events Low, surprise attacks, recap on.",
-	"chaos": "Chaos: everything built, events High. Expect the unexpected.",
+	"standard": "Standard: the core game. Officers, ground, weather, surprise attacks.",
+	"chaos": "Chaos: everything built, with events High and the officer stories.",
 }
 ## Switches that Classic turns off. Later systems join this list as they are built.
 const CLASSIC_OFF := ["allegations", "director", "events", "surprise", "illness", "weather", "mud", "phantom", "recap"]
@@ -504,6 +514,8 @@ static func set_preset(p: String) -> void:
 
 
 static func _preset_state(p: String, id: String) -> String:
+	if p == "chaos" and id == "officer_stories":
+		return "on"
 	return "off" if (p == "classic" and id in CLASSIC_OFF) else "auto"
 
 

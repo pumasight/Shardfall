@@ -26,11 +26,26 @@ func tick(_delta: float) -> void:
 	ok["classic_events"] = F.events_mult() == 0.0 and F.preset_status() == "classic"
 	F.set_preset("standard")
 	F.snapshot()
-	ok["standard_switches"] = F.on("surprise") and F.on("recap") and F.on("events")
+	ok["standard_switches"] = F.on("surprise") and F.on("recap") and F.on("weather")
+	# Tim 2026-12-26: Standard is the core. The random extras are for Chaos, the officer stories have one switch.
+	ok["standard_core"] = not ["events", "illness", "phantom", "breakthrough", "unknowns", "officer_stories", "prisoners", "officer_conscience", "allegations", "conscience", "choicepoints"].any(func(id): return F.on(id))
+	F.set_state("officer_stories", "on")
+	F.snapshot()
+	ok["stories_switch"] = F.on("prisoners") and F.on("officer_conscience") and F.on("conscience") and not F.on("events")
+	F.set_state("officer_stories", "auto")
+	F.set_state("events", "on")
+	F.snapshot()
+	ok["one_by_hand"] = F.on("events") and not F.on("illness")
+	F.set_state("events", "auto")
+	L.chosen = 8   # its mission is about the Unknowns
+	F.snapshot()
+	ok["level_keeps"] = F.on("unknowns") and not F.on("events")
+	L.chosen = 0
+	F.snapshot()
 	ok["standard_events"] = F.events_mult() == 0.5 and F.preset_status() == "standard"
 	F.set_preset("chaos")
 	F.snapshot()
-	ok["chaos_events"] = F.events_mult() == 2.0 and F.on("weather") and F.preset_status() == "chaos"
+	ok["chaos_events"] = F.events_mult() == 2.0 and F.on("weather") and F.on("events") and F.on("illness") and F.on("prisoners") and F.preset_status() == "chaos"
 	ok["cycle"] = F.next_preset() == "classic"
 	# Custom: one hand change breaks the match; putting it back restores the name.
 	F.set_preset("standard")

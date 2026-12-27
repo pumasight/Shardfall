@@ -21,8 +21,8 @@ var _fade := 0.0
 
 ## Each step: caption + what to point at. "done" is checked in _step_done().
 const STEPS := [
-	{"cap": "Click one of your troopers to select it.", "point": "trooper"},
-	{"cap": "Now right-click the ground to move it.", "point": "ground"},
+	{"cap": "Press 1 to pick your first officer and his squad (or click one of his men).", "point": "trooper"},
+	{"cap": "Now right-click the ground: the whole squad goes there.", "point": "ground"},
 	{"cap": "Select the harvester, then right-click the crystals.", "point": "crystal"},
 	{"cap": "Well done. Crystals are your income: collect enough to win.", "point": ""},
 ]

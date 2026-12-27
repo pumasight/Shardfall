@@ -1,7 +1,7 @@
 # One game: old rules to match the new direction (2026-12-26; Tim approved the direction and the decisions below)
 
 Tim: "The old game rules can be changed to match the new direction of the game." Suggested by Fable from reading the
-code. Built so far: steps 1 and 2, and the number keys of step 3 (and the grading trial, OFFICER-GRADES.md). Balance effects are reasoned, not measured, unless a step says so.
+code. Built so far: steps 1, 2 and 4, and the number keys of step 3 (and the grading trial, OFFICER-GRADES.md). Balance effects are reasoned, not measured, unless a step says so.
 
 ## The rules, once unified
 1. You give orders to officers, not to men.
@@ -51,6 +51,11 @@ fighters) are gone. The guide and the hint now say so (Tim, 2026-12-26).
 1. Officers come with the army; experience makes them better.
 2. Standard is the core; the officer stories are behind a switch the player turns on.
 3. Officers 1-3 can be ordered to guard a supply road; only 4-10 choose it themselves.
+
+## What Standard leaves out (built 2026-12-26)
+Behind the one switch "Officer stories" (F4, on in Chaos): conscience, prisoners, claims, decisions, Praise/Reprimand.
+Only in Chaos: random events, illness, phantom sounds, tech breakthroughs, forest Unknowns (level 8 keeps them: its
+mission is about them). Any single one can still be switched on in F4. Weather, mud and high ground stay: ground decides.
 
 ## Leave alone
 Your order makes the squad yours and Enter hands it back; mixed companies and their size; automatic reinforcement,

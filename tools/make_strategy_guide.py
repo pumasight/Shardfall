@@ -224,7 +224,7 @@ PROSE = """
 <ul>
  <li><b>Morale</b> rises with wins and falls with losses (up to 30 points a minute). Shaken troops fire slower and retreat sooner; under 20, some run. Do not trade units for nothing.</li>
  <li><b>Rank:</b> survivors are promoted (Recruit &rarr; Private &rarr; Sergeant &rarr; Captain &rarr; Commander) with more HP and damage. A veteran squad is worth protecting: pull wounded units back to a Medic.</li>
- <li><b>Prisoners and decisions:</b> how you treat prisoners and answer claims is recorded in the recap (Humanity, Integrity, Care). It never changes play unless you switch Reputation on.</li>
+ <li><b>Prisoners and decisions:</b> how you treat prisoners and answer claims is recorded in the recap (Humanity, Integrity, Care). It never changes play unless you switch Reputation on. This is part of the officer stories: switch them on in F4, or play Chaos.</li>
 </ul>
 
 <h2>6. Mistakes to avoid</h2>
