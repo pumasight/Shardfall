@@ -42,9 +42,9 @@ static func problems(h, paused0: bool, hidden0: int) -> Array:
 		if r.position.y < -1.0 or r.position.y > win.y - 20.0 or r.end.x < 30.0 or r.position.x > win.x - 30.0:
 			out.append("card %s off screen %s" % [t, r])
 	# #129 step 2: the top bar is only a see-through holder now; the per-card on-screen check above is what matters.
-	var side: Control = h.side_cards.get_parent().get_parent()   # column > scroll > panel
+	var side: Control = h.side_panel   # the whole panel; its contents keep a margin inside it
 	var sr: Rect2 = side.get_global_rect()
-	if absf(sr.end.x - win.x) > 1.0 or sr.size.x > 480.0:
+	if side.is_visible_in_tree() and (absf(sr.end.x - win.x) > 1.0 or sr.size.x > 480.0):   # hidden since the map-first screen (2026-12-24)
 		var wide := []
 		for ch in h.side_cards.get_children():
 			if ch is Control and ch.get_combined_minimum_size().x > 240.0:

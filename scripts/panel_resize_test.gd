@@ -33,6 +33,10 @@ static func _problems(pl, ctx: String) -> Array:
 	var rects := {}
 	for t in pl.cards:
 		var c: Control = pl.cards[t]["card"]
+		if t in pl.FLOATING:   # Tim 2026-12-24: the officer cards live on the map, never in the column
+			if pl.is_docked(t):
+				bad.append("%s: %s went into the column" % [ctx, t])
+			continue
 		if not pl.is_docked(t):
 			bad.append("%s: %s lost its dock" % [ctx, t])
 			continue
@@ -74,7 +78,7 @@ static func _measure(main: Node) -> void:
 	var tag := "%dx%d" % [sz.x, sz.y]
 	for t in pl._bz.keys():
 		var card: Control = pl.cards[t]["card"]
-		if not card.is_visible_in_tree():
+		if t in pl.FLOATING or not card.is_visible_in_tree():
 			continue
 		var steps := [Vector2(40, 60), Vector2(-30, 150), Vector2(120, 300), Vector2(-200, -400), Vector2(500, 900), Vector2(-500, -900)]
 		for s in steps:

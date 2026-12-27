@@ -3,9 +3,16 @@
 # `main` is the main scene script; its members are reached as main.<name>.
 extends "res://scripts/tests/test_base.gd"
 
+var _n := 0
+
+
 ## Job change #106 step 1 SHARDFALL_TEST=panelcards: each side-panel section (STRUCTURES, UNITS, GAME)
 ## is a card: a PanelContainer whose panel style has a border and rounded corners, and it wraps buttons.
 func tick(_delta: float) -> void:
+	main.get_window().size = Vector2i(1280, 720)   # headless starts at 64x64 when it runs alone
+	_n += 1
+	if _n < 10:
+		return
 	var titles := []
 	var styled := 0
 	var wraps := 0
