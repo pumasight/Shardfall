@@ -702,6 +702,8 @@ func _think() -> void:
 	if target != null and is_instance_valid(target) and target.alive and target.kind == "lure":
 		lure_unseen = lure_unseen + 0.25 if lost else 0.0
 		lost = lost and lure_unseen >= G.LURE_LEASH
+	if not lost and order != "attack" and target != null and G.bridge_spared(team, target):
+		lost = true   # whoever crossed it is gone: only an order shoots down an empty bridge
 	if lost:
 		target = null
 		lure_unseen = 0.0

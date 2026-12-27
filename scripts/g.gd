@@ -665,11 +665,16 @@ func find_enemy(team: int, p: Vector3, r: float, need_seen: bool):
 			continue
 		if need_seen and not (b.seen if team == PLAYER and not FAIR_UNITS else side_sees(team, b.position, b.radius)):
 			continue
-		if b.kind == "bridge" and not _foe_on_bridge(team, b):
+		if bridge_spared(team, b):
 			continue   # #186: idle guns do not pick a bridge by themselves; they shoot it only while the other side crosses it
 		bd = d
 		best = b
 	return best
+
+
+## A bridge nobody of the other side is on: guns without an order leave it alone.
+func bridge_spared(team: int, b) -> bool:
+	return b.kind == "bridge" and not _foe_on_bridge(team, b)
 
 
 ## True when a unit that is not on `team` stands on the planks of bridge `b` (same rule for both sides).
