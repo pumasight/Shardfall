@@ -62,6 +62,9 @@ func tick(_delta: float) -> void:
 			main._ro["str_state"] = st.role_state
 		if main._ro["def"].role_state == "fight":
 			main._ro["def_fought"] = true
+		if main.test_t - main._ro["t1"] > 10.0:   # judged over the trip: at one moment the harvester may just have driven off
+			main._ro["d_sum"] = main._ro.get("d_sum", 0.0) + main._ro["esc"]._centre().distance_to(main._ro["h"].position)
+			main._ro["d_n"] = main._ro.get("d_n", 0) + 1
 		if main.test_t - main._ro["t1"] < 40.0:
 			return
 		var foe = main._ro["foe"]
@@ -70,9 +73,9 @@ func tick(_delta: float) -> void:
 		print("ROLES defense %s fought=%s foe_dead=%s" % ["PASS" if ok_def else "FAIL", main._ro.get("def_fought", false), foe_dead])
 		var h = main._ro["h"]
 		var esc = main._ro["esc"]
-		var dist: float = esc._centre().distance_to(h.position)
+		var dist: float = main._ro["d_sum"] / main._ro["d_n"]
 		var moved: float = h.position.distance_to(main._ro["h0"])
-		print("ROLES escort %s dist=%.1f harvester_moved=%.1f" % ["PASS" if (dist < 14.0 and moved > 10.0) else "FAIL", dist, moved])
+		print("ROLES escort %s average_dist=%.1f harvester_moved=%.1f" % ["PASS" if (not esc.living().is_empty() and dist < 11.0 and moved > 10.0) else "FAIL", dist, moved])
 		var s = main._ro["str"]
 		var d1: float = main._ro.get("str_min", 1e9)
 		var ok_s: bool = d1 < main._ro["str_d0"] - 15.0
