@@ -133,7 +133,7 @@ func _init(t: int, n: String) -> void:
 ## Unique officer name for the n-th squad of a team (deterministic, no RNG, same for both teams).
 static func officer_name(n: int) -> String:
 	var i := n % (OFFICER_FIRST.size() * OFFICER_SURNAME.size())
-	return "%s %s" % [OFFICER_FIRST[i % OFFICER_FIRST.size()], OFFICER_SURNAME[i / OFFICER_FIRST.size()]]
+	return "%s %s" % [OFFICER_FIRST[i % OFFICER_FIRST.size()], OFFICER_SURNAME[(i + i / OFFICER_FIRST.size()) % OFFICER_SURNAME.size()]]   # neighbours get different surnames
 
 
 ## The commander goes to heal and `acting` leads. The squad is still his and keeps its job.

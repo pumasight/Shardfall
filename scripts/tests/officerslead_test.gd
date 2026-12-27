@@ -52,6 +52,7 @@ func tick(_delta: float) -> void:
 	var gone = main.spawn_unit("trooper", G.ENEMY, hq.position + Vector3(-30.0, 0.0, 0.0))
 	G.rebuild_hash()
 	var spot: Vector3 = gone.position
+	G.forget_unit(gone)   # as the game does; the mini map draws from that list
 	gone.free()
 	var freed_ok: bool = G.units_near(spot, 4.0).all(func(u): return is_instance_valid(u))
 	var rec: Dictionary = preload("res://scripts/replay.gd")._target_out(hq)

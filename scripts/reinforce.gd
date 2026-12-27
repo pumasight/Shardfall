@@ -15,6 +15,7 @@ const FORWARD_DIST := 40.0      # m from the HQ: a squad this far out is "forwar
 const ISOLATED_DIST := 20.0     # m (10 cells): friends this close to a squad make it less isolated
 const STAGING_BACK := 14.0      # m (7 cells) behind the squad, on the safe side
 const STAGING_NEAR := 5.0       # m: the group counts as gathered when this close to the staging point
+const RALLY_NEAR := 20.0        # m: a new man whose rally point is this close to a squad joins it
 const GROUP_MIN := 3            # reinforcements go in as a group of at least this many
 const GATHER_MAX := 45.0        # s a group waits for stragglers
 const WIPE_FRAC := 0.4          # a squad below this share of its peak strength falls back and merges
@@ -73,6 +74,8 @@ static func is_forward(sq, home: Vector3) -> bool:
 static func skip_join(sq, u) -> bool:
 	if not G.Features.on("reinforce") or u.team != sq.team:
 		return false
+	if u.order == "move" and u.goal.distance_to(sq._centre()) <= RALLY_NEAR:
+		return false   # the rally point is where this squad stands: he is on his way there already
 	var home = _home(sq.team)
 	var b = G.nearest_building(sq.team, "", u.position)
 	return home != null and b != null and b.position.distance_to(u.position) <= BASE_RADIUS \

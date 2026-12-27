@@ -746,6 +746,11 @@ func nearest_building(team: int, kind: String, p: Vector3):
 	return best
 
 
+## Takes a unit off the list (before it is freed by hand).
+func forget_unit(u) -> void:
+	units.erase(u)
+
+
 ## All units of a team, optionally one kind (kind "" = any). Accessor: callers need not reach into the raw unit list.
 func units_of(team: int, kind: String = "") -> Array[Unit]:
 	var out: Array[Unit] = []
@@ -1281,6 +1286,7 @@ func join_squad(u) -> void:
 	var needy_d := INF
 	var empty = null
 	var formed := false
+	var thin = null   # the smallest forward squad with room
 	var best := INF    # distance to the nearest member; anything within JOIN_RADIUS beats anything outside
 	for s in list:
 		var alive: Array = s.living()
@@ -1288,8 +1294,12 @@ func join_squad(u) -> void:
 			if empty == null:
 				empty = s
 			continue
-		if alive.size() - Company.counts(alive)["med"] >= SquadScript.MAX_MEMBERS or not Company.can_take(alive, u) or Reinforce.skip_join(s, u):
-			continue   # (#188: a unit made at the base does not trickle into a far forward squad)
+		if alive.size() - Company.counts(alive)["med"] >= SquadScript.MAX_MEMBERS or not Company.can_take(alive, u):
+			continue
+		if Reinforce.skip_join(s, u):   # (#188: a unit made at the base does not trickle into a far forward squad)
+			if thin == null or alive.size() < thin.living().size():
+				thin = s
+			continue
 		var d := INF
 		for m in alive:
 			d = minf(d, m.position.distance_to(u.position))
@@ -1301,6 +1311,12 @@ func join_squad(u) -> void:
 			needy = s
 	if needy != null:
 		sq = needy
+	# Tim 2026-12-27: no new officer for one man while a squad out front is still forming; he walks out to
+	# it. (One that was shot down is reinforce.gd's: it sends a group, not one man at a time.)
+	var walk := false
+	if sq == null and thin != null and thin._peak < Reinforce.GROUP_MIN and not thin.locked and not thin.alone_on_purpose:
+		sq = thin
+		walk = true
 	if sq == null:
 		sq = empty
 	if sq == null:
@@ -1310,6 +1326,8 @@ func join_squad(u) -> void:
 		sq = _new_squad(u.team)
 		formed = true
 	sq.add(u)
+	if walk and sq.leader != null and sq.leader != u and u.order in ["idle", "move"]:
+		issue(u.team, {"type": "move", "units": [u], "pos": sq.leader.position, "auto": true, "from_squad": true})
 	SquadView.joined(sq, u, formed)
 
 
