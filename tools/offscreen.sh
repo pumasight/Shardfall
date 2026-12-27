@@ -15,6 +15,7 @@ case "$1" in
 	godot|*/godot)
 		cmd="$1"; shift
 		case " $* " in *" --rendering-driver "*) ;; *) set -- --rendering-driver "${OFFSCREEN_DRIVER:-opengl3}" "$@" ;; esac
+		case " $* " in *" --audio-driver "*) ;; *) set -- --audio-driver Dummy "$@" ;; esac   # hidden runs stay silent
 		set -- "$cmd" "$@" ;;
 esac
 exec xvfb-run -a -s "-screen 0 1920x1080x24" "$@"
