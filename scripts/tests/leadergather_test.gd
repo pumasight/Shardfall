@@ -37,7 +37,7 @@ func tick(_delta: float) -> void:
 			gather_end = G.time - gather_start
 		if sq.paced:
 			saw_pace = true
-	var joined: bool = sq.living().has(loose)
+	var joined: bool = loose.squad != null   # the nearest squad with room takes him in
 	var moved: bool = not sq.objective.is_empty() and (sq._centre().distance_to(start) > 4.0 or sq._centre().distance_to(sq.objective["pos"]) < 14.0)
 	var released: bool = sq.living().all(func(m): return absf(m.speed - float(m.stats["speed"])) < 0.01) or sq.paced
 	var ok: bool = saw_gather and joined and gather_end > 0.0 and gather_end <= 17.0 and saw_pace and moved and released and not sq.objective.is_empty()

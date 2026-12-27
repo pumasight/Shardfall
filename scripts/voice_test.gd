@@ -174,7 +174,7 @@ func run(m) -> void:
 				bad.append("loss line for an enemy loss: " + t.left(50))
 			if lid.begins_with("support_request"):
 				var ok := false
-				for k in ["request", "outnumbered", "counter-attacking", "pulling back", "is in contact", "surrendered", "hesitates", "refuse"]:
+				for k in ["request", "outnumbered", "counter-attacking", "pulling back", "is in contact", "surrendered", "hesitates", "refuse", "about to lose our post"]:
 					if low.contains(k):
 						ok = true
 				if not ok:

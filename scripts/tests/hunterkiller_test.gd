@@ -3,6 +3,15 @@
 # `main` is the main scene script; its members are reached as main.<name>.
 extends "res://scripts/tests/test_base.gd"
 
+## An enemy medic that stays put: in a squad he would walk home with it and draw the hunter into the enemy base.
+func _medic(at: Vector3):
+	var m = main.spawn_unit("medic", G.ENEMY, at)
+	if m.squad != null:
+		m.squad.remove(m)
+	m.last_order_t = INF   # stragglers.gd leaves him alone
+	return m
+
+
 ## SHARDFALL_TEST=hunterkiller (change #19): a player hunter plus a player sensor (for vision) 60 m from an enemy sensor,
 ## medic and harvester. (1) Priority: the first pick is the sensor, then the medic, then the harvester. (2) Live: the
 ## hunter kills the sensor and medic and then damages the harvester and survives. (3) A player move order is
@@ -20,7 +29,7 @@ func tick(_delta: float) -> void:
 		var h = main.spawn_unit("hunter", G.PLAYER, c)
 		main.spawn_unit("sensor", G.PLAYER, c + Vector3(45.0, 0.0, 0.0))   # eyes: sees 34 m around itself
 		var es = main.spawn_unit("sensor", G.ENEMY, c + Vector3(62.0, 0.0, 6.0))
-		var em = main.spawn_unit("medic", G.ENEMY, c + Vector3(62.0, 0.0, -6.0))
+		var em = _medic(c + Vector3(62.0, 0.0, -6.0))
 		var eh = main.spawn_unit("harvester", G.ENEMY, c + Vector3(70.0, 0.0, 0.0))
 		eh.cmd_stop()
 		main._scn = {"h": h, "es": es, "em": em, "eh": eh, "t0": G.time, "phase": 0, "c": c}
@@ -42,16 +51,20 @@ func tick(_delta: float) -> void:
 		main._scn["third"] = third == eh
 		# Bring the two back for the live run (the damage above only tested the pick order).
 		main._scn["es"] = main.spawn_unit("sensor", G.ENEMY, main._scn["c"] + Vector3(62.0, 0.0, 6.0))
-		main._scn["em"] = main.spawn_unit("medic", G.ENEMY, main._scn["c"] + Vector3(62.0, 0.0, -6.0))
+		main._scn["em"] = _medic(main._scn["c"] + Vector3(62.0, 0.0, -6.0))
 		main._scn["phase"] = 1
 		main._scn["t1"] = G.time
 		return
 	if main._scn["phase"] == 1:
 		var done: bool = not is_instance_valid(main._scn["es"]) or not main._scn["es"].alive
-		done = done and (not is_instance_valid(main._scn["em"]) or not main._scn["em"].alive) and eh.hp < eh.max_hp
+		done = done and (not is_instance_valid(main._scn["em"]) or not main._scn["em"].alive) and (not is_instance_valid(eh) or eh.hp < eh.max_hp)
 		if not done and G.time - main._scn["t1"] < 70.0:
 			return
-		main._scn["live"] = done and h.alive
+		main._scn["live"] = done and is_instance_valid(h) and h.alive
+		if not main._scn["live"]:
+			print("HUNTERKILLER FAIL live: sensor %s medic %s harvester hurt %s hunter alive %s" % [is_instance_valid(main._scn["es"]) and main._scn["es"].alive, is_instance_valid(main._scn["em"]) and main._scn["em"].alive, not is_instance_valid(eh) or eh.hp < eh.max_hp, is_instance_valid(h) and h.alive])
+			main.end_test()
+			return
 		# (3) a player move order wins over hunting
 		var here: Vector3 = h.position
 		h.cmd_move(here + Vector3(0.0, 0.0, -14.0))

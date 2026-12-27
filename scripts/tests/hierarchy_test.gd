@@ -13,6 +13,8 @@ func tick(_delta: float) -> void:
 			if u.team == G.PLAYER:
 				u.squad = null
 				u.cmd_stop()
+				if u.weapon != "":
+					u.alive = false   # nobody loose who would join the squad by himself (stragglers.gd)
 		var pt := Vector3(40.0, 0.0, 153.0)
 		var us: Array = []
 		for i in 4:
@@ -44,11 +46,13 @@ func tick(_delta: float) -> void:
 		main._sq["held"] = held
 		main._sq["phase"] = 1
 		main._sq["t1"] = main.test_t
-		G.issue(G.PLAYER, {"type": "move", "units": [us[0]], "pos": pt + Vector3(0.0, 0.0, 20.0)})
+		var man: int = 1 if us[0] == sq.leader else 0   # not the commander: an order to him moves the whole squad
+		main._sq["man"] = man
+		G.issue(G.PLAYER, {"type": "move", "units": [us[man]], "pos": pt + Vector3(0.0, 0.0, 20.0)})
 		return
 	if main.test_t - main._sq["t1"] < 1.0:
 		return
-	var released: bool = us[0].squad == null and not sq.members.has(us[0]) and sq.members.size() == 3
+	var released: bool = us[main._sq["man"]].squad == null and not sq.members.has(us[main._sq["man"]]) and sq.members.size() == 3
 	var ok: bool = main._sq["held"] and released and sq.holding
 	print("HIERARCHY %s held=%s released=%s members=%d" % ["PASS" if ok else "FAIL", main._sq["held"], released, sq.members.size()])
 	main.end_test()

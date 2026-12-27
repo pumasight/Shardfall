@@ -137,7 +137,10 @@ env_for() {
 		missionmap) echo "SHARDFALL_LEVEL=5 SHARDFALL_MISSION_MAP=river" ;;   # #149; all combinations: tools/missionmaps.sh
 		# Repair alone: a leader's new home-guard post (#111) can make the parked tank pull over.
 		# #205: harvester guards would take the test's loose trooper before it joins the squad
-		leadergather) echo "SHARDFALL_FEATURES_OFF=protect_harvesters" ;;
+		leadergather) echo "SHARDFALL_FEATURES_OFF=protect_harvesters,officers_lead" ;;
+		# The older squad rules, still used by the enemy and when "officers lead" is off. officerslead, officersauto
+		# and baseguard test the same things with officers in charge.
+		staff|reinforce|discipline|leadermortar|leaderobjective) echo "SHARDFALL_FEATURES_OFF=officers_lead" ;;
 		autorepair) echo "SHARDFALL_FEATURES_OFF=leader_auto" ;;
 		*) echo "" ;;
 	esac
