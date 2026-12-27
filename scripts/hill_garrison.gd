@@ -126,7 +126,7 @@ static func tick(team: int, delta: float) -> void:
 static func _free_men(team: int, near: Vector3) -> Array:
 	var out: Array = []
 	for u in G.units:
-		if u.team == team and G.HarvGuard.free_unit(u, team) and not (u.squad != null and u.squad.led()) and G.squad_class(u) == "infantry" and u.hill_post < 0 \
+		if u.team == team and G.HarvGuard.free_unit(u, team) and not (u.squad != null and u.squad.stays_whole()) and G.squad_class(u) == "infantry" and u.hill_post < 0 \
 				and u.position.distance_to(near) <= HELP_RANGE:
 			out.append(u)
 	out.sort_custom(func(a, b): return a.position.distance_squared_to(near) < b.position.distance_squared_to(near))

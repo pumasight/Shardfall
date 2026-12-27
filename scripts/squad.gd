@@ -355,6 +355,11 @@ func led() -> bool:
 	return team == G.PLAYER and G.staff[team].lead.on(G.staff[team])
 
 
+## True when nobody may take single men out of this squad: officers lead it, on either side.
+func stays_whole() -> bool:
+	return led() or (team != G.PLAYER and G.Features.on("enemy_squads"))
+
+
 ## Player/AI Hold order: an explicit order, so it ends any defend duty.
 func hold(p: Vector3) -> void:
 	auto_job = ""
@@ -1076,7 +1081,7 @@ func request_repair() -> bool:
 			vehicles.append(m)
 	var sent := factory != null and not vehicles.is_empty()
 	if sent:
-		G.issue(team, {"type": "move", "units": vehicles, "pos": factory.exit_point()})
+		G.issue(team, {"type": "move", "units": vehicles, "pos": factory.exit_point(), "auto": true, "from_squad": true})
 		last_decision = "repair: %d vehicle(s) sent to the War Factory" % vehicles.size()
 	else:
 		last_decision = "repair refused: %s" % ("no War Factory standing" if factory == null else "no vehicle is badly hurt")

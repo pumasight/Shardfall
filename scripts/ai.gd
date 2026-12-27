@@ -515,6 +515,22 @@ func _free_squad(sq) -> void:
 	sq.holding = false
 
 
+func _hill_squad() -> bool:
+	return G.squads[T].any(func(q): return q.role == "highground" and not q.living().is_empty())
+
+
+## With three squads at home, the smallest goes up the best hill over the base (hill_garrison.gd used single men).
+func _hold_hill(at_home: Array) -> void:
+	if not G.Features.on("hill_garrison") or _hill_squad():
+		return
+	var hills: Array = G.HillGarrison.ranked(T)
+	var parties := _parties(at_home).filter(func(p): return p[0].squad != null and G.squad_class(p[0]) != "support")
+	if hills.is_empty() or parties.size() < 3:
+		return
+	parties.sort_custom(func(x, y): return x.size() < y.size())
+	parties[0][0].squad.set_role("highground", G.cell_center(G.hills[hills[0][1]]["hill"]))
+
+
 func _attack() -> void:
 	if G.Truce.active:
 		G.Truce.ai_roll()   # waves wait during a truce; the AI may betray it
@@ -545,6 +561,9 @@ func _attack() -> void:
 				for party in _parties(alive):
 					_send(party, home, "move")
 			print("[ai-feint] team=%d kind=%s_back" % [T, p.get("kind", "probe")])
+	if by_squads():
+		_hold_hill(army.filter(func(u): return u.order == "idle" and u.position.distance_to(home) <= 55.0))
+		army = army.filter(func(u): return u.squad == null or u.squad.role != "highground")   # they stay up there
 	# Units that pushed into the player's side keep going to the next target.
 	var seen = null   # worked out once for all of them: it was redone per unit and froze big battles
 	for party in _parties(army.filter(func(u): return u.order == "idle" and u.position.distance_to(home) > 55.0)):
@@ -586,7 +605,7 @@ func _attack() -> void:
 		for party in _parties(idle):
 			group.append_array(party)
 		var guard := _detachment(group, 2)
-		if group.size() - guard.size() >= wanted:   # a squad stays home only when the wave is big enough without it
+		if not _hill_squad() and group.size() - guard.size() >= wanted:   # a squad stays home when the wave can miss it
 			group = _without(group, guard)
 	else:
 		group = idle.slice(2 if idle.size() > 5 else 0)
