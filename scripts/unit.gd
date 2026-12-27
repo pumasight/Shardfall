@@ -75,6 +75,8 @@ var side_t := 0.0   # >0: sidestepping to get out of a jam
 var side_dir := Vector3.ZERO
 var stall_log_cd := 0.0   # harvest-stall message at most once per 10 s per unit
 var last_pos := Vector3.ZERO
+var supply := 100.0          # 0-100, see supply.gd
+var march_t := 0.0           # seconds on the move since supply.gd last looked
 var moving := false
 var anim_t := 0.0
 var smoke_t := 0.0
@@ -214,6 +216,8 @@ func _physics_process(delta: float) -> void:
 		_:
 			_do_idle(delta)
 	_separate(delta)
+	if moving:
+		march_t += delta   # before _effects, which clears `moving`
 	_effects(delta)
 
 
@@ -1006,7 +1010,8 @@ func _fire_at(delta: float) -> void:
 		rotation.y = lerp_angle(rotation.y, want, minf(1.0, turn_rate * delta))
 		aimed = absf(wrapf(want - rotation.y, -PI, PI)) < 0.3
 	if aimed and cooldown <= 0.0 and aim_t <= 0.0:
-		cooldown = rof * G.grng.randf_range(0.9, 1.1) * G.Rank.reload_mult(self) * G.Morale.reload_mult(self)
+		cooldown = rof * G.grng.randf_range(0.9, 1.1) * G.Rank.reload_mult(self) * G.Morale.reload_mult(self) * G.Supply.reload_mult(self)
+		G.Supply.fired(self, rof)
 		G.fx.fire(weapon, shot_origin(target.position), target, dmg * G.Illness.dmg_mult(self) * G.Rank.dmg_mult(self), self)
 
 

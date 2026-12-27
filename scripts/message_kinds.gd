@@ -46,7 +46,7 @@ const KINDS := {
 	"defection": [2, "staff", ["has quit", "has deserted", "has gone over", "a new officer"]],
 	"harvester_lost": [2, "economy", ["harvester lost", "harvester destroyed", "harvester killed"]],
 	"comeback": [3, "economy", ["comeback", "help is on the way"]],
-	"unit_ready": [3, "economy", [" ready", "complete", "supply drop", "salvaged", "crystal surge", "crystal blight", "no credits", "claim:"]],
+	"unit_ready": [3, "economy", [" ready", "complete", "airdrop", "salvaged", "crystal surge", "crystal blight", "no credits", "claim:"]],
 	"weather": [3, "intel", ["dusk", "dawn", "forecast", "roads are turning", "weather", "fever", "sky:", "storm", "fog", "rain"]],
 	"report": [3, "staff", ["(squad ", "is escorting", "operations:", "quartermaster: queued", "enemy holds back", "away mode", "while you were away", "nothing needed you", "general", "morale", "battles", "scout:", "objective", "truce starts", "truce"]],
 	"staff_setting": [4, "staff", ["doctrine:", "quartermaster:", "autopilot", "authority now", "understood", "noted.", "proposal", "no answer", "reply to the claim", "you chose", "(no answer)", "prisoner", "reserves stay"]],

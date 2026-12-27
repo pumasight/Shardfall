@@ -101,7 +101,7 @@ static func _make_crate(pos: Vector3) -> Node3D:
 	G.world.add_child(node)
 	return node
 	if G.hud != null:
-		G.hud.message("Supply drop: a crate with %d credits has landed in the middle of the map." % AMOUNT, Color(1.0, 0.9, 0.5))
+		G.hud.message("Airdrop: a crate with %d credits has landed in the middle of the map." % AMOUNT, Color(1.0, 0.9, 0.5))
 	G.sfx.play("chime", pos, -8.0)
 
 
@@ -119,7 +119,7 @@ static func _spot():
 static func _check_pickup() -> void:
 	if G.time >= _spawned_at + LIFETIME:
 		if G.hud != null:
-			G.hud.message("Supply drop: nobody reached the crate in time.", Color(0.8, 0.8, 0.8))
+			G.hud.message("Airdrop: nobody reached the crate in time.", Color(0.8, 0.8, 0.8))
 		_remove()
 		return
 	for u in G.units:
@@ -134,7 +134,7 @@ static func _collect(team: int) -> void:
 	history.append("t=%d team%d" % [int(G.time), team])
 	if G.hud != null:
 		var who := "your team" if team == G.PLAYER else "the enemy"
-		G.hud.message("Supply drop taken by %s: +%d credits." % [who, AMOUNT], Color(1.0, 0.9, 0.5))
+		G.hud.message("Airdrop taken by %s: +%d credits." % [who, AMOUNT], Color(1.0, 0.9, 0.5))
 	G.sfx.play("chime", crate.position, -8.0)
 	_remove()
 

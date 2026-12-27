@@ -186,7 +186,7 @@ PROSE = """
  <div class="c t" style="--col:var(--a)"><div class="big">2</div><h3>Right unit</h3>Every unit has a counter. Mixed armies beat big single-type armies.</div>
  <div class="c t" style="--col:var(--b)"><div class="big">3</div><h3>Orders that hold</h3>Posts, squads and a base minimum, so your units stay where they are useful.</div>
 </div>
-<p><b>Goal:</b> destroy every enemy structure. <b>You lose</b> if your Command Center falls.</p>
+<p><b>Goal:</b> destroy every enemy structure. <b>You lose</b> when all your buildings are gone (in Skirmish, all your fighters too).</p>
 
 <h2>1. The opening: build in this order</h2>
 <div class="flow">@@FLOW@@</div>

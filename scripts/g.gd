@@ -110,7 +110,7 @@ const UNITS := {
 }
 
 const BUILDINGS := {
-	"hq": {"name": "Command Center", "cost": 0, "time": 1.0, "hp": 2000, "size": Vector2i(4, 4), "power": 20, "req": "", "sight": 18.0, "hint": "your base; lose it and the game is lost. Guard it with turrets"},
+	"hq": {"name": "Command Center", "cost": 0, "time": 1.0, "hp": 2000, "size": Vector2i(4, 4), "power": 20, "req": "", "sight": 18.0, "hint": "the heart of your base. You lose when all your buildings are gone, so guard it with turrets"},
 	"power": {"name": "Power Plant", "cost": 300, "time": 6.0, "hp": 700, "size": Vector2i(3, 3), "power": 100, "req": "", "sight": 10.0, "hint": "low power slows production and turns off turrets. Raiding plants is a cheap way to cripple a base"},
 	"refinery": {"name": "Refinery", "cost": 1400, "time": 12.0, "hp": 1000, "size": Vector2i(4, 3), "power": -40, "req": "power", "sight": 10.0, "hint": "turns crystals into credits. Losing it stops income; raiders and mortars hunt it"},
 	"barracks": {"name": "Barracks", "cost": 300, "time": 7.0, "hp": 700, "size": Vector2i(3, 3), "power": -20, "req": "power", "sight": 10.0, "hint": "trains infantry, snipers and medics. Destroy it and the enemy loses its cheap troops"},
@@ -230,6 +230,8 @@ const Registry = preload("res://scripts/features/registry.gd")   # feature modul
 const Director = preload("res://scripts/director.gd")
 const Allegations = preload("res://scripts/allegations.gd")  # #91
 const Illness = preload("res://scripts/illness.gd")  # #86 slice 1
+const OfficerGrades = preload("res://scripts/officer_grades.gd")   # docs/design/OFFICER-GRADES.md
+const Supply = preload("res://scripts/supply.gd")   # docs/design/SUPPLY.md
 const Prisoners = preload("res://scripts/prisoners.gd")  # #90 surrender and holding
 const Recap = preload("res://scripts/recap.gd")
 const Fatigue = preload("res://scripts/fatigue.gd")
@@ -329,8 +331,9 @@ func reset() -> void:
 	Bonds.reset()
 	Defection.reset()
 	Illness.reset()
+	Supply.reset()
+	OfficerGrades.reset()
 	Rank.reset()
-	free_officers = SquadScript.START_OFFICERS
 	Morale.reset()
 	Prisoners.reset()
 	Registry.reset_one("weather")   # still here, before time = 0 below, as it always was
@@ -1016,6 +1019,8 @@ func tick(delta: float) -> void:
 	Bonds.tick(delta)
 	Defection.tick(delta)
 	Illness.tick(delta)
+	Supply.tick(delta)
+	OfficerGrades.tick(delta)
 	Morale.tick(delta)
 	for team in 2:   # #90 slice 2: held prisoners cost upkeep
 		money[team] = maxi(0, money[team] - Prisoners.upkeep_tick(team, delta))
@@ -1118,6 +1123,8 @@ func issue(team: int, cmd: Dictionary) -> void:
 			led.append(sq)
 			sq.healing = false
 			sq.remember_post()
+			if cmd.get("type", "") == "move":
+				sq.post = {}   # a plain move means stay there; only a push comes back to the post
 			if cmd.get("type", "") == "guard" and "kind" in cmd.target and cmd.target.kind == "harvester":
 				sq.guard_harvester(cmd.target)   # gathers the squad first; he stays with it
 				for m in sq.living():
@@ -1168,9 +1175,13 @@ func issue(team: int, cmd: Dictionary) -> void:
 		player_orders += 1
 		SquadAttack.answered(list)   # Job change #180: an order to a squad answers its "under attack" wait
 		if not cmd.get("auto", false):
+			var taken := {}   # squad -> how many of its men got this order
 			for u in list:
 				if u.squad != null:
-					u.squad.order_from_player()
+					taken[u.squad] = taken.get(u.squad, 0) + 1
+			for sq in taken:   # one straggler does not take the squad from its officer
+				if list.has(sq.leader) or taken[sq] * 2 > sq.living().size():
+					sq.order_from_player()
 	var append: bool = cmd.get("append", false)
 	# Job change #187: a direct player order drops the orders list (the "orders" command itself edits it).
 	if cmd.get("type", "") not in ["orders", "clear_waypoints"] and not cmd.get("from_squad", false) and not cmd.get("auto", false):
@@ -1253,9 +1264,6 @@ func issue(team: int, cmd: Dictionary) -> void:
 ## squad of its own class within JOIN_RADIUS, else the nearest same-class squad anywhere, else an empty squad,
 ## else a new one, so squads are not scattered over the map or a mix of slow guns and tanks.
 ## Harvesters and other unarmed units never join.
-var free_officers: int = SquadScript.START_OFFICERS   # join-rule tests raise it
-
-
 func join_squad(u) -> void:
 	if u.away_from == null and u.kind == "medic":
 		_join_medic(u)
@@ -1291,11 +1299,8 @@ func join_squad(u) -> void:
 	if sq == null:
 		sq = empty
 	if sq == null:
-		var officers: int = list.filter(func(s): return not s.living().is_empty()).size()
-		if officers >= free_officers:
-			# No free officer: he waits loose (stragglers.gd asks again), unless a veteran can be promoted now.
-			if officers < SquadScript.MAX_OFFICERS:
-				_promote(u.team)
+		# Tim 2026-12-26: every squad comes with its officer. At the cap he waits loose (stragglers.gd asks again).
+		if list.size() >= SquadScript.MAX_OFFICERS:   # no empty squad here, or it would have been taken
 			return
 		sq = _new_squad(u.team)
 		formed = true
@@ -1314,56 +1319,6 @@ func _new_squad(team: int):
 	sq.rec = OfficerScript.make(n)   # traits, confidence, trust, work record (Job change #36 part 2)
 	list.append(sq)
 	return sq
-
-
-## Tim 2026-12-24: officers are earned. A soldier who has survived PROMOTE_BATTLES battles gets a squad of his own
-## once every squad is full and at least PROMOTE_MEN loose units are waiting. Team-neutral. With the rank feature
-## off battles are not counted, so any soldier may be chosen.
-func _promote(team: int) -> void:
-	var list: Array = squads[team]
-	for s in list:
-		if not s.locked and not _is_full(s.living()):
-			return
-	var loose: Array = units.filter(func(m): return m.team == team and m.alive and m.squad == null and m.away_from == null \
-			and m.weapon != "" and m.kind != "harvester" and m.kind != "hunter" and squad_class(m) != "support")
-	var vet = null
-	for m in units:
-		if m.team != team or not m.alive or m.away_from != null or m.weapon == "" or squad_class(m) != "infantry":
-			continue
-		if Rank.on() and m.battles < SquadScript.PROMOTE_BATTLES:
-			continue
-		if m.squad != null and (m.squad.locked or m.squad.leader == m):
-			continue
-		if vet == null or m.battles > vet.battles:
-			vet = m
-	if vet == null:
-		return
-	loose.erase(vet)
-	if loose.size() < SquadScript.PROMOTE_MEN:
-		return
-	if vet.squad != null:
-		vet.squad.remove(vet)
-	var sq = _new_squad(team)
-	sq.add(vet)
-	SquadView.joined(sq, vet, true)
-	loose.sort_custom(func(a, b): return a.position.distance_squared_to(vet.position) < b.position.distance_squared_to(vet.position))
-	for m in loose:
-		var c: Dictionary = Company.counts(sq.living())
-		if (squad_class(m) == "vehicle" and c["veh"] < Company.MAX_VEHICLES) or (squad_class(m) == "infantry" and c["inf"] < Company.INFANTRY_CAP):
-			sq.add(m)
-			SquadView.joined(sq, m, false)
-
-
-## A squad that would take no more soldiers: a tank company has its escort, any other has seven men.
-func _is_full(alive: Array) -> bool:
-	if alive.is_empty():
-		return true
-	var c: Dictionary = Company.counts(alive)
-	if c["sup"] > 0:
-		return true
-	if c["veh"] > 0:
-		return c["inf"] >= Company.want_infantry(c["veh"])
-	return c["inf"] >= Company.INFANTRY_CAP
 
 
 ## Tim 2026-12-24: a medic joins the squad with the fewest medics (then the most men). No squad yet: it waits

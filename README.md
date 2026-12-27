@@ -5,6 +5,11 @@ crystals with harvesters, build an army and destroy the enemy base. It is inspir
 classic RTS formula (harvest, build, push), with modern controls and extras such as
 waypoints, squads, high ground, roads and an AI general.
 
+You lead through officers. Officers 1-3 are yours to steer: without orders they guard the base. A squad you move
+stays there; one you send to attack goes back to its post afterwards. Officers 4-10 choose their own jobs from how
+the battle is going (escort, high ground, forward post) and never attack on their own. Order one and he is yours;
+Enter hands him back.
+
 Everything in the game (names, art, sounds, stat tables) is original or CC0. See
 [License](#license).
 

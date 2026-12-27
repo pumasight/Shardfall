@@ -72,6 +72,10 @@ func refresh(delta: float) -> void:
 		_rows[q]["cond"].add_theme_color_override("font_color", Color(0.45, 0.95, 0.45) if state[0] == "OK" else state[1])
 		var bar: ProgressBar = _rows[q]["bar"]
 		bar.value = s["health"]
+		var sup: float = G.Supply.of_squad(q) if G.Supply.on() else -1.0
+		_rows[q]["supply"].visible = sup >= 0.0
+		_rows[q]["supply"].text = "Supply %d%%" % roundi(sup)
+		_rows[q]["supply"].add_theme_color_override("font_color", Color(1.0, 0.55, 0.3) if sup < G.Supply.LOW else Color(0.6, 0.8, 1.0))
 		_rows[q]["fill"].bg_color = Color.from_hsv(clampf((s["health"] - 30.0) / 60.0, 0.0, 1.0) * 0.33, 0.8, 0.9)   # red at 30% or less, green at 90%
 	shown = not live.is_empty()
 
@@ -88,6 +92,8 @@ func _tag(q, who: String, s: Dictionary) -> void:
 		_tags[q] = b
 	var state: String = UnitScript.lead_condition(s["lead"] / 100.0)[0]
 	var note := "healing" if q.healing else ("acting" if q.away != null else ("" if state == "OK" else state))
+	if note == "" and G.Supply.on():
+		note = G.Supply.word(q)
 	_tags[q].text = "\u2605 %s  %d/%d%s" % [who, s["foot"], G.Company.INFANTRY_CAP, "  " + note if note != "" else ""]
 
 
@@ -190,6 +196,9 @@ func _make_row(q) -> Dictionary:
 	var fill := StyleBoxFlat.new()
 	bar.add_theme_stylebox_override("fill", fill)
 	box.add_child(bar)
+	var supply := Label.new()
+	supply.add_theme_font_size_override("font_size", 12)
+	box.add_child(supply)
 	var ranks := Label.new()
 	ranks.add_theme_font_size_override("font_size", 12)
 	ranks.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -213,7 +222,7 @@ func _make_row(q) -> Dictionary:
 	_button(row, "3  Hold here", func(): order(q, "hold"), "Stay where the squad is now.")
 	_button(row, "4  Guard harvester", func(): order(q, "guard"), "Escort the nearest harvester.")
 	_button(row, "5  Send to a spot", func(): order(q, "post"), "Then click where they should stay. Click one of your buildings to garrison it.")
-	return {"box": card, "name": head, "task": task, "cond": cond, "ranks": ranks, "strength": strength, "bar": bar, "fill": fill, "buttons": row}
+	return {"box": card, "name": head, "task": task, "cond": cond, "ranks": ranks, "strength": strength, "bar": bar, "supply": supply, "fill": fill, "buttons": row}
 
 
 func _button(parent: Node, text: String, action: Callable, tip: String) -> Button:

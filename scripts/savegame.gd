@@ -68,7 +68,7 @@ static func _units_out() -> Array:
 	for u in G.units:
 		if is_instance_valid(u) and u.alive:
 			out.append({"kind": u.kind, "team": u.team, "x": u.position.x, "y": u.position.y, "z": u.position.z,
-				"hp": u.hp, "cargo": u.cargo, "deployed": u.deployed,
+				"hp": u.hp, "cargo": u.cargo, "supply": u.supply, "deployed": u.deployed,
 				"rot": u.rotation.y, "turret": u.turret.rotation.y if u.turret != null else 0.0})   # heading: a vehicle that restarts facing 0 turns in place (session 227)
 	return out
 
@@ -152,6 +152,7 @@ static func _restore_world(d: Dictionary, main) -> void:
 		u.position = Vector3(float(e["x"]), float(e["y"]), float(e["z"]))
 		u.hp = float(e["hp"])
 		u.cargo = float(e["cargo"])
+		u.supply = float(e.get("supply", 100.0))
 		u.deployed = bool(e["deployed"])
 		u.rotation.y = float(e.get("rot", 0.0))
 		if u.turret != null:
@@ -332,7 +333,7 @@ static func _squads_out() -> Array:
 			if sq.defend_b != null and is_instance_valid(sq.defend_b):
 				db = [sq.defend_b.cell0.x, sq.defend_b.cell0.y]
 			list.append({"name": sq.name, "officer": sq.officer, "rec": sq.rec.duplicate(true), "members": mem,
-				"holding": sq.holding, "hold_pos": _v_out(sq.hold_pos), "defend": db, "role": sq.role, "locked": sq.locked, "yours": sq.yours, "alone": sq.alone_on_purpose, "objective": _obj_out(sq.objective, live)})
+				"holding": sq.holding, "hold_pos": _v_out(sq.hold_pos), "defend": db, "role": sq.role, "locked": sq.locked, "yours": sq.yours, "auto_job": sq.auto_job, "auto_t": _t_out(sq.auto_t), "alone": sq.alone_on_purpose, "objective": _obj_out(sq.objective, live)})
 		out.append(list)
 	return out
 
@@ -385,6 +386,8 @@ static func _squads_in(arr: Array) -> void:
 			sq.role = str(e["role"])
 			sq.locked = bool(e["locked"])
 			sq.yours = bool(e.get("yours", false))
+			sq.auto_job = str(e.get("auto_job", "free"))
+			sq.auto_t = _t_in(e["auto_t"]) if e.has("auto_t") else -INF
 			sq.alone_on_purpose = bool(e.get("alone", false))
 			sq.objective = _obj_in(e.get("objective", {}), team, live)
 			if sq.objective.get("kind", "") == "harvester":

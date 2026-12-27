@@ -11,6 +11,7 @@ func tick(_delta: float) -> void:
 		if u.team == G.PLAYER:
 			u.cmd_stop()
 	G.HarvGuard.reset()
+	G.Features._snap["states"]["officers_lead"] = "off"   # with officers, whole squads guard (see baseguard)
 	for u in G.units.duplicate():   # a clean slate: no other harvesters, no other fighters near the base
 		if u.team == G.PLAYER and (u.kind == "harvester" or u.weapon != ""):
 			u.alive = false

@@ -34,7 +34,7 @@ func is_idle(u) -> bool:
 	return is_instance_valid(u) and u.alive and u.team == G.PLAYER and u.order == "idle" \
 		and u.waypoints.is_empty() and not u.hold_ground and not u.garrison and u.riding == null \
 		and u.ferry_goal == null and not u.deployed and not u.convalescing \
-		and not (u.squad != null and (u.squad.holding or u.squad.locked)) \
+		and not (u.squad != null and (u.squad.holding or u.squad.locked or u.squad.led())) \
 		and G.time - u.last_order_t >= RECENT_ORDER
 
 

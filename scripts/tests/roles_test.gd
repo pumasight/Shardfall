@@ -23,6 +23,7 @@ func tick(_delta: float) -> void:
 		var h = main.spawn_unit("harvester", G.PLAYER, bp + Vector3(-12.0, 0.0, 14.0))
 		main._ro["h"] = h
 		main._ro["esc"] = mk.call(bp + Vector3(-8.0, 0.0, 14.0), 3, "escort")
+		main._ro["esc"].escort_pref = h   # this one: the map has its own harvester, and he would take the nearest
 		main._ro["str"] = mk.call(bp + Vector3(12.0, 0.0, -4.0), 3, "strike")
 		# High ground: a sandbox hill 14 m from the base (only if the map has none), squad starts on the flat.
 		var hc := G.cell_of(bp + Vector3(-14.0, 0.0, -14.0))

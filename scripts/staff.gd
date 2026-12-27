@@ -174,8 +174,8 @@ func think(delta: float) -> void:
 		away.think(delta, self)
 	_quartermaster(delta)
 	var leading: bool = team == G.PLAYER and lead.on(self)
-	if autopilot or leading:
-		_assign_roles(delta)
+	if autopilot:
+		_assign_roles(delta)   # officers who lead do not: the first three wait, the rest use officers_auto.gd
 	if leading:
 		lead.think(delta, self)
 	_t += delta
@@ -220,6 +220,8 @@ func think(delta: float) -> void:
 	for sq in G.squads[team]:
 		if sq.holding or sq.locked or sq.living().is_empty() or sq.on_post():
 			continue
+		if sq.yours and lead.on(self):
+			continue   # the player sent this squad: it does not stop to hold on its own
 		if G.time < _quiet_until.get(sq, 0.0):
 			continue
 		if _enemy_in_contact(sq):
@@ -289,7 +291,13 @@ func approve() -> void:
 		sq.set_role(pending_role)
 		G.hud.alert("Operations: understood. %s is now %s." % [sq.name, sq.role_name()], Color(0.6, 1.0, 0.7))
 		return
-	sq.hold(p)
+	if lead.on(self):   # his officer took this hold, not the player: no change of job, no second thoughts
+		sq.post = {}
+		sq.defend_b = null
+		sq._drop_objective()
+		sq._go_hold(p)
+	else:
+		sq.hold(p)
 	G.hud.alert("Operations: understood. %s holds here." % sq.name, Color(0.6, 1.0, 0.7))
 
 

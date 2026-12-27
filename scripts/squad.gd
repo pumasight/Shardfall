@@ -5,9 +5,6 @@ extends RefCounted
 ## Team-neutral: no team checks here. The AI is just another caller of hold().
 
 const MAX_OFFICERS := 10   # Tim 2026-12-24: squads per side; men beyond that stay loose until there is room
-const START_OFFICERS := 2   # Tim 2026-12-24: the first squads get an officer at once; later ones are promotions
-const PROMOTE_BATTLES := 5  # battles a soldier must survive to be made an officer
-const PROMOTE_MEN := 3      # loose units that must be waiting for him
 const MAX_MEMBERS := 11   # 7 infantry (Company.INFANTRY_CAP) + 4 vehicles
 const PATROL_ARC_RADIUS := 34.0   # m from the Command Center: outside the base buildings
 const SORTIE_RALLY := 24.0      # m from the Command Center: where the patrols join up
@@ -57,6 +54,11 @@ var _fighting := false
 # members stay in the squad even when given direct orders. Handing back resumes with a fresh Hold.
 var locked := false
 var yours := false   # the player gave this squad an order: its officer waits for Enter before choosing jobs again
+## Officers 4-10 (docs/design/OFFICERS-6-10.md): the job the officer himself chose: "escort", "high" or "forward"; "free" =
+## none yet. "" = the player gave him something else to do: hands off until Enter (give_back).
+const PLAYER_OFFICERS := 3   # the first three squads wait for the player
+var auto_job := "free"
+var auto_t := -INF           # game time of his last own move
 var alone_on_purpose := false   # Job change #188: never reinforced, never counted as under-manned
 # Roles (Job change #41): a standing job the staff/autopilot or the player (R key) gives the squad.
 # Every behaviour reuses hold / attack-move (_go_hold, _go_attack); nothing here moves units directly.
@@ -212,6 +214,8 @@ func on_post() -> bool:
 func remember_post() -> void:
 	if team == G.PLAYER and post.is_empty():
 		post = post_now()
+		if not post.is_empty():
+			post["auto"] = auto_job   # an officer on his own job gets it back with his post
 
 
 ## Go back to the remembered post and hand the squad back to its officer.
@@ -225,6 +229,7 @@ func return_to_post() -> void:
 		hold(p["pos"])
 	elif p.has("role"):
 		set_role(p["role"])
+	auto_job = p.get("auto", "free")
 
 
 ## The player sends this squad to escort a harvester (mouse guard order on the commander, or his panel).
@@ -340,8 +345,19 @@ func medics_follow() -> void:
 		G.issue(team, {"type": "move", "units": behind, "pos": spot, "auto": true, "from_squad": true})
 
 
+## True for the player's fourth and later squads while officers lead: they choose their own jobs (officers_auto.gd).
+func is_automatic() -> bool:
+	return led() and G.squads[team].find(self) >= PLAYER_OFFICERS
+
+
+## True while this squad's officer runs it by the officers_lead rules (player side, no autopilot).
+func led() -> bool:
+	return team == G.PLAYER and G.staff[team].lead.on(G.staff[team])
+
+
 ## Player/AI Hold order: an explicit order, so it ends any defend duty.
 func hold(p: Vector3) -> void:
+	auto_job = ""
 	post = {}   # a new place to stand replaces the old post
 	if _delay_order("hold", p):
 		return
@@ -373,6 +389,7 @@ func _post() -> Vector3:
 ## An explicit order, so it ends any defend duty.
 func attack(p: Vector3) -> void:
 	remember_post()
+	auto_job = ""
 	if _delay_order("attack", p):
 		return
 	_drop_objective()
@@ -389,6 +406,7 @@ func _go_attack(p: Vector3) -> void:
 
 ## A direct order from the player: the officer drops his own job until the squad is handed back.
 func order_from_player() -> void:
+	auto_job = ""
 	yours = true
 	_drop_objective()
 	if role != "none":
@@ -398,6 +416,7 @@ func order_from_player() -> void:
 ## Defend a friendly building: hold beside it; if it takes damage, attack-move onto the nearby enemy;
 ## when the fight is over, go back to holding beside it.
 func defend(b) -> void:
+	auto_job = ""
 	post = {}
 	_drop_objective()
 	defend_b = b
@@ -465,6 +484,7 @@ func set_role(r: String, anchor = null) -> void:
 		return
 	if _refuses_role(r):
 		return
+	auto_job = ""
 	G.feat_used["squad_roles"] = G.feat_used.get("squad_roles", 0) + 1
 	_drop_objective()
 	role = r
@@ -570,6 +590,8 @@ func _nearest_enemy_building(p: Vector3):
 func _role_think(delta: float) -> void:
 	if role == "none" or role == "recon" or members.is_empty():
 		return
+	if led() and G.staff[team].lead.called.has(self):
+		return   # out helping the base: his standing job waits
 	_role_t += delta
 	if _role_t < ROLE_THINK:
 		return
@@ -1155,6 +1177,7 @@ func give_back() -> void:
 	for m in list:
 		c += m.position
 	hold(c / float(list.size()))
+	auto_job = "free"
 
 
 ## Job change #36 kill feed: one kill by a member of this squad. Called from entity.gd take_damage.

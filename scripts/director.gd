@@ -145,7 +145,7 @@ static func _help(team: int, m: String) -> bool:
 		"credits":
 			var amount: int = MODES[m]["credits"]
 			G.money[team] += amount
-			text = "a supply drop of %d credits" % amount
+			text = "an airdrop of %d credits" % amount
 		"blight":
 			var f = _leader_field(1 - team)
 			if f != null:

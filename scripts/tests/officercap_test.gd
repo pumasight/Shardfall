@@ -1,5 +1,5 @@
 # Shardfall - GPL-3.0-or-later
-# SHARDFALL_TEST=officercap: two officers to start; later ones are promoted veterans; never more than ten a side.
+# SHARDFALL_TEST=officercap: every fighter has an officer: each squad comes with one, up to ten a side; then men wait.
 extends "res://scripts/tests/test_base.gd"
 
 
@@ -19,20 +19,20 @@ func tick(_delta: float) -> void:
 		u.team = G.ENEMY
 	G.squads[G.PLAYER] = []
 	var all: Array = []
-	for i in 30:
+	for i in 30:   # seven men a squad, nobody has fought yet
 		all.append(_recruit(i))
-	var start: bool = _officers() == 2 and all[-1].squad == null   # no veteran yet
-	var vet = all[1]   # a man of the first squad, not its leader
-	if vet.squad.leader == vet:
-		vet = all[2]
-	vet.battles = G.SquadScript.PROMOTE_BATTLES
-	G.join_squad(all[-1])
-	var promoted: bool = _officers() == 3 and vet.squad.leader == vet and vet.squad.living().size() >= 4
+	var led: bool = _officers() == 5 and all.all(func(u): return u.squad != null)
+	var tank = main.spawn_unit("tank", G.PLAYER, Vector3(20.0, 0.0, 40.0))
+	if tank.squad == null:
+		G.join_squad(tank)
+	var tank_led: bool = tank.squad != null and _officers() == 6
 	for i in 120:
-		for u in all:
-			u.battles = G.SquadScript.PROMOTE_BATTLES
 		all.append(_recruit(30 + i))
-	var capped: bool = _officers() == G.SquadScript.MAX_OFFICERS
-	print("officercap: start %s promoted %s capped %s (%d)" % [start, promoted, capped, _officers()])
-	print("officercap: PASS" if start and promoted and capped else "officercap: FAIL")
+	var capped: bool = _officers() == G.SquadScript.MAX_OFFICERS and all[-1].squad == null
+	for m in all[0].squad.living():   # a whole squad falls: a waiting man takes its place, still ten
+		m.alive = false
+	G.join_squad(all[-1])
+	var refilled: bool = all[-1].squad != null and _officers() == G.SquadScript.MAX_OFFICERS
+	print("officercap: led %s tank %s capped %s refilled %s (%d)" % [led, tank_led, capped, refilled, _officers()])
+	print("officercap: PASS" if led and tank_led and capped and refilled else "officercap: FAIL")
 	main.end_test()

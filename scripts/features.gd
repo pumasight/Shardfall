@@ -100,6 +100,9 @@ const REGISTRY := {
 	"phantom": {"name": "Night phantom sounds (#81 step 6)", "kinds": []},
 	"recap": {"name": "Game recap file and panel (#88)", "kinds": []},
 	"illness": {"name": "Illness among the troops (#86)", "kinds": []},
+	"enemy_squads": {"name": "The enemy sends whole squads", "kinds": []},
+	"officer_grades": {"name": "Officer grades after a mission (trial)", "kinds": []},
+	"supply": {"name": "Supply lines (stage 1)", "kinds": []},
 	"rank": {"name": "Unit rank (#34)", "kinds": []},
 	"morale": {"name": "Army morale (#33)", "kinds": []},
 	"surprise": {"name": "Surprise attacks: neglected route (#85 amendment)", "kinds": []},
@@ -130,7 +133,7 @@ static func invalidate() -> void:
 ## Lab only: SHARDFALL_FEATURES_OFF=spies,bunkers forces those ids off for one run without
 ## touching the player's features.json. Empty in normal play.
 ## Switches that stay off until the player turns them on (F4 shows them as off).
-const DEFAULT_OFF := ["flash_cues", "power_bar_status", "battle_exact", "mission_memory", "director_strong", "reputation"]
+const DEFAULT_OFF := ["flash_cues", "power_bar_status", "battle_exact", "mission_memory", "director_strong", "reputation", "supply"]
 static var FORCED_OFF: PackedStringArray = OS.get_environment("SHARDFALL_FEATURES_OFF").split(",", false)
 ## States and disables as they were when the current game started (never changes mid-game).
 static var _snap := {}

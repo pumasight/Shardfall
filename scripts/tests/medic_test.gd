@@ -5,6 +5,7 @@ extends "res://scripts/tests/test_base.gd"
 
 func tick(_delta: float) -> void:
 	if main._scn.is_empty():
+		G.Features._snap["states"]["officers_lead"] = "off"   # one lone unit: no officer may take it on guard duty
 		var c := Vector3(18.0, 0.0, 120.0)
 		var tr = main.spawn_unit("trooper", G.PLAYER, c)
 		var tk = main.spawn_unit("tank", G.PLAYER, c + Vector3(6.0, 0.0, 0.0))

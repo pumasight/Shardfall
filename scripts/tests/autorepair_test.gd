@@ -7,6 +7,7 @@ extends "res://scripts/tests/test_base.gd"
 ## fire stays put; a quiet HQ mends itself for credits; a hit HQ does not.
 func tick(_delta: float) -> void:
 	if main._ar.is_empty():
+		G.Features._snap["states"]["officers_lead"] = "off"   # one lone unit: no officer may take it on guard duty
 		G.Features._snap["states"]["hill_garrison"] = "off"   # a garrisoning trooper would walk away from its spot
 		G.Features._snap["states"]["mixed_companies"] = "off"   # so would a trooper escorting the tank (#181)
 		var hq = G.nearest_building(G.PLAYER, "hq", Vector3.ZERO)

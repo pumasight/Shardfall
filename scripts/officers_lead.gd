@@ -1,23 +1,27 @@
 # Shardfall - GPL-3.0-or-later
-## Tim 2026-12-24: the player's officers run their own squads by default. They take a standing job (never "strike":
-## attacks stay the player's call), act on their own hold proposals, and nobody stands idle while the base is under
-## attack. A squad the player orders is his until Enter hands it back; an Enter-taken squad is never moved.
+## Tim 2026-12-24: the player's officers run their own squads by default. They act on their own hold proposals and
+## nobody stands idle while the base is under attack; attacks stay the player's call. Tim 2026-12-26: the first three
+## guard the base until the player orders them, officers 4-10 also choose their own jobs (officers_auto.gd). A squad the player orders is his until Enter hands it back; an Enter-taken squad is never moved.
 extends RefCounted
 
 const THREAT_RANGE := 20.0   # an enemy this close to one of our buildings is an attack on the base
 const CALM_SECS := 8.0       # this long without one = the attack is over
 const EVERY := 1.0
+const IDLE_SECS := 10.0    # one of the first three stands about this long before he goes on guard at the base
 const POST_THREAT := 20.0  # an enemy this close to a squad on its post is attacking it
 
 var team: int
+var auto = null
 var called := {}             # squad -> what it was doing: {"holding": bool, "pos": Vector3, "defend": building}
 var _t := 0.0
 var _calm := 0.0
+var _idle := {}             # squad -> seconds with nothing to do
 var _post_calm := {}        # squad -> {"left": set off on the player's order, "calm": seconds done and safe}
 
 
 func _init(t: int) -> void:
 	team = t
+	auto = preload("res://scripts/officers_auto.gd").new(t)
 
 
 func on(staff) -> bool:
@@ -32,6 +36,7 @@ func think(delta: float, staff) -> void:
 		return
 	var step := _t
 	_t = 0.0
+	_guard_home(step)
 	_posts(step)
 	var at = _attacked_spot()
 	if at != null:
@@ -41,6 +46,40 @@ func think(delta: float, staff) -> void:
 		_calm += step
 		if _calm >= CALM_SECS:
 			_stand_down()
+	auto.think(at != null or not called.is_empty(), called)
+
+
+## One of the first three with nothing to do guards the base or a harvester: he waits there for the player.
+func _guard_home(step: float) -> void:
+	for sq in G.squads[team]:
+		if not _at_a_loose_end(sq):
+			_idle.erase(sq)
+			continue
+		_idle[sq] = _idle.get(sq, 0.0) + step
+		if _idle[sq] >= IDLE_SECS:
+			_idle.erase(sq)
+			sq.set_role(_guard_role(sq))
+			sq.auto_job = "free"
+
+
+## The biggest guards the Command Center, the next a harvester (without income there is no base), the rest the base.
+func _guard_role(sq) -> String:
+	var taken := func(r: String) -> bool:
+		return G.squads[team].any(func(q): return q != sq and q.role == r and not q.living().is_empty())
+	var bigger: bool = G.squads[team].any(func(q): return q != sq and _at_a_loose_end(q) and q.living().size() > sq.living().size())
+	if (taken.call("defense") or bigger) and not taken.call("escort") and not G.units_of(team, "harvester").is_empty():
+		return "escort"
+	return "defense"
+
+
+func _at_a_loose_end(sq) -> bool:
+	if sq.auto_job != "free" or sq.is_automatic() or sq.role != "none" or sq.holding or sq.defend_b != null \
+			or not sq.objective.is_empty() or sq.locked or sq.yours or sq.patrolling or not sq.post.is_empty() or called.has(sq):
+		return false
+	var men: Array = sq.living()
+	# Most of them, not all: in a mixed company somebody is always stepping back into place.
+	return men.filter(func(m): return m.is_free_for_staff()).size() * 2 > men.size() and not men.any(func(m): return m.target != null) \
+		and not G.Reinforce.is_forward(sq, sq._home())   # one standing far out waits there
 
 
 ## Squads with a post: go back after the player's push, and warn once when one is about to be overrun.
@@ -81,12 +120,14 @@ func _attacked_spot():
 func _call_out(at: Vector3) -> void:
 	for sq in G.squads[team]:
 		var men: Array = sq.living()
-		if men.is_empty() or sq.locked or not men.all(func(m): return m.order == "idle" and m.target == null):
+		# On the march to a job he chose himself: the base comes first.
+		var own_march: bool = not called.has(sq) and not sq.yours and sq.auto_job in ["escort", "high", "forward"]
+		if men.is_empty() or sq.locked or not men.all(func(m): return m.target == null and (m.order == "idle" or own_march)):
 			continue   # taken with Enter, or already marching or fighting
 		if men.filter(func(m): return G.level_at(m.position) > 0).size() * 2 >= men.size():
 			continue   # the hill guard stays on its hill
 		if not called.has(sq):
-			called[sq] = {"holding": sq.holding, "pos": sq.hold_pos, "defend": sq.defend_b}
+			called[sq] = {"holding": sq.holding, "pos": sq.hold_pos, "defend": sq.defend_b, "auto": sq.auto_job}
 			G.hud.alert("%s: the base is under attack, moving to help." % sq.name, Color(1.0, 0.8, 0.5))
 		sq._go_attack(at)
 
@@ -96,11 +137,14 @@ func _stand_down() -> void:
 		var was: Dictionary = called[sq]
 		if sq.living().is_empty() or sq.locked or not sq.post.is_empty():
 			continue   # a squad the player has since ordered goes back by _posts, not here
+		if sq.auto_job != was["auto"]:
+			continue   # the player gave it another job meanwhile
 		if was["defend"] != null and is_instance_valid(was["defend"]) and was["defend"].alive:
 			sq.defend(was["defend"])
 		elif was["holding"]:
-			sq.hold(was["pos"])
+			sq._go_hold(was["pos"])
 		else:
 			sq._go_hold(sq._home())
+		sq.auto_job = was["auto"]
 	called = {}
 	_calm = 0.0

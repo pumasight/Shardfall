@@ -67,7 +67,7 @@ static func collect(g, win: bool, level: Dictionary) -> Dictionary:
 		if int(level.get("id", 0)) > 0:
 			record += "\n" + G.Conscience.campaign_line()
 	var advice: Array = preload("res://scripts/drills.gd").advice(win, level, g.time)   # #182: drills only
-	return {"advice": advice, "win": win, "record": record, "level_id": int(level.get("id", 0)), "level_name": str(level.get("name", "Skirmish")) + (" (custom map)" if MapChoice.is_custom() else ""),
+	return {"advice": advice, "grades": G.OfficerGrades.rows() if G.OfficerGrades.on() else [], "win": win, "record": record, "level_id": int(level.get("id", 0)), "level_name": str(level.get("name", "Skirmish")) + (" (custom map)" if MapChoice.is_custom() else ""),
 		"custom_map": MapChoice.is_custom(), "map_kind": MapChoice.kind(false) if MapChoice.is_custom() else "",
 		"time": g.time, "par": par, "score": int(score), "stars": stars, "side": side, "features": feats,
 		"new_best_score": false, "new_best_time": false}
@@ -202,6 +202,8 @@ static func build_panel(d: Dictionary, callbacks: Dictionary) -> PanelContainer:
 	var tw := p.create_tween()
 	tw.tween_method(func(k: float): head.text = text(d, k), 0.0, 1.0, COUNT_UP_SECS).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	p.set_meta("countup", tw)   # the test steps it; the game lets it run
+	if not d.get("grades", []).is_empty():
+		box.add_child(G.OfficerGrades.build(d))
 	if not d["features"].is_empty():
 		var t := Label.new()
 		t.text = "Adjust features for the next level (Add = force on, Keep = steward decides, Drop = force off):"

@@ -457,6 +457,64 @@ func _remember_player_sightings() -> void:
 				_mem.append(b.position)
 
 
+## Tim 2026-12-26 (UNIFIED-RULES step 2): the enemy plays by the same rules, so its orders go to whole squads.
+## Off = the old way: single men, each taken out of his squad.
+func by_squads() -> bool:
+	return G.Features.on("enemy_squads")
+
+
+## Splits men into parties that get one order each. By squads: a squad comes when more than half its men are in the
+## list, and then all of them come except the sick; men without a squad go one by one.
+func _parties(men: Array) -> Array:
+	if not by_squads():
+		return men.map(func(u): return [u])
+	var out: Array = []
+	var seen := {}
+	for u in men:
+		if u.squad == null:
+			out.append([u])
+		elif not seen.has(u.squad):
+			seen[u.squad] = true
+			var all: Array = u.squad.living()
+			if men.filter(func(m): return m.squad == u.squad).size() * 2 > all.size():
+				out.append(all.filter(func(m): return m.sick_until <= 0.0))
+	return out.filter(func(p): return not p.is_empty())
+
+
+## The part of a wave that gets another task: by squads the smallest squad (nobody if that is the whole wave, or
+## more than half of it), else the last `n` men.
+func _detachment(group: Array, n: int) -> Array:
+	if not by_squads():
+		return group.slice(maxi(0, group.size() - n))
+	var best: Array = []
+	for party in _parties(group):
+		if best.is_empty() or party.size() < best.size():
+			best = party
+	return best if best.size() * 2 <= group.size() else []
+
+
+func _without(group: Array, part: Array) -> Array:
+	return group.filter(func(u): return not part.has(u))
+
+
+## One order for one party. A squad stays a squad and drops what it was doing.
+func _send(party: Array, pos: Vector3, type := "amove") -> void:
+	var sq = party[0].squad if by_squads() else null
+	if sq == null:
+		_issue(T, {"type": type, "units": party, "pos": pos})
+		return
+	_free_squad(sq)
+	_issue(T, {"type": type, "units": party, "pos": pos, "from_squad": true})
+
+
+func _free_squad(sq) -> void:
+	if sq.role != "none":
+		sq.set_role("none")
+	sq._drop_objective()
+	sq.defend_b = null
+	sq.holding = false
+
+
 func _attack() -> void:
 	if G.Truce.active:
 		G.Truce.ai_roll()   # waves wait during a truce; the AI may betray it
@@ -484,37 +542,55 @@ func _attack() -> void:
 			_probes.erase(p)
 			var alive: Array = p.units.filter(func(u): return is_instance_valid(u) and u.alive)
 			if not alive.is_empty():
-				_issue(T, {"type": "move", "units": alive, "pos": home})
+				for party in _parties(alive):
+					_send(party, home, "move")
 			print("[ai-feint] team=%d kind=%s_back" % [T, p.get("kind", "probe")])
 	# Units that pushed into the player's side keep going to the next target.
 	var seen = null   # worked out once for all of them: it was redone per unit and froze big battles
-	for u in army:
-		if u.order == "idle" and u.position.distance_to(home) > 55.0:
-			if seen == null:
-				seen = _seen_targets()
-			var tgt = _player_target(u.position, seen)
-			if tgt != null:
-				_issue(T, {"type": "amove", "units": [u], "pos": tgt})
+	for party in _parties(army.filter(func(u): return u.order == "idle" and u.position.distance_to(home) > 55.0)):
+		if seen == null:
+			seen = _seen_targets()
+		var tgt = _player_target(party[0].position, seen)
+		if tgt != null:
+			_send(party, tgt)
 	# An early raid on the player's harvester.
 	if t > 70.0 and not harass_done:
 		var bugs := army.filter(func(u): return u.kind == "buggy" and u.order == "idle")
+		if by_squads():   # a squad with two buggies in it raids as a whole
+			for party in _parties(army.filter(func(u): return u.order == "idle")):
+				if party.filter(func(u): return u.kind == "buggy").size() >= 2:
+					bugs = party
+					break
+				bugs = []
 		if bugs.size() >= 2:
 			harass_done = true
 			var h = G.nearest_unit_of(O, "harvester", home)
 			var dest = h.position if h != null else _player_target(home)
 			if dest != null:
-				for u in bugs.slice(0, 2):
-					_issue(T, {"type": "amove", "units": [u], "pos": dest})
+				if by_squads():
+					_send(bugs, dest)
+				else:
+					for u in bugs.slice(0, 2):
+						_send([u], dest)
 	wave_t -= 1.0
 	if wave_t > 0.0:
 		return
 	var idle := army.filter(func(u): return wave_fit(u.order, u.sick_until, u.position.distance_to(home)))
 	idle.sort_custom(func(a, b): return a.position.distance_to(home) < b.position.distance_to(home))
-	var keep := 2 if idle.size() > 5 else 0
-	var group := idle.slice(keep)
 	# Waves cap at 6 units; after 8 min (a long stalemate) the cap rises to 9 so late waves can break a turret line.
 	var wave_cap := 6 if G.time < 480.0 else 9
-	if group.size() < maxi(1, roundi(mini(3 + wave_n * 2, wave_cap) * float(_gen()["group_mult"]))):
+	var wanted := maxi(1, roundi(mini(3 + wave_n * 2, wave_cap) * float(_gen()["group_mult"])))
+	var group: Array
+	if by_squads():
+		group = []
+		for party in _parties(idle):
+			group.append_array(party)
+		var guard := _detachment(group, 2)
+		if group.size() - guard.size() >= wanted:   # a squad stays home only when the wave is big enough without it
+			group = _without(group, guard)
+	else:
+		group = idle.slice(2 if idle.size() > 5 else 0)
+	if group.size() < wanted:
 		wave_t = 10.0
 		return
 	var dest = _player_target(home)
@@ -551,22 +627,23 @@ func _attack() -> void:
 	# Feint (#85 amendment B2): a pair touches the obvious target, then withdraws (see the top of _attack).
 	# Only when no other feint is running, so the two never fight over the same units.
 	if sneaky == null and real_dest == null and group.size() >= Surprise.PROBE_MIN_GROUP and Surprise.roll_probe(T, G.time):
-		var probe: Array = group.slice(group.size() - Surprise.PROBE_UNITS)
-		group = group.slice(0, group.size() - Surprise.PROBE_UNITS)
-		_issue(T, {"type": "amove", "units": probe, "pos": dest})
-		_probes.append({"units": probe, "back_t": G.time + Surprise.PROBE_TIME})
-		print("[ai-feint] team=%d wave=%d kind=probe" % [T, wave_n + 1])
+		var probe := _detachment(group, Surprise.PROBE_UNITS)
+		if not probe.is_empty():
+			group = _without(group, probe)
+			_send(probe, dest)
+			_probes.append({"units": probe, "back_t": G.time + Surprise.PROBE_TIME})
+			print("[ai-feint] team=%d wave=%d kind=probe" % [T, wave_n + 1])
 	# Feint (#85 amendment B3): the last unit of a big wave runs alone at the player's nearest harvester,
 	# to pull defenders out of position, then withdraws. Skipped while a probe is out, so feints never share units.
 	if sneaky == null and real_dest == null and _probes.is_empty() and group.size() >= Surprise.BAIT_MIN_GROUP and Surprise.roll_bait(T, G.time):
 		var lure = G.nearest_unit_of(O, "harvester", home)
-		if lure != null:
-			var bait: Array = [group[group.size() - 1]]
-			group = group.slice(0, group.size() - 1)
-			_issue(T, {"type": "amove", "units": bait, "pos": lure.position})
+		var bait: Array = _detachment(group, 1) if lure != null else []
+		if not bait.is_empty():
+			group = _without(group, bait)
+			_send(bait, lure.position)
 			_probes.append({"units": bait, "back_t": G.time + Surprise.BAIT_TIME, "kind": "bait"})
 			print("[ai-feint] team=%d wave=%d kind=bait" % [T, wave_n + 1])
-	var decoy_from: int = group.size() - Surprise.DECOY_UNITS if real_dest != null else group.size()
+	var decoy: Array = _detachment(group, Surprise.DECOY_UNITS) if real_dest != null else []
 	wave_n += 1
 	print("[ai-wave] team=%d n=%d t=%.0f group=%d general=%s" % [T, wave_n, G.time, group.size(), general])
 	wave_t = maxf(55.0, 100.0 - wave_n * 6.0) * float(_gen()["wait_mult"]) * wave_gap
@@ -577,15 +654,17 @@ func _attack() -> void:
 		hv = G.nearest_unit_of(O, "sensor", home)
 		if hv == null:
 			hv = G.nearest_unit_of(O, "harvester", home)
-	var hunters := 2 + (1 if wave_n >= 4 else 0)
-	for i in group.size():
-		var u = group[i]
-		if hv != null and i < hunters:
-			_issue(T, {"type": "amove", "units": [u], "pos": hv.position})
+	var hunters: Array = []
+	if hv != null:
+		var hunt := 2 + (1 if wave_n >= 4 else 0)
+		hunters = _detachment(_without(group, decoy), hunt) if by_squads() else group.slice(0, hunt)
+	for party in _parties(group):
+		if hunters.has(party[0]):
+			_send(party, hv.position)
 		else:
 			# Decoy units stay on the obvious route; the main group uses real_dest when a feint is on.
-			var goal: Vector3 = dest if (i >= decoy_from or real_dest == null) else real_dest
-			_issue(T, {"type": "amove", "units": [u], "pos": goal + Vector3(G.grng.randf_range(-5.0, 5.0), 0.0, G.grng.randf_range(-5.0, 5.0))})
+			var goal: Vector3 = dest if (real_dest == null or decoy.has(party[0])) else real_dest
+			_send(party, goal + Vector3(G.grng.randf_range(-5.0, 5.0), 0.0, G.grng.randf_range(-5.0, 5.0)))
 	if G.hud != null:
 		G.hud.alert("Enemy attack wave %d incoming from the %s!" % [wave_n, _compass(home - dest)], Color(1.0, 0.45, 0.35))
 		G.sfx.play("warn", null, -6.0)
@@ -614,7 +693,7 @@ func _try_level(group: Array) -> bool:
 			best = p
 	if best == null:
 		return false
-	_issue(T, {"type": "level", "units": siege, "plan": best})
+	_issue(T, {"type": "level", "units": siege, "plan": best, "from_squad": by_squads()})
 	wave_t = 60.0
 	print("[ai-level] team=%d siege=%d at %s" % [T, siege.size(), str(best["hill"])])
 	return true
@@ -657,14 +736,15 @@ func on_attacked(victim, attacker) -> void:
 	if dest == Vector3.INF:
 		dest = p
 	var defenders: Array = []
-	for u in _army():
-		if u.order == "idle" and u.position.distance_to(p) < 45.0:
-			defenders.append(u)
+	for party in _parties(_army().filter(func(u): return u.order == "idle" and u.position.distance_to(p) < 45.0)):
+		defenders.append_array(party)
+		if by_squads() and party[0].squad != null:
+			_free_squad(party[0].squad)
 	if G.Features.on("ai_orders") and not G.Truce.rules_on():
 		# #187b: the same orders list the player uses: go there fighting, then hold the spot until it is clear.
 		if not defenders.is_empty():
-			_issue(T, {"type": "orders", "units": defenders, "mode": "set",
+			_issue(T, {"type": "orders", "units": defenders, "mode": "set", "from_squad": by_squads(),
 				"entries": [G.OrdersList.entry("amove", dest), G.OrdersList.entry("defend", dest, {"end": "clear", "r": 10.0})]})
 		return
-	for u in defenders:
-		_issue(T, {"type": "amove", "units": [u], "pos": dest})
+	for party in _parties(defenders):
+		_send(party, dest)
