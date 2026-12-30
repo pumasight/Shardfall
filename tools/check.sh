@@ -141,7 +141,7 @@ env_for() {
 		# The older squad rules, still used by the enemy and when "officers lead" is off. officerslead, officersauto
 		# and baseguard test the same things with officers in charge.
 		pointman) echo "SHARDFALL_LEVEL=7" ;;   # its long road out of the base
-		onecommanderplay) echo "SHARDFALL_LEVEL=7 SHARDFALL_SEED=7 SHARDFALL_FEATURES_ON=one_commander,supply" ;;
+		onecommanderplay) echo "SHARDFALL_LEVEL=7 SHARDFALL_SEED=7 SHARDFALL_FEATURES_ON=one_commander,supply,auto_turrets" ;;
 		staff|reinforce|discipline|leadermortar|leaderobjective) echo "SHARDFALL_FEATURES_OFF=officers_lead" ;;
 		autorepair) echo "SHARDFALL_FEATURES_OFF=leader_auto" ;;
 		*) echo "" ;;

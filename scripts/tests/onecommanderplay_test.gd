@@ -43,7 +43,7 @@ func tick(_d: float) -> void:
 		elif refills == 1 and G.Supply.of_squad(hungry) >= 80.0:
 			refilled = true
 	if n % 1200 == 0:
-		print("  %d s: %s" % [int(G.time), G.squads_for(G.PLAYER).map(func(q): return "%s %s %d men %d%% %d m" % [q.name, q.auto_job, q.living().size(), int(G.Supply.of_squad(q)), int(q._centre().distance_to(q._home()))])])
+		print("  %d s: turrets %d %s" % [int(G.time), G.staff[0].turrets.guns().size(), G.squads_for(G.PLAYER).map(func(q): return "%s %s %d men %d%% %d m" % [q.name, q.auto_job, q.living().size(), int(G.Supply.of_squad(q)), int(q._centre().distance_to(q._home()))])])
 	var ok: bool = ordered and most > 0 and closest < 20.0 and refilled
 	if (ok and G.time >= 150.0) or G.time >= END or G.game_over:
 		print("onecommanderplay: %s most joined %d, nearest to him %.0f m, went home %s, refilled %s" % ["PASS" if ok else "FAIL", most, closest, refills == 1, refilled])

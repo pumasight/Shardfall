@@ -19,3 +19,9 @@ If he likes it, it replaces "officers 1-3 wait for you" (UNIFIED-RULES, OFFICERS
 
 Code: `scripts/one_commander.gd`, posts in `officers_auto.gd`. Test: `onecommander`. The numbers are starting guesses.
 Not saved: an attack in progress. After loading, joined squads find new work.
+
+## Automatic turrets (switch `auto_turrets`, trial, Tim 2026-12-30)
+Engineers build Gun Turrets and Popup Turrets, kept about even, at most 6 with the player's own. One at a time, 45 s
+apart, only with 600 credits left over and power to spare. Place: where the base was hit in the last 2 minutes, the way
+the enemy comes, the refineries; the least covered first. Normal prices and building rules; the way out stays open.
+Player's side only: the enemy already has its own building plan. Code: `scripts/auto_turrets.gd`. Test: `autoturrets`.

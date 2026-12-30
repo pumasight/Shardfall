@@ -160,6 +160,7 @@ const HELP := {
 	"enemy_squads": ["The enemy leads through officers like you do: whole squads attack, raid and defend. Off = it sends single men.", "on", "everyone", "", ""],
 	"officer_keys": ["1-9 and 0 pick officers 1-10, tap twice to go there. Off = the keys hold groups you make yourself with Ctrl+number.", "on", "everyone", "1-9, 0", ""],
 	"officer_stories": ["Officers have a conscience, beaten squads may surrender, and both sides make claims about it. Praise and Reprimand too.", "off", "everyone", "", "One switch for the story side of the game. Chaos turns it on."],
+	"auto_turrets": ["Gun and Popup Turrets are built for you, one at a time, where the base is least covered. Up to 6.", "off", "you", "", "Uses your credits, but always leaves 600, and only spare power. A trial."],
 	"one_commander": ["You lead the first squad. The others guard, scout ahead, refill, and join when your squad attacks near them.", "off", "you", "", "A trial. Off = squads 1-3 wait for you."],
 	"officer_grades": ["After a mission the staff suggests a grade for each officer and you decide. A trial: no effect yet.", "on", "everyone", "", ""],
 	"supply": ["Fighters run low on ammo far from base and fire slower. From level 5. Unfinished: no trucks yet.", "off", "everyone", "", ""],

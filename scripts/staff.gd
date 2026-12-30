@@ -13,6 +13,7 @@ const QUIET_AFTER_NO := 120.0  # after a rejection, do not re-propose for this s
 const DECIDE_SECS := 10.0     # Job change #111 step 1: the leader's bubble waits this long, then the leader does it
 const ASK_WAIT := 20.0         # Job change #78: a reserves question waits this long for Y/N, then doctrine decides
 
+var turrets = preload("res://scripts/auto_turrets.gd").new()   # turrets built without asking (switch)
 var team: int
 var autonomy := "advise"       # only ADVISE is built; "auto" and "manual" come with the Quartermaster
 var pending: Dictionary = {}   # {"sq": squad, "pos": Vector3, "expires": float}; at most one at a time
@@ -173,6 +174,8 @@ func think(delta: float) -> void:
 	if away.on:
 		away.think(delta, self)
 	_quartermaster(delta)
+	if team == G.PLAYER:
+		turrets.tick(delta)
 	var leading: bool = team == G.PLAYER and lead.on(self)
 	if autopilot:
 		_assign_roles(delta)   # officers who lead do not: the first three wait, the rest use officers_auto.gd
