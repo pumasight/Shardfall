@@ -97,6 +97,7 @@ const REGISTRY := {
 	"repeat": {"name": "Repeat production (#84)", "kinds": []},
 	"daynight": {"name": "Day and night sight (#81)", "kinds": []},
 	"weather": {"name": "Weather states and forecast (#81)", "kinds": []},
+	"heavy_fog": {"name": "Heavy fog in the weather", "kinds": []},
 	"mud": {"name": "Road mud in rain (#81 step 5)", "kinds": []},
 	"phantom": {"name": "Night phantom sounds (#81 step 6)", "kinds": []},
 	"recap": {"name": "Game recap file and panel (#88)", "kinds": []},
@@ -136,7 +137,8 @@ static func invalidate() -> void:
 ## Lab only: SHARDFALL_FEATURES_OFF=spies,bunkers forces those ids off for one run without
 ## touching the player's features.json. Empty in normal play.
 ## Switches that stay off until the player turns them on (F4 shows them as off).
-const DEFAULT_OFF := ["flash_cues", "power_bar_status", "battle_exact", "mission_memory", "director_strong", "reputation", "supply", "officer_stories"]
+const DEFAULT_OFF := ["flash_cues", "power_bar_status", "battle_exact", "mission_memory", "director_strong", "reputation", "supply", "officer_stories",
+	"daynight", "heavy_fog"]   # Tim 2026-12-30: reduced visibility adds nothing to the game
 ## Tim 2026-12-26: Standard is the core game (officers, supply, ground). Random extras belong to Chaos; a level built
 ## around one keeps it. The officer stories hang on one switch. FORCE ON in F4 still turns on any single one.
 const CHAOS_ONLY := {"events": [], "illness": [], "phantom": [], "breakthrough": [], "unknowns": [8]}   # id -> levels that keep it

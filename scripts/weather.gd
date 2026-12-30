@@ -67,14 +67,15 @@ static func on() -> bool:
 
 ## Dice roll for the next state, weighted, never the current state.
 static func _roll(current: int) -> int:
+	var fog: bool = G.Features.on("heavy_fog")
 	var total := 0
 	for i in WEIGHTS.size():
-		if i != current:
+		if i != current and (fog or i != HEAVY_FOG):
 			total += WEIGHTS[i]
 	var r := rng.randi_range(1, total)
 	var acc := 0
 	for i in WEIGHTS.size():
-		if i == current:
+		if i == current or (i == HEAVY_FOG and not fog):
 			continue
 		acc += WEIGHTS[i]
 		if r <= acc:
@@ -87,6 +88,8 @@ static func tick(hud = null) -> void:
 	if not on():
 		return
 	var t: float = G.time
+	if not forecast_done and next_state == HEAVY_FOG and not G.Features.on("heavy_fog"):
+		next_state = _roll(state)   # rolled before the switch was read, or by an older save
 	if not forecast_done and t >= change_at - lead:
 		forecast_done = true
 		forecasts += 1

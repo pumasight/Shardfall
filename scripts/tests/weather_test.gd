@@ -67,6 +67,19 @@ func tick(_delta: float) -> void:
 	G.time = 0.0
 	W.state = W.CLEAR
 	W.reset(-1)
+	# Tim 2026-12-30: heavy fog never comes unless its switch is on.
+	var fogs := [0, 0]
+	for k in 2:
+		G.Features.FORCED_ON = PackedStringArray(["heavy_fog"] if k == 1 else [])
+		for i in 2000:
+			if W._roll(i % 4) == W.HEAVY_FOG:
+				fogs[k] += 1
+	G.Features.FORCED_ON = PackedStringArray()
+	W.reset(5)
+	W.next_state = W.HEAVY_FOG   # as from an older save
+	W.tick(null)
+	var fog_switch: bool = fogs[0] == 0 and fogs[1] > 0 and W.next_state != W.HEAVY_FOG
+	print("FOG_SWITCH off=%d on=%d ok=%s" % [fogs[0], fogs[1], fog_switch])
 	# Job change #101: heavy fog must stay readable (fog density cap, not a whole-screen wash).
 	var fog_env := Environment.new()
 	fog_env.sky = Sky.new()
@@ -78,7 +91,7 @@ func tick(_delta: float) -> void:
 	W.state = W.CLEAR
 	var ok: bool = absf(rain_t - 0.85) < 0.01 and absf(fog_t - 0.4) < 0.01 and absf(fog_a - 0.2) < 0.01 \
 		and absf(fog_s - 1.0) < 0.001 and fog_same and rain_bomb and clear_bomb and off_ok \
-		and same_seed and changes >= 3 and fired >= 3 and lead_ok and fog_readable
+		and same_seed and changes >= 3 and fired >= 3 and lead_ok and fog_readable and fog_switch
 	print("FOG_READABLE density=%.4f ok=%s" % [fog_density, fog_readable])
 	print("WEATHER %s rain_ground=%.2f fog_ground=%.2f fog_air=%.2f fog_sensor=%.2f enemy_same=%s bombers_rain=%s bombers_clear=%s feature_off_exact=%s same_seed=%s changes=%d forecasts=%d lead_ok=%s" % [
 		"PASS" if ok else "FAIL", rain_t, fog_t, fog_a, fog_s, fog_same, rain_bomb, clear_bomb, off_ok, same_seed, changes, fired, lead_ok])

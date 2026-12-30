@@ -1,5 +1,8 @@
 # Giving the player real choices (proposed by Fable, 2026-12-26; nothing built yet)
 
+> **2026-12-30, Tim: trucks are dropped, only the supply bar stays.** Route choice, "Cut their line", "Find their line"
+> and the field dump go with them. Barriers and blown bridges do not need trucks and stay open.
+
 Tim asked for fixes for the shortcomings and features for what is missing. Numbers are starting guesses.
 
 **Approved by Tim, 2026-12-26:** officers choose their own jobs from the 4th on; the rough truck test comes next;
@@ -38,3 +41,9 @@ means change course.
 1. Base defence at least as good as before. 2. Truck test. 3. Tim plays it and decides. 4. Enemy officers.
 5. Number keys, trim Standard, early levels. 6. Supply stage 2 with route choice. 7. Stage 3 with "Cut their line".
 8. Stage 4. 9. Barriers, then bridges.
+
+## Truck test, game 1 (2026-12-30, 16 minutes)
+The first truck left at 12:55: until then no squad away from base fell below 60%. 16 orders in all; the game counted 3
+supply choices, all in 40 s around lost trucks, and no route switch. 3 trucks lost, 3 deliveries.
+**Tim: "I did not see any usage for the supply trucks, they should likely be automated only."** Then, the same day:
+**"Drop the trucks, keep just the supply bar."** The other two test games are not needed.

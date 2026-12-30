@@ -1,5 +1,10 @@
 # Supply lines (design, 2026-12-26; revised the same day after an outside review)
 
+> **2026-12-30, Tim: trucks are dropped; supply is the bar only (stage 1, built).** Everything below about the Supply
+> House, trucks, supply roads, guards, crates and raids is kept as history, not as a plan. Why: SUPPLY-CHOICES.md, "Truck test".
+> Open: squads must go home to refill by themselves, or the bar is the busywork this page warns about. Until that is
+> settled the switch stays off by default.
+
 ## Why
 "I must protect my supply line." An army far from home lives on the trucks that reach it. That makes roads and
 bridges worth fighting over and lets a small force beat a big one by cutting it off.

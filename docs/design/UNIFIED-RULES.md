@@ -7,8 +7,8 @@ code. Built so far: steps 1, 2 and 4, and the number keys of step 3 (and the gra
 1. You give orders to officers, not to men.
 2. Every fighter belongs to an officer.
 3. An order stands until you change it; otherwise the officer guards and looks after his men.
-4. Your army lives on two lines: crystals coming in and supplies going out.
-5. Winning means protecting yours and cutting theirs.
+4. Your army lives on crystals coming in, and on supply: a squad that runs low has to go back to base.
+5. Winning means protecting your income and wearing theirs down.
 6. Ground, roads, barriers and bridges decide where the lines can be cut.
 7. The enemy plays by the same rules.
 
@@ -36,12 +36,10 @@ fighters) are gone. The guide and the hint now say so (Tim, 2026-12-26).
 2. The enemy uses squads. Check: its squads stay whole through three waves.
 3. Number keys pick officers; retire proposals and idle auto-assign.
 4. Trim Standard; rewrite the text of levels 1-4.
-5. Supply stage 2: trucks and drawn routes.
-6. Supply stage 3: "guard the road", crates, warnings.
-7. Supply stage 4: the enemy raids and protects, with its squads.
-8. Barriers, then blown bridges, as orders to an officer ("hold the ambush here").
+5. Supply is the bar only. **Trucks dropped by Tim, 2026-12-30** (old steps 5-7: trucks, guards, crates, raids on them).
+6. Barriers, then blown bridges, as orders to an officer ("hold the ambush here").
 
-## Levels
+## Levels (written before trucks were dropped: the truck and supply road parts of 5-9 need new ideas)
 1 economy and one officer; 2 officers guard base and harvester; 3 tanks and infantry as one company, first attack;
 4 high ground, several officers; 5 supply bar and trucks (Tim's decision; add one push away from base);
 6 scout to find the enemy's supply road; 7 forest ambushes, guard your trucks; 8 raid their line;
@@ -50,12 +48,13 @@ fighters) are gone. The guide and the hint now say so (Tim, 2026-12-26).
 ## Decided by Tim, 2026-12-26
 1. Officers come with the army; experience makes them better.
 2. Standard is the core; the officer stories are behind a switch the player turns on.
-3. Officers 1-3 can be ordered to guard a supply road; only 4-10 choose it themselves.
+3. Officers 1-3 can be ordered to guard a supply road; only 4-10 choose it themselves. (No longer applies: no trucks.)
 
 ## What Standard leaves out (built 2026-12-26)
 Behind the one switch "Officer stories" (F4, on in Chaos): conscience, prisoners, claims, decisions, Praise/Reprimand.
 Only in Chaos: random events, illness, phantom sounds, tech breakthroughs, forest Unknowns (level 8 keeps them: its
 mission is about them). Any single one can still be switched on in F4. Weather, mud and high ground stay: ground decides.
+Night and heavy fog are off by default since 2026-12-30 (Tim: reduced visibility adds nothing); switches in F4.
 
 ## Leave alone
 Your order makes the squad yours and Enter hands it back; mixed companies and their size; automatic reinforcement,

@@ -60,6 +60,8 @@ static func roll_now():
 		return null
 	var roll := rng.randf()
 	var chance: float = NIGHT_CHANCE * G.Daynight.night_amount() * STATE_MULT[G.Weather.state]
+	if not G.Features.on("daynight"):
+		chance = 0.0   # no night, nothing to hear in the dark
 	var eligible := []
 	for u in G.units:
 		if _eligible(u):

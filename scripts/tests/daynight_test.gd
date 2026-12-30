@@ -15,6 +15,8 @@ func tick(_delta: float) -> void:
 	var t = main.spawn_unit("trooper", G.PLAYER, Vector3(22.0, 0.0, 170.0))
 	var s = main.spawn_unit("sensor", G.PLAYER, Vector3(26.0, 0.0, 170.0))
 	G.time = 0.0
+	var default_off: bool = not G.Features.on("daynight")   # Tim 2026-12-30: off until the player turns it on
+	G.Features.FORCED_ON = PackedStringArray(["daynight"])
 	var day_t: float = t.sight_now()
 	var day_s: float = s.sight_now()
 	G.time = G.Daynight.CYCLE * 0.75   # middle of the night
@@ -56,7 +58,8 @@ func tick(_delta: float) -> void:
 	# side_sees() skips far men on the promise that night and weather never lengthen sight.
 	var never_longer: bool = G.Daynight.NIGHT_SIGHT.values().max() <= 1.0 and G.Daynight.GROUND_NIGHT_SIGHT <= 1.0 \
 		and G.Weather.GROUND_SIGHT.max() <= 1.0 and G.Weather.AERIAL_SIGHT.max() <= 1.0
-	ok = ok and never_longer
+	ok = ok and never_longer and default_off
+	print("DAYNIGHT_DEFAULT_OFF %s" % default_off)
 	print("DAYNIGHT_SIGHTCAP %s" % ("ok" if never_longer else "a multiplier is over 1: fix side_sees in g.gd"))
 	print("DAYNIGHT_GRADUAL dusk_len=%.0f maxstep=%.4f slow=%s" % [dusk_len, maxstep, slow])
 	print("DAYNIGHT %s trooper_day=%.2f night=%.2f ratio=%.2f sensor_ratio=%.2f dusk=%.2f feature_off_exact=%s enemy_same=%s" % [
