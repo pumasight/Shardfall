@@ -13,6 +13,7 @@ const POST_THREAT := 20.0  # an enemy this close to a squad on its post is attac
 
 var team: int
 var auto = null
+var crew = null              # one_commander.gd: who joins the player's attack, who is home for supplies
 var called := {}             # squad -> what it was doing: {"holding": bool, "pos": Vector3, "defend": building}
 var _t := 0.0
 var _calm := 0.0
@@ -23,6 +24,7 @@ var _post_calm := {}        # squad -> {"left": set off on the player's order, "
 func _init(t: int) -> void:
 	team = t
 	auto = preload("res://scripts/officers_auto.gd").new(t)
+	crew = preload("res://scripts/one_commander.gd").new(t)
 
 
 func on(staff) -> bool:
@@ -48,7 +50,11 @@ func think(delta: float, staff) -> void:
 		_calm += step
 		if _calm >= CALM_SECS:
 			_stand_down()
-	auto.think(at != null or not called.is_empty(), called)
+	crew.think(step, auto, called)
+	var away := called.duplicate()
+	away.merge(crew.joined)
+	away.merge(crew.refill)
+	auto.think(at != null or not called.is_empty(), away)
 
 
 ## One of the first three with nothing to do guards the base or a harvester: he waits there for the player.
@@ -66,6 +72,8 @@ func _guard_home(step: float) -> void:
 
 ## The biggest guards the Command Center, the next a harvester (without income there is no base), the rest the base.
 func _guard_role(sq) -> String:
+	if crew.on():
+		return "defense"   # the player's own squad waits at the base; harvesters are the others' work
 	var taken := func(r: String) -> bool:
 		return G.squads[team].any(func(q): return q != sq and q.role == r and not q.living().is_empty())
 	var bigger: bool = G.squads[team].any(func(q): return q != sq and _at_a_loose_end(q) and q.living().size() > sq.living().size())
@@ -121,6 +129,8 @@ func _attacked_spot():
 
 func _call_out(at: Vector3) -> void:
 	for sq in G.squads[team]:
+		if crew.has(sq) or (crew.on() and sq.yours and sq == crew.commander()):
+			continue   # attacking or refilling; and the commander stands where the player put him
 		var men: Array = sq.living()
 		# On the march to a job he chose himself: the base comes first.
 		var own_march: bool = not called.has(sq) and not sq.yours and sq.auto_job in ["escort", "high", "forward"]

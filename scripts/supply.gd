@@ -67,7 +67,11 @@ static func second() -> void:
 
 ## Average supply of the squad's fighters, or -1 when nobody in it needs any.
 static func of_squad(sq) -> float:
-	var men: Array = sq.living().filter(func(m): return uses(m))
+	return of_men(sq.living())
+
+
+static func of_men(list: Array) -> float:
+	var men: Array = list.filter(func(m): return uses(m))
 	if men.is_empty():
 		return -1.0
 	return men.reduce(func(sum, m): return sum + m.supply, 0.0) / men.size()

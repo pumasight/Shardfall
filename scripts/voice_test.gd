@@ -72,6 +72,11 @@ func run(m) -> void:
 	if Vo.allowed(1):
 		bad.append("off should allow nothing")
 	Vo.set_on(true)
+	# Tim 2026-12-30: promotions and commander news are not spoken, not even at level 5; a click still plays them
+	v.played.clear()
+	v.on_message("A trooper was promoted to Sergeant.")
+	if not v.played.is_empty() or not v.queue.is_empty() or v.now_playing != "":
+		bad.append("a promotion was spoken")
 	# 4. events: level 2 speaks important, not routine; click speaks anything
 	Vo.set_level(2)
 	v.played.clear()

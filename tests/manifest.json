@@ -134,6 +134,8 @@
   {"mode":"pointman","area":"ai","speed":"fast","covers":["scripts/point_man.gd","scripts/officers_lead.gd"]},
   {"mode":"medicleave","area":"squads","speed":"fast","covers":["scripts/medics.gd","scripts/squad.gd"]},
   {"mode":"newsquads","area":"squads","speed":"long","batch":false,"covers":["scripts/g.gd","scripts/reinforce.gd"]},
+  {"mode":"onecommander","area":"ai","speed":"fast","covers":["one_commander.gd","officers_auto.gd","officers_lead.gd","squad.gd","supply.gd"]},
+  {"mode":"onecommanderplay","area":"ai","speed":"fast","covers":["one_commander.gd","officers_auto.gd","officers_lead.gd","supply.gd"],"batch":false},
   {"mode":"officersauto","area":"ai","speed":"fast","covers":["officers_auto.gd","officers_lead.gd","staff.gd","squad.gd"]},
   {"mode":"onpost","area":"ai","speed":"fast","covers":["officers_lead.gd","staff.gd","squad.gd","g.gd","game/game_input.gd","keymap.gd"]},
   {"mode":"boxarmy","area":"ui","speed":"fast","covers":["game/game_input.gd"]},

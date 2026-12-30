@@ -352,8 +352,13 @@ func medics_follow() -> void:
 
 
 ## True for the player's fourth and later squads while officers lead: they choose their own jobs (officers_auto.gd).
+## With "one commander" everybody but the player's own squad does (one_commander.gd).
 func is_automatic() -> bool:
-	return led() and G.squads[team].find(self) >= PLAYER_OFFICERS
+	if not led():
+		return false
+	if G.staff[team].lead.crew.on():
+		return G.staff[team].lead.crew.commander() != self
+	return G.squads[team].find(self) >= PLAYER_OFFICERS
 
 
 ## True while this squad's officer runs it by the officers_lead rules (player side, no autopilot).
@@ -605,7 +610,7 @@ func _role_think(delta: float) -> void:
 		return
 	if look.has("man"):
 		return   # one man is looking ahead (point_man.gd)
-	if led() and G.staff[team].lead.called.has(self):
+	if led() and (G.staff[team].lead.called.has(self) or G.staff[team].lead.crew.has(self)):
 		return   # out helping the base: his standing job waits
 	_role_t += delta
 	if _role_t < ROLE_THINK:

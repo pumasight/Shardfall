@@ -1194,6 +1194,7 @@ func issue(team: int, cmd: Dictionary) -> void:
 			for sq in taken:   # one straggler does not take the squad from its officer
 				if list.has(sq.leader) or taken[sq] * 2 > sq.living().size():
 					sq.order_from_player()
+					staff[PLAYER].lead.crew.ordered(sq, cmd.get("type", ""))
 	var append: bool = cmd.get("append", false)
 	# Job change #187: a direct player order drops the orders list (the "orders" command itself edits it).
 	if cmd.get("type", "") not in ["orders", "clear_waypoints"] and not cmd.get("from_squad", false) and not cmd.get("auto", false):

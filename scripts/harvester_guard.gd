@@ -65,7 +65,7 @@ static func free_unit(u, team: int) -> bool:
 ## #205: a squad whose only job is the leader's own "standing guard at the base" is not on a real order: its men
 ## may go and guard harvesters (the base still keeps MIN_HOME in tick()). Any other role or objective is real.
 static func _only_home_guard(sq) -> bool:
-	if sq.role == "defense" and sq.auto_job == "free" and sq.led() and not sq.gathering and not sq.locked:
+	if sq.role == "defense" and sq.auto_job == ("base" if G.Features.on("one_commander") and sq.team == G.PLAYER else "free") and sq.led() and not sq.gathering and not sq.locked:
 		return true   # an officer guarding the base because nobody gave him anything else: his men are the reserve
 	return sq.objective.get("kind", "") == "home" and sq.role == "defense" and not sq.gathering and not sq.locked
 

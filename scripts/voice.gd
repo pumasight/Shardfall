@@ -17,6 +17,7 @@ const DUCK := 0.6   # music volume factor while a voice speaks
 const LEVEL_NAMES := ["Off", "Critical only", "Important", "+ routine reports", "+ order answers", "Everything"]
 const DEFAULT_LEVEL := 2
 const DEFAULT_VOLUME := 0.8
+const SILENT := ["promotion", "defection"]   # Tim 2026-12-30: no spoken news about promotions and commanders; a click still plays it
 
 var player: AudioStreamPlayer
 var queue: Array = []        # [importance, path, line id]
@@ -81,7 +82,7 @@ func on_message(text: String, kind: String = "", shown: bool = true) -> void:
 	if G.paused or not is_on() or not shown:
 		return
 	var lid := VL.line_for(text, kind)
-	if lid == "" or not allowed(VL.importance_of(lid)):
+	if lid == "" or VL.LINES[lid][1] in SILENT or not allowed(VL.importance_of(lid)):
 		return
 	if _enqueue(lid, text, false):
 		_trace(lid, text, kind)

@@ -220,7 +220,7 @@ func think(delta: float) -> void:
 	for sq in G.squads[team]:
 		if sq.holding or sq.locked or sq.living().is_empty() or sq.on_post() or sq.look.has("man"):
 			continue
-		if sq.yours and lead.on(self):
+		if (sq.yours or lead.crew.has(sq)) and lead.on(self):
 			continue   # the player sent this squad: it does not stop to hold on its own
 		if G.time < _quiet_until.get(sq, 0.0):
 			continue

@@ -6,6 +6,8 @@ extends RefCounted
 const ROLES := {"defense": "guarding the base", "highground": "holding the high ground", "escort": "guarding the harvester",
 	"strike": "attacking", "recon": "scouting"}
 
+const JOBS := {"join": "joining your attack", "refill": "going home for supplies"}   # one_commander.gd
+
 
 static func of(q) -> String:
 	if q.healing:
@@ -14,6 +16,8 @@ static func of(q) -> String:
 		return "waiting while one man looks ahead"
 	if q.gathering:
 		return "gathering: %s" % q.objective.get("label", "the squad")
+	if q.auto_job in JOBS:
+		return JOBS[q.auto_job]
 	var post: Dictionary = q.post_now()
 	if not post.is_empty():
 		return _post(q, post)

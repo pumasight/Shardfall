@@ -104,6 +104,7 @@ const REGISTRY := {
 	"illness": {"name": "Illness among the troops (#86)", "kinds": []},
 	"enemy_squads": {"name": "The enemy sends whole squads", "kinds": []},
 	"officer_keys": {"name": "Number keys pick officers", "kinds": []},
+	"one_commander": {"name": "One commander is yours, the rest run themselves (trial)", "kinds": []},
 	"officer_grades": {"name": "Officer grades after a mission (trial)", "kinds": []},
 	"officer_stories": {"name": "Officer stories: conscience, prisoners, claims", "kinds": []},
 	"supply": {"name": "Supply lines (stage 1)", "kinds": []},
@@ -138,7 +139,7 @@ static func invalidate() -> void:
 ## touching the player's features.json. Empty in normal play.
 ## Switches that stay off until the player turns them on (F4 shows them as off).
 const DEFAULT_OFF := ["flash_cues", "power_bar_status", "battle_exact", "mission_memory", "director_strong", "reputation", "supply", "officer_stories",
-	"daynight", "heavy_fog"]   # Tim 2026-12-30: reduced visibility adds nothing to the game
+	"daynight", "heavy_fog", "one_commander"]   # Tim 2026-12-30: reduced visibility adds nothing to the game
 ## Tim 2026-12-26: Standard is the core game (officers, supply, ground). Random extras belong to Chaos; a level built
 ## around one keeps it. The officer stories hang on one switch. FORCE ON in F4 still turns on any single one.
 const CHAOS_ONLY := {"events": [], "illness": [], "phantom": [], "breakthrough": [], "unknowns": [8]}   # id -> levels that keep it

@@ -20,7 +20,7 @@ const REST := 20.0        # s after a look in which the squad turns back at the 
 ## His own doing: a job he chose, a standing role, or the call to the base. An attack the player ordered is none of these.
 static func on(sq) -> bool:
 	return G.Features.on("point_man") and sq.led() and not sq.locked and not sq.yours and not sq.healing \
-		and (sq.auto_job != "" or sq.role != "none" or G.staff[sq.team].lead.called.has(sq)) \
+		and not G.staff[sq.team].lead.crew.has(sq) and (sq.auto_job != "" or sq.role != "none" or G.staff[sq.team].lead.called.has(sq)) \
 		and sq.post.is_empty() and not sq.patrolling and sq.sortie.is_empty()
 
 

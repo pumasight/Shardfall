@@ -569,6 +569,11 @@ func _attack() -> void:
 	for party in _parties(army.filter(func(u): return u.order == "idle" and u.position.distance_to(home) > 55.0)):
 		if seen == null:
 			seen = _seen_targets()
+		if G.Supply.on():   # the same rule as the player's officers: low in a lull = home to refill
+			var s: float = G.Supply.of_men(party)
+			if s >= 0.0 and s < G.Supply.LOW:
+				_send(party, home, "move")
+				continue
 		var tgt = _player_target(party[0].position, seen)
 		if tgt != null:
 			_send(party, tgt)

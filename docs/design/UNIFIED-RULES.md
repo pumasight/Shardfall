@@ -31,6 +31,8 @@ code. Built so far: steps 1, 2 and 4, and the number keys of step 3 (and the gra
 Losing the Command Center does not lose the game: it ends when all your buildings (and, in Skirmish, all your
 fighters) are gone. The guide and the hint now say so (Tim, 2026-12-26).
 
+**On trial since 2026-12-30:** one commander for the player, the rest automatic (ONE-COMMANDER.md).
+
 ## Steps, each playable on its own
 1. Everyone has an officer. Check: after 8 minutes, no loose fighters.
 2. The enemy uses squads. Check: its squads stay whole through three waves.

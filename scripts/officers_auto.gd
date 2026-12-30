@@ -34,12 +34,17 @@ func think(busy: bool, called: Dictionary) -> void:
 	if busy:
 		return
 	var outnumbered := _outnumbered()
+	var posts := _home_posts(called)
 	for sq in G.squads[team]:
 		if not _free(sq, called):
 			_want.erase(sq)
 			continue
 		var harv = _harvester_for(sq)
 		var job := "escort" if harv != null else ("high" if outnumbered else "forward")
+		if sq == posts[0]:
+			job = "base"
+		elif sq == posts[1] and harv == null:
+			job = "harvester"
 		if job == sq.auto_job and not _outdated(sq, job, harv):
 			_want.erase(sq)
 			continue
@@ -50,6 +55,27 @@ func think(busy: bool, called: Dictionary) -> void:
 			continue
 		_want.erase(sq)
 		_send(sq, job, harv)
+
+
+## One commander: [the squad that stays at the base, the one that stays with the harvesters], null = nobody. They keep it
+## as long as they can. A harvester guard only from the third squad on, so that somebody can join the player's attack.
+func _home_posts(called: Dictionary) -> Array:
+	if not G.Features.on("one_commander"):
+		return [null, null]
+	var able: Array = G.squads[team].filter(func(q): return q.is_automatic() and not q.locked and not q.yours \
+		and q.living().size() >= MIN_MEN and G.Company.kind_of(q.living()) != "support")
+	var base = _keeper(able, "base", null, called)
+	return [base, _keeper(able, "harvester", base, called) if able.size() >= 3 and not G.units_of(team, "harvester").is_empty() else null]
+
+
+func _keeper(able: Array, job: String, not_him, called: Dictionary):
+	for q in able:
+		if q.auto_job == job and q != not_him:
+			return q
+	for q in able:
+		if q != not_him and q.auto_job != "escort" and not called.has(q):
+			return q
+	return null
 
 
 func _free(sq, called: Dictionary) -> bool:
@@ -95,6 +121,10 @@ func _outnumbered() -> bool:
 func _outdated(sq, job: String, harv) -> bool:
 	if job == "escort":
 		return sq.escort_pref != harv
+	if job == "base":
+		return sq.role != "defense"
+	if job == "harvester":
+		return sq.role != "escort"
 	if not sq.holding:
 		return true   # a save made while he was out helping the base
 	if job != "forward":
@@ -152,6 +182,12 @@ func _send(sq, job: String, harv) -> void:
 			sq.set_role("escort")
 			sq.escort_pref = harv
 			said = "escorting the harvester that was hit"
+		"base":
+			sq.set_role("defense")
+			said = "guarding the base"
+		"harvester":
+			sq.set_role("escort")
+			said = "staying with the harvesters"
 		"high":
 			var home: Vector3 = sq._home()
 			var foe := _enemy_at(home)
